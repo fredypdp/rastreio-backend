@@ -441,7 +441,7 @@ func TestAuditoriaCRUDGravaOAtorEmNomeDe(t *testing.T) {
 			t.Fatalf("%s sem auditoria: %v", e.tipo, err)
 		}
 		ultima := linhas[0]
-		if ultima.EmNomeDeID != secretario || ultima.EmNomeDeTipo != "secretario" || ultima.AtorID != a.ID.String() {
+		if ultima.ExecutorID != secretario || ultima.ExecutorTipo != "secretario" || ultima.ContaID != a.ID.String() {
 			t.Fatalf("%s: o secretário deveria constar como quem agiu em nome da academia: %+v", e.tipo, ultima)
 		}
 	}

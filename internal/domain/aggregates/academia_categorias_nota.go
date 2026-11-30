@@ -3,146 +3,22 @@ package aggregates
 import (
 	"encoding/json"
 	"fmt"
-	"strings"
 	"time"
-	"unicode"
 
 	"github.com/google/uuid"
 )
 
 // ============================================================================
-// Comando
+// Categorias de nota: LEGADO de replay (Tarefa 139, Parte 2B, entrega 2B-1)
 // ============================================================================
-
-func (a *Academia) AdicionarCategoriaNota(
-	codigo string,
-	nome string,
-	descricao *string,
-	adicionadoPor uuid.UUID,
-	codigosExistentes []string,
-	anosAcademicos []string,
-) error {
-	codigoNormalizado, err := normalizarCodigoCategoriaNota(codigo)
-	if err != nil {
-		return err
-	}
-	codigo = codigoNormalizado
-	nome = strings.TrimSpace(nome)
-	if codigo == "" {
-		return fmt.Errorf("codigo da categoria não pode ser vazio")
-	}
-	if nome == "" {
-		return fmt.Errorf("nome da categoria não pode ser vazio")
-	}
-	if len(anosAcademicos) == 0 {
-		return fmt.Errorf("anos_academicos da categoria não pode ser vazio")
-	}
-	for _, ano := range anosAcademicos {
-		if strings.TrimSpace(ano) == "" {
-			return fmt.Errorf("anos_academicos da categoria não pode conter valores vazios")
-		}
-	}
-	for _, c := range a.CategoriasNota {
-		if c == codigo {
-			return fmt.Errorf("categoria '%s' já existe nesta academia (detectado via estado do aggregate)", codigo)
-		}
-	}
-	for _, c := range codigosExistentes {
-		if c == codigo {
-			return fmt.Errorf("categoria '%s' já existe nesta academia", codigo)
-		}
-	}
-
-	event := &CategoriaNotaAdicionadaEvent{
-		BaseEvent:      BaseEvent{EventType: "CategoriaNotaAdicionada", AggregateID: a.ID},
-		CodigoAcademia: a.CodigoAcademia,
-		Codigo:         codigo,
-		Nome:           nome,
-		Descricao:      descricao,
-		AnosAcademicos: anosAcademicos,
-		AdicionadoPor:  adicionadoPor,
-		CreatedAt:      time.Now(),
-	}
-
-	a.RaiseEvent(event)
-	return a.Apply(event)
-}
-
-func (a *Academia) RemoverCategoriaNota(
-	codigo string,
-	removidoPor uuid.UUID,
-	codigosExistentes []string,
-) error {
-	codigoNormalizado, err := normalizarCodigoCategoriaNota(codigo)
-	if err != nil {
-		return err
-	}
-	codigo = codigoNormalizado
-
-	existeNoAggregate := false
-	for _, c := range a.CategoriasNota {
-		if c == codigo {
-			existeNoAggregate = true
-			break
-		}
-	}
-
-	existeNaProjecao := false
-	for _, c := range codigosExistentes {
-		if c == codigo {
-			existeNaProjecao = true
-			break
-		}
-	}
-
-	if !existeNoAggregate && !existeNaProjecao {
-		return fmt.Errorf("categoria '%s' não existe nesta academia", codigo)
-	}
-
-	event := &CategoriaNotaRemovidaEvent{
-		BaseEvent:      BaseEvent{EventType: "CategoriaNotaRemovida", AggregateID: a.ID},
-		CodigoAcademia: a.CodigoAcademia,
-		Codigo:         codigo,
-		RemovidoPor:    removidoPor,
-		CreatedAt:      time.Now(),
-	}
-
-	a.RaiseEvent(event)
-	return a.Apply(event)
-}
-
-func normalizarCodigoCategoriaNota(codigo string) (string, error) {
-	codigo = strings.TrimSpace(strings.ToLower(codigo))
-	if codigo == "" {
-		return "", fmt.Errorf("codigo da categoria não pode ser vazio")
-	}
-
-	var b strings.Builder
-	ultimoUnderscore := false
-	for _, r := range codigo {
-		switch {
-		case unicode.IsSpace(r):
-			if !ultimoUnderscore {
-				b.WriteRune('_')
-				ultimoUnderscore = true
-			}
-		case unicode.IsLower(r) || unicode.IsNumber(r):
-			b.WriteRune(r)
-			ultimoUnderscore = false
-		case r == '_':
-			b.WriteRune(r)
-			ultimoUnderscore = true
-		default:
-			return "", fmt.Errorf("codigo da categoria inválido: use apenas letras minúsculas, números, espaços ou underscore; espaços são convertidos para '_'")
-		}
-	}
-
-	normalizado := strings.Trim(b.String(), "_")
-	if normalizado == "" {
-		return "", fmt.Errorf("codigo da categoria deve conter pelo menos uma letra ou número")
-	}
-	return normalizado, nil
-}
+//
+// As categorias de nota passaram a CRUD (internal/cadastros, tabela
+// projection_categorias_nota, com auditoria em auditoria_crud). O agregado
+// Academia NÃO tem mais comandos para criar ou remover categorias, e os eventos
+// CategoriaNotaAdicionada/CategoriaNotaRemovida saíram da whitelist: nada novo
+// é gravado. Os applies e os structs abaixo ficam SÓ para o replay de streams
+// antigos de Academia que já os contenham — o ledger é imutável, e um tipo de
+// evento desconhecido faria o carregamento da academia inteira falhar.
 
 // ============================================================================
 // Apply handler

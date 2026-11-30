@@ -49,8 +49,6 @@ var validEventTypes = map[string]bool{
 	"AcademiaDadosAtualizados":                  true,
 	"CursosAtualizados":                         true,
 	"AcademiaSenhaAlterada":                     true,
-	"CategoriaNotaAdicionada":                   true,
-	"CategoriaNotaRemovida":                     true,
 	"AnoLetivoAcademiaDefinido":                 true,
 	"AnoLetivoAcademiaFinalizado":               true,
 	"AcademiaDocumentosObrigatoriosAtualizados": true,
@@ -180,14 +178,8 @@ var validEventTypes = map[string]bool{
 	// projeção correspondente, mas nunca chegaram a esta whitelist:
 	"RemetenteComunicacaoConfigurado": true,
 	// Tarefa 117: configuração de limite de faltas e reprovação por faltas.
-	"ConfiguracaoSistemaDefinida":   true,
-	"ConfiguracaoSistemaRemovida":   true,
 	"MensagemComunicacaoRegistrada": true,
 	// ── Documentos extra (catálogo por academia) ─────────────────────────────
-	"DocumentoExtraCriado":     true,
-	"DocumentoExtraAtualizado": true,
-	"DocumentoExtraDesativado": true,
-	"DocumentoExtraReativado":  true,
 }
 
 // validAggregateTypes é o mapa canônico de aggregate types permitidos no ledger.
@@ -206,9 +198,7 @@ var validAggregateTypes = map[string]bool{
 	// equivalente em validEventTypes acima sobre o mesmo bug de registro.
 	"SolicitacaoAlteracaoNIFAcademia": true,
 	"RemetenteComunicacao":            true,
-	"ConfiguracaoSistema":             true,
 	"MensagemComunicacao":             true,
-	"DocumentoExtra":                  true,
 }
 
 // ValidateEventType verifica se o tipo de evento é permitido.

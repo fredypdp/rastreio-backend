@@ -43,7 +43,6 @@ func TestDefaultRebuildOrderCoversAllRegisteredProjections(t *testing.T) {
 	registeredInServer := []string{
 		"admins",
 		"academias",
-		"categorias_nota",
 		"estudantes",
 		"turmas",
 		"notas",
@@ -70,8 +69,11 @@ func TestDefaultRebuildOrderCoversAllRegisteredProjections(t *testing.T) {
 // Cursos e matérias são CRUD desde a Tarefa 133 (Parte 2B): suas tabelas são o
 // registro oficial e não podem ser reconstruídas a partir do ledger.
 func TestCursosEMateriasNaoSaoReconstruiveis(t *testing.T) {
+	// Documentos extra, categorias de nota e configuração do sistema são CRUD
+	// desde a Tarefa 139 (2B-1): também ficam fora da reconstrução.
 	for _, name := range defaultRebuildOrder {
-		if name == "cursos" || name == "materias" {
+		if name == "cursos" || name == "materias" || name == "categorias_nota" ||
+			name == "documentos_extra" || name == "configuracao_sistema" {
 			t.Fatalf("%q está em defaultRebuildOrder, mas é CRUD e não pode ser reconstruído do ledger", name)
 		}
 	}

@@ -2,7 +2,7 @@
 modificado: 28-11-2026 12:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 5.0.0
+Versão atual: 5.0.1
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -113,6 +113,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **5.0.1** | 138 e 139 | Correção, sem alterar o contrato das rotas. Documentos extra, categorias de nota e configurações do sistema passam a ser gravados direto na tabela, com a auditoria na mesma transação (`auditoria_crud`), em vez de passar pelo ledger; rotas, campos, permissões e respostas são os mesmos. Comportamentos que mudam: a leitura logo depois de gravar já devolve o dado novo; o rótulo repetido de documento extra passa a ser barrado pelo banco mesmo com duas requisições ao mesmo tempo (a resposta de erro é a mesma); recadastrar o código de uma categoria de nota removida agora a reativa (antes ela voltava inativa e o código ficava inutilizável); a gravação de um segredo de configuração e a sua auditoria entram na mesma transação. `GET /dominis/metrics` ganha o campo `integridade` (16.5). Parte interna: o ledger passa a recusar campos de senha, hash e código de verificação, e as colunas da `auditoria_crud` foram renomeadas (`conta_*` e `executor_*`). |
 | **5.0.0** | 137 | **Incompatível.** Parte 7: o catálogo de serviços passa a ser fixo (Transporte e Atividade extracurricular). Saem as rotas `POST/PUT/DELETE /academia/servicos-extras[/:id[/desativar|/reativar]]`, `GET /academia/servicos-extras/:id` e todas as de `/academia/categorias-servico`, e os campos `categoria_servico_id`, `tipo_cobranca`, `preco_unico`, `documento_obrigatorio` e `detalhes_personalizados`. Entram as rotas de gestão do Transporte (rotas e veículos) e da Atividade (horários e turmas da atividade) em 23.2 e 23.3; a inscrição ganha `rota_id` e `veiculo_ids` (transporte) e `turma_id` na aprovação (atividade coletiva); a cobrança passa a ser só mensalidade nos meses escolhidos do ano civil (23). Corrige `POST /financeiro/servicos-extras/obrigacao/pagamento`, que ignorava o `solicitacao_id` do corpo. |
 | **4.1.0** | 136 | Acrescenta o provedor **PayPay** (MULTICAIXA Express = `GPO` e MULTICAIXA Reference = `REF`) ao catálogo (19.27), com a rota pública `POST /webhooks/paypay/notificacoes` (19.30), autenticada pela assinatura RSA do PayPay. Campos novos e opcionais: `multilinha` nos campos de credencial; `pago_em_duplicidade`, `duplicidade_com`, `pagamento_divergente` e `valor_pago_provedor` nas cobranças. Passam a valer as regras de troca de provedor, pagamento em duplicidade e pagamento divergente (19.31). Cancelar uma cobrança de um provedor que sabe fechar pedidos (PayPay) fecha-a também no provedor. Nova chave de sistema `PAYPAY_API_URL` (16.7). |
 | **4.0.2** | 134 e 135 | Correção, sem alterar o contrato. Turmas, sumários e a configuração de faltas passam a ser gravados direto na tabela, com a auditoria na mesma transação (`auditoria_crud`), em vez de passar pelo ledger; rotas, campos, permissões e respostas são os mesmos. Comportamentos que mudam: a leitura logo depois de gravar já devolve o dado novo; `DELETE /academia/curso/:id` agora apaga turmas inativas e vazias, matérias inativas e o curso numa única transação; a ação de um secretário "em nome da academia" passa a constar na auditoria de cursos, matérias, turmas, sumários e configuração de faltas. |
@@ -2364,9 +2365,9 @@ Cria uma categoria de nota configurável para a academia superior autenticada.
 
 - Apenas academias com `nivel="superior"` podem criar categorias configuráveis.
 - Escolas usam categorias fixas do modelo avaliativo do sistema e recebem erro de validação nesta rota.
-- O `codigo` deve ser único entre as categorias ativas da academia; duplicidade é verificada no estado do aggregate e na projeção.
+- O `codigo` deve ser único entre as categorias ativas da academia; a duplicidade é barrada dentro da transação de gravação, mesmo com duas requisições ao mesmo tempo. Recadastrar o código de uma categoria que foi removida a reativa com os dados novos.
 - `anos_academicos` é obrigatório para limitar onde a categoria pode ser usada em lançamentos de nota e regras de avaliação final.
-- A criação emite evento `CategoriaNotaAdicionada` e a projeção `categorias_nota` passa a disponibilizar a categoria após processamento do evento.
+- A categoria é gravada direto na tabela, com a auditoria (`CategoriaNotaAdicionada`) na mesma transação; a leitura logo depois já a devolve.
 - O usuário autenticado da academia é registrado como `adicionado_por` para auditoria.
 
 **Erros comuns:**
@@ -2411,8 +2412,8 @@ Remove uma categoria de nota configurável da academia superior autenticada.
 
 - Apenas academias com `nivel="superior"` podem remover categorias configuráveis.
 - Escolas não removem categorias por esta rota porque suas categorias são fixas do sistema.
-- A categoria deve existir como ativa no estado do aggregate ou na projeção da academia.
-- A remoção emite evento `CategoriaNotaRemovida`; a projeção deixa de listar a categoria em consultas ativas.
+- A categoria deve existir como ativa na academia.
+- A remoção marca a categoria como inativa, com a auditoria (`CategoriaNotaRemovida`) na mesma transação; ela deixa de ser listada nas consultas ativas.
 - O código removido deixa de estar disponível para novos lançamentos de nota e novas regras que validem categorias ativas.
 
 **Erros comuns:**
@@ -7134,10 +7135,21 @@ Retorna métricas do sistema (requisições, erros, autenticação e latência p
         "avg_latency": 45000,
         "error_rate": 2.5
       }
-    ]
+    ],
+    "integridade": {
+      "auditoria_crud": {
+        "ok": true,
+        "detalhe": "todas as cadeias íntegras",
+        "verificados": 46,
+        "quebrados": 0,
+        "verificado_em": "2026-11-28T10:00:00Z"
+      }
+    }
   }
 }
 ```
+
+`integridade` traz o resultado da última verificação das cadeias de hash da auditoria do CRUD (`auditoria_crud`) feita por este processo; fica vazio (`{}`) até a primeira verificação. Se `ok` for `false`, `quebrados` diz quantas entidades têm a cadeia adulterada ou interrompida e `detalhe` descreve a primeira; o mesmo alerta sai no log do servidor com a marca `[SECURITY][ALERTA]`. A verificação roda na subida do servidor e depois de uma gravação auditada, no máximo uma vez a cada 24 horas (variável `AUDITORIA_CRUD_VERIFICACAO_HORAS`; `0` desliga) — nunca por temporizador, para não acordar o banco só por isso.
 
 #### GET /dominis/storage/quota
 
@@ -7343,9 +7355,9 @@ Configurações operacionais que antes só existiam como variável de ambiente e
 
 "Na hora" quer dizer: vale na próxima leitura nesta instância e, nas outras instâncias, em até 60 segundos (o cache é renovado de forma preguiçosa, só quando alguém lê depois do vencimento; não há polling, então um servidor ocioso não acorda o banco por causa disto). "Próximo reinício" quer dizer que o valor é lido uma única vez no arranque do servidor.
 
-**Segredos** (`tipo: "segredo"`) nunca saem em claro: a API devolve só `mascara` (`"********"`, sem nenhum pedaço do valor) e `valor: null`; só se pode substituir ou remover. O valor fica cifrado (AES-256-GCM, chave derivada de `JWT_SECRET`) numa tabela própria e **nunca** entra no ledger, na projeção, em resposta ou em log. Se `JWT_SECRET` mudar, os segredos gravados deixam de decifrar e a chave volta a ser lida do ambiente (aparece `origem: "ambiente"` ou `"nao_definida"`).
+**Segredos** (`tipo: "segredo"`) nunca saem em claro: a API devolve só `mascara` (`"********"`, sem nenhum pedaço do valor) e `valor: null`; só se pode substituir ou remover. O valor fica cifrado (AES-256-GCM, chave derivada de `JWT_SECRET`) numa tabela própria e **nunca** entra na tabela de configuração, na auditoria, em resposta ou em log. Se `JWT_SECRET` mudar, os segredos gravados deixam de decifrar e a chave volta a ser lida do ambiente (aparece `origem: "ambiente"` ou `"nao_definida"`).
 
-**Auditoria.** Toda alteração e remoção é um evento no ledger (`ConfiguracaoSistemaDefinida`, `ConfiguracaoSistemaRemovida`) com quem fez (`user_id`, `user_type: "admin"`), IP e quando. Para configurações que não são segredo o evento guarda também o valor anterior ("de X para Y"; sem segredo, só "o segredo foi trocado").
+**Auditoria.** Toda alteração e remoção é gravada na auditoria do CRUD (`auditoria_crud`, ações `ConfiguracaoSistemaDefinida` e `ConfiguracaoSistemaRemovida`), na mesma transação da alteração, com quem fez (conta `admin`), IP e quando, numa cadeia de hash que detecta adulteração. Para configurações que não são segredo a auditoria guarda o estado antes e depois ("de X para Y"); para segredo guarda só que é segredo (`e_segredo`) e se tem valor definido, nunca o valor.
 
 #### GET /admin/sistema/configuracoes
 

@@ -14,7 +14,7 @@ import (
 )
 
 func configuracaoSistemaService(c *gin.Context) *services.ConfiguracaoSistemaService {
-	return services.NovaConfiguracaoSistemaService(apoio.GetDbClient(c), apoio.GetRepository(c).WithContext(c.Request.Context()))
+	return services.NovaConfiguracaoSistemaService(apoio.GetDbClient(c))
 }
 
 // ListarConfiguracoesSistema devolve as configurações editáveis (lista aprovada

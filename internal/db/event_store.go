@@ -55,6 +55,12 @@ func (es *EventStore) appendDirect(ctx context.Context, event *Event) error {
 		return err
 	}
 
+	// Regra 19: o ledger é imutável, então senha, hash e código de verificação
+	// são recusados antes de entrar (ledger_validador.go).
+	if err := ValidarEventoParaLedger(event.EventType, event.Payload, event.Metadata); err != nil {
+		return err
+	}
+
 	row := es.client.db.QueryRowContext(ctx, `
 		INSERT INTO spuri_ledger (
 			event_id, aggregate_id, aggregate_type, event_type,
@@ -91,6 +97,11 @@ func (es *EventStore) AppendTx(ctx context.Context, tx *sqlx.Tx, event *Event) e
 	}
 
 	if err := ValidateEventType(event.EventType); err != nil {
+		return err
+	}
+
+	// Regra 19 (ver appendDirect): recusa campo proibido antes de gravar.
+	if err := ValidarEventoParaLedger(event.EventType, event.Payload, event.Metadata); err != nil {
 		return err
 	}
 

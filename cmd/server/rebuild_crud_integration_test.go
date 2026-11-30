@@ -99,8 +99,39 @@ func TestReconstrucaoRealPreservaTabelasCRUD(t *testing.T) {
 		t.Fatalf("criar sumário: %v", err)
 	}
 
+	// Tarefa 139 (2B-1, último grupo): documento extra, categoria de nota e
+	// configuração do sistema (com um segredo no cofre).
+	documento, err := cadastros.NovoDocumentoExtra(academia.CodigoAcademia, "Foto rebuild", "jpg", true, []string{"1_ano_superior"}, academia.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cadastros.NovoDocumentosExtraRepo(client).Criar(ctx, audit, documento); err != nil {
+		t.Fatalf("criar documento extra: %v", err)
+	}
+	categoria, err := cadastros.NovaCategoriaNota(academia.CodigoAcademia, "prova rebuild", "Prova rebuild", nil, []string{"1_ano_superior"}, academia.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cadastros.NovoCategoriasNotaRepo(client).Adicionar(ctx, audit, categoria); err != nil {
+		t.Fatalf("criar categoria de nota: %v", err)
+	}
+	adminCfg := uuid.New()
+	auditCfg := db.AuditContext{UserID: adminCfg.String(), UserType: "admin", IP: "127.0.0.1"}
+	cfgRepo := cadastros.NovoConfiguracaoSistemaRepo(client)
+	if err := cfgRepo.Definir(ctx, auditCfg, "EMAIL_FROM", "texto", false, "rebuild@exemplo.ao", "", adminCfg); err != nil {
+		t.Fatalf("definir configuração: %v", err)
+	}
+	if err := cfgRepo.Definir(ctx, auditCfg, "BREVO_API_KEY", "texto", true, "", "cifrado-rebuild", adminCfg); err != nil {
+		t.Fatalf("definir segredo: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = cfgRepo.Remover(ctx, auditCfg, "EMAIL_FROM", adminCfg)
+		_ = cfgRepo.Remover(ctx, auditCfg, "BREVO_API_KEY", adminCfg)
+	})
+
 	type contagens struct {
 		cursos, materias, turmas, sumarios, auditoria int
+		documentos, categorias, configuracoes, cofre  int
 		estudantesNaTurma                             string
 	}
 	ler := func() contagens {
@@ -117,13 +148,18 @@ func TestReconstrucaoRealPreservaTabelasCRUD(t *testing.T) {
 		c.turmas = get(`SELECT count(*) FROM projection_turmas WHERE id = $1`, turma.ID)
 		c.sumarios = get(`SELECT count(*) FROM projection_sumarios WHERE id = $1`, sumario.ID)
 		c.auditoria = get(`SELECT count(*) FROM auditoria_crud WHERE academia_id = $1`, academia.ID)
+		c.documentos = get(`SELECT count(*) FROM projection_documentos_extra WHERE id = $1`, documento.ID)
+		c.categorias = get(`SELECT count(*) FROM projection_categorias_nota WHERE id = $1`, categoria.ID)
+		c.configuracoes = get(`SELECT count(*) FROM projection_configuracao_sistema WHERE chave = $1`, "EMAIL_FROM")
+		c.cofre = get(`SELECT count(*) FROM configuracao_sistema_segredos WHERE chave = $1`, "BREVO_API_KEY")
 		if err := client.DB().Get(&c.estudantesNaTurma, `SELECT estudantes::text FROM projection_turmas WHERE id = $1`, turma.ID); err != nil {
 			t.Fatal(err)
 		}
 		return c
 	}
 	antes := ler()
-	if antes.cursos != 1 || antes.materias != 1 || antes.turmas != 1 || antes.sumarios != 1 || antes.auditoria < 5 {
+	if antes.cursos != 1 || antes.materias != 1 || antes.turmas != 1 || antes.sumarios != 1 || antes.auditoria < 6 ||
+		antes.documentos != 1 || antes.categorias != 1 || antes.configuracoes != 1 || antes.cofre != 1 {
 		t.Fatalf("estado inicial inesperado: %+v", antes)
 	}
 

@@ -19,6 +19,9 @@ import (
 // ErrNaoEncontrado indica que o registro pedido não existe.
 var ErrNaoEncontrado = errors.New("registro não encontrado")
 
+// ErrOutraAcademia indica que o registro existe mas pertence a outra academia.
+var ErrOutraAcademia = errors.New("registro pertence a outra academia")
+
 // ErroRegra encapsula uma violação de regra de negócio (a que, em event
 // sourcing, o agregado devolvia ao recusar um comando). O handler responde com
 // erro de validação; qualquer outro erro é falha interna.

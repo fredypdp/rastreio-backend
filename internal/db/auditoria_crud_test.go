@@ -170,7 +170,7 @@ func TestComAuditoriaAlteracaoEAuditoriaEntramJuntas(t *testing.T) {
 		t.Fatalf("auditoria: %v linhas, err %v; want 1", len(linhas), err)
 	}
 	l := linhas[0]
-	if l.AtorID != "u-1" || l.AtorTipo != "academia" || l.IP != "10.0.0.1" || l.Acao != "TesteCriado" || l.Sequencia != 1 {
+	if l.ContaID != "u-1" || l.ContaTipo != "academia" || l.IP != "10.0.0.1" || l.Acao != "TesteCriado" || l.Sequencia != 1 {
 		t.Fatalf("linha de auditoria inesperada: %+v", l)
 	}
 	if !strings.Contains(string(l.Depois), "Curso A") || string(l.Antes) != "null" {
@@ -285,7 +285,7 @@ func TestAuditoriaCrudCadeiaDeHashEOrdem(t *testing.T) {
 	if linhas[0].Sequencia != 3 || linhas[2].Sequencia != 1 {
 		t.Fatalf("ordem deve ser da mais recente para a mais antiga: %d..%d", linhas[0].Sequencia, linhas[2].Sequencia)
 	}
-	if linhas[0].EmNomeDeID != "sec-9" || linhas[0].EmNomeDeTipo != "secretario" || linhas[0].AtorID != "academia-1" {
+	if linhas[0].ExecutorID != "sec-9" || linhas[0].ExecutorTipo != "secretario" || linhas[0].ContaID != "academia-1" {
 		t.Fatalf("ator real não registrado: %+v", linhas[0])
 	}
 	if !linhas[0].AcademiaID.Valid || linhas[0].AcademiaID.String != academia {
@@ -361,6 +361,9 @@ func TestAuditoriaCrudDetectaAdulteracao(t *testing.T) {
 		t.Skipf("sem permissão para desligar o trigger neste banco: %v", err)
 	}
 	defer func() { _, _ = conn.Exec(`ALTER TABLE auditoria_crud ENABLE TRIGGER auditoria_crud_bloquear_update`) }()
+	// A cadeia adulterada de propósito não pode ficar no banco de teste: a
+	// verificação global (auditoria_verificacao.go) a acusaria para sempre.
+	defer removerAuditoriaDeTeste(t, client, "TesteAdulterado", id)
 
 	if _, err := conn.Exec(`UPDATE auditoria_crud SET depois='{"i": 99}' WHERE entidade_id=$1 AND sequencia=2`, id); err != nil {
 		t.Fatal(err)

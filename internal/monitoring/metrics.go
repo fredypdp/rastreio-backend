@@ -16,9 +16,28 @@ type Metrics struct {
 	// Métricas por endpoint
 	endpoints sync.Map // map[string]*EndpointMetrics
 
+	// Verificações de integridade (ex.: cadeias da auditoria_crud), por nome.
+	integridade sync.Map // map[string]IntegrityStatus
+
 	// Janela de tempo
 	windowStart time.Time
 	mu          sync.RWMutex
+}
+
+// IntegrityStatus é o resultado da última verificação de integridade de um
+// componente (ex.: "auditoria_crud"). Só vive em memória: reflete a última
+// verificação feita por este processo.
+type IntegrityStatus struct {
+	OK           bool      `json:"ok"`
+	Detalhe      string    `json:"detalhe"`
+	Verificados  int       `json:"verificados"`
+	Quebrados    int       `json:"quebrados"`
+	VerificadoEm time.Time `json:"verificado_em"`
+}
+
+// RecordIntegrity guarda o resultado mais recente da verificação do componente.
+func (m *Metrics) RecordIntegrity(nome string, status IntegrityStatus) {
+	m.integridade.Store(nome, status)
 }
 
 type EndpointMetrics struct {
@@ -100,7 +119,14 @@ func (m *Metrics) GetSnapshot() map[string]interface{} {
 		requestsPerSecond = float64(totalReqs) / uptime.Seconds()
 	}
 
+	integridade := map[string]interface{}{}
+	m.integridade.Range(func(key, value interface{}) bool {
+		integridade[key.(string)] = value
+		return true
+	})
+
 	return map[string]interface{}{
+		"integridade":         integridade,
 		"uptime_seconds":      uptime.Seconds(),
 		"total_requests":      totalReqs,
 		"total_errors":        m.TotalErrors.Load(),
@@ -122,5 +148,6 @@ func (m *Metrics) Reset() {
 	m.TotalAuthFailures.Store(0)
 	m.TotalRateLimits.Store(0)
 	m.endpoints = sync.Map{}
+	m.integridade = sync.Map{}
 	m.windowStart = time.Now()
 }

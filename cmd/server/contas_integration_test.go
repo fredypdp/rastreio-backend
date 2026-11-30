@@ -230,11 +230,11 @@ func TestContas03AuditoriaGravaOSecretarioComoAtorEAAcademiaComoDonaDaAcao(t *te
 	if achada == nil {
 		t.Fatalf("auditoria TurmaDesativada não encontrada: %+v", linhas)
 	}
-	if achada.EmNomeDeID != secID || achada.EmNomeDeTipo != "secretario" {
-		t.Errorf("o ator deveria ser o secretário %s, está %q/%q", secID, achada.EmNomeDeID, achada.EmNomeDeTipo)
+	if achada.ExecutorID != secID || achada.ExecutorTipo != "secretario" {
+		t.Errorf("o ator deveria ser o secretário %s, está %q/%q", secID, achada.ExecutorID, achada.ExecutorTipo)
 	}
-	if achada.AtorID != fx.academia.ID.String() || achada.AtorTipo != "academia" {
-		t.Errorf("a ação é em nome da academia %s, está %q/%q", fx.academia.ID, achada.AtorID, achada.AtorTipo)
+	if achada.ContaID != fx.academia.ID.String() || achada.ContaTipo != "academia" {
+		t.Errorf("a ação é em nome da academia %s, está %q/%q", fx.academia.ID, achada.ContaID, achada.ContaTipo)
 	}
 }
 

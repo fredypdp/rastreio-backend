@@ -84,6 +84,8 @@ func main() {
 		log.Fatalf("[ERROR] Erro ao inicializar projeções: %v", err)
 	}
 
+	initVerificacaoAuditoria(dbClient)
+
 	ctx, ctxCancel := context.WithCancel(context.Background())
 	defer ctxCancel()
 	initJobs(ctx)
@@ -182,11 +184,9 @@ func registrarProjecoes(pm *projections.Manager, client *db.Client) {
 	pm.RegisterProjection("admins", projections.NewAdminProjection(client))
 	pm.RegisterProjection("contas", projections.NewContasProjection(client))
 	pm.RegisterProjection("academias", projections.NewAcademiaProjection(client))
-	pm.RegisterProjection("documentos_extra", projections.NewDocumentoExtraProjection(client))
 	pm.RegisterProjection("remetentes_comunicacao", projections.NewRemetenteComunicacaoProjection(client))
 	pm.RegisterProjection("mensagens_comunicacao", projections.NewMensagemComunicacaoProjection(client))
 	pm.RegisterProjection("solicitacoes_servico_extra", projections.NewSolicitacaoServicoExtraProjection(client))
-	pm.RegisterProjection("categorias_nota", projections.NewCategoriasNotaProjection(client))
 
 	// ── Tier 2 — dependem de academias/cursos ────────────────────────────
 	pm.RegisterProjection("estudantes", projections.NewEstudanteProjection(client))
@@ -196,7 +196,6 @@ func registrarProjecoes(pm *projections.Manager, client *db.Client) {
 	// ── Tier 3 — dependem de estudantes e materias ───────────────────────
 	pm.RegisterProjection("notas", projections.NewNotasProjection(client))
 	pm.RegisterProjection("faltas", projections.NewFaltasProjection(client))
-	pm.RegisterProjection("configuracao_sistema", projections.NewConfiguracaoSistemaProjection(client))
 
 	// ── Tier 4 — avaliação final ──────────────────────────────────────────
 	pm.RegisterProjection("avaliacao_final", projections.NewAvaliacaoFinalProjection(client))

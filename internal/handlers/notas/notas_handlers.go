@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"spuri/internal/cadastros"
 	"spuri/internal/db"
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
@@ -469,28 +470,13 @@ func CriarCategoriaNota(c *gin.Context) {
 		return
 	}
 
-	categoriasProj := apoio.GetCategoriasNotaProjection(c)
-	categoriasExistentes, _ := categoriasProj.GetCodigosByAcademia(academiaDTO.CodigoAcademia)
-
-	repository := apoio.GetRepository(c)
-	agg, err := repository.Load(userID, "Academia")
+	categoria, err := cadastros.NovaCategoriaNota(academiaDTO.CodigoAcademia, req.Codigo, req.Nome, req.Descricao, req.AnosAcademicos, userID)
 	if err != nil {
-		utils.RespondWithInternalError(c, err)
+		responderErroCategoriaNota(c, err)
 		return
 	}
-	academia, ok := agg.(*aggregates.Academia)
-	if !ok {
-		utils.RespondWithInternalError(c, fmt.Errorf("tipo de aggregate inesperado"))
-		return
-	}
-
-	if err := academia.AdicionarCategoriaNota(req.Codigo, req.Nome, req.Descricao, userID, categoriasExistentes, req.AnosAcademicos); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-
-	if err := repository.Save(academia); err != nil {
-		utils.RespondWithInternalError(c, err)
+	if err := cadastros.NovoCategoriasNotaRepo(apoio.GetDbClient(c)).Adicionar(c.Request.Context(), auditoriaCategoriaNota(c, userID), categoria); err != nil {
+		responderErroCategoriaNota(c, err)
 		return
 	}
 
@@ -626,6 +612,22 @@ func estudanteTeveVinculoComAcademia(c *gin.Context, estudanteID uuid.UUID, estu
 	return exists, err
 }
 
+// auditoriaCategoriaNota monta o contexto de auditoria: a conta é a academia e,
+// quando um secretário age em nome dela, o executor é o secretário.
+func auditoriaCategoriaNota(c *gin.Context, academiaID uuid.UUID) db.AuditContext {
+	return db.AuditContext{UserID: academiaID.String(), UserType: "academia", IP: c.ClientIP(), Ator: apoio.AtorDaRequisicao(c)}
+}
+
+// responderErroCategoriaNota: violação de regra vira erro de validação; o resto
+// é falha interna.
+func responderErroCategoriaNota(c *gin.Context, err error) {
+	if regra, ok := cadastros.EhErroRegra(err); ok {
+		utils.RespondWithValidationError(c, regra.Err)
+		return
+	}
+	utils.RespondWithInternalError(c, err)
+}
+
 // DeletarCategoriaNota remove (inativa) uma categoria de nota adicional da academia.
 // Rota: DELETE /academia/categorias-nota/:codigo
 func DeletarCategoriaNota(c *gin.Context) {
@@ -647,28 +649,8 @@ func DeletarCategoriaNota(c *gin.Context) {
 		return
 	}
 
-	categoriasProj := apoio.GetCategoriasNotaProjection(c)
-	categoriasExistentes, _ := categoriasProj.GetCodigosByAcademia(academiaDTO.CodigoAcademia)
-
-	repository := apoio.GetRepository(c)
-	agg, err := repository.Load(userID, "Academia")
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-	academia, ok := agg.(*aggregates.Academia)
-	if !ok {
-		utils.RespondWithInternalError(c, fmt.Errorf("tipo de aggregate inesperado"))
-		return
-	}
-
-	if err := academia.RemoverCategoriaNota(codigoCategoria, userID, categoriasExistentes); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-
-	if err := repository.Save(academia); err != nil {
-		utils.RespondWithInternalError(c, err)
+	if err := cadastros.NovoCategoriasNotaRepo(apoio.GetDbClient(c)).Remover(c.Request.Context(), auditoriaCategoriaNota(c, userID), academiaDTO.CodigoAcademia, codigoCategoria); err != nil {
+		responderErroCategoriaNota(c, err)
 		return
 	}
 

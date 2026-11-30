@@ -65,6 +65,10 @@ func TestPoliticaAgregadoPendenteNaoTemEventoAprovado(t *testing.T) {
 		"ConfiguracaoSistema":  {"ConfiguracaoSistema"},
 		"RemetenteComunicacao": {"RemetenteComunicacao"},
 		"MensagemComunicacao":  {"MensagemComunicacao"},
+		"Admin":                {"Admin", "AcaoAdmin"},
+		"Secretario":           {"Secretario"},
+		"Professor":            {"Professor"},
+		"Encarregado":          {"Encarregado"},
 	}
 	for agregado := range ConversaoPendenteAgregados {
 		pfx, ok := prefixos[agregado]
@@ -89,11 +93,70 @@ func TestPoliticaSensivelContinuaAprovado(t *testing.T) {
 		"ObrigacaoMensalidadeAnulada", "NotasRegistradas", "NotaCorrigida", "FaltaCorrigida",
 		"AvaliacaoFinalEscolar", "AvaliacaoFinalSuperior", "EstudanteCriadoComVinculo",
 		"NomeEstudanteAlteradoPorSolicitacao", "DataNascimentoEstudanteAlteradaPorSolicitacao",
-		"AdminCriado", "AcaoAdminRegistrada", "AcademiaCriada", "ContaPessoaCriada",
+		// Ano letivo é prova (condiciona notas e faltas) e fica no ledger.
+		"AnoLetivoAcademiaDefinido", "AnoLetivoAcademiaFinalizado",
+		"SolicitacaoAlteracaoNIFAcademiaCriada",
 	}
 	for _, e := range devemFicar {
 		if ClassificarEventType(e) != ESAprovado {
 			t.Errorf("evento sensível %s deveria continuar em event sourcing", e)
+		}
+	}
+}
+
+// Regra 17 revista em 2026-11-26: contas, acesso, permissões, vínculos e a
+// academia NÃO são prova de fato — saem do ledger na 2B-4. Este teste trava a
+// classificação para que ninguém os devolva à lista aprovada por engano.
+func TestPoliticaContasEAcessoSaemDoLedgerNa2B4(t *testing.T) {
+	devemSair := []string{
+		"AcademiaCriada", "AcademiaAtivada", "AcademiaDesativada", "AcademiaDeletada",
+		"AcademiaNIFAlteradoPorSolicitacao", "AcademiaDadosAtualizados", "CursosAtualizados",
+		"AcademiaDocumentosObrigatoriosAtualizados",
+		"AdminCriado", "AdminAtivado", "AdminDesativado", "AdminDeletado", "AdminRoleAtualizado",
+		"AdminDadosAtualizados", "AcaoAdminRegistrada",
+		"ContaPessoaCriada", "ContaPessoaAtivada", "ContaPessoaDesativada", "ContaPessoaDeletada",
+		"ContaPessoaDadosAtualizados", "SecretarioPermissoesDefinidas",
+		"EncarregadoEducandoVinculado", "EncarregadoEducandoDesvinculado", "EncarregadoRelacaoAtualizada",
+		"ProfessorVinculoAtribuido", "ProfessorVinculoRemovido",
+	}
+	for _, e := range devemSair {
+		if got := ClassificarEventType(e); got != ESPendenteConversao {
+			t.Errorf("evento %s: classificação %v, queria pendente de conversão", e, got)
+			continue
+		}
+		if got := EntregaDeConversaoDoEvento(e); got != EntregaConversao2B4 {
+			t.Errorf("evento %s: entrega %q, queria %q", e, got, EntregaConversao2B4)
+		}
+	}
+	for _, a := range []string{"Admin", "Secretario", "Professor", "Encarregado"} {
+		if ClassificarAggregateType(a) != ESPendenteConversao || ConversaoPendenteAgregados[a] != EntregaConversao2B4 {
+			t.Errorf("agregado %s deveria ser pendente da 2B-4", a)
+		}
+	}
+	// O agregado Academia fica aprovado até a 2B-4 porque guarda o ano letivo.
+	if ClassificarAggregateType("Academia") != ESAprovado {
+		t.Error("agregado Academia deveria continuar aprovado até a 2B-4 (guarda o ano letivo)")
+	}
+}
+
+// O cadastro do estudante vai para tabela própria na 2B-5; a comunicação, na
+// Parte 21. Identidade e trajetória do estudante nunca aparecem como pendentes.
+func TestPoliticaDestinosDeEstudanteEComunicacao(t *testing.T) {
+	for _, e := range []string{"DadosPessoaisAtualizados", "DadosAcademicosAtualizados",
+		"TelefoneEncarregadoAlterado", "EstudanteDocumentosCompletados"} {
+		if EntregaDeConversaoDoEvento(e) != EntregaConversao2B5 {
+			t.Errorf("evento %s deveria ser da 2B-5", e)
+		}
+	}
+	for _, e := range []string{"RemetenteComunicacaoConfigurado", "MensagemComunicacaoRegistrada"} {
+		if EntregaDeConversaoDoEvento(e) != EntregaConversaoParte21 {
+			t.Errorf("evento %s deveria ser da Parte 21", e)
+		}
+	}
+	for _, e := range []string{"EstudanteCriadoComVinculo", "EstudanteDeletado", "EstudanteDesvinculadoDaAcademia",
+		"EstudanteReintegrado", "CursoAlterado", "NomeEstudanteAlteradoPorSolicitacao"} {
+		if ClassificarEventType(e) != ESAprovado {
+			t.Errorf("evento %s (identidade/trajetória) deveria continuar aprovado", e)
 		}
 	}
 }

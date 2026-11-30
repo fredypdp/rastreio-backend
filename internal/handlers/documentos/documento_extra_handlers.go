@@ -2,53 +2,17 @@ package documentos
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"spuri/internal/cadastros"
 	"spuri/internal/db"
-	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/utils"
 )
-
-// validarRotuloDocumentoExtraDisponivel verifica, ANTES de gerar o evento
-// (DocumentoExtraCriado/Atualizado/Reativado), se já existe outro documento
-// extra ATIVO com o mesmo rótulo (ignorando maiúsculas/minúsculas) para esta
-// academia.
-//
-// Pré-checagem obrigatória pelo mesmo motivo documentado em
-// validarNomeCategoriaServicoDisponivel (categoria_servico_handlers.go): a
-// unicidade (ux_documentos_extra_rotulo_ativo) é garantida pela PROJEÇÃO, não
-// pelo ledger. Sem esta checagem, dois eventos colidentes são aceitos pelo
-// ledger e o SEGUNDO trava o checkpoint da projeção "documentos_extra"
-// permanentemente ao tentar aplicar o INSERT/UPDATE que viola o índice único
-// — confirmado neste projeto via teste manual de ponta a ponta antes desta
-// pré-checagem existir.
-//
-// Desde a migration 127_documentos_extra_anos_academicos.sql, uma definição
-// pode se aplicar a VÁRIOS anos_academicos ao mesmo tempo; a unicidade
-// deixou de ser por (academia, ano_academico, rótulo) e passou a ser apenas
-// por (academia, rótulo) enquanto ativo=true — ver decisão registrada na
-// própria migration.
-func validarRotuloDocumentoExtraDisponivel(c *gin.Context, codigoAcademia, rotulo string, excluirID *uuid.UUID) error {
-	rotulo = strings.TrimSpace(rotulo)
-	docs, err := apoio.GetDocumentosExtraProjection(c).GetByAcademia(codigoAcademia, true)
-	if err != nil {
-		return fmt.Errorf("erro ao verificar rótulo de documento extra: %v", err)
-	}
-	for _, existente := range docs {
-		if excluirID != nil && existente.ID == *excluirID {
-			continue
-		}
-		if strings.EqualFold(existente.Rotulo, rotulo) {
-			return fmt.Errorf("já existe um documento extra ativo com este rótulo")
-		}
-	}
-	return nil
-}
 
 type documentoExtraPayload struct {
 	Rotulo         string   `json:"rotulo"`
@@ -66,9 +30,9 @@ func bindDocumentoExtraPayload(c *gin.Context, r *documentoExtraPayload) error {
 	return nil
 }
 
-func documentoExtraToJSON(doc *aggregates.DocumentoExtra) gin.H {
+func documentoExtraToJSON(doc *cadastros.DocumentoExtra) gin.H {
 	return gin.H{
-		"id":              doc.GetID(),
+		"id":              doc.ID,
 		"codigo_academia": doc.CodigoAcademia,
 		"rotulo":          doc.Rotulo,
 		"tipo":            doc.Tipo,
@@ -77,6 +41,30 @@ func documentoExtraToJSON(doc *aggregates.DocumentoExtra) gin.H {
 		"ativo":           doc.Ativo,
 		"created_at":      doc.CreatedAt,
 		"updated_at":      doc.UpdatedAt,
+	}
+}
+
+// auditoriaDocumentoExtra monta o contexto de auditoria: a conta é a academia e,
+// quando um secretário age em nome dela, o executor é o secretário.
+func auditoriaDocumentoExtra(c *gin.Context, academiaID uuid.UUID) db.AuditContext {
+	return db.AuditContext{UserID: academiaID.String(), UserType: "academia", IP: c.ClientIP(), Ator: apoio.AtorDaRequisicao(c)}
+}
+
+// responderErroDocumentoExtra traduz o erro do repositório: violação de regra
+// vira erro de validação; documento inexistente, 404; documento de outra
+// academia, 403; o resto é falha interna.
+func responderErroDocumentoExtra(c *gin.Context, err error) {
+	if regra, ok := cadastros.EhErroRegra(err); ok {
+		utils.RespondWithValidationError(c, regra.Err)
+		return
+	}
+	switch {
+	case errors.Is(err, cadastros.ErrNaoEncontrado):
+		utils.RespondWithNotFoundError(c, "documento extra")
+	case errors.Is(err, cadastros.ErrOutraAcademia):
+		utils.RespondWithForbiddenError(c, "documento extra não pertence a esta academia")
+	default:
+		utils.RespondWithInternalError(c, err)
 	}
 }
 
@@ -90,47 +78,40 @@ func CriarDocumentoExtra(c *gin.Context) {
 	if !ok {
 		return
 	}
-	// Pré-checagem de unicidade ANTES de gerar o evento — ver comentário em
-	// validarRotuloDocumentoExtraDisponivel sobre por que isto é
-	// obrigatório (checkpoint da projeção trava permanentemente, para TODAS
-	// as academias, se um duplicado chegar a ser aceito no ledger).
-	if err := validarRotuloDocumentoExtraDisponivel(c, codigo, r.Rotulo, nil); err != nil {
-		utils.RespondWithValidationError(c, err)
+	doc, err := cadastros.NovoDocumentoExtra(codigo, r.Rotulo, r.Tipo, r.Obrigatorio, r.AnosAcademicos, id)
+	if err != nil {
+		responderErroDocumentoExtra(c, err)
 		return
 	}
-	doc := aggregates.NewDocumentoExtra()
-	if err := doc.Criar(codigo, r.Rotulo, r.Tipo, r.Obrigatorio, r.AnosAcademicos, id); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-	if err := apoio.GetRepository(c).SaveWithAudit(doc, db.AuditContext{UserID: id.String(), UserType: "academia", IP: c.ClientIP()}); err != nil {
-		utils.RespondWithInternalError(c, err)
+	// A unicidade do rótulo (entre os ativos) é garantida pelo índice único
+	// ux_documentos_extra_rotulo_ativo dentro da transação: não há mais
+	// pré-checagem separada, que não protegia duas gravações simultâneas.
+	if err := cadastros.NovoDocumentosExtraRepo(apoio.GetDbClient(c)).Criar(c.Request.Context(), auditoriaDocumentoExtra(c, id), doc); err != nil {
+		responderErroDocumentoExtra(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"message": "documento extra criado com sucesso", "data": documentoExtraToJSON(doc)})
 }
 
-func loadDocumentoExtra(c *gin.Context) (*aggregates.DocumentoExtra, uuid.UUID, bool) {
-	id, err := uuid.Parse(c.Param("id"))
+// alterarDocumentoExtra faz o que é comum a atualizar, desativar e reativar:
+// valida o id, identifica a academia e delega ao repositório, que carrega com
+// bloqueio de linha, confere a academia, aplica a regra e audita.
+func alterarDocumentoExtra(c *gin.Context, acao string, fn func(*cadastros.DocumentoExtra) error) (*cadastros.DocumentoExtra, bool) {
+	docID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		utils.RespondWithValidationError(c, fmt.Errorf("ID de documento extra inválido"))
-		return nil, uuid.Nil, false
+		return nil, false
 	}
-	codigo, user, ok := apoio.Academy(c)
+	codigo, id, ok := apoio.Academy(c)
 	if !ok {
-		return nil, user, false
+		return nil, false
 	}
-	x, err := apoio.GetRepository(c).Load(id, "DocumentoExtra")
+	doc, err := cadastros.NovoDocumentosExtraRepo(apoio.GetDbClient(c)).Alterar(c.Request.Context(), auditoriaDocumentoExtra(c, id), docID, codigo, acao, fn)
 	if err != nil {
-		utils.RespondWithNotFoundError(c, "documento extra")
-		return nil, user, false
+		responderErroDocumentoExtra(c, err)
+		return nil, false
 	}
-	doc, ok := x.(*aggregates.DocumentoExtra)
-	if !ok || doc.CodigoAcademia != codigo {
-		utils.RespondWithForbiddenError(c, "documento extra não pertence a esta academia")
-		return nil, user, false
-	}
-	return doc, user, true
+	return doc, true
 }
 
 func AtualizarDocumentoExtra(c *gin.Context) {
@@ -139,48 +120,22 @@ func AtualizarDocumentoExtra(c *gin.Context) {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
-	doc, id, ok := loadDocumentoExtra(c)
+	doc, ok := alterarDocumentoExtra(c, "DocumentoExtraAtualizado", func(d *cadastros.DocumentoExtra) error {
+		return d.Atualizar(r.Rotulo, r.Tipo, r.Obrigatorio, r.AnosAcademicos)
+	})
 	if !ok {
-		return
-	}
-	docID := doc.GetID()
-	if err := validarRotuloDocumentoExtraDisponivel(c, doc.CodigoAcademia, r.Rotulo, &docID); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-	if err := doc.Atualizar(r.Rotulo, r.Tipo, r.Obrigatorio, r.AnosAcademicos, id); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-	if err := apoio.GetRepository(c).SaveWithAudit(doc, db.AuditContext{UserID: id.String(), UserType: "academia", IP: c.ClientIP()}); err != nil {
-		utils.RespondWithInternalError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "documento extra atualizado com sucesso", "data": documentoExtraToJSON(doc)})
 }
 
 func toggleDocumentoExtra(c *gin.Context, ativar bool) {
-	doc, id, ok := loadDocumentoExtra(c)
-	if !ok {
-		return
-	}
-	var err error
+	acao, fn := "DocumentoExtraDesativado", (*cadastros.DocumentoExtra).Desativar
 	if ativar {
-		docID := doc.GetID()
-		if err = validarRotuloDocumentoExtraDisponivel(c, doc.CodigoAcademia, doc.Rotulo, &docID); err != nil {
-			utils.RespondWithValidationError(c, err)
-			return
-		}
-		err = doc.Reativar(id)
-	} else {
-		err = doc.Desativar(id)
+		acao, fn = "DocumentoExtraReativado", (*cadastros.DocumentoExtra).Reativar
 	}
-	if err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-	if err = apoio.GetRepository(c).SaveWithAudit(doc, db.AuditContext{UserID: id.String(), UserType: "academia", IP: c.ClientIP()}); err != nil {
-		utils.RespondWithInternalError(c, err)
+	doc, ok := alterarDocumentoExtra(c, acao, fn)
+	if !ok {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"data": documentoExtraToJSON(doc)})

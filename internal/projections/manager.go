@@ -103,6 +103,14 @@ func (m *Manager) RegisterProjection(name string, projection Projection) {
 	log.Printf("[DEBUG] Projeção registrada: %s", name)
 }
 
+// UnregisterProjection tira uma projeção do gestor. Existe para os testes que
+// simulam o ledger sem uma entidade já convertida para CRUD (portão da 2B-4).
+func (m *Manager) UnregisterProjection(name string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.projections, name)
+}
+
 // Wake sinaliza ao Manager que há uma escrita nova no ledger para processar
 // imediatamente, sem esperar o próximo ciclo de backoff. É seguro chamar de
 // qualquer goroutine. Se já houver um sinal pendente (Manager ainda não
@@ -349,7 +357,6 @@ var defaultRebuildOrder = []string{
 	"admins",
 	"academias",
 	"contas",
-	"categorias_nota",
 	"estudantes",
 	"estudante_vinculos",
 	"turmas",
@@ -779,4 +786,16 @@ func (m *Manager) GetProjectionStatus(name string) (map[string]interface{}, erro
 		"lag":               maxID - lastID,
 		"transactional":     isTransactional,
 	}, nil
+}
+
+// RegisteredProjections devolve uma cópia das projeções registradas, por nome.
+// Usado pelos testes da regra 18 (tabelas declaradas por projeção).
+func (m *Manager) RegisteredProjections() map[string]Projection {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	copia := make(map[string]Projection, len(m.projections))
+	for nome, p := range m.projections {
+		copia[nome] = p
+	}
+	return copia
 }

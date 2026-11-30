@@ -48,10 +48,12 @@ type AuditContext struct {
 	UserID   string // UUID do usuário (estudante, academia ou admin)
 	UserType string // "estudante" | "academia" | "admin"
 	IP       string // IP da requisição (opcional)
-	// Ator (opcional) é quem realmente agiu quando a ação é "em nome de" outra
-	// conta (secretário como a academia, encarregado como o educando). Só é lido
-	// pela camada CRUD (ComAuditoria); o repositório de eventos usa o ator do
-	// próprio repositório (ComAtor).
+	// Ator (opcional) é quem realmente agiu (o EXECUTOR) quando a ação é "em
+	// nome de" outra conta (secretário como a academia, encarregado como o
+	// educando). Na auditoria_crud, UserID/UserType viram conta_id/conta_tipo e
+	// Ator vira executor_id/executor_tipo (migration 147). Só é lido pela camada
+	// CRUD (ComAuditoria); o repositório de eventos usa o ator do próprio
+	// repositório (ComAtor), que o ledger grava em metadata.ator_id/ator_tipo.
 	Ator *AtorAuditoria
 }
 

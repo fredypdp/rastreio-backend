@@ -11,32 +11,59 @@ import (
 // Política de event sourcing (regra 17 do Plano de Atualizações 1 — Parte 2B)
 // ============================================================================
 //
-// Regra 17: só o que é sensível, e onde a prova do histórico importa, grava no
-// ledger (event sourcing). O resto é CRUD, com auditoria em auditoria_crud
-// (auditoria_crud.go). Nenhum agregado nem evento novo entra em event sourcing
-// fora da lista aprovada abaixo: o teste politica_eventsourcing_test.go falha
-// se um tipo existir na whitelist (safe_queries.go) ou no código sem estar
-// classificado aqui.
+// Regra 17 (revista em 2026-11-26): só entra em event sourcing o que (a) serve
+// de PROVA de um fato e é base para reconstruir outros dados (dinheiro, nota,
+// falta, avaliação, ano letivo, identidade e trajetória do estudante) e (b)
+// precisa responder "qual era o estado em tal data e quem mudou". O resto é
+// CRUD, com auditoria em auditoria_crud (auditoria_crud.go). Contas, acesso,
+// permissões, vínculos e a própria academia são CRUD: a mudança vale na hora
+// (o middleware lê o status em tabela) e a auditoria já dá cadeia de hash e
+// história.
+//
+// Nenhum agregado nem evento novo entra em event sourcing fora da lista
+// aprovada abaixo: o teste politica_eventsourcing_test.go falha se um tipo
+// existir na whitelist (safe_queries.go) ou no código sem estar classificado
+// aqui.
 //
 // Cada tipo está em UMA destas situações:
 //
 //   - aprovado: continua em event sourcing (dinheiro, notas/faltas/resultados,
-//     identidade e vínculo do estudante, ciclo de vida das contas e da
-//     academia, solicitações, ações administrativas);
-//   - pendente de conversão: ainda está no ledger, mas vai para CRUD numa
-//     tarefa da Parte 2B (ou da Parte 7, para serviços extras). Cada tarefa de
-//     conversão REMOVE seus tipos de ConversaoPendente*, e os tipos deixam de
-//     ser gravados — o ledger antigo não é apagado, e os tipos continuam na
-//     whitelist enquanto existirem eventos históricos a ler.
+//     identidade e trajetória do estudante, ano letivo, solicitações de dado
+//     crítico);
+//   - pendente de conversão: ainda está no ledger, mas sai dele numa entrega
+//     da Parte 2B (2B-1, 2B-2, 2B-3, 2B-4 ou 2B-5) ou da Parte 21
+//     (comunicação). Cada tarefa de conversão REMOVE seus tipos de
+//     ConversaoPendente*, e os tipos deixam de ser gravados — o ledger antigo
+//     não é apagado;
+//   - convertido histórico: já convertido, mas congelado na whitelist porque
+//     existem eventos reais a ler (ver EventosConvertidosHistoricos).
 //
 // Quando ConversaoPendente* ficar vazio, a Parte 2B está concluída.
-
+//
+// Decisões da 2B-0 (Tarefa 138), por entrega de destino:
+//
+//   - 2B-4 (contas e academia): Admin, Secretario, Professor e Encarregado
+//     saem do ledger por inteiro (agregados e eventos, incluindo permissões,
+//     vínculos e a ação administrativa — AcaoAdminRegistrada só alimenta o
+//     contador total_acoes_realizadas, que a auditoria_crud passa a dar). O
+//     agregado Academia continua APROVADO até a 2B-4 porque guarda o ano letivo
+//     (AnoLetivoAcademia*), que é prova e fica em event sourcing; na 2B-4 o ano
+//     letivo ganha agregado próprio (ver docs da Tarefa 138) e os eventos de
+//     ciclo de vida, dados e NIF da academia saem.
+//   - 2B-5 (estudante): o cadastro (contato, endereço, dados não críticos) vai
+//     para tabela própria; a identidade e a trajetória ficam no ledger.
+//   - Parte 21 (comunicação): remetente e mensagens são convertidos junto da
+//     migration de comunicação.
+//
 // Entregas do plano a que uma pendência pertence.
 const (
-	EntregaConversao2B1  = "2B-1" // dados cadastrais, catálogos e configurações
-	EntregaConversao2B2  = "2B-2" // autenticação (senha, 2FA, e-mail)
-	EntregaConversao2B3  = "2B-3" // pagamentos, parte operacional (condicional)
-	entregaNaoClassifica = ""
+	EntregaConversao2B1     = "2B-1"     // catálogos e configurações
+	EntregaConversao2B2     = "2B-2"     // autenticação (senha, 2FA, e-mail)
+	EntregaConversao2B3     = "2B-3"     // pagamentos, parte operacional (condicional)
+	EntregaConversao2B4     = "2B-4"     // contas e academia (admin, secretário, professor, encarregado)
+	EntregaConversao2B5     = "2B-5"     // cadastro do estudante
+	EntregaConversaoParte21 = "Parte 21" // comunicação (remetente e mensagens)
+	entregaNaoClassifica    = ""
 )
 
 // AgregadosEventSourcingAprovados são os aggregate types que continuam no
@@ -46,11 +73,9 @@ const (
 var AgregadosEventSourcingAprovados = setDe(
 	"SolicitacaoServicoExtra",
 	"Estudante",
+	// Academia: aprovado só enquanto guarda o ano letivo (prova). Na 2B-4 o ano
+	// letivo vai para o agregado próprio e a academia sai do ledger.
 	"Academia",
-	"Admin",
-	"Secretario",
-	"Professor",
-	"Encarregado",
 	"SolicitacaoEdicaoDadoEstudante",
 	"SolicitacaoAlteracaoNIFAcademia",
 	"Financeiro",
@@ -59,10 +84,12 @@ var AgregadosEventSourcingAprovados = setDe(
 
 // ConversaoPendenteAgregados são os aggregate types inteiros que vão para CRUD.
 var ConversaoPendenteAgregados = map[string]string{
-	"DocumentoExtra":       EntregaConversao2B1,
-	"ConfiguracaoSistema":  EntregaConversao2B1,
-	"RemetenteComunicacao": EntregaConversao2B1,
-	"MensagemComunicacao":  EntregaConversao2B1,
+	"Admin":                EntregaConversao2B4,
+	"Secretario":           EntregaConversao2B4,
+	"Professor":            EntregaConversao2B4,
+	"Encarregado":          EntregaConversao2B4,
+	"RemetenteComunicacao": EntregaConversaoParte21,
+	"MensagemComunicacao":  EntregaConversaoParte21,
 }
 
 // EventosEventSourcingAprovados são os event types que continuam no ledger.
@@ -106,59 +133,74 @@ var EventosEventSourcingAprovados = setDe(
 	"BilheteIdentidadeEstudanteAlteradoDiretamente", "BilheteIdentidadeEncarregadoAlteradoPorSolicitacao",
 	"DataNascimentoEstudanteAlteradaPorSolicitacao",
 
-	// ── Academia: ciclo de vida, NIF e ano letivo ──
-	"AcademiaCriada", "AcademiaAtivada", "AcademiaDesativada", "AcademiaDeletada",
-	"AcademiaNIFAlteradoPorSolicitacao",
+	// ── Academia: ano letivo e solicitação de alteração de NIF ──
+	// O ano letivo condiciona a validade das notas e das faltas, e finalizar
+	// fecha as contas do ano: é prova e fica. A mudança de NIF aprovada passa a
+	// ser CRUD na 2B-4; a solicitação (criada, aprovada, reprovada) fica.
 	"SolicitacaoAlteracaoNIFAcademiaCriada", "SolicitacaoAlteracaoNIFAcademiaAprovada",
 	"SolicitacaoAlteracaoNIFAcademiaReprovada",
 	"AnoLetivoAcademiaDefinido", "AnoLetivoAcademiaFinalizado",
-
-	// ── Administradores e contas de secretário, professor e encarregado ──
-	"AdminCriado", "AdminAtivado", "AdminDesativado", "AdminDeletado", "AdminRoleAtualizado",
-	"AcaoAdminRegistrada",
-	"ContaPessoaCriada", "ContaPessoaAtivada", "ContaPessoaDesativada", "ContaPessoaDeletada",
-	"SecretarioPermissoesDefinidas",
-	"EncarregadoEducandoVinculado", "EncarregadoEducandoDesvinculado",
 )
 
 // ConversaoPendenteEventos são os event types que ainda estão no ledger mas
 // vão para CRUD (ou, no caso da 2B-2 e 2B-3, saem do ledger por outro meio).
 //
-// Decisões de classificação tomadas aqui (cada tarefa de conversão as confirma
-// ao converter e as registra no seu documento):
+// Decisões de classificação (cada tarefa de conversão as confirma ao converter
+// e as registra no seu documento):
 //   - DadosPessoaisAtualizados e DadosAcademicosAtualizados do estudante: o que
 //     é crítico (nome, BI, data de nascimento) tem evento próprio e fica em
-//     event sourcing; o restante é cadastral → 2B-1.
-//   - TelefoneEncarregadoAlterado: telefone não é dado crítico → 2B-1.
-//   - EstudanteDocumentosCompletados: marca de cadastro, não prova → 2B-1.
-//   - ProfessorVinculoAtribuido/Removido: vínculo professor ↔ turma/matéria,
-//     com início e fim → 2B-1.
+//     event sourcing; o restante é cadastral → 2B-5 (tabela própria).
+//   - TelefoneEncarregadoAlterado: telefone não é dado crítico → 2B-5.
+//   - EstudanteDocumentosCompletados: muda o status do estudante; a 2B-5 decide
+//     no levantamento se continua em event sourcing → 2B-5.
+//   - ProfessorVinculoAtribuido/Removido e EncarregadoEducandoVinculado/
+//     Desvinculado: vínculos (com início e fim) das contas → 2B-4, junto das
+//     contas (a Tarefa 138 moveu os de professor, antes na 2B-1).
+//   - AcaoAdminRegistrada: só alimenta o contador total_acoes_realizadas; vira
+//     ação de auditoria na 2B-4 (a Tarefa 138 conferiu que nada mais a lê).
 //   - ProvedorPagamentoDefinido: provedor escolhido pela academia (operacional)
 //     → 2B-3, condicional.
 var ConversaoPendenteEventos = map[string]string{
-	// ── 2B-1: dados cadastrais, catálogos e configurações ──
-	"EstudanteDocumentosCompletados":            EntregaConversao2B1,
-	"DadosPessoaisAtualizados":                  EntregaConversao2B1,
-	"DadosAcademicosAtualizados":                EntregaConversao2B1,
-	"TelefoneEncarregadoAlterado":               EntregaConversao2B1,
-	"AcademiaDadosAtualizados":                  EntregaConversao2B1,
-	"CursosAtualizados":                         EntregaConversao2B1,
-	"CategoriaNotaAdicionada":                   EntregaConversao2B1,
-	"CategoriaNotaRemovida":                     EntregaConversao2B1,
-	"AcademiaDocumentosObrigatoriosAtualizados": EntregaConversao2B1,
-	"AdminDadosAtualizados":                     EntregaConversao2B1,
-	"ContaPessoaDadosAtualizados":               EntregaConversao2B1,
-	"EncarregadoRelacaoAtualizada":              EntregaConversao2B1,
-	"ProfessorVinculoAtribuido":                 EntregaConversao2B1,
-	"ProfessorVinculoRemovido":                  EntregaConversao2B1,
-	"DocumentoExtraCriado":                      EntregaConversao2B1,
-	"DocumentoExtraAtualizado":                  EntregaConversao2B1,
-	"DocumentoExtraDesativado":                  EntregaConversao2B1,
-	"DocumentoExtraReativado":                   EntregaConversao2B1,
-	"ConfiguracaoSistemaDefinida":               EntregaConversao2B1,
-	"ConfiguracaoSistemaRemovida":               EntregaConversao2B1,
-	"RemetenteComunicacaoConfigurado":           EntregaConversao2B1,
-	"MensagemComunicacaoRegistrada":             EntregaConversao2B1,
+	// ── 2B-1: concluída (Tarefa 139). Nada mais pendente aqui; a entrega fica
+	// declarada porque as tarefas seguintes (2B-2...) usam o mesmo mapa. ──
+
+	// ── 2B-4: contas e academia fora do ledger ──
+	"AcademiaCriada":                            EntregaConversao2B4,
+	"AcademiaAtivada":                           EntregaConversao2B4,
+	"AcademiaDesativada":                        EntregaConversao2B4,
+	"AcademiaDeletada":                          EntregaConversao2B4,
+	"AcademiaNIFAlteradoPorSolicitacao":         EntregaConversao2B4,
+	"AcademiaDadosAtualizados":                  EntregaConversao2B4,
+	"CursosAtualizados":                         EntregaConversao2B4,
+	"AcademiaDocumentosObrigatoriosAtualizados": EntregaConversao2B4,
+	"AdminCriado":                               EntregaConversao2B4,
+	"AdminAtivado":                              EntregaConversao2B4,
+	"AdminDesativado":                           EntregaConversao2B4,
+	"AdminDeletado":                             EntregaConversao2B4,
+	"AdminRoleAtualizado":                       EntregaConversao2B4,
+	"AdminDadosAtualizados":                     EntregaConversao2B4,
+	"AcaoAdminRegistrada":                       EntregaConversao2B4,
+	"ContaPessoaCriada":                         EntregaConversao2B4,
+	"ContaPessoaAtivada":                        EntregaConversao2B4,
+	"ContaPessoaDesativada":                     EntregaConversao2B4,
+	"ContaPessoaDeletada":                       EntregaConversao2B4,
+	"ContaPessoaDadosAtualizados":               EntregaConversao2B4,
+	"SecretarioPermissoesDefinidas":             EntregaConversao2B4,
+	"EncarregadoEducandoVinculado":              EntregaConversao2B4,
+	"EncarregadoEducandoDesvinculado":           EntregaConversao2B4,
+	"EncarregadoRelacaoAtualizada":              EntregaConversao2B4,
+	"ProfessorVinculoAtribuido":                 EntregaConversao2B4,
+	"ProfessorVinculoRemovido":                  EntregaConversao2B4,
+
+	// ── 2B-5: cadastro do estudante ──
+	"EstudanteDocumentosCompletados": EntregaConversao2B5,
+	"DadosPessoaisAtualizados":       EntregaConversao2B5,
+	"DadosAcademicosAtualizados":     EntregaConversao2B5,
+	"TelefoneEncarregadoAlterado":    EntregaConversao2B5,
+
+	// ── Parte 21: comunicação ──
+	"RemetenteComunicacaoConfigurado": EntregaConversaoParte21,
+	"MensagemComunicacaoRegistrada":   EntregaConversaoParte21,
 
 	// ── 2B-2: autenticação (senha, verificação em duas etapas, e-mail) ──
 	"SenhaAlterada":            EntregaConversao2B2,
@@ -222,6 +264,9 @@ var TabelasCRUD = []string{
 	TabelaTurmas,
 	TabelaSumarios,
 	TabelaFaltasConfiguracao,
+	TabelaDocumentosExtra,
+	TabelaCategoriasNota,
+	TabelaConfiguracaoSistema,
 }
 
 const (
@@ -230,6 +275,10 @@ const (
 	TabelaTurmas             = "projection_turmas"
 	TabelaSumarios           = "projection_sumarios"
 	TabelaFaltasConfiguracao = "projection_faltas_configuracao"
+	// Tarefa 139 (2B-1, último grupo):
+	TabelaDocumentosExtra     = "projection_documentos_extra"
+	TabelaCategoriasNota      = "projection_categorias_nota"
+	TabelaConfiguracaoSistema = "projection_configuracao_sistema"
 )
 
 // FKCRUDPerigosa é uma chave estrangeira de uma tabela CRUD para uma tabela
@@ -374,7 +423,8 @@ func ViolacoesPoliticaEventSourcing(
 	var v []string
 	entregasValidas := map[string]bool{
 		EntregaConversao2B1: true, EntregaConversao2B2: true,
-		EntregaConversao2B3: true,
+		EntregaConversao2B3: true, EntregaConversao2B4: true,
+		EntregaConversao2B5: true, EntregaConversaoParte21: true,
 	}
 
 	// situacoes devolve em quantas listas o tipo está (deve ser exatamente 1).

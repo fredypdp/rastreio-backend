@@ -12,9 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"spuri/internal/db"
-	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/testsupport"
-	"spuri/internal/projections"
 	"spuri/internal/services"
 	"spuri/internal/sysconfig"
 )
@@ -43,7 +41,7 @@ func prepararConfigSistema(t *testing.T) (*db.Client, uuid.UUID) {
 	client := testsupport.IntegrationFinanceClient(t)
 	admin := uuid.New()
 	svc := func() *services.ConfiguracaoSistemaService {
-		return services.NovaConfiguracaoSistemaService(client, db.NewAggregateRepository(client))
+		return services.NovaConfiguracaoSistemaService(client)
 	}
 	limpar := func() {
 		for _, k := range chavesDoTeste {
@@ -158,25 +156,35 @@ func TestIntegrationConfiguracaoSistemaDefineEAuditaDeXParaY(t *testing.T) {
 		t.Fatalf("a tela precisa saber quem alterou: %+v", v)
 	}
 
-	hist, err := db.NewAggregateRepository(client).GetEventHistory(aggregates.ConfiguracaoSistemaAggregateID("EMAIL_FROM"))
-	if err != nil || len(hist) < 2 {
-		t.Fatalf("histórico: %v %d", err, len(hist))
+	// A auditoria (auditoria_crud) guarda de X para Y, quem e a ação; não há mais
+	// evento no ledger para configuração do sistema (Tarefa 139).
+	linhas, err := client.ListarAuditoria(t.Context(), "ConfiguracaoSistema", "EMAIL_FROM", 10, 0)
+	if err != nil || len(linhas) < 2 {
+		t.Fatalf("auditoria: %v (%d linhas)", err, len(linhas))
 	}
-	ultimo := hist[len(hist)-1]
-	var ev struct {
-		Valor              string
-		ValorAnterior      string
-		TinhaValorAnterior bool
-		DefinidoPor        uuid.UUID
+	ultima := linhas[0] // da mais recente para a mais antiga
+	var antes, depois struct {
+		Valor    string `json:"valor"`
+		Definida bool   `json:"definida"`
 	}
-	if err := json.Unmarshal(ultimo.Payload, &ev); err != nil {
+	if err := json.Unmarshal(ultima.Antes, &antes); err != nil {
 		t.Fatal(err)
 	}
-	if ultimo.EventType != "ConfiguracaoSistemaDefinida" || ev.ValorAnterior != "primeiro@exemplo.ao" || !ev.TinhaValorAnterior || ev.Valor != "segundo@exemplo.ao" || ev.DefinidoPor != admin {
-		t.Fatalf("o evento deveria registrar de X para Y e quem: %s %+v", ultimo.EventType, ev)
+	if err := json.Unmarshal(ultima.Depois, &depois); err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(string(ultimo.Metadata), admin.String()) {
-		t.Fatalf("a auditoria do ledger deveria registrar o admin: %s", ultimo.Metadata)
+	if ultima.Acao != "ConfiguracaoSistemaDefinida" || antes.Valor != "primeiro@exemplo.ao" || !antes.Definida ||
+		depois.Valor != "segundo@exemplo.ao" || ultima.ContaID != admin.String() || ultima.ContaTipo != "admin" {
+		t.Fatalf("a auditoria deveria registrar de X para Y e quem: %+v antes=%+v depois=%+v", ultima, antes, depois)
+	}
+	var contaLedger int
+	_ = client.DB().QueryRow(`SELECT COUNT(*) FROM spuri_ledger WHERE aggregate_type = 'ConfiguracaoSistema'
+		AND recorded_at > now() - interval '1 minute'`).Scan(&contaLedger)
+	if contaLedger != 0 {
+		t.Fatalf("configuração do sistema não grava mais no ledger: %d evento(s) novos", contaLedger)
+	}
+	if ok, msg, err := client.VerificarCadeiaAuditoria(t.Context(), "ConfiguracaoSistema", "EMAIL_FROM"); err != nil || !ok {
+		t.Fatalf("a cadeia da auditoria deveria ser íntegra: ok=%v %s %v", ok, msg, err)
 	}
 }
 
@@ -231,6 +239,22 @@ func TestIntegrationConfiguracaoSistemaSegredoNuncaApareceEmLugarNenhum(t *testi
 	_ = client.DB().QueryRow(`SELECT COUNT(*) FROM spuri_ledger WHERE payload::text LIKE $1 OR metadata::text LIKE $1`, "%"+cifrado+"%").Scan(&noLedgerCifrado)
 	if noLedgerCifrado != 0 {
 		t.Fatal("nem o texto cifrado entra no ledger")
+	}
+	// A auditoria também nunca vê o segredo nem o texto cifrado: só "e_segredo".
+	var naAuditoria int
+	if err := client.DB().QueryRow(`SELECT COUNT(*) FROM auditoria_crud
+		WHERE entidade_tipo = 'ConfiguracaoSistema' AND entidade_id = 'BREVO_API_KEY'
+		  AND (COALESCE(antes::text,'') LIKE $1 OR COALESCE(depois::text,'') LIKE $1
+		    OR COALESCE(antes::text,'') LIKE $2 OR COALESCE(depois::text,'') LIKE $2)`,
+		"%"+segredo+"%", "%"+cifrado+"%").Scan(&naAuditoria); err != nil || naAuditoria != 0 {
+		t.Fatalf("o segredo (ou o cifrado) não pode estar na auditoria: %d %v", naAuditoria, err)
+	}
+	var segredoNaAuditoria int
+	_ = client.DB().QueryRow(`SELECT COUNT(*) FROM auditoria_crud
+		WHERE entidade_tipo = 'ConfiguracaoSistema' AND entidade_id = 'BREVO_API_KEY'
+		  AND depois->>'e_segredo' = 'true' AND NOT (depois ? 'valor')`).Scan(&segredoNaAuditoria)
+	if segredoNaAuditoria == 0 {
+		t.Fatal("a auditoria deveria dizer que é segredo, sem valor")
 	}
 
 	// Trocar o segredo substitui o anterior e também não vaza.
@@ -349,79 +373,52 @@ func TestIntegrationConfiguracaoSistemaAvisaQuandoSoValeNoReinicio(t *testing.T)
 // O gerenciador de projeções reaplica os eventos depois de o serviço já os ter aplicado
 // na hora, e pode reaplicar fora de ordem: a guarda de versão tem de convergir sempre
 // para o último estado e uma remoção nunca ressuscita um valor antigo.
-func TestIntegrationConfiguracaoSistemaProjecaoIdempotenteEForaDeOrdem(t *testing.T) {
+// A sequência definir → trocar → remover → definir de novo termina no último
+// estado, a versão da linha sobe a cada gravação e a auditoria guarda tudo, em
+// ordem, numa cadeia íntegra. (Substitui o teste de idempotência da projeção:
+// não há mais projeção a reaplicar fora de ordem.)
+func TestIntegrationConfiguracaoSistemaSequenciaTerminaNoUltimoEstado(t *testing.T) {
 	client, admin := prepararConfigSistema(t)
 	definirConfig(client, admin, "LOG_LEVEL", "debug")
 	definirConfig(client, admin, "LOG_LEVEL", "info")
 	chamarConfig(client, admin, http.MethodDelete, "LOG_LEVEL", nil, RemoverConfiguracaoSistema)
 
-	hist, err := db.NewAggregateRepository(client).GetEventHistory(aggregates.ConfiguracaoSistemaAggregateID("LOG_LEVEL"))
-	if err != nil || len(hist) < 3 {
-		t.Fatalf("histórico: %v %d", err, len(hist))
+	var definida bool
+	var version int
+	if err := client.DB().QueryRow(`SELECT definida, version FROM projection_configuracao_sistema WHERE chave = 'LOG_LEVEL'`).Scan(&definida, &version); err != nil {
+		t.Fatal(err)
 	}
-	proj := projections.NewConfiguracaoSistemaProjection(client)
-	estado := func() (definida bool, existe bool) {
-		linhas, err := proj.Listar()
-		if err != nil {
-			t.Fatal(err)
-		}
-		l, ok := linhas["LOG_LEVEL"]
-		return l.Definida, ok
+	if definida || version < 3 {
+		t.Fatalf("depois de remover: definida=%v version=%d (queria false e >= 3)", definida, version)
 	}
-	for i := len(hist) - 1; i >= 0; i-- { // do mais novo para o mais antigo
-		if err := proj.Handle(hist[i]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if def, ok := estado(); !ok || def {
-		t.Fatalf("reaplicar em ordem inversa não pode ressuscitar o valor removido (definida=%v)", def)
-	}
-	for _, ev := range hist { // e em ordem, duas vezes
-		for i := 0; i < 2; i++ {
-			if err := proj.Handle(ev); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	if def, _ := estado(); def {
-		t.Fatal("reaplicar em ordem, duas vezes, termina no último estado: removida")
-	}
-	// um valor mais novo depois da remoção vale
+	// um valor novo depois da remoção vale
 	definirConfig(client, admin, "LOG_LEVEL", "debug")
-	if def, _ := estado(); !def {
-		t.Fatal("nova definição depois da remoção deveria valer")
+	if err := client.DB().QueryRow(`SELECT definida, version FROM projection_configuracao_sistema WHERE chave = 'LOG_LEVEL'`).Scan(&definida, &version); err != nil {
+		t.Fatal(err)
+	}
+	if !definida || version < 4 {
+		t.Fatalf("nova definição depois da remoção: definida=%v version=%d", definida, version)
 	}
 	if got := sysconfig.String("LOG_LEVEL"); got != "debug" {
 		t.Fatalf("valor efetivo: %q", got)
 	}
-}
-
-// Reconstruir a projeção a partir do ledger devolve o mesmo estado e não toca no
-// cofre: o segredo continua valendo.
-func TestIntegrationConfiguracaoSistemaReconstrucaoDaProjecaoPreservaSegredos(t *testing.T) {
-	client, admin := prepararConfigSistema(t)
-	segredo := "REBUILD-" + uuid.NewString()
-	definirConfig(client, admin, "ZIETT_API_KEY", segredo)
-	definirConfig(client, admin, "EMAIL_FROM", "rebuild@exemplo.ao")
-
-	antes := listarConfig(t, client, admin)
-	if err := projections.NewConfiguracaoSistemaProjection(client).Rebuild(); err != nil {
-		t.Fatalf("Rebuild: %v", err)
+	linhas, err := client.ListarAuditoria(t.Context(), "ConfiguracaoSistema", "LOG_LEVEL", 20, 0)
+	if err != nil || len(linhas) < 4 {
+		t.Fatalf("auditoria: %v (%d linhas)", err, len(linhas))
 	}
-	if err := sysconfig.Recarregar(t.Context()); err != nil {
-		t.Fatal(err)
+	var acoes []string
+	for i := len(linhas) - 1; i >= 0; i-- { // da mais antiga para a mais nova
+		acoes = append(acoes, linhas[i].Acao)
 	}
-	depois := listarConfig(t, client, admin)
-	for _, k := range []string{"ZIETT_API_KEY", "EMAIL_FROM"} {
-		if antes[k].Origem != depois[k].Origem || antes[k].DefinidaNoBanco != depois[k].DefinidaNoBanco {
-			t.Fatalf("%s mudou com a reconstrução: %+v → %+v", k, antes[k], depois[k])
+	ultimas := acoes[len(acoes)-4:]
+	esperado := []string{"ConfiguracaoSistemaDefinida", "ConfiguracaoSistemaDefinida", "ConfiguracaoSistemaRemovida", "ConfiguracaoSistemaDefinida"}
+	for i := range esperado {
+		if ultimas[i] != esperado[i] {
+			t.Fatalf("ações da auditoria: %v", acoes)
 		}
 	}
-	if got := sysconfig.String("ZIETT_API_KEY"); got != segredo {
-		t.Fatalf("o segredo tem de sobreviver à reconstrução da projeção: %q", got)
-	}
-	if got := sysconfig.String("EMAIL_FROM"); got != "rebuild@exemplo.ao" {
-		t.Fatalf("valor comum após reconstrução: %q", got)
+	if ok, msg, err := client.VerificarCadeiaAuditoria(t.Context(), "ConfiguracaoSistema", "LOG_LEVEL"); err != nil || !ok {
+		t.Fatalf("cadeia da auditoria: ok=%v %s %v", ok, msg, err)
 	}
 }
 

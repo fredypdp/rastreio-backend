@@ -121,7 +121,7 @@ func TestCursoCriarGravaRegistroEAuditoria(t *testing.T) {
 		t.Fatalf("auditoria: %d linhas, err %v", len(linhas), err)
 	}
 	l := linhas[0]
-	if l.Acao != "CursoCriado" || l.AtorID != a.ID.String() || l.AtorTipo != "academia" || l.Sequencia != 1 {
+	if l.Acao != "CursoCriado" || l.ContaID != a.ID.String() || l.ContaTipo != "academia" || l.Sequencia != 1 {
 		t.Fatalf("linha inesperada: %+v", l)
 	}
 	if !l.AcademiaID.Valid || l.AcademiaID.String != a.ID.String() {

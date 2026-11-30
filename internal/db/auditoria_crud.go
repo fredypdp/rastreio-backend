@@ -16,7 +16,7 @@ import (
 )
 
 // ============================================================================
-// Auditoria do que fica em CRUD (Parte 2B, entrega 2B-1)
+// Auditoria do que fica em CRUD (Parte 2B, entregas 2B-1 e 2B-0)
 // ============================================================================
 //
 // O que vai para CRUD deixa de passar pelo ledger. Em troca, TODA alteração
@@ -46,7 +46,15 @@ import (
 //     alterou e quando, SEM o hash; o código de verificação nunca entra. Chaves
 //     proibidas em Antes/Depois fazem Registrar falhar (e a transação inteira
 //     voltar atrás) — ver ChavesProibidasAuditoria.
-//   - Ação administrativa continua usando AcaoAdminRegistrada (ledger).
+//   - Ação administrativa: enquanto o admin estiver no ledger (até a 2B-4),
+//     continua usando AcaoAdminRegistrada; depois vira uma ação desta auditoria.
+//
+// QUEM É QUEM (renomeado na migration 147, Tarefa 138)
+//   - conta_id/conta_tipo  = AuditContext.UserID/UserType: a CONTA dona da
+//     ação (a academia, mesmo quando um secretário agiu em nome dela).
+//   - executor_id/executor_tipo = AuditContext.Ator (AtorAuditoria): quem
+//     EXECUTOU de fato. Vazio = a própria conta. É o mesmo "ator" que o ledger
+//     grava em metadata.ator_id/ator_tipo.
 
 // ChavesProibidasAuditoria são as chaves que nunca podem aparecer em
 // Antes/Depois, em qualquer nível, sem diferenciar maiúsculas de minúsculas.
@@ -76,15 +84,17 @@ type EntradaAuditoria struct {
 // Auditor grava auditoria dentro de uma transação já aberta. É criado por
 // ComAuditoria; o código de domínio só o recebe.
 type Auditor struct {
-	tx    *sqlx.Tx
-	audit AuditContext
-	ator  *AtorAuditoria
+	tx       *sqlx.Tx
+	audit    AuditContext
+	executor *AtorAuditoria
 }
 
 // NovoAuditor cria um Auditor sobre uma transação existente, para handlers que
 // já controlam a própria transação. A transação continua sendo de quem a abriu.
-func NovoAuditor(tx *sqlx.Tx, audit AuditContext, ator *AtorAuditoria) *Auditor {
-	return &Auditor{tx: tx, audit: audit, ator: ator}
+// executor é quem realmente agiu quando a ação é em nome de outra conta (nil =
+// a própria conta).
+func NovoAuditor(tx *sqlx.Tx, audit AuditContext, executor *AtorAuditoria) *Auditor {
+	return &Auditor{tx: tx, audit: audit, executor: executor}
 }
 
 // Registrar grava uma linha de auditoria na transação do Auditor. Se falhar, o
@@ -110,19 +120,19 @@ func (a *Auditor) Registrar(ctx context.Context, e EntradaAuditoria) error {
 	if strings.TrimSpace(e.AcademiaID) != "" {
 		academia = e.AcademiaID
 	}
-	var emNomeID, emNomeTipo string
-	if a.ator != nil {
-		emNomeID, emNomeTipo = a.ator.ID, a.ator.Tipo
+	var executorID, executorTipo string
+	if a.executor != nil {
+		executorID, executorTipo = a.executor.ID, a.executor.Tipo
 	}
 
 	_, err = a.tx.ExecContext(ctx, `
 		INSERT INTO auditoria_crud
 			(entidade_tipo, entidade_id, academia_id, acao,
-			 ator_id, ator_tipo, em_nome_de_id, em_nome_de_tipo, ip,
+			 conta_id, conta_tipo, executor_id, executor_tipo, ip,
 			 antes, depois, motivo, sequencia, hash)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 0, '')`,
 		e.EntidadeTipo, e.EntidadeID, academia, e.Acao,
-		a.audit.UserID, a.audit.UserType, emNomeID, emNomeTipo, a.audit.IP,
+		a.audit.UserID, a.audit.UserType, executorID, executorTipo, a.audit.IP,
 		antes, depois, e.Motivo,
 	)
 	if err != nil {
@@ -188,7 +198,7 @@ func (c *Client) ComAuditoria(ctx context.Context, audit AuditContext, fn func(t
 }
 
 // ComAuditoriaComAtor é ComAuditoria para ações feitas "em nome de" outra
-// conta: o ator (quem realmente agiu) vai para em_nome_de_id/em_nome_de_tipo.
+// conta: o ator (quem realmente agiu) vai para executor_id/executor_tipo.
 func (c *Client) ComAuditoriaComAtor(ctx context.Context, audit AuditContext, ator *AtorAuditoria, fn func(tx *sqlx.Tx, aud *Auditor) error) error {
 	if fn == nil {
 		return errors.New("auditoria: fn é obrigatória")
@@ -227,6 +237,9 @@ func (c *Client) comAuditoriaUmaVez(ctx context.Context, audit AuditContext, ato
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("erro ao confirmar transação: %w", err)
 	}
+	// Banco acordado e auditoria nova: oportunidade de verificar as cadeias
+	// (no máximo uma vez por intervalo; ver auditoria_verificacao.go).
+	notifyAuditoriaWritten()
 	return nil
 }
 
@@ -237,10 +250,10 @@ type LinhaAuditoria struct {
 	EntidadeID   string          `db:"entidade_id" json:"entidade_id"`
 	AcademiaID   sql.NullString  `db:"academia_id" json:"-"`
 	Acao         string          `db:"acao" json:"acao"`
-	AtorID       string          `db:"ator_id" json:"ator_id"`
-	AtorTipo     string          `db:"ator_tipo" json:"ator_tipo"`
-	EmNomeDeID   string          `db:"em_nome_de_id" json:"em_nome_de_id,omitempty"`
-	EmNomeDeTipo string          `db:"em_nome_de_tipo" json:"em_nome_de_tipo,omitempty"`
+	ContaID      string          `db:"conta_id" json:"conta_id"`
+	ContaTipo    string          `db:"conta_tipo" json:"conta_tipo"`
+	ExecutorID   string          `db:"executor_id" json:"executor_id,omitempty"`
+	ExecutorTipo string          `db:"executor_tipo" json:"executor_tipo,omitempty"`
 	IP           string          `db:"ip" json:"ip,omitempty"`
 	Antes        json.RawMessage `db:"antes" json:"antes,omitempty"`
 	Depois       json.RawMessage `db:"depois" json:"depois,omitempty"`
@@ -255,7 +268,7 @@ func (c *Client) ListarAuditoria(ctx context.Context, entidadeTipo, entidadeID s
 	var linhas []LinhaAuditoria
 	err := c.db.SelectContext(ctx, &linhas, `
 		SELECT audit_id::text AS audit_id, entidade_tipo, entidade_id, academia_id::text AS academia_id,
-		       acao, ator_id, ator_tipo, em_nome_de_id, em_nome_de_tipo, ip,
+		       acao, conta_id, conta_tipo, executor_id, executor_tipo, ip,
 		       COALESCE(antes, 'null'::jsonb) AS antes, COALESCE(depois, 'null'::jsonb) AS depois,
 		       motivo, ocorrido_em, sequencia
 		FROM auditoria_crud
