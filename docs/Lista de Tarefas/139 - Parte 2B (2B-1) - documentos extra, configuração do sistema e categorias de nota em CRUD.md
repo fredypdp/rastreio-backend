@@ -27,7 +27,7 @@ Falta converter o último grupo da 2B-1 (fora a comunicação, que a Parte 21 co
 
 ## O que foi atualizado e onde
 
-**22 arquivos alterados (6 deles também tocados pela 138; `tabelas_declaradas.go` é novo da 138 e aqui só perde linhas) + 7 novos + 4 apagados.** O pacote inteiro (138 + 139) tem 31 arquivos alterados, 18 novos (inclui os 2 documentos) e 4 apagados.
+**22 arquivos alterados (6 deles também tocados pela 138; `tabelas_declaradas.go` é novo da 138 e aqui só perde linhas) + 7 novos + 4 apagados.** O pacote inteiro (138 + 139) tem 31 arquivos alterados, 17 novos (inclui os 2 documentos) e 4 apagados.
 
 | Arquivo | Onde | O que mudou |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ A comunicação (`RemetenteComunicacao`, `MensagemComunicacao`): Parte 21. Uma r
 
 ## Marcar como feito
 
-`**Estado:** feito`, `(feito)` no título, secção **Resultado**, mover para `docs/Tarefas feitas/`, junto com a 138.
+Depois dos testes: trocar `**Estado:** pendente` por `**Estado:** feito` e mover o documento para `docs/Tarefas feitas/` (mesmo nome), junto com o da outra tarefa. O script `aplicar-tarefas-138-139.sh` (ou `.ps1`) faz isso, depois de você confirmar que os testes passaram, e já faz o commit.
 
 ## Checklist
 

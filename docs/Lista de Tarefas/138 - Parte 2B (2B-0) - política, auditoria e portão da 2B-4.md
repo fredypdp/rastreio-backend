@@ -28,7 +28,7 @@ A 2B-0 prepara o terreno das conversões 2B-2, 2B-4 e 2B-5 sem converter dado ne
 
 ## O que foi atualizado e onde
 
-**16 arquivos alterados + 9 novos** (código, migration e testes; mais os dois documentos da pasta `docs/`).
+**16 arquivos alterados + 8 novos** (código, migration e testes; mais os dois documentos da pasta `docs/`).
 
 | Arquivo | Onde | O que mudou |
 | --- | --- | --- |
@@ -43,8 +43,6 @@ A 2B-0 prepara o terreno das conversões 2B-2, 2B-4 e 2B-5 sem converter dado ne
 | `internal/monitoring/metrics.go` | `IntegrityStatus` (30), `RecordIntegrity` (39), `GetSnapshot` (129) | Campo `integridade` em `GET /dominis/metrics`. |
 | `internal/projections/tabelas_declaradas.go` (**novo**) | `DeclaraTabelas` (26), `ProjecaoDeEfeito` (33), declarações por projeção, `TurmasProjection` (98) | Regra 18. |
 | `internal/projections/manager.go` | `UnregisterProjection` (108), `RegisteredProjections` (793) | Acessores para os testes (o registro e a ordem de reconstrução não mudam nesta tarefa). |
-| `cmd/server/auditoria_verificacao.go` (**novo**) | `intervaloVerificacaoAuditoria` (20), `initVerificacaoAuditoria` (39) | Lê `AUDITORIA_CRUD_VERIFICACAO_HORAS`, liga o gancho, a métrica e a primeira verificação (em segundo plano; nunca impede o servidor de subir). |
-| `cmd/server/main.go` | `initVerificacaoAuditoria(dbClient)` (87) | Chamada depois de `initProjections`. |
 | `cmd/server/projecoes_tabelas_test.go` (**novo**) | 4 testes (53, 63, 179, 200) | Regra 18. Rodam sem banco, sobre a lista real de `registrarProjecoes`. |
 | `cmd/server/portao_2b4_integration_test.go` (**novo**) | `montarCenarioPortao` (60), teste do portão (291) | Portão da 2B-4 (descrito em "Validação"). |
 | `internal/db/auditoria_verificacao_test.go` (**novo**) | 8 testes (44 a 272) | Colunas novas, migration idempotente com cadeia válida, verificação global, verificador (intervalo, desligado, alerta, banco fora do ar), gancho só no commit. |
@@ -90,7 +88,8 @@ Cada uma foi restaurada e o teste voltou a passar.
 
 1. **Reexecutar a suíte no mesmo banco falha em `main` e na entrega, do mesmo jeito.** Na segunda execução sobre o banco da primeira, 14 testes de `cmd/server` (`TestHTTPIntegrationCorrigirNotaEFalta`, `TestIntegrationRebuildNotasEFaltasMantemRegistrosCorrigidos` e `TestFaltasPeriodo02` a `13`) e `TestIntegrationConfiguracaoSistemaDefineEAuditaDeXParaY` (o admin FPP é único: `idx_bootstrap_fpp_unique`) falham; medido nos dois, **o conjunto é idêntico** (`main` sem a mudança e o pacote entregue). Numa execução anterior, em banco com restos de execuções interrompidas, falharam também 5 testes `TestIntegrationConsultarCobrancasEstudante*` (chave duplicada em `projection_estudantes`). Com banco novo, tudo passa; use banco novo por execução.
 2. `TestAuditoriaCrudDetectaAdulteracao` deixava uma cadeia adulterada no banco de teste; esta tarefa o corrige (ver tabela).
-3. **Lição desta tarefa:** um evento de teste gravado no ledger compartilhado nunca sai (é imutável) e quebra reconstruções de outros pacotes; a primeira versão de um teste meu fez isso e foi corrigida (o teste da porta do ledger usa banco isolado).
+3. **O `Dockerfile` compila só `cmd/server/main.go`** (`go build cmd/server/main.go`): código novo do `package main` em outro arquivo compila no `go build ./...` e quebra a imagem ("undefined: initVerificacaoAuditoria"). A primeira versão do pacote errou isso e foi corrigida; agora o código novo está no `main.go` e a verificação inclui o build exatamente como o `Dockerfile` o faz.
+4. **Lição desta tarefa:** um evento de teste gravado no ledger compartilhado nunca sai (é imutável) e quebra reconstruções de outros pacotes; a primeira versão de um teste meu fez isso e foi corrigida (o teste da porta do ledger usa banco isolado).
 
 ## Como aplicar
 
@@ -105,11 +104,14 @@ git fetch origin && git diff --stat 65ddea9 origin/main -- ".env.example" "Docke
 3. `ls migrations | grep -E "^14[78]"` não deve listar nada antes da cópia (conflito de número).
 4. **Verifique** (abaixo) e **marque como feito**.
 
+**Atalho:** `aplicar-tarefas-138-139.sh` (bash) ou `aplicar-tarefas-138-139.ps1` (PowerShell) fazem os passos 1 a 4, apagam os 4 arquivos, rodam `gofmt`, `build` e `vet`, pedem confirmação dos testes, marcam as tarefas como feitas, movem os documentos e fazem o commit. Não há arquivo renomeado nem movido no código.
+
 ## Verificação
 
 ```bash
 gofmt -l .
 go build ./...
+CGO_ENABLED=0 go build -o /tmp/spuri cmd/server/main.go   # igual ao Dockerfile
 go vet ./...
 RUN_POSTGRES_INTEGRATION=1 SPURI_RUN_DB_INTEGRITY_TESTS=1 JWT_SECRET=... DATABASE_URL=postgres://... go test -p 1 ./...
 ```
@@ -122,7 +124,7 @@ Qualquer conversão de dado (2B-2, 2B-4, 2B-5; a Parte 21 converte a comunicaç�
 
 ## Marcar como feito
 
-`**Estado:** feito`, `(feito)` no título, secção **Resultado**, mover para `docs/Tarefas feitas/` (mesmo nome), junto com a 139.
+Depois dos testes: trocar `**Estado:** pendente` por `**Estado:** feito` e mover o documento para `docs/Tarefas feitas/` (mesmo nome), junto com o da outra tarefa. O script `aplicar-tarefas-138-139.sh` (ou `.ps1`) faz isso, depois de você confirmar que os testes passaram, e já faz o commit.
 
 ## Checklist
 
