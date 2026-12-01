@@ -11,6 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"spuri/internal/finance"
+	"spuri/internal/handlers/apoio"
 	"spuri/internal/services"
 )
 
@@ -426,4 +428,53 @@ func mustUUID(t *testing.T, s string) uuid.UUID {
 		t.Fatal(err)
 	}
 	return u
+}
+
+// Parte 8 (Garantias 1 a 3, "estudante e encarregado"): na fase de ação, o
+// encarregado chega à MESMA rota de pagamento do estudante, em nome do
+// educando. A porta de identidade não o barra (nem como "somente leitura", nem
+// como "fora do perfil"); o que a rota responder daí em diante é o que o
+// serviço financeiro responderia ao próprio estudante, porque o handler recebe
+// user_type=estudante e user_id=<educando>. A lógica de pagamento (provedor,
+// valor, reserva de dívida, substituição) está provada em internal/finance.
+func TestEncarregado06PagaMensalidadeEmNomeDoEducandoNaFaseDeAcao(t *testing.T) {
+	fx := setupTurmaVinculoIntegration(t)
+	// main() liga o serviço financeiro; setupRouter() não. Liga-se aqui, para a
+	// rota correr de verdade, e restaura-se no fim.
+	anterior := apoio.FinanceiroService
+	apoio.FinanceiroService = finance.NewService(fx.client)
+	t.Cleanup(func() { apoio.FinanceiroService = anterior })
+	sms := prepararSMS(t, fx, true)
+	resp := cadastrarEscolar(t, fx, "Aluno Que O Encarregado Paga", novoTelefone())
+	estCodigo := codigoEstudante(resp)
+	estID := dataMap(resp)["id"].(string)
+	encCodigo := dataMap(resp)["encarregado"].(map[string]any)["codigo"].(string)
+	aplicarEventosEstudante(t, fx, estID, 0)
+	tokenEnc := entrarTrocandoSenha(t, fx, encCodigo, senhaDoSMSDe(t, sms, encCodigo))
+	reconstruirContas(t, fx)
+
+	corpo := map[string]any{"codigo_academia": "ACD-INEXISTENTE", "meses": []map[string]any{{"ano_letivo": "2025_2026", "mes": 3}}, "metodo_pagamento": "REF"}
+
+	// Sem indicar o educando, a rota do estudante não abre.
+	rec, r := chamarComCabecalho(fx, http.MethodPost, "/financeiro/mensalidades/pagamento", tokenEnc, nil, corpo)
+	if rec.Code != http.StatusForbidden || codigoDeErro(r) != "EDUCANDO_OBRIGATORIO" {
+		t.Fatalf("sem X-Educando: esperava 403 EDUCANDO_OBRIGATORIO, recebi %d %v", rec.Code, r)
+	}
+	// Com o educando vinculado, a porta deixa passar: a resposta já é a do serviço financeiro.
+	rec, r = chamarComCabecalho(fx, http.MethodPost, "/financeiro/mensalidades/pagamento", tokenEnc, map[string]string{"X-Educando": estCodigo}, corpo)
+	codigo := codigoDeErro(r)
+	if rec.Code == http.StatusUnauthorized || codigo == "ENCARREGADO_SOMENTE_LEITURA" || codigo == "ROTA_FORA_DO_PERFIL" || codigo == "EDUCANDO_OBRIGATORIO" || codigo == "EDUCANDO_NAO_VINCULADO" {
+		t.Fatalf("o encarregado devia chegar à rota de pagamento do educando: %d %v", rec.Code, r)
+	}
+	// A academia do pedido não existe: a resposta é um erro de negócio do
+	// serviço financeiro (4xx), nunca da porta (403) nem uma falha (5xx).
+	if rec.Code < 400 || rec.Code >= 500 || rec.Code == http.StatusForbidden {
+		t.Fatalf("esperava um erro de negócio 4xx do serviço financeiro, recebi %d %v", rec.Code, r)
+	}
+	// Educando que não é dele: a porta barra antes de chegar ao financeiro.
+	outro := codigoEstudante(cadastrarEscolar(t, fx, "Aluno De Outro", novoTelefone()))
+	rec, r = chamarComCabecalho(fx, http.MethodPost, "/financeiro/mensalidades/pagamento", tokenEnc, map[string]string{"X-Educando": outro}, corpo)
+	if rec.Code != http.StatusForbidden || codigoDeErro(r) != "EDUCANDO_NAO_VINCULADO" {
+		t.Fatalf("educando alheio: esperava 403 EDUCANDO_NAO_VINCULADO, recebi %d %v", rec.Code, r)
+	}
 }

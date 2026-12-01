@@ -4,58 +4,85 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"spuri/internal/domain/aggregates"
 )
 
 // Troca de provedor: o que acontece com as dívidas quando o contexto muda de
-// provedor (AppyPay ↔ PayPay).
+// provedor (AppyPay ↔ PayPay). Regra da Parte 8 (Garantia 5):
 //
-//  1. Cobrança nova para uma dívida que já tem cobrança em aberto no OUTRO
-//     provedor: se esse provedor sabe fechar a cobrança (ProvedorCancelavel), ela
-//     é fechada e cancelada e a nova segue; se não sabe (AppyPay), a cobrança
-//     antiga continua paga-vel e por isso continua a bloquear a nova — cancelá-la
-//     só no Spuri deixaria o pagador a poder pagar uma dívida "cancelada".
-//  2. Duas cobranças confirmadas para a mesma dívida: a primeira quita; a
+//  1. Cobrança nova para uma dívida que tem cobrança PENDENTE (sem pagamento)
+//     no OUTRO provedor: a antiga é substituída — fechada no provedor quando
+//     ele sabe fechar (PayPay) e sempre cancelada no Spuri — e a nova segue.
+//     O estudante é avisado para não pagar pela referência antiga.
+//  2. Se há PAGAMENTO EM ANDAMENTO (pagamentoEmAndamento) na antiga, nada é
+//     substituído: a nova é recusada com ErrPagamentoEmAndamento.
+//  3. Se a antiga não pôde ser fechada no provedor (AppyPay) e for paga depois,
+//     o pagamento é aplicado à dívida (pagamento_tardio.go).
+//  4. Duas cobranças confirmadas para a mesma dívida: a primeira quita; a
 //     segunda fica marcada "pago em duplicidade" (aviso na listagem) e não
 //     é aplicada em nenhuma outra dívida.
 
 // motivoSubstituicao é o motivo gravado no cancelamento automático.
 const motivoSubstituicao = "substituída por nova cobrança após a troca de provedor"
 
-// liberarCobrancasDeOutroProvedor fecha, quando o provedor o permite, as
-// cobranças em aberto (ids) que pertencem a um provedor diferente do ativo da
-// academia. Cobranças do provedor ativo, ou de um provedor que não sabe fechar,
-// ficam como estão (e continuam a bloquear a cobrança nova). Se, ao fechar,
-// o provedor revelar que a cobrança já foi paga, devolve ErrPagamentoExistente.
-func (s *Service) liberarCobrancasDeOutroProvedor(ctx context.Context, academia string, ids []string, actorID, actorType, ip string) error {
+// liberarCobrancasDeOutroProvedor substitui as cobranças pendentes (ids) que
+// pertencem a um provedor diferente do ativo da academia. Cobranças do
+// provedor ativo ficam como estão (e continuam a bloquear a cobrança nova).
+// Devolve as cobranças substituídas, para o pagador ser avisado. Se alguma
+// tem pagamento em andamento, devolve ErrPagamentoEmAndamento sem substituir
+// essa nem as seguintes.
+func (s *Service) liberarCobrancasDeOutroProvedor(ctx context.Context, academia string, ids []string, actorID, actorType, ip string) ([]CobrancaSubstituida, error) {
 	if len(ids) == 0 {
-		return nil
+		return nil, nil
 	}
 	ativo, err := s.ProvedorAtivo(ctx, ContextoAcademia, academia)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
-			return nil // sem provedor ativo não há cobrança nova a proteger
+			return nil, nil // sem provedor ativo não há cobrança nova a proteger
 		}
-		return err
+		return nil, err
 	}
+	var substituidas []CobrancaSubstituida
 	for _, id := range ids {
 		row, err := s.loadCharge(ctx, id)
 		if err != nil {
-			return err
+			return substituidas, err
 		}
-		if row.Provedor == ativo || row.Provedor == ProvedorExterno || !s.provedorPermiteFechar(row.Provedor) {
+		if row.Provedor == ativo || row.Provedor == ProvedorExterno {
 			continue
+		}
+		andamento, err := s.pagamentoEmAndamento(ctx, row, actorID, actorType, ip)
+		if err != nil {
+			return substituidas, err
+		}
+		if andamento {
+			return substituidas, ErrPagamentoEmAndamento
 		}
 		if isTerminalChargeStatus(row.Status) {
 			continue
 		}
-		if _, err = s.cancelarCobranca(ctx, row, motivoSubstituicao, actorID, actorType, ip); err != nil {
-			return err
+		fechada := s.provedorPermiteFechar(row.Provedor)
+		marcas := map[string]any{
+			"substituida":              true,
+			"substituida_em":           time.Now().UTC().Format(time.RFC3339),
+			"referencia_pode_ser_paga": !fechada,
 		}
+		if _, err = s.cancelarCobrancaComMarcas(ctx, row, motivoSubstituicao, marcas, actorID, actorType, ip); err != nil {
+			if errors.Is(err, ErrPagamentoExistente) {
+				return substituidas, ErrPagamentoEmAndamento
+			}
+			return substituidas, err
+		}
+		metodo := strings.ToUpper(stringDe(row.Payload["payment_method"]))
+		if stringDe(row.Payload["qr_code_type"]) != "" {
+			metodo = MetodoGPOQR
+		}
+		substituidas = append(substituidas, CobrancaSubstituida{ID: row.ID.String(), Provedor: row.Provedor, Metodo: metodo, MerchantTransactionID: row.Merchant, FechadaNoProvedor: fechada, ReferenciaPodePagar: !fechada})
 	}
-	return nil
+	return substituidas, nil
 }
 
 func (s *Service) idsAbertosMensalidade(ctx context.Context, estudante, academia, ano string, mes int) ([]string, error) {

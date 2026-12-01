@@ -2,7 +2,6 @@ package finance
 
 import (
 	"encoding/json"
-	"math"
 	"strconv"
 	"strings"
 )
@@ -13,9 +12,9 @@ import (
 // academia e o FPP a verem. Só vale para provedores que informam o valor do
 // pedido (providerOutcome.ValorProvedor); os restantes não são verificados.
 
-// toleranciaValor absorve só o arredondamento de centimos (valores em Kz com 2
-// casas decimais).
-const toleranciaValor = 0.005
+// A comparação do valor confirmado pelo provedor com o cobrado usa SÓ
+// amountsEqual (meio cêntimo de tolerância, servico.go): é a única regra de
+// igualdade monetária do módulo (Parte 8, Garantia 1).
 
 type divergenciaValor struct{ Provedor, Cobrado float64 }
 
@@ -30,7 +29,7 @@ func divergenciaDeValor(payload map[string]any, valorProvedor *float64) *diverge
 	if !ok {
 		return nil
 	}
-	if math.Abs(*valorProvedor-cobrado) <= toleranciaValor {
+	if amountsEqual(*valorProvedor, cobrado) {
 		return nil
 	}
 	return &divergenciaValor{Provedor: *valorProvedor, Cobrado: cobrado}
@@ -81,5 +80,5 @@ func divergenciaMudou(antes, depois map[string]any) bool {
 	}
 	va, _ := valorDoPayload(antes["valor_pago_provedor"])
 	vb, _ := valorDoPayload(depois["valor_pago_provedor"])
-	return math.Abs(va-vb) > toleranciaValor
+	return !amountsEqual(va, vb)
 }

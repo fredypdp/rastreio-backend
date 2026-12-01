@@ -8,7 +8,6 @@ package cadastros
 import (
 	"errors"
 	"fmt"
-	"math"
 	"regexp"
 	"sort"
 	"strings"
@@ -34,8 +33,8 @@ const (
 	EntidadeServicoAtividade  = "ServicoAtividade"
 	EntidadeAtividadeTurma    = "AtividadeTurma"
 
-	// Maior valor que cabe em NUMERIC(14,2).
-	MaxValorServico = 999999999999.99
+	// Maior valor que cabe em NUMERIC(14,2) (validador único: utils/dinheiro.go).
+	MaxValorServico = utils.MaxValorMonetario
 )
 
 // ErroConflito indica um pedido válido em si mas incompatível com o estado
@@ -175,24 +174,21 @@ func (r ServicoResolvido) Configurado() bool { return len(r.Problemas) == 0 }
 // Validações de campo
 // ============================================================================
 
-// ValidarValorServico é a validação de dinheiro dos serviços: finito, maior
-// que zero, no máximo 2 casas decimais e dentro do limite do NUMERIC(14,2).
-// Entrada inválida é recusada, nunca arredondada (regra 3 do plano; a Parte 8
-// passa a usar o mesmo critério em todas as entradas de dinheiro).
+// ValidarValorServico é a validação de dinheiro dos serviços. Desde a Parte 8
+// delega ao validador único do sistema (utils.ValidarValorMonetario: finito,
+// maior que zero, no máximo 2 casas e dentro do limite do NUMERIC(14,2)); aqui
+// só traduz o erro para a regra de negócio e acrescenta a dica do modo
+// gratuito. Entrada inválida é recusada, nunca arredondada.
 func ValidarValorServico(campo string, v float64) error {
-	if math.IsNaN(v) || math.IsInf(v, 0) {
-		return regra("%s deve ser um número válido", campo)
+	err := utils.ValidarValorMonetario(campo, v)
+	if err == nil {
+		return nil
 	}
-	if v <= 0 {
+	var e *utils.ErroValorMonetario
+	if errors.As(err, &e) && e.Codigo == utils.ValorNaoPositivo {
 		return regra("%s deve ser maior que zero (para gratuito, use o modo gratuito)", campo)
 	}
-	if v > MaxValorServico {
-		return regra("%s excede o valor máximo permitido (%.2f)", campo, MaxValorServico)
-	}
-	if math.Abs(v*100-math.Round(v*100)) > 1e-6 {
-		return regra("%s aceita no máximo 2 casas decimais", campo)
-	}
-	return nil
+	return regra("%s", err.Error())
 }
 
 // NormalizarMeses valida e ordena os meses do ano civil (1 a 12), sem repetir.

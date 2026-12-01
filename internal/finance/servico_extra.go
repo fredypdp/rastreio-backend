@@ -50,7 +50,8 @@ func (s *Service) IniciarPagamentoTaxaInscricaoServicoExtra(ctx context.Context,
 	if err != nil {
 		return TaxaInscricaoServicoExtraPagamentoView{}, err
 	}
-	if err = s.liberarCobrancasDeOutroProvedor(ctx, academia, abertas, "solicitacao_servico_extra:"+in.SolicitacaoID, "solicitante", ip); err != nil {
+	substituidas, err := s.liberarCobrancasDeOutroProvedor(ctx, academia, abertas, "solicitacao_servico_extra:"+in.SolicitacaoID, "solicitante", ip)
+	if err != nil {
 		return TaxaInscricaoServicoExtraPagamentoView{}, err
 	}
 	open, err := s.servicoExtraTemCobrancaAberta(ctx, in.SolicitacaoID)
@@ -73,6 +74,8 @@ func (s *Service) IniciarPagamentoTaxaInscricaoServicoExtra(ctx context.Context,
 	if err != nil {
 		return TaxaInscricaoServicoExtraPagamentoView{}, err
 	}
+	result.Substituidas = substituidas
+	result.AvisoSubstituicao = avisoSubstituicao(substituidas)
 	return TaxaInscricaoServicoExtraPagamentoView{Charge: result}, nil
 }
 
@@ -270,7 +273,8 @@ func (s *Service) IniciarPagamentoServicoExtraObrigacao(ctx context.Context, in 
 	if err != nil {
 		return QRCodeResult{}, err
 	}
-	if err = s.liberarCobrancasDeOutroProvedor(ctx, codigoAcademia, abertas, "solicitacao_servico_extra:"+in.SolicitacaoID, "solicitante", ip); err != nil {
+	substituidas, err := s.liberarCobrancasDeOutroProvedor(ctx, codigoAcademia, abertas, "solicitacao_servico_extra:"+in.SolicitacaoID, "solicitante", ip)
+	if err != nil {
 		return QRCodeResult{}, err
 	}
 	open, err := s.servicoExtraObrigacaoTemCobrancaAberta(ctx, in.SolicitacaoID, in.TipoLancamento, in.Ano, in.Mes)
@@ -286,7 +290,13 @@ func (s *Service) IniciarPagamentoServicoExtraObrigacao(ctx context.Context, in 
 		mr, ar = &in.Mes, &in.Ano
 		desc = fmt.Sprintf("Serviço extra %s - %02d/%d", codigoAcademia, in.Mes, in.Ano)
 	}
-	return s.gerarCobranca(ctx, gerarCobrancaInput{CodigoAcademia: codigoAcademia, MetodoPagamento: in.MetodoPagamento, Amount: preco, Description: desc, MerchantTransactionID: merchantID(), Telefone: in.Telefone, CodigoInscricaoServico: in.SolicitacaoID, TipoLancamentoServicoExtra: in.TipoLancamento, MesReferencia: mr, AnoReferencia: ar}, "solicitacao_servico_extra:"+in.SolicitacaoID, "solicitante", ip)
+	result, err := s.gerarCobranca(ctx, gerarCobrancaInput{CodigoAcademia: codigoAcademia, MetodoPagamento: in.MetodoPagamento, Amount: preco, Description: desc, MerchantTransactionID: merchantID(), Telefone: in.Telefone, CodigoInscricaoServico: in.SolicitacaoID, TipoLancamentoServicoExtra: in.TipoLancamento, MesReferencia: mr, AnoReferencia: ar}, "solicitacao_servico_extra:"+in.SolicitacaoID, "solicitante", ip)
+	if err != nil {
+		return QRCodeResult{}, err
+	}
+	result.Substituidas = substituidas
+	result.AvisoSubstituicao = avisoSubstituicao(substituidas)
+	return result, nil
 }
 func (s *Service) servicoExtraObrigacaoTemCobrancaAberta(ctx context.Context, id, tipo string, ano, mes int) (bool, error) {
 	var ok bool

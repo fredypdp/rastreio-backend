@@ -26,7 +26,7 @@ const (
 // (dentro ou fora da plataforma) ou tem um pagamento já confirmado pelo
 // provedor, ainda aguardando confirmação local. Nesses casos ela não pode ser
 // cancelada, anulada nem reativada. O handler mapeia este erro para HTTP 409.
-var ErrPagamentoExistente = errors.New("esta cobrança já foi paga ou tem um pagamento aguardando confirmação, por isso não pode ser cancelada, anulada nem reativada")
+var ErrPagamentoExistente = errors.New("esta cobrança já foi paga ou tem um pagamento em andamento (aguardando confirmação), por isso não pode ser cancelada, anulada nem reativada")
 
 // PagamentoExternoInput são os dados opcionais informados pela academia ao
 // marcar uma cobrança existente como paga fora da plataforma.
@@ -300,31 +300,18 @@ func (s *Service) RegistrarPagamentoExternoMensalidades(ctx context.Context, aca
 }
 
 // garantirCobrancasSemPagamento falha com ErrPagamentoExistente quando alguma
-// das cobranças mostra sinal de pagamento — local, externo ou, para as ainda
-// abertas, confirmado ao vivo no provedor (Success ainda não confirmado
-// localmente). Uma falha de comunicação com o provedor também bloqueia.
+// das cobranças tem pagamento em andamento (regra única: pagamentoEmAndamento).
 func (s *Service) garantirCobrancasSemPagamento(ctx context.Context, ids []string, actorID, actorType, ip string) error {
 	for _, id := range ids {
 		row, err := s.loadCharge(ctx, id)
 		if err != nil {
 			return err
 		}
-		if payloadIndicaPagamento(row.Payload) {
-			s.reconciliarPagamentoDescoberto(ctx, row.ID, actorID, actorType, ip)
-			return ErrPagamentoExistente
-		}
-		if isTerminalChargeStatus(row.Status) {
-			continue
-		}
-		live, verificada, err := s.statusAoVivoSeDisponivel(ctx, row)
+		andamento, err := s.pagamentoEmAndamento(ctx, row, actorID, actorType, ip)
 		if err != nil {
 			return err
 		}
-		if verificada && isSuccessfulChargeStatus(live) {
-			if _, err = s.consultCharge(ctx, row, actorID, actorType, ip); err != nil {
-				return err
-			}
-			s.reconciliarPagamentoDescoberto(ctx, row.ID, actorID, actorType, ip)
+		if andamento {
 			return ErrPagamentoExistente
 		}
 	}

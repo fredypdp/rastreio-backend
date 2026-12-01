@@ -32,6 +32,8 @@ func FinanceError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, finance.ErrNotFound):
 		utils.RespondWithNotFoundError(c, "recurso financeiro")
+	case errors.Is(err, finance.ErrPagamentoEmAndamento):
+		utils.RespondWithConflictError(c, finance.ErrPagamentoEmAndamento.Error())
 	case errors.Is(err, finance.ErrPagamentoExistente):
 		utils.RespondWithConflictError(c, finance.ErrPagamentoExistente.Error())
 	case errors.Is(err, finance.ErrConflict):

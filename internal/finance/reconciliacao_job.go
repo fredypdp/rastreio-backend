@@ -319,6 +319,12 @@ func (s *Service) observarReconciliacao(event string, payload map[string]any, id
 		r.reg.Adicionar(p)
 	case aggregates.CobrancaConsultada, aggregates.CobrancaCancelada, aggregates.CobrancaFalhou,
 		aggregates.CobrancaPagamentoExternoRegistrado, aggregates.QRCodeFalhou, aggregates.CobrancaConflitoPosCancelamento:
+		if event == aggregates.CobrancaCancelada && cobrancaSubstituidaPagavel(chargeRow{Status: status, Payload: payload}) {
+			// Cobrança substituída cuja referência continua paga no
+			// provedor (AppyPay): fica no registo para um pagamento tardio
+			// ser detetado e aplicado à dívida (pagamento_tardio.go).
+			return
+		}
 		if isTerminalChargeStatus(status) || event == aggregates.CobrancaConflitoPosCancelamento {
 			// Se o próprio job está processando a cobrança, é ele quem decide
 			// (ex.: repetir efeitos que falharam); senão ela já foi resolvida
@@ -367,7 +373,8 @@ func (r *reconciliador) carregar(ctx context.Context) error {
 		COALESCE(emitida_em, updated_at)
 		FROM financeiro_cobrancas
 		WHERE provedor <> $1 AND provider_charge_id IS NOT NULL
-		AND lower(COALESCE(payload->>'status','')) NOT IN (`+chargeAbertaStatusExcluidos+`)`, ProvedorExterno)
+		AND (lower(COALESCE(payload->>'status','')) NOT IN (`+chargeAbertaStatusExcluidos+`)
+			OR (lower(COALESCE(payload->>'status',''))='cancelada' AND payload->>'substituida'='true' AND payload->>'referencia_pode_ser_paga'='true'))`, ProvedorExterno)
 	if err != nil {
 		return err
 	}
@@ -595,7 +602,7 @@ func (r *reconciliador) verificar(ctx context.Context, p pendenteReconciliacao) 
 		}
 		return resultadoVerificacao{Erro: err}
 	}
-	if isTerminalChargeStatus(row.Status) {
+	if isTerminalChargeStatus(row.Status) && !cobrancaSubstituidaPagavel(row) {
 		// Outro caminho (webhook, consulta manual, cancelamento) já a resolveu
 		// e, se foi paga, já aplicou os efeitos.
 		return resultadoVerificacao{Resolvida: true}

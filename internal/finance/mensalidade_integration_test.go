@@ -32,7 +32,7 @@ func seedMensalidadeAcademia(t *testing.T, client *db.Client, codigo, natureza, 
 				return r
 			}
 			return -1
-		}, uuid.NewString())[:10], codigo, nivelEscolar, anos, natureza, anoLetivo)
+		}, uuid.NewString()+"0123456789")[:10], codigo, nivelEscolar, anos, natureza, anoLetivo)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -716,7 +716,8 @@ func (s *Service) pendentesDoSnapshot(ctx context.Context, id uuid.UUID, context
 	var n int
 	err := s.client.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM financeiro_cobrancas
 		WHERE provedor=$1 AND contexto_tipo=$2 AND codigo_academia IS NOT DISTINCT FROM NULLIF($3,'')
-		AND lower(COALESCE(payload->>'status','')) NOT IN (`+chargeAbertaStatusExcluidos+`)
+		AND (lower(COALESCE(payload->>'status','')) NOT IN (`+chargeAbertaStatusExcluidos+`)
+			OR (lower(COALESCE(payload->>'status',''))='cancelada' AND payload->>'substituida'='true' AND payload->>'referencia_pode_ser_paga'='true'))
 		AND (credencial_id=$4 OR (credencial_id IS NULL AND $4=(SELECT credential_id FROM financeiro_credenciais_arquivadas
 			WHERE provedor=$1 AND contexto_tipo=$2 AND codigo_academia IS NOT DISTINCT FROM NULLIF($3,'') ORDER BY arquivada_em DESC LIMIT 1)))`, provedor, contexto, academia, id).Scan(&n)
 	return n, err

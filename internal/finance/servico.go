@@ -4,8 +4,9 @@
 // Monetary contract: every monetary value in this package and in payment
 // phases 2, 3 and 4 is float64. This deliberately mirrors AppyPay's
 // number<double> contract. New internal fields (such as ValorMensalidade)
-// must use float64 plus roundAmount and amountsEqual below;
-// cents, strings, decimal libraries, and local rounding rules are forbidden.
+// must use float64 plus roundAmount and amountsEqual below (amountsEqual is
+// the only equality used to compare a provider-confirmed value with the
+// charged one — divergencia_valor.go); cents, strings, decimal libraries, and local rounding rules are forbidden.
 package finance
 
 import (
@@ -33,6 +34,7 @@ import (
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/projections"
 	"spuri/internal/security"
+	"spuri/internal/utils"
 )
 
 const (
@@ -130,6 +132,11 @@ type ChargeResult struct {
 	FonteProvedor    string         `json:"fonte_provedor,omitempty"`
 	CategoriaMotivo  string         `json:"categoria_motivo,omitempty"`
 	Response         map[string]any `json:"response,omitempty"`
+	// Substituidas/AvisoSubstituicao (Parte 8): referências de OUTRO provedor
+	// que esta cobrança substituiu. O pagador é avisado para não pagar pela
+	// referência antiga. Só aparecem na resposta da geração.
+	Substituidas      []CobrancaSubstituida `json:"cobrancas_substituidas,omitempty"`
+	AvisoSubstituicao string                `json:"aviso_substituicao,omitempty"`
 }
 
 type QRCodeResult struct {
@@ -310,8 +317,16 @@ func (s *Service) CreateCharge(ctx context.Context, in ChargeRequest, actorID, a
 		}
 		return ChargeResult{}, err
 	}
+	// Garantia 3: a dívida só pode ter uma cobrança aberta; a reserva é a
+	// restrição única no banco (divida_reserva.go).
+	chaves := chavesDivida(in.CodigoAcademia, in.CodigoEstudante, in.Mensalidades, in.CodigoInscricaoServico, in.TipoLancamentoServicoExtra, in.MesReferencia, in.AnoReferencia)
+	if err = s.reservarDividas(ctx, id, chaves); err != nil {
+		_ = s.releaseChargeReservation(ctx, in.MerchantTransactionID, id)
+		return ChargeResult{}, err
+	}
 	payload := comCredencial(comProvedor(chargePayload(id, in, "", EstadoCobrancaAguardandoPagamento, nil), prov.ID()), credential)
 	if err = s.record(ctx, id, aggregates.CobrancaSolicitada, payload, actorID, actorType, ip); err != nil {
+		s.liberarDividas(ctx, id, chaves)
 		_ = s.releaseChargeReservation(ctx, in.MerchantTransactionID, id)
 		return ChargeResult{}, err
 	}
@@ -406,7 +421,13 @@ func (s *Service) CreateGPOQRCode(ctx context.Context, in QRCodeRequest, actorID
 		}
 		return QRCodeResult{}, err
 	}
+	chaves := chavesDivida(in.CodigoAcademia, in.CodigoEstudante, in.Mensalidades, in.CodigoInscricaoServico, in.TipoLancamentoServicoExtra, in.MesReferencia, in.AnoReferencia)
+	if err = s.reservarDividas(ctx, id, chaves); err != nil {
+		_ = s.releaseChargeReservation(ctx, in.MerchantTransactionID, id)
+		return QRCodeResult{}, err
+	}
 	if err = s.record(ctx, id, aggregates.QRCodeSolicitado, comCredencial(comProvedor(qrCodePayload(id, in, typ, "", EstadoCobrancaAguardandoPagamento, nil), prov.ID()), cred), actorID, actorType, ip); err != nil {
+		s.liberarDividas(ctx, id, chaves)
 		_ = s.releaseChargeReservation(ctx, in.MerchantTransactionID, id)
 		return QRCodeResult{}, err
 	}
@@ -485,19 +506,38 @@ func (s *Service) CancelCharge(ctx context.Context, contexto, academia, identifi
 // fecho falhar, nada é cancelado localmente — uma cobrança cancelada aqui mas
 // ainda paga no provedor seria um pagamento sem dívida.
 func (s *Service) cancelarCobranca(ctx context.Context, row chargeRow, motivo, actorID, actorType, ip string) (ChargeResult, error) {
+	return s.cancelarCobrancaComMarcas(ctx, row, motivo, nil, actorID, actorType, ip)
+}
+
+// cancelarCobrancaComMarcas cancela uma cobrança pendente e grava no payload as
+// marcas extras (ex.: substituida, na troca de provedor). Nunca cancela uma
+// cobrança com pagamento em andamento (pagamentoEmAndamento).
+func (s *Service) cancelarCobrancaComMarcas(ctx context.Context, row chargeRow, motivo string, marcas map[string]any, actorID, actorType, ip string) (ChargeResult, error) {
 	if isSuccessfulChargeStatus(row.Status) {
 		return ChargeResult{ID: row.ID, ProviderChargeID: row.ProviderID, MerchantTransactionID: row.Merchant, Status: row.Status}, ErrPagamentoExistente
 	}
 	if isTerminalChargeStatus(row.Status) {
 		return ChargeResult{ID: row.ID, ProviderChargeID: row.ProviderID, MerchantTransactionID: row.Merchant, Status: row.Status}, errors.New("cobrança já está em estado terminal e não pode ser cancelada")
 	}
+	// Regra única: pagamento em andamento impede o cancelamento (reconcilia o
+	// pagamento descoberto antes de recusar).
+	if andamento, err := s.pagamentoEmAndamento(ctx, row, actorID, actorType, ip); err != nil {
+		return ChargeResult{ID: row.ID, ProviderChargeID: row.ProviderID, MerchantTransactionID: row.Merchant, Status: row.Status}, err
+	} else if andamento {
+		out := ChargeResult{ID: row.ID, ProviderChargeID: row.ProviderID, MerchantTransactionID: row.Merchant, Status: row.Status}
+		if fresh, e := s.loadCharge(ctx, row.ID.String()); e == nil {
+			out.Status, out.ProviderChargeID = fresh.Status, first(fresh.ProviderID, row.ProviderID)
+		}
+		return out, ErrPagamentoExistente
+	}
 	current, err := s.consultCharge(ctx, row, actorID, actorType, ip)
 	if err != nil {
 		return current, err
 	}
+	// O pagador pode ter pago entre as duas consultas: a consulta acima já
+	// gravou o Success, então a regra única o vê no payload, sem nova ida ao
+	// provedor.
 	if isSuccessfulChargeStatus(current.Status) {
-		// O pagamento já existe no provedor mas ainda não tinha sido
-		// confirmado localmente: reconcilia antes de recusar o cancelamento.
 		s.reconciliarPagamentoDescoberto(ctx, row.ID, actorID, actorType, ip)
 		return current, ErrPagamentoExistente
 	}
@@ -506,8 +546,11 @@ func (s *Service) cancelarCobranca(ctx context.Context, row chargeRow, motivo, a
 			return current, err
 		}
 	}
-	payload := make(map[string]any, len(row.Payload)+4)
+	payload := make(map[string]any, len(row.Payload)+8)
 	for key, value := range row.Payload {
+		payload[key] = value
+	}
+	for key, value := range marcas {
 		payload[key] = value
 	}
 	payload["charge_id"] = row.ID.String()
@@ -997,6 +1040,13 @@ func (s *Service) aplicarConsulta(ctx context.Context, row chargeRow, resp respo
 		// loadCharge) em vez de assumir um novo estado.
 		status = row.Status
 	}
+	// Pago é definitivo (Parte 8, Garantia 1): uma consulta posterior em que o
+	// provedor já não diz sucesso (pendente, falhada, fechada) nunca rebaixa a
+	// cobrança paga nem, por consequência, a mensalidade. Antes, a cobrança
+	// regredia para aguardando_pagamento.
+	if isSuccessfulChargeStatus(row.Status) && !isSuccessfulChargeStatus(status) {
+		return ChargeResult{ID: row.ID, Provedor: row.Provedor, ProviderChargeID: first(resp.ID, row.ProviderID), MerchantTransactionID: row.Merchant, Status: row.Status}, nil
+	}
 	previousResponse := row.Payload["response"]
 	payload := make(map[string]any, len(row.Payload)+7)
 	for key, value := range row.Payload {
@@ -1034,6 +1084,17 @@ func (s *Service) aplicarConsulta(ctx context.Context, row chargeRow, resp respo
 		// reabre nem reescreve o estado local. Só um sucesso tem tratamento
 		// próprio (conflito pós-cancelamento, logo abaixo).
 		result.Status = "cancelada"
+		return result, nil
+	}
+	if strings.EqualFold(row.Status, "cancelada") && isSuccessfulChargeStatus(status) && s.pagamentoTardioAplicavel(ctx, row, outcome.ValorProvedor) {
+		// Cobrança substituída (troca de provedor) paga depois de cancelada:
+		// o pagamento é da mesma dívida e é aplicado a ela (pagamento_tardio.go).
+		marcarPagamentoTardio(payload)
+		if err = s.record(ctx, row.ID, aggregates.CobrancaConsultada, payload, actorID, actorType, ip); err != nil {
+			return ChargeResult{}, err
+		}
+		s.concluirPagamentoTardio(ctx, row.ID.String(), actorID, actorType, ip)
+		result.Status = "Success"
 		return result, nil
 	}
 	if strings.EqualFold(row.Status, "cancelada") && isSuccessfulChargeStatus(status) {
@@ -1239,7 +1300,11 @@ func (s *Service) AcceptWebhook(ctx context.Context, provedor, metodo, eventID s
 			comProvedor(updated, prov.ID())
 			applyProviderOutcome(updated, outcome)
 			eventType := aggregates.CobrancaConsultada
-			if success && strings.EqualFold(charge.Status, "cancelada") {
+			tardio := success && s.pagamentoTardioAplicavel(ctx, charge, outcome.ValorProvedor)
+			if tardio {
+				// Cobrança substituída paga depois de cancelada: aplicada à dívida.
+				marcarPagamentoTardio(updated)
+			} else if success && strings.EqualFold(charge.Status, "cancelada") {
 				// A provider may still settle a REF/GPO/QR after Spuri's local
 				// cancellation. Preserve cancellation and leave an explicit audit
 				// conflict for FPP reconciliation.
@@ -1249,6 +1314,9 @@ func (s *Service) AcceptWebhook(ctx context.Context, provedor, metodo, eventID s
 			}
 			if s.record(ctx, charge.ID, eventType, updated, actor, "sistema", "webhook") == nil && success && eventType == aggregates.CobrancaConsultada {
 				confirmedSuccess = true
+				if tardio {
+					s.concluirPagamentoTardio(ctx, charge.ID.String(), actor, "sistema", "webhook")
+				}
 				_ = s.confirmMensalidadeCharge(ctx, charge.ID, actor, "sistema", "webhook")
 			}
 		}
@@ -1411,11 +1479,12 @@ func validateCharge(in *ChargeRequest) error {
 	if err := validContext(in.ContextoTipo, in.CodigoAcademia); err != nil {
 		return err
 	}
-	if !validAmount(in.Amount) || strings.TrimSpace(in.Description) == "" {
+	if strings.TrimSpace(in.Description) == "" {
 		return errors.New("amount e description são obrigatórios")
 	}
-	if roundAmount(in.Amount) != in.Amount {
-		return errors.New("amount deve ter no máximo duas casas decimais")
+	// Validador único (Parte 8): ver utils.ValidarValorMonetario.
+	if err := utils.ValidarValorMonetario("amount", in.Amount); err != nil {
+		return err
 	}
 	if in.Currency == "" {
 		in.Currency = "AOA"
@@ -1468,11 +1537,12 @@ func validateQRCode(in *QRCodeRequest) error {
 	if err := validContext(in.ContextoTipo, in.CodigoAcademia); err != nil {
 		return err
 	}
-	if !validAmount(in.Amount) || strings.TrimSpace(in.Description) == "" {
+	if strings.TrimSpace(in.Description) == "" {
 		return errors.New("amount e description são obrigatórios")
 	}
-	if roundAmount(in.Amount) != in.Amount {
-		return errors.New("amount deve ter no máximo duas casas decimais")
+	// Validador único (Parte 8): ver utils.ValidarValorMonetario.
+	if err := utils.ValidarValorMonetario("amount", in.Amount); err != nil {
+		return err
 	}
 	if in.Currency == "" {
 		in.Currency = "AOA"
@@ -1481,17 +1551,12 @@ func validateQRCode(in *QRCodeRequest) error {
 		return errors.New("currency deve ser AOA")
 	}
 	if in.MinAmount != nil {
-		if !validAmount(*in.MinAmount) {
-			return errors.New("minAmount deve ser maior que zero")
-		}
-		if roundAmount(*in.MinAmount) != *in.MinAmount {
-			return errors.New("minAmount deve ter no máximo duas casas decimais")
+		if err := utils.ValidarValorMonetario("minAmount", *in.MinAmount); err != nil {
+			return err
 		}
 	}
 	return nil
 }
-
-func validAmount(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) && v > 0 }
 
 func merchantID() string {
 	b := make([]byte, 7)

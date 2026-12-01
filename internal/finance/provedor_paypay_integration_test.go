@@ -390,6 +390,7 @@ func TestIntegrationPayPayCancelarFechaNoProvedorEAConsultaNaoReabre(t *testing.
 type cenarioTroca struct {
 	service   *Service
 	servidor  *paypayServidorFalso
+	appy      *appyPayMockTransport
 	academia  string
 	estudante string
 	mes       MensalidadeSelecaoMes
@@ -400,8 +401,9 @@ func novoCenarioTroca(t *testing.T) *cenarioTroca {
 	ambientePayPay(t)
 	client := integrationClient(t)
 	servidor := novoPayPayServidorFalso(t)
+	appy := &appyPayMockTransport{status: "Pending"}
 	service := NewService(client)
-	service.SetHTTPClient(&http.Client{Transport: transporteMisto{paypay: servidor, appypay: &capturingAppyPayTransport{}}})
+	service.SetHTTPClient(&http.Client{Transport: transporteMisto{paypay: servidor, appypay: appy}})
 	academia := mensalidadeCodigo()
 	estudante := "EST-TRC-" + uuid.NewString()[:8]
 	seedMensalidadeAcademia(t, client, academia, "private", "fundamental", "2025_2026")
@@ -419,7 +421,7 @@ func novoCenarioTroca(t *testing.T) *cenarioTroca {
 	if err != nil || len(pendentes) == 0 {
 		t.Fatalf("mensalidades: %v %v", pendentes, err)
 	}
-	return &cenarioTroca{service: service, servidor: servidor, academia: academia, estudante: estudante, mes: MensalidadeSelecaoMes{AnoLetivo: pendentes[0].AnoLetivo, Mes: pendentes[0].Mes}}
+	return &cenarioTroca{service: service, servidor: servidor, appy: appy, academia: academia, estudante: estudante, mes: MensalidadeSelecaoMes{AnoLetivo: pendentes[0].AnoLetivo, Mes: pendentes[0].Mes}}
 }
 
 func (c *cenarioTroca) pagar(metodo string) (MensalidadePagamentoView, error) {
@@ -494,42 +496,6 @@ func TestIntegrationTrocaFechoRecusadoNaoCriaCobrancaNova(t *testing.T) {
 	}
 }
 
-func TestIntegrationTrocaAppyPayParaPayPayMantemACobrancaAbertaPorqueNaoSeFecha(t *testing.T) {
-	c := novoCenarioTroca(t)
-	ctx := context.Background()
-	if _, err := c.service.DefinirProvedor(ctx, ContextoAcademia, c.academia, ProvedorAppyPay, "u", "academia", "ip"); err != nil {
-		t.Fatal(err)
-	}
-	antiga, err := c.pagar("REF")
-	if err != nil || antiga.Charge.Provedor != ProvedorAppyPay {
-		t.Fatalf("cobrança AppyPay: %+v %v", antiga.Charge, err)
-	}
-	if _, err = c.service.DefinirProvedor(ctx, ContextoAcademia, c.academia, ProvedorPayPay, "u", "academia", "ip"); err != nil {
-		t.Fatal(err)
-	}
-	// A AppyPay não sabe fechar: cancelá-la só no Spuri deixaria o pagador a
-	// poder pagar uma dívida "cancelada". Fica em aberto e bloqueia a nova.
-	if _, err = c.pagar("REF"); err == nil || !strings.Contains(err.Error(), "já possui cobrança em aberto") {
-		t.Fatalf("a cobrança da AppyPay devia continuar a bloquear: %v", err)
-	}
-	if estado := estadoDaCobranca(t, c.service, antiga.Charge.ID); estado != EstadoCobrancaAguardandoPagamento {
-		t.Fatalf("a cobrança da AppyPay mudou para %s", estado)
-	}
-	if len(c.servidor.chamadasDe("instant_trade")) != 0 {
-		t.Fatal("nada devia ter chegado ao PayPay")
-	}
-	// A pendente continua a ser acompanhada junto da AppyPay.
-	view, err := c.service.ConsultarProvedorContexto(ctx, ContextoAcademia, c.academia)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range view.Provedores {
-		if p.ID == ProvedorAppyPay && p.CobrancasPendentes != 1 {
-			t.Fatalf("pendentes da AppyPay = %d", p.CobrancasPendentes)
-		}
-	}
-}
-
 func TestIntegrationTrocaMetodosSaoOsDoProvedorAtivo(t *testing.T) {
 	c := novoCenarioTroca(t)
 	ctx := context.Background()
@@ -567,10 +533,15 @@ func TestIntegrationPagamentoEmDuplicidadeNaoAplicaASegundaCobranca(t *testing.T
 		}
 		return r
 	}
-	// Duas cobranças para a mesma mensalidade (a proteção contra isto vive
-	// em IniciarPagamentoMensalidades; aqui simulam-se o duplo clique e a
-	// corrida entre dois dispositivos, que a ultrapassam).
-	a, b := emitir(), emitir()
+	// Duas cobranças para a mesma mensalidade. Desde a Parte 8 a reserva de
+	// dívida (migração 149) impede isto; aqui a reserva da primeira é removida
+	// para simular uma cobrança anterior à migração. A deteção de duplicidade
+	// continua a ser a segunda linha de defesa para esses dados antigos.
+	a := emitir()
+	if _, err := c.service.client.DB().Exec(`DELETE FROM financeiro_dividas_reservas WHERE charge_id=$1`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	b := emitir()
 	c.servidor.definirEstado(a.MerchantTransactionID, "TRADE_FINISHED")
 	c.servidor.definirEstado(b.MerchantTransactionID, "TRADE_FINISHED")
 

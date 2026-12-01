@@ -351,6 +351,7 @@ func (s *Service) IniciarPagamentoMensalidades(ctx context.Context, in Mensalida
 		return MensalidadePagamentoView{}, errors.New("não há mensalidades pendentes nesta academia")
 	}
 	selected, total := map[string]bool{}, 0.0
+	var substituidas []CobrancaSubstituida
 	for _, m := range in.Meses {
 		key := m.AnoLetivo + ":" + strconv.Itoa(m.Mes)
 		if selected[key] {
@@ -368,15 +369,18 @@ func (s *Service) IniciarPagamentoMensalidades(ctx context.Context, in Mensalida
 		if !found {
 			return MensalidadePagamentoView{}, fmt.Errorf("mensalidade %s/%02d não está pendente", m.AnoLetivo, m.Mes)
 		}
-		// Troca de provedor: fecha, se o provedor o permitir, a cobrança em
-		// aberto que o outro provedor ainda tem para este mês.
+		// Troca de provedor: a cobrança pendente que o outro provedor ainda
+		// tem para este mês é substituída (troca_provedor.go); se houver
+		// pagamento em andamento, a cobrança nova é recusada.
 		abertas, err := s.idsAbertosMensalidade(ctx, in.CodigoEstudante, in.CodigoAcademia, m.AnoLetivo, m.Mes)
 		if err != nil {
 			return MensalidadePagamentoView{}, err
 		}
-		if err = s.liberarCobrancasDeOutroProvedor(ctx, in.CodigoAcademia, abertas, actorID, actorType, ip); err != nil {
+		subs, err := s.liberarCobrancasDeOutroProvedor(ctx, in.CodigoAcademia, abertas, actorID, actorType, ip)
+		if err != nil {
 			return MensalidadePagamentoView{}, err
 		}
+		substituidas = append(substituidas, subs...)
 		open, err := s.mensalidadeTemCobrancaAberta(ctx, in.CodigoEstudante, in.CodigoAcademia, m.AnoLetivo, m.Mes)
 		if err != nil {
 			return MensalidadePagamentoView{}, err
@@ -404,6 +408,8 @@ func (s *Service) IniciarPagamentoMensalidades(ctx context.Context, in Mensalida
 	if err != nil {
 		return MensalidadePagamentoView{}, err
 	}
+	result.Substituidas = substituidas
+	result.AvisoSubstituicao = avisoSubstituicao(substituidas)
 	return MensalidadePagamentoView{Charge: result, Meses: in.Meses}, nil
 }
 
@@ -481,8 +487,10 @@ func (s *Service) validateConfiguracaoMensalidade(ctx context.Context, in *Mensa
 	if in.CodigoAcademia == "" || !nivelValido(in.Nivel) || in.AnoAcademico == "" {
 		return errors.New("codigo_academia, nivel e ano_academico são obrigatórios")
 	}
-	if in.Valor <= 0 || roundAmount(in.Valor) != in.Valor {
-		return errors.New("valor deve ser maior que zero e ter no máximo duas casas decimais")
+	// Validador único (Parte 8): finito, > 0, <= teto do NUMERIC(14,2) e no
+	// máximo 2 casas. Recusa em vez de arredondar; nada chega ao ledger.
+	if err := utils.ValidarValorMonetario("valor", in.Valor); err != nil {
+		return err
 	}
 	if in.MesFimCobranca != 6 && in.MesFimCobranca != 7 {
 		return errors.New("mes_fim_cobranca deve ser 6 ou 7")
