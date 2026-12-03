@@ -258,4 +258,12 @@ func init() {
 		"PUT /academia/secretarios/:id", "PUT /academia/secretarios/:id/ativar",
 		"PUT /academia/secretarios/:id/desativar", "DELETE /academia/secretarios/:id",
 	)
+	// ── Módulos e assinatura (Parte 9) ──────────────────────────────────────
+	// Contratar e ver preços é só da academia; o estado dos módulos (o que está
+	// ativo) todos os perfis consultam para o front reservar botões e avisos.
+	reservada(
+		"GET /academia/modulos", "GET /academia/modulos/cotacao",
+		"GET /academia/modulos/excedente/cotacao", "POST /academia/modulos/demonstracao",
+	)
+	livre("GET /modulos/ativos")
 }

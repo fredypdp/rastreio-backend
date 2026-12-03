@@ -52,6 +52,9 @@ func enqueueCadastroEstudanteJSONSemArquivos(c *gin.Context, items []apoio.Cadas
 		utils.RespondWithValidationError(c, fmt.Errorf("array não pode ser vazio"))
 		return
 	}
+	if !verificarVagasDoLote(c, len(items)) {
+		return
+	}
 	apoio.EnqueueAsyncBatchPayload(c, jobs.JobTypeRegisterEstudanteBatch, items, len(items))
 }
 
@@ -150,6 +153,9 @@ func enqueueCadastroEstudanteComArquivos(c *gin.Context, items []apoio.CadastroE
 	}
 	if len(items) == 0 {
 		utils.RespondWithValidationError(c, fmt.Errorf("array não pode ser vazio"))
+		return
+	}
+	if !verificarVagasDoLote(c, len(items)) {
 		return
 	}
 	apoio.EnqueueAsyncBatchPayload(c, jobs.JobTypeRegisterEstudanteBatch, items, len(items))

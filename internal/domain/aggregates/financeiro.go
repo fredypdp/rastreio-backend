@@ -101,6 +101,14 @@ func EventosFinanceirosLegados() []string {
 // uma paga dentro do ecossistema.
 const CobrancaPagamentoExternoRegistrado = "CobrancaPagamentoExternoRegistrado"
 
+// Parte 9: períodos de assinatura por módulo. Provam o que a academia contratou
+// (prazo, limite de estudantes e preços congelados) e por isso ficam no ledger.
+const (
+	ModuloPeriodoAtivado    = "ModuloPeriodoAtivado"
+	ModuloExcedenteAplicado = "ModuloExcedenteAplicado"
+	ModuloPeriodoCancelado  = "ModuloPeriodoCancelado"
+)
+
 func NewFinanceiro() *Financeiro { return NewFinanceiroWithID(uuid.New()) }
 func NewFinanceiroWithID(id uuid.UUID) *Financeiro {
 	return &Financeiro{BaseAggregate: &BaseAggregate{ID: id, UncommittedEvents: []DomainEvent{}}}

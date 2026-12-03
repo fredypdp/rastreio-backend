@@ -55,6 +55,8 @@ func assuntoCodigoDoisFatores(finalidade string) string {
 		return "Ative a verificação em duas etapas - Spuri"
 	case DoisFatoresFinalidadeDesativacao:
 		return "Desative a verificação em duas etapas - Spuri"
+	case DoisFatoresFinalidadeAlteracaoPreco:
+		return "Confirme a alteração de preço - Spuri"
 	default:
 		return "Seu código de verificação - Spuri"
 	}
@@ -66,6 +68,9 @@ func textosFinalidadeDoisFatores(finalidade string) (string, string) {
 	case DoisFatoresFinalidadeAtivacao:
 		return "Confirme a ativação",
 			"Recebemos um pedido para ativar a verificação em duas etapas na sua conta. Digite o código abaixo para concluir a ativação."
+	case DoisFatoresFinalidadeAlteracaoPreco:
+		return "Confirme a alteração de preço",
+			"Recebemos um pedido para alterar o preço de um plano de módulo. Digite o código abaixo para confirmar a alteração."
 	case DoisFatoresFinalidadeDesativacao:
 		return "Confirme a desativação",
 			"Recebemos um pedido para desativar a verificação em duas etapas da sua conta. Digite o código abaixo para concluir a desativação."

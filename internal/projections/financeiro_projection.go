@@ -346,6 +346,12 @@ func (p *FinanceiroProjection) Handle(e db.Event) error {
 		}
 		_, err := p.client.DB().Exec(`INSERT INTO financeiro_webhooks_recebidos (provedor,event_id,metodo,received_at) VALUES ($1,$2,$3,$4) ON CONFLICT (provedor, event_id) DO NOTHING`, provedorDoPayload(v), id, metodo, e.OccurredAt)
 		return err
+	case aggregates.ModuloPeriodoAtivado:
+		return p.moduloPeriodoAtivado(e)
+	case aggregates.ModuloExcedenteAplicado:
+		return p.moduloExcedenteAplicado(e)
+	case aggregates.ModuloPeriodoCancelado:
+		return p.moduloPeriodoCancelado(e)
 	default:
 		return fmt.Errorf("evento financeiro desconhecido: %s", e.EventType)
 	}
@@ -353,7 +359,7 @@ func (p *FinanceiroProjection) Handle(e db.Event) error {
 
 func (p *FinanceiroProjection) Rebuild() error {
 	// Secrets are operational material and intentionally survive a ledger replay.
-	if _, err := p.client.DB().Exec(`DELETE FROM financeiro_mensalidade_obrigacoes_eventos; DELETE FROM financeiro_mensalidade_inicio_cobranca; DELETE FROM financeiro_mensalidade_inicio_cobranca_remocoes; DELETE FROM financeiro_mensalidade_configuracoes; DELETE FROM financeiro_mensalidade_configuracoes_remocoes; DELETE FROM financeiro_mensalidade_cobrancas; DELETE FROM financeiro_webhooks_recebidos; DELETE FROM financeiro_cobrancas; DELETE FROM financeiro_credenciais_provedor; DELETE FROM financeiro_credenciais_arquivadas; DELETE FROM financeiro_provedores_pagamento;`); err != nil {
+	if _, err := p.client.DB().Exec(`DELETE FROM financeiro_mensalidade_obrigacoes_eventos; DELETE FROM financeiro_mensalidade_inicio_cobranca; DELETE FROM financeiro_mensalidade_inicio_cobranca_remocoes; DELETE FROM financeiro_mensalidade_configuracoes; DELETE FROM financeiro_mensalidade_configuracoes_remocoes; DELETE FROM financeiro_mensalidade_cobrancas; DELETE FROM financeiro_webhooks_recebidos; DELETE FROM financeiro_cobrancas; DELETE FROM financeiro_credenciais_provedor; DELETE FROM financeiro_credenciais_arquivadas; DELETE FROM financeiro_provedores_pagamento; DELETE FROM modulos_excedentes; DELETE FROM modulos_periodos`); err != nil {
 		return err
 	}
 	rows, err := p.client.DB().Query(`SELECT id,event_id,aggregate_id,aggregate_type,event_type,event_version,payload,metadata,occurred_at,recorded_at,ledger_hash,previous_hash FROM spuri_ledger WHERE aggregate_type='Financeiro' ORDER BY id`)

@@ -15,6 +15,7 @@ import (
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/middleware"
+	"spuri/internal/modulos"
 	"spuri/internal/permissoes"
 	"spuri/internal/projections"
 	"spuri/internal/utils"
@@ -71,10 +72,41 @@ func contaDaAcademia(c *gin.Context, ac *academiaCtx, tipo string) (*projections
 
 // ── Criação comum ───────────────────────────────────────────────────────────
 
-// enviarCredenciais envia o SMS DEPOIS do commit (falha nunca desfaz a criação).
+// enviarCredenciais envia as credenciais DEPOIS do commit (falha nunca desfaz a
+// criação). Por SMS; só enquanto a academia está em demonstração vão por e-mail
+// (a demonstração não emite SMS por conta do Spuri, Parte 9).
 func enviarCredenciais(c *gin.Context, ac *academiaCtx, audit db.AuditContext, p *apoio.ContaPreparada) apoio.ResultadoCredenciais {
+	if emDemonstracao(c, ac) {
+		if p.Dados.Email == nil || strings.TrimSpace(*p.Dados.Email) == "" {
+			return apoio.ResultadoCredenciais{Canal: "email", Motivo: apoio.MotivoCanalEmailIndisponivel}
+		}
+		return apoio.EnviarCredenciaisEmail(c, *p.Dados.Email, p.Dados.Nome, p.Dados.Codigo, p.Senha)
+	}
 	ator := apoio.AtorComunicacao{ID: ac.ID, Tipo: "academia", CodigoAcademia: ac.Codigo}
 	return apoio.EnviarCredenciaisSMS(c.Request.Context(), c, ator, audit, p.SMS, p.Dados.Nome, p.Dados.Codigo, p.Senha, false)
+}
+
+// emDemonstracao diz se a academia está com a demonstração gratuita vigente.
+func emDemonstracao(c *gin.Context, ac *academiaCtx) bool {
+	client := apoio.GetDbClient(c)
+	if client == nil {
+		return false
+	}
+	em, err := modulos.ParaCliente(client).EmDemonstracao(c.Request.Context(), ac.Codigo)
+	return err == nil && em
+}
+
+// exigirEmailNaDemonstracao recusa, ANTES de gravar, a criação sem e-mail
+// durante a demonstração: sem SMS, o e-mail é o único canal das credenciais.
+func exigirEmailNaDemonstracao(c *gin.Context, ac *academiaCtx, p *apoio.ContaPreparada) bool {
+	if !emDemonstracao(c, ac) {
+		return true
+	}
+	if p.Dados.Email == nil || strings.TrimSpace(*p.Dados.Email) == "" {
+		utils.RespondWithValidationError(c, fmt.Errorf("durante a demonstração gratuita as credenciais são enviadas por e-mail: informe o e-mail"))
+		return false
+	}
+	return true
 }
 
 func dtoDaConta(a *aggregates.ContaPessoa) gin.H {
@@ -118,7 +150,7 @@ func CriarSecretario(c *gin.Context) {
 		perms = permissoes.Todas()
 	}
 	prep, ok := apoio.PrepararConta(c, aggregates.TipoContaSecretario, "do secretário", req.PedidoConta)
-	if !ok {
+	if !ok || !exigirEmailNaDemonstracao(c, ac, prep) {
 		return
 	}
 	sec := aggregates.NewSecretario()
@@ -395,7 +427,7 @@ func CriarProfessor(c *gin.Context) {
 		}
 	}
 	prep, ok := apoio.PrepararConta(c, aggregates.TipoContaProfessor, "do professor", req.PedidoConta)
-	if !ok {
+	if !ok || !exigirEmailNaDemonstracao(c, ac, prep) {
 		return
 	}
 	criador := ac.ID

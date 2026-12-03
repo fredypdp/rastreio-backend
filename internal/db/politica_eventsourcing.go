@@ -113,6 +113,8 @@ var EventosEventSourcingAprovados = setDe(
 	"MesInicioCobrancaDefinido", "MesInicioCobrancaRemovido",
 	"ObrigacaoMensalidadeAnulada", "ObrigacaoMensalidadeReativada",
 	"ObrigacaoServicoExtraAnulada", "ObrigacaoServicoExtraReativada",
+	// Parte 9: períodos de assinatura (prazo, limite e preços congelados) são prova.
+	"ModuloPeriodoAtivado", "ModuloExcedenteAplicado", "ModuloPeriodoCancelado",
 
 	// ── Notas, faltas e resultados ──
 	"NotasRegistradas", "FaltasRegistradas", "FaltaRegistrada",
@@ -267,6 +269,8 @@ var TabelasCRUD = []string{
 	TabelaDocumentosExtra,
 	TabelaCategoriasNota,
 	TabelaConfiguracaoSistema,
+	// Parte 9: preços, versões, alteração pendente e reservas de vaga.
+	"modulos_precos", "modulos_precos_versoes", "modulos_precos_alteracoes", "cadastro_vagas_reservas",
 }
 
 const (

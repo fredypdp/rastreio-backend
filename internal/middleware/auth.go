@@ -297,6 +297,12 @@ func AuthMiddleware() gin.HandlerFunc {
 			return
 		}
 
+		// Parte 9: módulo inativo bloqueia a ação (a consulta continua), pelo
+		// módulo da academia onde o usuário atua (depois da identidade efetiva).
+		if !aplicarModulo(c) {
+			return
+		}
+
 		log.Printf("✅ [AuthMiddleware] Autenticado - UserID: %s, UserType: %s", claims.UserID, claims.UserType)
 		c.Next()
 	}

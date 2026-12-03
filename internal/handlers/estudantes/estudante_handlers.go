@@ -121,6 +121,19 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 		return
 	}
 
+	// Parte 9: limite de estudantes. A vaga é reservada de forma atómica ANTES de
+	// gravar; sai da reserva (liberada) se o cadastro falhar em qualquer ponto.
+	vaga, vagaOK := reservarVagaEstudante(c, academia.CodigoAcademia)
+	if !vagaOK {
+		return
+	}
+	vagaConfirmada := false
+	defer func() {
+		if !vagaConfirmada {
+			vaga.Liberar(c.Request.Context())
+		}
+	}()
+
 	codigoTurma := strings.TrimSpace(req.CodigoTurma)
 	if codigoTurma != "" {
 		turmaDTO, err := apoio.GetTurmasProjection(c).GetByCodigoTurma(codigoTurma, academia.CodigoAcademia)
@@ -415,6 +428,8 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 		}
 		biGuardConsumed = true
 	}
+	vaga.Confirmar(c.Request.Context(), estudante.ID)
+	vagaConfirmada = true
 	log.Printf("Estudante criado por academia %s: %s", academia.CodigoAcademia, codigoEstudante)
 
 	// SEC-04: credenciais por SMS DEPOIS do commit. Falha de envio nunca desfaz a

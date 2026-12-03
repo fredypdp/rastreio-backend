@@ -22,6 +22,7 @@ import (
 	"spuri/internal/handlers/academias"
 	"spuri/internal/handlers/administradores"
 	"spuri/internal/handlers/apoio"
+	"spuri/internal/handlers/assinaturas"
 	"spuri/internal/handlers/autenticacao"
 	"spuri/internal/handlers/avaliacoes"
 	"spuri/internal/handlers/comunicacao"
@@ -39,6 +40,7 @@ import (
 	"spuri/internal/handlers/turmas"
 	"spuri/internal/jobs"
 	"spuri/internal/middleware"
+	"spuri/internal/modulos"
 	"spuri/internal/monitoring"
 	"spuri/internal/projections"
 	"spuri/internal/services"
@@ -135,6 +137,11 @@ func initDB() error {
 	// diante sysconfig.String lê o banco e, se não houver, a variável de ambiente.
 	// Tem de vir depois das migrations (a tabela nasce na 139) e antes de tudo
 	// que lê configuração: a validação dos provedores abaixo, o storage e os jobs.
+	// Parte 9: preços dos módulos. Carrega os valores iniciais do catálogo nas
+	// chaves que ainda não existem (depois disso o banco é a fonte).
+	if err := modulos.ParaCliente(dbClient).GarantirPrecosIniciais(context.Background()); err != nil {
+		return fmt.Errorf("erro ao carregar preços iniciais dos módulos: %w", err)
+	}
 	sysconfig.Iniciar(sysconfig.NovoResolver(sysconfig.FonteSQL{DB: dbClient.DB().DB}, sysconfig.TTLPadrao))
 	if err := finance.ValidarConfiguracaoProvedores(); err != nil {
 		return fmt.Errorf("configuração de provedor de pagamento inválida: %w", err)
@@ -442,6 +449,8 @@ func setupRouter() *gin.Engine {
 		conta.POST("/logout", autenticacao.Logout)
 		conta.PUT("/alterar-senha", autenticacao.AlterarSenha)
 		conta.GET("/meu-perfil", autenticacao.GetMeuPerfil)
+		// Parte 9: módulos ativos da academia onde o usuário atua (qualquer perfil).
+		conta.GET("/modulos/ativos", assinaturas.ModulosAtivos)
 		conta.PUT("/me/email", autenticacao.AtualizarMeuEmail)
 		conta.PUT("/me/telefone", autenticacao.AtualizarMeuTelefone)
 		// Verificação em duas etapas por e-mail (tarefa 122)
@@ -640,6 +649,12 @@ func setupRouter() *gin.Engine {
 
 		// Parte 4 — secretários (RESERVADO à academia), professores e encarregados.
 		academia.GET("/permissoes", contas.ListarPermissoes)
+		// Parte 9 — "Minha assinatura / Módulos" (RESERVADO à academia): isento do bloqueio.
+		academia.GET("/modulos", assinaturas.MinhaAssinatura)
+		academia.GET("/modulos/cotacao", assinaturas.CotarPlano)
+		academia.GET("/modulos/excedente/cotacao", assinaturas.CotarExcedente)
+		academia.POST("/modulos/demonstracao", assinaturas.AtivarDemonstracao)
+
 		academia.POST("/secretarios", contas.CriarSecretario)
 		academia.GET("/secretarios", contas.ListarSecretarios)
 		academia.GET("/secretarios/:id", contas.ObterSecretario)
@@ -818,6 +833,12 @@ func setupRouter() *gin.Engine {
 	adminSistema.Use(middleware.RequireAdmin())
 	{
 		adminSistema.POST("/definir-ano-letivo-geral", middleware.RequireFPP(), administradores.DefinirAnoLetivoGlobalSistema)
+		// Parte 9 — preços dos módulos (só FPP) e assinatura de qualquer academia.
+		adminSistema.GET("/modulos/precos", middleware.RequireFPP(), assinaturas.ListarPrecos)
+		adminSistema.GET("/modulos/precos/:chave/versoes", middleware.RequireFPP(), assinaturas.ListarVersoesPreco)
+		adminSistema.POST("/modulos/precos/alteracoes", middleware.RequireFPP(), assinaturas.SolicitarAlteracaoPreco)
+		adminSistema.POST("/modulos/precos/alteracoes/:id/confirmar", middleware.RequireFPP(), assinaturas.ConfirmarAlteracaoPreco)
+		adminSistema.GET("/academias/:codigo/modulos", middleware.RequireFPP(), assinaturas.AssinaturaDaAcademiaAdmin)
 		adminSistema.GET("/sistema/anos-letivos/configuracoes", middleware.RequireFPP(), administradores.ListarConfiguracoesAnosLetivos)
 		adminSistema.PUT("/sistema/anos-letivos/configuracoes/:type", middleware.RequireFPP(), administradores.AtualizarConfiguracaoAnoLetivo)
 		adminSistema.GET("/sistema/anos-letivos/finalizacao-limites", middleware.RequireFPP(), administradores.GetLimitesFinalizacaoAnosLetivos)

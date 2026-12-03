@@ -87,7 +87,7 @@ func (p *FinanceiroProjection) TabelasReconstruidas() []string {
 		"financeiro_mensalidade_inicio_cobranca_remocoes", "financeiro_mensalidade_configuracoes",
 		"financeiro_mensalidade_configuracoes_remocoes", "financeiro_mensalidade_cobrancas",
 		"financeiro_webhooks_recebidos", "financeiro_cobrancas", "financeiro_credenciais_provedor",
-		"financeiro_credenciais_arquivadas", "financeiro_provedores_pagamento",
+		"financeiro_credenciais_arquivadas", "financeiro_provedores_pagamento", "modulos_excedentes", "modulos_periodos",
 	}
 }
 

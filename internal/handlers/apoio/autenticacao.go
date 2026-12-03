@@ -130,6 +130,32 @@ func EnviarCredenciaisSMS(ctx context.Context, c *gin.Context, ator AtorComunica
 	return ResultadoCredenciais{Canal: "sms", Enviada: true}
 }
 
+// EnviarEmailCredenciais é o envio por e-mail das credenciais. É uma variável
+// de pacote para que os testes capturem a mensagem sem depender do Brevo.
+var EnviarEmailCredenciais = func(c *gin.Context, email, nome, identificador, senha string) error {
+	return GetEmailService(c).EnviarCredenciaisDemonstracao(email, nome, identificador, senha)
+}
+
+// EnviarCredenciaisEmail entrega as credenciais por e-mail. Só é usado enquanto a
+// academia está em demonstração (Parte 9): a demonstração não pode emitir SMS
+// por conta do Spuri. Mesmas regras do SMS: só envia com ENV=production, a falha
+// nunca desfaz a criação e a senha nunca vai para o log em produção.
+func EnviarCredenciaisEmail(c *gin.Context, email, nomeCurto, identificador, senha string) ResultadoCredenciais {
+	if !strings.EqualFold(strings.TrimSpace(os.Getenv("ENV")), "production") {
+		services.LogCredenciaisDev(identificador, senha)
+		return ResultadoCredenciais{Canal: "email", Motivo: MotivoAmbienteNaoProducao}
+	}
+	err := EnviarEmailCredenciais(c, email, nomeCurto, identificador, senha)
+	switch {
+	case errors.Is(err, services.ErrEmailNaoConfigurado):
+		return ResultadoCredenciais{Canal: "email", Motivo: MotivoCanalEmailIndisponivel}
+	case err != nil:
+		log.Printf("[credenciais] e-mail de credenciais não enviado: falha de envio")
+		return ResultadoCredenciais{Canal: "email", Motivo: MotivoFalhaEnvio}
+	}
+	return ResultadoCredenciais{Canal: "email", Enviada: true}
+}
+
 // (Parte 5) O telefone das credenciais do ESTUDANTE já não é escolhido aqui:
 // vem da regra única de contato, services.ResolverContato /
 // services.ResolverContatoDoEstudante, que no nível escolar usa sempre o
