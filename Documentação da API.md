@@ -1,8 +1,8 @@
 ---
-modificado: 30-11-2026 12:00
+modificado: 04-12-2026 12:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 6.0.0
+Versão atual: 6.1.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -45,6 +45,7 @@ Versão atual: 6.0.0
 26. [Secretários](#26-secretários)
 27. [Professores](#27-professores)
 28. [Encarregados](#28-encarregados)
+29. [Módulos e assinatura](#29-módulos-e-assinatura-partes-9-e-10)
 22. [Sumários](#22-sumários)
 23. [Serviços (catálogo fixo)](#23-serviços-catálogo-fixo-transporte-e-atividade-extracurricular)
 24. [Documentos Extras](#24-documentos-extras)
@@ -113,6 +114,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **6.1.0** | 142 | Parte 10 (contratação paga de módulos e excedente), **compatível**: só acrescenta. Rotas novas (seção 29.10), todas reservadas à academia e isentas do bloqueio por módulo: `GET /academia/modulos/pagamento`, `POST /academia/modulos/contratacoes`, `POST /academia/modulos/excedente`, `GET /academia/modulos/pedidos`, `GET /academia/modulos/pedidos/:id` e `POST /academia/modulos/pedidos/:id/cancelar`. A cobrança sai no provedor ativo do Spuri (contexto `spuri`) e o módulo (ou o limite do excedente) só é ativado quando o pagamento é confirmado. Códigos de erro novos, só nas rotas novas: `pedido_pendente`, `pedido_ja_pago`, `pagamento_indisponivel`, `metodo_indisponivel`. Nenhuma rota existente mudou. |
 | **6.0.0** | 141 | **Incompatível.** Parte 9 (módulos e assinaturas). Toda ação (POST, PUT, PATCH, DELETE) das academias, secretários, professores, estudantes e encarregados passa a exigir o módulo ativo e responde `403` com `code` `modulo_inativo` (ou `recurso_indisponivel`) quando não está; a consulta (GET) continua. O cadastro de estudantes (individual e em lote) passa a respeitar o limite da Gestão Académica e responde `409` com `code` `limite_estudantes`. Rotas novas (seção 29): `GET /modulos/ativos`, `GET /academia/modulos`, `GET /academia/modulos/cotacao`, `GET /academia/modulos/excedente/cotacao`, `POST /academia/modulos/demonstracao`, `GET /admin/modulos/precos`, `GET /admin/modulos/precos/:chave/versoes`, `POST /admin/modulos/precos/alteracoes`, `POST /admin/modulos/precos/alteracoes/:id/confirmar`, `GET /admin/academias/:codigo/modulos`. Durante a demonstração gratuita, `POST /academia/secretarios` e `POST /academia/professores` exigem `email` e enviam as credenciais por e-mail (`credenciais.canal = "email"`). |
 | **5.1.0** | 140 | Parte 8 (validação do módulo financeiro). Acrescenta, sem remover nada: (1) **validador único de valor monetário** em toda entrada de dinheiro (`amount`, `minAmount`, `valor` da mensalidade, preços e taxa dos serviços): número finito, maior que zero, no máximo 2 casas decimais e no máximo `999999999999.99`; fora disso é recusado com `400` e nada é gravado (antes, um valor acima do limite só era recusado pelo banco depois de o evento já estar no ledger, e `valor` da mensalidade aceitava infinito); (2) **uma dívida nunca tem duas cobranças abertas**, mesmo com pedidos simultâneos (antes, 12 pedidos ao mesmo tempo geravam 10 cobranças; a restrição passa a ser do banco, migration 149); o pedido perdedor recebe a mesma recusa `já possui cobrança em aberto`; (3) **troca de provedor** (19.31): a cobrança pendente do outro provedor passa a ser **substituída também quando o provedor não sabe fechá-la (AppyPay)**, em vez de bloquear a nova; a resposta de geração ganha `cobranca.cobrancas_substituidas` e `cobranca.aviso_substituicao` (o estudante é avisado para não pagar pela referência antiga); (4) **pagamento tardio** de uma referência substituída é aplicado à dívida e a cobrança nova ainda aberta é cancelada; (5) **código de erro novo `409`** quando há pagamento em andamento (`há um pagamento em andamento para esta dívida; aguarde a confirmação antes de gerar outra referência`); a mensagem do `409` de cancelar/anular/reativar passa a dizer `pagamento em andamento (aguardando confirmação)`. (6) **corrigido:** uma consulta em que o provedor deixa de dizer sucesso (pendente, falhada, fechada) já não rebaixa uma cobrança **paga** para `aguardando_pagamento` (a mensalidade já ficava paga; a cobrança regredia). Comportamentos que mudam: com a AppyPay como provedor anterior, a cobrança nova deixa de ser recusada (era `já possui cobrança em aberto`); pagamento tardio em cobrança substituída deixa de gerar só `CobrancaConflitoPosCancelamento` e passa a quitar a dívida (cobranças canceladas por outro motivo continuam a gerar conflito). |
 | **5.0.1** | 138 e 139 | Correção, sem alterar o contrato das rotas. Documentos extra, categorias de nota e configurações do sistema passam a ser gravados direto na tabela, com a auditoria na mesma transação (`auditoria_crud`), em vez de passar pelo ledger; rotas, campos, permissões e respostas são os mesmos. Comportamentos que mudam: a leitura logo depois de gravar já devolve o dado novo; o rótulo repetido de documento extra passa a ser barrado pelo banco mesmo com duas requisições ao mesmo tempo (a resposta de erro é a mesma); recadastrar o código de uma categoria de nota removida agora a reativa (antes ela voltava inativa e o código ficava inutilizável); a gravação de um segredo de configuração e a sua auditoria entram na mesma transação. `GET /dominis/metrics` ganha o campo `integridade` (16.5). Parte interna: o ledger passa a recusar campos de senha, hash e código de verificação, e as colunas da `auditoria_crud` foram renomeadas (`conta_*` e `executor_*`). |
@@ -9746,9 +9748,9 @@ O **estudante** desvincula-se do encarregado, e só **depois de concluir o níve
 
 ---
 
-## 29. Módulos e assinatura (Parte 9)
+## 29. Módulos e assinatura (Partes 9 e 10)
 
-A academia contrata **módulos**. Cada módulo tem o seu prazo e é independente dos outros. Esta seção descreve o catálogo, o estado de cada módulo, o bloqueio, o limite de estudantes, a demonstração gratuita e a edição de preços pelo FPP. A **contratação por pagamento** (cobrança do módulo, ativação e excedente pagos) é a Parte 10 e ainda não tem rota: nesta versão só a demonstração gratuita ativa um módulo.
+A academia contrata **módulos**. Cada módulo tem o seu prazo e é independente dos outros. Esta seção descreve o catálogo, o estado de cada módulo, o bloqueio, o limite de estudantes, a demonstração gratuita e a edição de preços pelo FPP. A **contratação por pagamento** (cobrança do módulo, ativação e excedente pagos) é a Parte 10 e está descrita em 29.10: a academia cria um pedido, paga a cobrança do Spuri e o módulo ativa quando o pagamento é confirmado. A demonstração gratuita continua a ativar sem cobrança.
 
 ### 29.1 Catálogo
 
@@ -9763,7 +9765,7 @@ A academia contrata **módulos**. Cada módulo tem o seu prazo e é independente
 - Prazos: um mês comercial tem **30 dias** (mensal 30, trimestral 90, semestral 180, anual 360). A demonstração dura **15 dias corridos**.
 - O **limite** é o número de estudantes ativos que o contrato cobre (só nos módulos que cobram por estudante). **Estudante ativo** é o estudante com vínculo atual com a academia (status `ativo` ou `pendente_documentos`) e pelo menos um status por nível em `em_andamento`. Finalizado, inativo e desvinculado liberam a vaga.
 - Os valores acima são os **iniciais**: ficam na tabela `modulos_precos` e o FPP os altera (29.7). O período contratado **congela** os preços da contratação.
-- Cálculo do **excedente** (Parte 10): por módulo que cobra por estudante e tem período **pago** em curso, `preço unitário congelado no período × estudantes a mais × meses que faltam`, em que meses que faltam = `dias restantes ÷ 30` arredondado para cima. Módulo cujo período já acabou não paga. O excedente de Gestão Académica exige período pago em curso.
+- Cálculo do **excedente** (cobrado na Parte 10, seção 29.10): por módulo que cobra por estudante e tem período **pago** em curso, `preço unitário congelado no período × estudantes a mais × meses que faltam`, em que meses que faltam = `dias restantes ÷ 30` arredondado para cima. Módulo cujo período já acabou não paga. O excedente de Gestão Académica exige período pago em curso.
 
 ### 29.2 Estado de um módulo
 
@@ -9819,7 +9821,7 @@ O cadastro de estudantes só passa enquanto os **estudantes ativos + reservas em
 - `POST /academia/estudante/register/async` (JSON e multipart): um lote que ultrapassa as vagas é **recusado inteiro** (`409`, mesmo `code`, com `pedidos` e `vagas_restantes`).
 - O limite **não** barra reativar ou revincular um estudante já cadastrado (só o cadastro novo).
 - Sem Gestão Académica ativa o gate recusa antes (`modulo_inativo`); na demonstração o limite é 0 e o recurso `cadastro_estudantes` está excluído.
-- Um limite novo (Parte 10) não pode ser menor que o número de estudantes ativos já cadastrados.
+- Um limite novo (na contratação, seção 29.10) não pode ser menor que o número de estudantes ativos já cadastrados.
 
 ### 29.5 `GET /modulos/ativos`
 
@@ -9861,3 +9863,35 @@ Chaves: `gestao_academica.fixo_ate_1000`, `gestao_academica.por_estudante`, `fin
 
 - Períodos e excedentes são **event sourcing** (agregado `Financeiro`): eventos `ModuloPeriodoAtivado`, `ModuloExcedenteAplicado` e `ModuloPeriodoCancelado`, projetados em `modulos_periodos` e `modulos_excedentes` e reconstruídos pela `FinanceiroProjection`. A ativação é **idempotente** (a mesma chave de pagamento não soma o prazo duas vezes).
 - Preços, versões, alteração pendente e reservas de vaga são **CRUD** (`modulos_precos`, `modulos_precos_versoes`, `modulos_precos_alteracoes`, `cadastro_vagas_reservas`).
+- O **pedido** de contratação ou de excedente é **CRUD** (`modulos_pedidos`, migration 151), com auditoria na mesma transação (`auditoria_crud`, entidade `ModuloPedido`; ações `ModuloPedidoCriado`, `ModuloPedidoCobrancaEmitida`, `ModuloPedidoAplicado`, `ModuloPedidoCancelado` e `ModuloPedidoEncerrado`). O dinheiro e os seus efeitos continuam no ledger: a cobrança é do agregado `Financeiro` (contexto `spuri`) e o período ativado ou o excedente aplicado são os eventos `ModuloPeriodoAtivado` e `ModuloExcedenteAplicado`.
+
+### 29.10 Contratação paga e excedente (Parte 10)
+
+A academia **paga o Spuri**. A cobrança nasce no contexto `spuri`, no **provedor ativo do Spuri** (credenciais que o FPP configura em `/financeiro/credenciais`), com os métodos `REF`, `GPO` e `GPO_QR` que esse provedor aceitar. Todas as rotas abaixo são **reservadas à academia** (o secretário recebe `403`) e **isentas** do bloqueio por módulo: a academia sempre entra para pagar.
+
+| Rota | O que faz |
+| --- | --- |
+| `GET /academia/modulos/pagamento` | O que a academia pode usar para pagar: `data.configurado`, `data.provedor` e `data.metodos` (ordenados). Sem provedor do Spuri configurado, `configurado: false` e `metodos: []` |
+| `POST /academia/modulos/contratacoes` | `{ "modulo", "plano", "limite", "metodo", "telefone" }`. Cria o pedido **ao preço vigente** (congelado nele) e emite a cobrança. `limite` é obrigatório nos módulos que cobram por estudante e ignorado na Facturação; `telefone` só é exigido no `GPO`. `201` com o pedido e como pagar; `200` com `reaproveitado: true` se o mesmo pedido já estava aberto |
+| `POST /academia/modulos/excedente` | `{ "quantidade", "metodo", "telefone" }`. Cobrança **única** do excedente, com uma linha por módulo que tem período pago em curso (mesma cotação de `GET /academia/modulos/excedente/cotacao`). `201` ou `200` (`reaproveitado`) como acima |
+| `GET /academia/modulos/pedidos?limit=&offset=` | Pedidos da academia, do mais recente ao mais antigo: `data`, `total`, `limit`, `offset` (limite máximo 50) |
+| `GET /academia/modulos/pedidos/:id?atualizar=true` | Um pedido. Com `atualizar=true` pergunta ao provedor o estado da cobrança (o mesmo caminho do webhook) e aplica o pagamento se já foi confirmado. `404` se o pedido não existe ou é de outra academia |
+| `POST /academia/modulos/pedidos/:id/cancelar` | `{ "motivo" }` opcional (até 300 caracteres). Fecha a cobrança aberta e libera o módulo para um pedido novo. Idempotente. `409` com `code: "pedido_ja_pago"` se já foi pago ou tem pagamento em andamento |
+
+**Pedido** (`data`): `id`, `tipo` (`contratacao` ou `excedente`), `modulo`, `plano`, `limite` (contratação), `quantidade` (excedente), `valor`, `metodo`, `estado`, `criado_em`, `aplicado_em`, `cancelado_em`, `encerrado_motivo`, `cotacao` (congelada na criação), `resultado` (depois de aplicado) e `pagamento` (`cobranca_id`, `provedor`, `status`, `metodo`, `merchant_transaction_id`, `qr_code` no `GPO_QR`, `response` do provedor com a referência e `mensagem` quando falhou).
+
+**Estados:** `aguardando_pagamento`, `confirmando` (pago, ativação em curso: repetir a leitura aplica), `pago`, `cancelado`, `expirado` e `falhou`. O estado é derivado da cobrança e nunca gravado à parte.
+
+**Regras:**
+
+- O módulo **só ativa com o pagamento confirmado** (webhook, consulta ou reconciliação, o mesmo gancho dos outros pagamentos). A resposta de `POST` nunca ativa nada. O preço do pedido é o da criação: se o FPP muda o preço depois, o pedido paga o que foi cotado.
+- **Uma cobrança aberta por academia e módulo** (e uma para o excedente). O mesmo pedido enquanto a cobrança está aberta devolve o existente; um pedido **diferente** (plano, limite, método ou quantidade) recebe `409` com `code: "pedido_pendente"` e `data` com o pedido aberto, para a tela oferecer pagar ou cancelar. Se a cobrança aberta já expirou, falhou ou foi cancelada, o pedido é encerrado e o novo nasce.
+- **Renovação**: pagar com período pago em curso **soma** o prazo ao fim atual e o limite novo vale para o período novo. A demonstração do módulo é substituída pelo período pago. A ativação é idempotente pelo id da cobrança: repetir o webhook, a consulta ou a reconciliação não soma o prazo duas vezes.
+- **Excedente**: o limite só sobe **depois do pagamento completo** e só nos módulos da cotação. Um módulo cujo período acabou entre o pedido e o pagamento não recebe o limite e fica em `resultado.linhas_sem_periodo` (o dinheiro entrou; o FPP trata). Sem Gestão Académica paga em curso o pedido falha com `409` e `code: "sem_gestao_em_curso"`.
+- **Pagamento depois de a cobrança expirar** ativa mesmo assim (a consulta promove a cobrança para paga). **Pagamento depois de a academia cancelar** o pedido não ativa nada: o núcleo financeiro regista o conflito para o FPP.
+- Valor confirmado que não bate com o do pedido não ativa nada (o núcleo financeiro também não quita a cobrança).
+
+**Erros:** `400` método fora de `REF`/`GPO`/`GPO_QR`, `GPO` sem telefone, limite inválido ou menor que os estudantes ativos, plano gratuito, quantidade inválida e `code: "metodo_indisponivel"` (o provedor não aceita o método); `404` módulo, plano ou pedido desconhecido; `409` `pedido_pendente`, `pedido_ja_pago`, `sem_gestao_em_curso`; `503` com `code: "pagamento_indisponivel"` (sem provedor do Spuri configurado ou provedor fora do ar).
+
+**Cobrança:** o payload da cobrança do Spuri ganha `academia_pagadora` (código da academia) e `modulo_pedido_id`. Esses campos só o servidor preenche; `POST /financeiro/cobrancas` não os aceita. O FPP vê estas cobranças na lista do contexto `spuri` (seção 19).
+

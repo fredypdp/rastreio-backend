@@ -271,6 +271,8 @@ var TabelasCRUD = []string{
 	TabelaConfiguracaoSistema,
 	// Parte 9: preços, versões, alteração pendente e reservas de vaga.
 	"modulos_precos", "modulos_precos_versoes", "modulos_precos_alteracoes", "cadastro_vagas_reservas",
+	// Parte 10: pedido de contratação e de excedente (liga a cobrança do Spuri ao que ela compra).
+	"modulos_pedidos",
 }
 
 const (

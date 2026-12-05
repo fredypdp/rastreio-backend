@@ -92,6 +92,15 @@ type ChargeRequest struct {
 	TipoLancamentoServicoExtra string                  `json:"tipo_lancamento_servico_extra,omitempty"`
 	MesReferencia              *int                    `json:"mes_referencia,omitempty"`
 	AnoReferencia              *int                    `json:"ano_referencia,omitempty"`
+	// Metadados da contratação de módulos (Parte 10). Nunca vêm do JSON de
+	// entrada (json:"-"): só o código do Spuri os preenche, por
+	// EmitirCobrancaDeModulo. AcademiaPagadora é quem paga uma cobrança do
+	// contexto Spuri (que não tem codigo_academia), PedidoModuloID liga a
+	// cobrança ao pedido em modulos_pedidos e ChavesReserva são chaves extras
+	// de dívida (uma cobrança aberta por academia e módulo).
+	AcademiaPagadora string   `json:"-"`
+	PedidoModuloID   string   `json:"-"`
+	ChavesReserva    []string `json:"-"`
 }
 
 type QRCodeRequest struct {
@@ -113,6 +122,15 @@ type QRCodeRequest struct {
 	TipoLancamentoServicoExtra string                  `json:"tipo_lancamento_servico_extra,omitempty"`
 	MesReferencia              *int                    `json:"mes_referencia,omitempty"`
 	AnoReferencia              *int                    `json:"ano_referencia,omitempty"`
+	// Metadados da contratação de módulos (Parte 10). Nunca vêm do JSON de
+	// entrada (json:"-"): só o código do Spuri os preenche, por
+	// EmitirCobrancaDeModulo. AcademiaPagadora é quem paga uma cobrança do
+	// contexto Spuri (que não tem codigo_academia), PedidoModuloID liga a
+	// cobrança ao pedido em modulos_pedidos e ChavesReserva são chaves extras
+	// de dívida (uma cobrança aberta por academia e módulo).
+	AcademiaPagadora string   `json:"-"`
+	PedidoModuloID   string   `json:"-"`
+	ChavesReserva    []string `json:"-"`
 }
 
 type ChargeResult struct {
@@ -320,6 +338,7 @@ func (s *Service) CreateCharge(ctx context.Context, in ChargeRequest, actorID, a
 	// Garantia 3: a dívida só pode ter uma cobrança aberta; a reserva é a
 	// restrição única no banco (divida_reserva.go).
 	chaves := chavesDivida(in.CodigoAcademia, in.CodigoEstudante, in.Mensalidades, in.CodigoInscricaoServico, in.TipoLancamentoServicoExtra, in.MesReferencia, in.AnoReferencia)
+	chaves = comChavesExtras(chaves, in.ChavesReserva)
 	if err = s.reservarDividas(ctx, id, chaves); err != nil {
 		_ = s.releaseChargeReservation(ctx, in.MerchantTransactionID, id)
 		return ChargeResult{}, err
@@ -422,6 +441,7 @@ func (s *Service) CreateGPOQRCode(ctx context.Context, in QRCodeRequest, actorID
 		return QRCodeResult{}, err
 	}
 	chaves := chavesDivida(in.CodigoAcademia, in.CodigoEstudante, in.Mensalidades, in.CodigoInscricaoServico, in.TipoLancamentoServicoExtra, in.MesReferencia, in.AnoReferencia)
+	chaves = comChavesExtras(chaves, in.ChavesReserva)
 	if err = s.reservarDividas(ctx, id, chaves); err != nil {
 		_ = s.releaseChargeReservation(ctx, in.MerchantTransactionID, id)
 		return QRCodeResult{}, err
@@ -1577,8 +1597,9 @@ func validMerchantID(value string) bool {
 }
 
 func chargePayload(id uuid.UUID, in ChargeRequest, providerID, status string, response map[string]any) map[string]any {
-	return map[string]any{"charge_id": id.String(), "contexto_tipo": in.ContextoTipo, "codigo_academia": in.CodigoAcademia, "codigo_estudante": in.CodigoEstudante,
+	payload := map[string]any{"charge_id": id.String(), "contexto_tipo": in.ContextoTipo, "codigo_academia": in.CodigoAcademia, "codigo_estudante": in.CodigoEstudante,
 		"codigo_inscricao_servico": in.CodigoInscricaoServico, "tipo_lancamento_servico_extra": in.TipoLancamentoServicoExtra, "mes_referencia": in.MesReferencia, "ano_referencia": in.AnoReferencia, "mensalidades": in.Mensalidades, "amount": roundAmount(in.Amount), "currency": in.Currency, "description": in.Description, "merchant_transaction_id": in.MerchantTransactionID, "payment_method": in.PaymentMethod, "payment_info": in.PaymentInfo, "options": in.Options, "notify": in.Notify, "async": in.Async, "provider_charge_id": providerID, "status": status, "response": sanitize(response)}
+	return comMetadadosModulo(payload, in.AcademiaPagadora, in.PedidoModuloID)
 }
 
 func qrCodePayload(id uuid.UUID, in QRCodeRequest, typ, providerID, status string, response map[string]any) map[string]any {
@@ -1586,8 +1607,9 @@ func qrCodePayload(id uuid.UUID, in QRCodeRequest, typ, providerID, status strin
 	if in.MinAmount != nil {
 		minAmount = roundAmount(*in.MinAmount)
 	}
-	return map[string]any{"charge_id": id.String(), "contexto_tipo": in.ContextoTipo, "codigo_academia": in.CodigoAcademia, "codigo_estudante": in.CodigoEstudante,
+	payload := map[string]any{"charge_id": id.String(), "contexto_tipo": in.ContextoTipo, "codigo_academia": in.CodigoAcademia, "codigo_estudante": in.CodigoEstudante,
 		"codigo_inscricao_servico": in.CodigoInscricaoServico, "tipo_lancamento_servico_extra": in.TipoLancamentoServicoExtra, "mes_referencia": in.MesReferencia, "ano_referencia": in.AnoReferencia, "amount": roundAmount(in.Amount), "currency": in.Currency, "description": in.Description, "merchant_transaction_id": in.MerchantTransactionID, "provider_charge_id": providerID, "status": status, "payment_method": "GPO", "qr_code_type": typ, "mensalidades": in.Mensalidades, "min_amount": minAmount, "max_transactions": in.MaxTransactions, "start_date": in.StartDate, "end_date": in.EndDate, "response": sanitize(response)}
+	return comMetadadosModulo(payload, in.AcademiaPagadora, in.PedidoModuloID)
 }
 
 // providerOutcome carrega tudo o que a Spuri consegue aprender de uma única

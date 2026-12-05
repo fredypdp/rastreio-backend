@@ -654,6 +654,13 @@ func setupRouter() *gin.Engine {
 		academia.GET("/modulos/cotacao", assinaturas.CotarPlano)
 		academia.GET("/modulos/excedente/cotacao", assinaturas.CotarExcedente)
 		academia.POST("/modulos/demonstracao", assinaturas.AtivarDemonstracao)
+		// Parte 10 — contratação paga e excedente (RESERVADO à academia): isento do bloqueio.
+		academia.GET("/modulos/pagamento", assinaturas.MetodosPagamentoModulos)
+		academia.POST("/modulos/contratacoes", assinaturas.ContratarModulo)
+		academia.POST("/modulos/excedente", assinaturas.ComprarExcedente)
+		academia.GET("/modulos/pedidos", assinaturas.ListarPedidosModulos)
+		academia.GET("/modulos/pedidos/:id", assinaturas.ObterPedidoModulo)
+		academia.POST("/modulos/pedidos/:id/cancelar", assinaturas.CancelarPedidoModulo)
 
 		academia.POST("/secretarios", contas.CriarSecretario)
 		academia.GET("/secretarios", contas.ListarSecretarios)

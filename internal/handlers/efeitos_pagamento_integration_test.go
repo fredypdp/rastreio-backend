@@ -2,8 +2,11 @@ package handlers
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -12,6 +15,7 @@ import (
 	"spuri/internal/finance"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/handlers/testsupport"
+	"spuri/internal/modulos"
 )
 
 // O job de reconciliação confirma pagamentos FORA de uma requisição HTTP. Este
@@ -67,5 +71,100 @@ func TestIntegrationEfeitosPagamentoDoJobRodamForaDeUmaRequisicaoSemEfeitoIndevi
 	}
 	if ledgerDepois != ledgerAntes {
 		t.Fatalf("os efeitos de uma cobrança avulsa gravaram %d evento(s) fora do Financeiro", ledgerDepois-ledgerAntes)
+	}
+}
+
+// Parte 10: o pagamento confirmado de uma cobrança do Spuri (pedido de módulos)
+// ativa o módulo pelo mesmo gancho do webhook, da consulta e do job de
+// reconciliação, e repetir é inofensivo.
+type provedorSimuladoModulos struct {
+	mu     sync.Mutex
+	status string
+}
+
+func (p *provedorSimuladoModulos) definir(s string) { p.mu.Lock(); p.status = s; p.mu.Unlock() }
+
+func (p *provedorSimuladoModulos) RoundTrip(req *http.Request) (*http.Response, error) {
+	p.mu.Lock()
+	status := p.status
+	p.mu.Unlock()
+	var body string
+	switch {
+	case strings.Contains(req.URL.Path, "/oauth2/token"):
+		body = `{"access_token":"test-token","expires_in":3600}`
+	case req.Method == http.MethodGet:
+		id := strings.TrimPrefix(req.URL.EscapedPath(), "/v2.0/charges/")
+		if id == req.URL.EscapedPath() || id == "" {
+			id = req.URL.Query().Get("merchantTransactionId")
+		}
+		body = fmt.Sprintf(`{"payment":{"id":%q,"status":%q,"transactionEvents":[{"responseStatus":{"successful":true,"status":%q,"source":"GPO"}}]}}`, id, status, status)
+	default:
+		body = fmt.Sprintf(`{"id":"ch-%s","responseStatus":{"successful":true,"status":"Pending","source":"REF"}}`, uuid.NewString())
+	}
+	return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
+}
+
+func TestIntegrationEfeitosPagamentoAtivamOModuloDoPedidoUmaVezSo(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	client := testsupport.IntegrationFinanceClient(t)
+	t.Setenv("ENV", "test")
+	t.Setenv("APPYPAY_RESOURCE", "integration-resource")
+	t.Setenv("JWT_SECRET", "test-only-secret-material-at-least-32")
+	ctx := context.Background()
+
+	prov := &provedorSimuladoModulos{status: "Pending"}
+	service := finance.NewService(client)
+	service.SetHTTPClient(&http.Client{Transport: prov})
+	if _, _, err := service.ConfigureCredential(ctx, nil, finance.CredentialInput{ContextoTipo: finance.ContextoSpuri, Provedor: finance.ProvedorAppyPay,
+		Credenciais: map[string]string{"client_id": "integration-client", "client_secret": "integration-secret", "gpo_method": "GPO_INTEGRATION", "ref_method": "REF_INTEGRATION"}},
+		"integration-test", "sistema", "127.0.0.1"); err != nil {
+		t.Fatal(err)
+	}
+	previous := apoio.FinanceiroService
+	apoio.FinanceiroService = service
+	t.Cleanup(func() { apoio.FinanceiroService = previous })
+
+	academiaID := uuid.New()
+	codigo := "EM" + strings.ToUpper(strings.ReplaceAll(academiaID.String(), "-", ""))[:8]
+	svc := modulos.ParaCliente(client)
+	if err := svc.GarantirPrecosIniciais(ctx); err != nil {
+		t.Fatal(err)
+	}
+	view, _, err := svc.CriarContratacao(ctx, service, modulos.EntradaContratacao{AcademiaID: academiaID, CodigoAcademia: codigo,
+		Modulo: modulos.Financas, Plano: modulos.PlanoSemestral, Limite: 200, Metodo: "REF", IP: "127.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cobranca := view.Pagamento.CobrancaID
+	efeitos := NovosEfeitosPagamento(client, db.NewAggregateRepository(client))
+
+	// Enquanto não está paga, o efeito não ativa nada.
+	if err := efeitos(ctx, finance.CobrancaConfirmada{ID: cobranca}); err != nil {
+		t.Fatal(err)
+	}
+	if ativo, _ := svc.ModuloAtivo(ctx, codigo, modulos.Financas); ativo {
+		t.Fatal("o módulo ativou sem pagamento")
+	}
+
+	// O provedor confirma: o núcleo grava o Success e o gancho ativa o módulo.
+	prov.definir("Success")
+	if _, err := service.ConsultarCobrancaDeModulo(ctx, cobranca, codigo, "teste", "sistema", "127.0.0.1"); err != nil {
+		t.Fatal(err)
+	}
+	for _, tentativa := range []string{"primeira", "repetida (webhook + reconciliação)", "terceira"} {
+		if err := efeitos(ctx, finance.CobrancaConfirmada{ID: cobranca}); err != nil {
+			t.Fatalf("efeitos, %s: %v", tentativa, err)
+		}
+	}
+	if ativo, _ := svc.ModuloAtivo(ctx, codigo, modulos.Financas); !ativo {
+		t.Fatal("o pagamento confirmado não ativou o módulo")
+	}
+	ps, err := svc.PeriodosDaAcademia(ctx, codigo)
+	if err != nil || len(ps) != 1 || ps[0].Modulo != modulos.Financas || ps[0].LimiteContratado != 200 || ps[0].CobrancaID == nil || *ps[0].CobrancaID != cobranca {
+		t.Fatalf("períodos = %+v %v", ps, err)
+	}
+	got, err := svc.ObterPedido(ctx, service, codigo, view.ID, false, "127.0.0.1")
+	if err != nil || got.Estado != modulos.EstadoPedidoPago || got.AplicadoEm == nil {
+		t.Fatalf("pedido depois do efeito = %+v %v", got, err)
 	}
 }

@@ -264,6 +264,9 @@ func init() {
 	reservada(
 		"GET /academia/modulos", "GET /academia/modulos/cotacao",
 		"GET /academia/modulos/excedente/cotacao", "POST /academia/modulos/demonstracao",
+		// Parte 10: contratação paga e excedente (só a academia paga o Spuri).
+		"GET /academia/modulos/pagamento", "POST /academia/modulos/contratacoes", "POST /academia/modulos/excedente",
+		"GET /academia/modulos/pedidos", "GET /academia/modulos/pedidos/:id", "POST /academia/modulos/pedidos/:id/cancelar",
 	)
 	livre("GET /modulos/ativos")
 }

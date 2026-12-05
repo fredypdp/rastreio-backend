@@ -72,8 +72,8 @@ Este documento é a fonte do que falta fazer. **Sempre que uma atualização ou 
 | 7 | Serviços: catálogo fixo (Transporte e Atividade extracurricular) | 2 (inclui `finance`) | Implementada | 137 (back) · 43 (front) |
 | 8 ✅ | Validação do módulo financeiro | 6, 7 | Implementada | 140 (back) · 44 (front) |
 | **Fase 4 — Assinaturas e pagamento manual** | | | | |
-| 9 | Módulos e assinaturas: catálogo no código, preço por limite de estudantes, demonstração, bloqueio e ativação | 4 | Pendente | |
-| 10 | Contratação paga de módulos e de excedente de estudantes | 8, 9 | Pendente | |
+| 9 ✅ | Módulos e assinaturas: catálogo no código, preço por limite de estudantes, demonstração, bloqueio e ativação | 4 | Implementada | 141 (back) · 45 (front) |
+| 10 ✅ | Contratação paga de módulos e de excedente de estudantes | 8, 9 | Implementada | 142 (back) · 46 (front) |
 | 11 | Pagamento manual (fora do sistema) | 4, 8, 10 | Pendente | |
 | **Fase 5 — Facturação** | | | | |
 | 12 | Facturação com Ulemo | 8, 9, 10, 11 | Pendente | |
@@ -596,11 +596,11 @@ Na Parte 6 ficou escrito que, na troca de provedor, a cobrança nova fecha e can
 
 # Fase 4 — Assinaturas e pagamento manual
 
-### Parte 9 — Módulos e assinaturas: catálogo no código, preço por limite de estudantes, demonstração, bloqueio e ativação
+### Parte 9 — Módulos e assinaturas: catálogo no código, preço por limite de estudantes, demonstração, bloqueio e ativação ✅
 
-**Estado:** Back-end entregue (Tarefa 141, aguardando confirmação dos testes) · Front-end pendente (Tarefa 45) · **Depende de:** 4
+**Estado:** Implementada (Tarefa 141 no back-end e Tarefa 45 no front-end) · **Depende de:** 4
 
-**Como o back-end ficou (Tarefa 141, API 6.0.0):** pacote `internal/modulos` (catálogo, cálculo, rotas declaradas, serviço) e `internal/handlers/assinaturas`; migration 150; eventos `ModuloPeriodoAtivado`, `ModuloExcedenteAplicado` e `ModuloPeriodoCancelado` no agregado `Financeiro` (projeção `modulos_periodos` e `modulos_excedentes`); preços, versões, pedido pendente e reservas de vaga em tabelas CRUD; bloqueio dentro do `AuthMiddleware`, depois da identidade efetiva; teste que percorre o router e exige o módulo (ou a isenção) de cada rota; reserva atómica de vaga por advisory lock de transação; alteração de preço com o código do 2FA (finalidade nova `alteracao_preco`). **Ainda não existe** nesta parte: cobrança e pagamento do módulo, ativação por pagamento e excedente pago (Parte 10), cancelamento e ativação manual pelo FPP com código (Parte 11) e a cota de SMS da Comunicação (Parte 23: até lá o módulo Comunicação fica inativo e `POST /comunicacao/mensagens` é recusado).
+**Como o back-end ficou (Tarefa 141, API 6.0.0):** pacote `internal/modulos` (catálogo, cálculo, rotas declaradas, serviço) e `internal/handlers/assinaturas`; migration 150; eventos `ModuloPeriodoAtivado`, `ModuloExcedenteAplicado` e `ModuloPeriodoCancelado` no agregado `Financeiro` (projeção `modulos_periodos` e `modulos_excedentes`); preços, versões, pedido pendente e reservas de vaga em tabelas CRUD; bloqueio dentro do `AuthMiddleware`, depois da identidade efetiva; teste que percorre o router e exige o módulo (ou a isenção) de cada rota; reserva atómica de vaga por advisory lock de transação; alteração de preço com o código do 2FA (finalidade nova `alteracao_preco`). **Não existia** nesta parte (a cobrança e o pagamento do módulo, a ativação por pagamento e o excedente pago vieram na Parte 10, Tarefa 142): cancelamento e ativação manual pelo FPP com código (Parte 11) e a cota de SMS da Comunicação (Parte 23: até lá o módulo Comunicação fica inativo e `POST /comunicacao/mensagens` é recusado).
 
 **Já existe:** nada de assinatura. Reaproveitar: papéis de admin (`RequireFPP`), o cadastro público de academia com **ativação por admin** (`AtivarAcademia`) e os **status por nível** do estudante (`status_escolar_fundamental`, `status_escolar_medio`, `status_superior`, com os valores `em_andamento`, `finalizado` e `inativo`) para contar estudantes ativos. O código por e-mail do 2FA (`dois_fatores_service`, Tarefa 122) é reaproveitado na Parte 11. Da Parte 4 vêm a **classificação de rotas** (`internal/permissoes/rotas.go`: livre, exige permissão, reservada, negada), com *negar por padrão* e um teste que percorre o router, e a **identidade efetiva** (`internal/middleware/identidade_efetiva.go`): o secretário age como a academia e o encarregado como o educando.
 
@@ -706,25 +706,30 @@ Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no si
 - Quem decide continua sendo o back-end; o front só esconde, mostra e avisa.
 
 **Entregas**
-- [ ] Catálogo de módulos, recursos e planos no código e tabela de preços (valores iniciais do catálogo), com um teste por preço
-- [ ] Tela e API do FPP para alterar preços: versões auditadas, validador da Parte 8 e código por e-mail; o período contratado guarda os preços vigentes na contratação
-- [ ] Avisos de alteração de preço: aos outros FPP (com o nome de quem alterou) e às academias com o módulo contratado (sem o nome)
-- [ ] Cálculo de preço por limite (Gestão: 30.000 fixos se N ≤ 1.000, senão 30 × N; Finanças e Serviços: 15 × N) e limite congelado no período
-- [ ] Limite de cadastro de estudantes (atômico, individual e em lote) e histórico do limite por período da Gestão Académica
-- [ ] Cálculo do excedente por módulo, com os meses que faltam de cada período, e testes com os dois exemplos
-- [ ] Plano de demonstração (15 dias, Gestão Académica e Finanças, sem cadastro de estudantes nem de encarregado) e exclusão de recursos por plano no middleware
-- [ ] Credenciais de secretário e professor por e-mail, só enquanto a academia estiver em demonstração
-- [ ] Assinatura por módulo (períodos, estado por datas, origem, renovação soma prazo) e função de ativação idempotente
-- [ ] Middleware `RequireModulo` em **todas** as rotas existentes (consulta passa, ação é bloqueada), com teste de cobertura das rotas
-- [ ] Endpoint de módulos ativos da academia
-- [ ] Front-end: navegação livre com ação bloqueada e aviso (CTA) com botão para a página de assinatura do módulo; tela "Minha assinatura / Módulos" e página de assinatura de cada módulo
-- [ ] Documentação da API atualizada
+- [x] Catálogo de módulos, recursos e planos no código e tabela de preços (valores iniciais do catálogo), com um teste por preço
+- [x] Tela e API do FPP para alterar preços: versões auditadas, validador da Parte 8 e código por e-mail; o período contratado guarda os preços vigentes na contratação
+- [x] Avisos de alteração de preço: aos outros FPP (com o nome de quem alterou) e às academias com o módulo contratado (sem o nome)
+- [x] Cálculo de preço por limite (Gestão: 30.000 fixos se N ≤ 1.000, senão 30 × N; Finanças e Serviços: 15 × N) e limite congelado no período
+- [x] Limite de cadastro de estudantes (atômico, individual e em lote) e histórico do limite por período da Gestão Académica
+- [x] Cálculo do excedente por módulo, com os meses que faltam de cada período, e testes com os dois exemplos
+- [x] Plano de demonstração (15 dias, Gestão Académica e Finanças, sem cadastro de estudantes nem de encarregado) e exclusão de recursos por plano no middleware
+- [x] Credenciais de secretário e professor por e-mail, só enquanto a academia estiver em demonstração
+- [x] Assinatura por módulo (períodos, estado por datas, origem, renovação soma prazo) e função de ativação idempotente
+- [x] Middleware `RequireModulo` em **todas** as rotas existentes (consulta passa, ação é bloqueada), com teste de cobertura das rotas
+- [x] Endpoint de módulos ativos da academia
+- [x] Front-end: navegação livre com ação bloqueada e aviso (CTA) com botão para a página de assinatura do módulo; tela "Minha assinatura / Módulos" e página de assinatura de cada módulo
+- [x] Documentação da API atualizada
 
 ---
 
-### Parte 10 — Contratação paga de módulos e de excedente de estudantes
+### Parte 10 — Contratação paga de módulos e de excedente de estudantes ✅
 
-**Estado:** Pendente · **Depende de:** 8, 9
+**Estado:** Implementada (Tarefa 142 no back-end e Tarefa 46 no front-end) · **Depende de:** 8, 9
+
+
+**Como o back-end ficou (Tarefa 142, API 6.1.0 MINOR):** `internal/finance/cobranca_modulo.go` é a única porta do pacote `modulos` no financeiro (emitir, consultar e cancelar a cobrança do contexto `spuri`, estado lido do payload, métodos do provedor do Spuri); `gerarCobranca` passou a aceitar o contexto e a academia pagadora, e o payload ganhou `academia_pagadora` e `modulo_pedido_id` (campos `json:"-"`, que só o servidor preenche). `internal/modulos/pedidos.go` guarda o pedido em `modulos_pedidos` (migration 151, CRUD com auditoria `ModuloPedido`) com a cotação congelada, e faz criar, reaproveitar, consultar, cancelar e **aplicar o pagamento** (chama `Ativar` ou `AplicarExcedente` com o id da cobrança como chave). O gancho `aplicarEfeitosPagamento` chama a aplicação, então webhook, consulta e reconciliação ativam o módulo pelo mesmo caminho. Rotas novas em `internal/handlers/assinaturas/pedidos_handlers.go` (seção 29.10 da API), todas só da academia e isentas do bloqueio.
+
+**Decisões desta parte:** (1) **o pedido é uma tabela CRUD** e a cobrança e a ativação continuam no ledger (o pedido só liga uma cobrança ao que ela compra); (2) a regra "uma cobrança pendente por (academia, módulo)" virou **reserva de dívida no banco** (`financeiro_divida_reservas`) mais uma trava por (academia, tipo, módulo): o mesmo pedido devolve o existente, um pedido diferente recebe `409 pedido_pendente` com o pedido aberto; (3) cobrança expirada, falhada ou cancelada encerra o pedido e libera o módulo; (4) **a consulta continua a perguntar ao provedor por cobrança expirada ou falhada**, porque o núcleo promove para paga: pagamento depois de expirar ativa mesmo assim; pagamento depois de a academia cancelar **não** ativa (o núcleo regista o conflito para o FPP, como nas cobranças de estudante); (5) valor confirmado que não bate com o do pedido não ativa; (6) excedente cujo módulo perdeu o período entre o pedido e o pagamento fica em `resultado.linhas_sem_periodo`; (7) acrescentada a rota de **cancelar o pedido**, que o plano não listava mas que a regra de uma cobrança por módulo exige (sem ela, um plano escolhido errado travaria o módulo até a cobrança expirar).
 
 **Regras**
 - A academia escolhe **módulo + plano** (ou um pacote de SMS, Parte 23). Nos módulos que cobram por estudante, **define também o limite de estudantes** (Parte 9). A cobrança sai no **provedor ativo do Spuri** (Parte 6), com o preço **calculado naquele momento**: preço vigente × limite × meses. O período contratado **congela** esses preços (Parte 9).
@@ -738,11 +743,11 @@ Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no si
 - Origem do período: `plataforma`. Se o pagamento for feito por fora, vale a Parte 11.
 
 **Entregas**
-- [ ] Cobrança do módulo, com o limite informado, no provedor do Spuri e ativação após confirmação
-- [ ] Cobrança única de excedente (uma linha por módulo) e aumento do limite só após o pagamento
-- [ ] Renovação e idempotência
-- [ ] Front-end: informar o limite, contratar, comprar excedente e acompanhar pagamento na página de assinatura de cada módulo (destino do aviso CTA da Parte 9)
-- [ ] Documentação da API atualizada
+- [x] Cobrança do módulo, com o limite informado, no provedor do Spuri e ativação após confirmação
+- [x] Cobrança única de excedente (uma linha por módulo) e aumento do limite só após o pagamento
+- [x] Renovação e idempotência
+- [x] Front-end: informar o limite, contratar, comprar excedente e acompanhar pagamento na página de assinatura de cada módulo (destino do aviso CTA da Parte 9)
+- [x] Documentação da API atualizada
 
 ---
 
@@ -1483,4 +1488,5 @@ Preencher a cada entrega (ver "Como acompanhar o andamento").
 | 2026-11-28 | Plano atualizado: correção urgente na Parte 20 (documentos do encarregado na conta dele), correção urgente na Parte 28 (conta nunca eliminada por falha de SMS; reenvio com nova senha para os quatro perfis) e Garantia 5 na Parte 8 (cobrança pendente × pagamento pendente) | — | — | Só análise e planejamento nas três correções, nada implementado. Verificado por leitura em `main` @ `452b3e3` |
 | 2026-11-30 | Parte 8 (todos os itens) | 140 (back) · 44 (front) | ver o texto do commit da Tarefa 140 | Migration 149. **API 5.1.0 (MINOR)**: o que passou a ser negado nunca funcionou (valor acima do teto só falhava no banco, depois de gravar no ledger; pedidos simultâneos geravam várias cobranças), por isso não é MAJOR. Defeitos reais corrigidos: duplicidade de cobrança em pedidos simultâneos (restrição no banco), valor acima do teto gravado no ledger, cobrança paga rebaixada por consulta posterior. Garantia 5 implementada com a confirmação do dia (AppyPay deixa de bloquear a cobrança nova; pagamento tardio da referência substituída quita a dívida) e com o aviso ao estudante. Deploy: **Tarefa 140 (back) primeiro**, depois a 44 (front). Validado com PostgreSQL real; front-end com `tsc` e `eslint` (sem `next build` por limitação de rede do ambiente e sem teste em navegador) |
 | 2026-12-02 | Parte 9 (back-end: catálogo, preços do FPP, demonstração, bloqueio por módulo, limite de estudantes, credenciais por e-mail na demonstração) | 141 (back) | ver o texto do commit da Tarefa 141 | Migration 150. **API 6.0.0 (MAJOR)**: toda ação passa a exigir o módulo ativo e o cadastro de estudantes respeita o limite. O front-end da Parte 9 (Tarefa 45) vai logo a seguir; até lá o front atual mostra o erro 403 genérico nas ações bloqueadas |
+| 2026-12-04 | Parte 10 (cobrança do módulo e do excedente no provedor do Spuri, ativação após confirmação, renovação e idempotência, pedidos, cancelamento; front-end na página de assinatura) | 142 (back) · 46 (front) | ver o texto do commit da Tarefa 142 | Migration 151. **API 6.1.0 (MINOR)**: só rotas novas, todas da academia (seção 29.10). Parte 9 marcada como implementada (Tarefas 141 e 45 confirmadas). Deploy: back-end primeiro, front-end logo a seguir. Fica de fora: pacotes de SMS (Parte 23), pagamento e cancelamento manuais pelo FPP (Parte 11) e a tela do FPP para ver pedidos |
 | | | | | |

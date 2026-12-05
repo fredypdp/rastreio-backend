@@ -1,6 +1,6 @@
-# Tarefa 141 — Parte 9: módulos e assinaturas — catálogo, preços do FPP, demonstração, bloqueio por módulo e limite de estudantes (backend)
+# (feito) Tarefa 141 — Parte 9: módulos e assinaturas — catálogo, preços do FPP, demonstração, bloqueio por módulo e limite de estudantes (backend)
 
-**Estado:** pendente
+**Estado:** feito
 **Repositório:** https://github.com/fredypdp/rastreio-backend
 **Gerado sobre:** `main` @ `4dcd597`
 **Entrega:** arquivos completos e atualizados na pasta `rastreio-backend/`, com os mesmos caminhos do repositório
@@ -163,9 +163,13 @@ Esperado: `gofmt` sem saída; `build` e `vet` limpos; `go test` com todos os pac
 
 ## Checklist
 
-- [ ] Base conferida
-- [ ] Arquivos copiados (18 alterados, 18 novos); migration 150 sem conflito de número
-- [ ] `gofmt -l .` vazio; `go build` e `go vet` limpos
-- [ ] `go test ./...` — todos `ok`
-- [ ] Contagem de academias em produção conferida
-- [ ] Estado trocado para **feito**, secção **Resultado** adicionada, documento movido para `docs/Tarefas feitas/`
+- [x] Base conferida
+- [x] Arquivos copiados (18 alterados, 18 novos); migration 150 sem conflito de número
+- [x] `gofmt -l .` vazio; `go build` e `go vet` limpos
+- [x] `go test ./...` — todos `ok`
+- [x] Contagem de academias em produção conferida
+- [x] Estado trocado para **feito**, secção **Resultado** adicionada, documento movido para `docs/Tarefas feitas/`
+
+## Resultado
+
+Implementada e aplicada em `main` (commit `b81e4b1`): catálogo de módulos no código, preços do FPP com versões e código por e-mail, demonstração gratuita de 15 dias, bloqueio por módulo e limite de estudantes. Documento movido para "Tarefas feitas" na entrega da Tarefa 142 (Parte 10), a pedido, junto com o da Tarefa 45 do `rastreio-frontend`: a Parte 9 passa a constar como implementada no `Plano de Atualizações 1.md`. A cobrança e o pagamento do módulo, que esta tarefa deixou "ainda sem rota", vieram na Tarefa 142.

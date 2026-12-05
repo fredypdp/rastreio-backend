@@ -28,6 +28,21 @@ type gerarCobrancaInput struct {
 	MesReferencia              *int
 	AnoReferencia              *int
 	Mensalidades               []MensalidadeSelecaoMes
+	// ContextoTipo vazio significa ContextoAcademia (o caso de mensalidade e
+	// serviço extra). Só a cobrança de módulos (cobranca_modulo.go) usa
+	// ContextoSpuri; nesse caso CodigoAcademia fica vazio e a academia
+	// pagadora vai em AcademiaPagadora.
+	ContextoTipo     string
+	AcademiaPagadora string
+	PedidoModuloID   string
+	ChavesReserva    []string
+}
+
+func (in gerarCobrancaInput) contexto() string {
+	if in.ContextoTipo == "" {
+		return ContextoAcademia
+	}
+	return in.ContextoTipo
 }
 
 // gerarCobranca é a única função do módulo financeiro que decide, a partir
@@ -58,7 +73,10 @@ type gerarCobrancaInput struct {
 func (s *Service) gerarCobranca(ctx context.Context, in gerarCobrancaInput, actorID, actorType, ip string) (QRCodeResult, error) {
 	if in.MetodoPagamento == "GPO_QR" {
 		qr, err := s.CreateGPOQRCode(ctx, QRCodeRequest{
-			ContextoTipo:               ContextoAcademia,
+			ContextoTipo:               in.contexto(),
+			AcademiaPagadora:           in.AcademiaPagadora,
+			PedidoModuloID:             in.PedidoModuloID,
+			ChavesReserva:              in.ChavesReserva,
 			CodigoAcademia:             in.CodigoAcademia,
 			CodigoEstudante:            in.CodigoEstudante,
 			CodigoInscricaoServico:     in.CodigoInscricaoServico,
@@ -79,7 +97,10 @@ func (s *Service) gerarCobranca(ctx context.Context, in gerarCobrancaInput, acto
 		info["phoneNumber"] = strings.TrimSpace(in.Telefone)
 	}
 	charge, err := s.CreateCharge(ctx, ChargeRequest{
-		ContextoTipo:               ContextoAcademia,
+		ContextoTipo:               in.contexto(),
+		AcademiaPagadora:           in.AcademiaPagadora,
+		PedidoModuloID:             in.PedidoModuloID,
+		ChavesReserva:              in.ChavesReserva,
 		CodigoAcademia:             in.CodigoAcademia,
 		CodigoEstudante:            in.CodigoEstudante,
 		CodigoInscricaoServico:     in.CodigoInscricaoServico,

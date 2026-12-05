@@ -2,18 +2,23 @@ package handlers
 
 import (
 	"context"
+	"errors"
+	"log"
 	"net/http"
 	"net/http/httptest"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"spuri/internal/db"
 	"spuri/internal/finance"
 	"spuri/internal/handlers/apoio"
+	"spuri/internal/modulos"
 )
 
 // aplicarEfeitosPagamento executa os efeitos de negócio de uma cobrança
 // confirmada como paga que NÃO vivem no pacote finance: vínculo e lançamento
-// do serviço extra. A propina é confirmada dentro do
+// do serviço extra e, desde a Parte 10, a ativação do módulo (ou a soma do
+// excedente) de uma cobrança do Spuri. A propina é confirmada dentro do
 // próprio Service. É a definição única desses efeitos, usada pelo webhook, pela
 // consulta manual e pelo job de reconciliação; todos os passos são idempotentes
 // (reaplicar sobre uma cobrança já efetivada não muda nada), por isso o
@@ -23,6 +28,9 @@ import (
 // cobrança.
 func aplicarEfeitosPagamento(c *gin.Context, identificador, actorID, actorType, ip string) error {
 	ctx := c.Request.Context()
+	if cobrancaID, ok := apoio.FinanceiroService.CobrancaEhDeModulo(ctx, identificador); ok {
+		return aplicarEfeitoDeModulo(c, cobrancaID, ip)
+	}
 	if codigo, tipo, mes, ano, err := apoio.FinanceiroService.DadosServicoExtraDaCobranca(ctx, identificador); err == nil && codigo != "" {
 		switch tipo {
 		case "taxa_inscricao":
@@ -34,6 +42,23 @@ func aplicarEfeitosPagamento(c *gin.Context, identificador, actorID, actorType, 
 		}
 	}
 	return nil
+}
+
+// aplicarEfeitoDeModulo ativa o módulo (ou soma o excedente) do pedido que a
+// cobrança paga. Idempotente: o pedido só é aplicado uma vez. Um valor que não
+// confere com o do pedido nunca ativa nada; fica no log para o FPP e não faz o
+// webhook falhar, porque repetir não o resolveria.
+func aplicarEfeitoDeModulo(c *gin.Context, cobrancaID uuid.UUID, ip string) error {
+	client := apoio.GetDbClient(c)
+	if client == nil {
+		return errors.New("cliente de banco ausente")
+	}
+	_, _, err := modulos.ParaCliente(client).AplicarPagamento(c.Request.Context(), apoio.FinanceiroService, cobrancaID, ip)
+	if errors.Is(err, modulos.ErrPedidoDivergente) {
+		log.Printf("módulos: cobrança %s paga com valor que não confere com o pedido: %v", cobrancaID, err)
+		return nil
+	}
+	return err
 }
 
 // contextoDeSegundoPlano cria o contexto Gin sintético que os efeitos esperam
