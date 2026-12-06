@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -18,7 +17,6 @@ const (
 	// para pendências pagas fora da plataforma.
 	MetodoPagamentoExterno = "EXTERNO"
 
-	maxObservacaoPagamentoExterno = 500
 	maxReferenciaPagamentoExterno = 100
 )
 
@@ -28,20 +26,17 @@ const (
 // cancelada, anulada nem reativada. O handler mapeia este erro para HTTP 409.
 var ErrPagamentoExistente = errors.New("esta cobrança já foi paga ou tem um pagamento em andamento (aguardando confirmação), por isso não pode ser cancelada, anulada nem reativada")
 
-// PagamentoExternoInput são os dados opcionais informados pela academia ao
-// marcar uma cobrança existente como paga fora da plataforma.
-type PagamentoExternoInput struct {
-	Observacao        string `json:"observacao,omitempty"`
-	ReferenciaExterna string `json:"referencia_externa,omitempty"`
-}
+// PagamentoExternoInput são os dados da marcação de uma cobrança existente
+// como paga fora da plataforma (Parte 11): motivo obrigatório, forma, referência
+// e data do pagamento opcionais, e valor opcional só para conferência.
+type PagamentoExternoInput = DadosPagamentoManual
 
 // PagamentoExternoMensalidadesInput marca pendências de mensalidade (sem
 // cobrança em aberto) como pagas fora da plataforma.
 type PagamentoExternoMensalidadesInput struct {
-	CodigoEstudante   string                  `json:"codigo_estudante"`
-	Meses             []MensalidadeSelecaoMes `json:"meses"`
-	Observacao        string                  `json:"observacao,omitempty"`
-	ReferenciaExterna string                  `json:"referencia_externa,omitempty"`
+	CodigoEstudante string                  `json:"codigo_estudante"`
+	Meses           []MensalidadeSelecaoMes `json:"meses"`
+	DadosPagamentoManual
 }
 
 // PagamentoExternoResultado é a resposta de ambos os endpoints de pagamento
@@ -52,29 +47,6 @@ type PagamentoExternoResultado struct {
 	JaRegistrado bool                    `json:"ja_registrado,omitempty"`
 	Valor        float64                 `json:"valor,omitempty"`
 	Meses        []MensalidadeSelecaoMes `json:"meses,omitempty"`
-}
-
-func normalizarCamposExternos(observacao, referencia *string) error {
-	*observacao, *referencia = strings.TrimSpace(*observacao), strings.TrimSpace(*referencia)
-	if utf8.RuneCountInString(*observacao) > maxObservacaoPagamentoExterno {
-		return fmt.Errorf("observacao deve ter no máximo %d caracteres", maxObservacaoPagamentoExterno)
-	}
-	if utf8.RuneCountInString(*referencia) > maxReferenciaPagamentoExterno {
-		return fmt.Errorf("referencia_externa deve ter no máximo %d caracteres", maxReferenciaPagamentoExterno)
-	}
-	return nil
-}
-
-func marcarPagamentoExterno(payload map[string]any, observacao, referencia, actorID string) {
-	payload["pagamento_externo"] = true
-	payload["pagamento_externo_em"] = time.Now().UTC().Format(time.RFC3339)
-	payload["pagamento_externo_por"] = actorID
-	if observacao != "" {
-		payload["pagamento_externo_observacao"] = observacao
-	}
-	if referencia != "" {
-		payload["pagamento_externo_referencia"] = referencia
-	}
 }
 
 func copiarPayload(src map[string]any) map[string]any {
@@ -149,12 +121,86 @@ func (s *Service) reconciliarPagamentoDescoberto(ctx context.Context, chargeID u
 	}
 }
 
+// cobrancaPodeSerMarcada diz se o estado permite a marcação manual. Nunca
+// permite cobrança cancelada/anulada; só permite expiradas e falhadas quando
+// aceitaTerminais é true (cobranças do Spuri, que podem ser pagas fora depois
+// de expirar).
+func cobrancaPodeSerMarcada(status string, aceitaTerminais bool) bool {
+	if !isTerminalChargeStatus(status) {
+		return true
+	}
+	if !aceitaTerminais {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "expired", "failed", "falhada":
+		return true
+	}
+	return false
+}
+
+// marcarCobrancaPagaManualmente é o núcleo único da marcação manual, usado
+// tanto para cobranças de estudante como para as do Spuri. Idempotente:
+// repetir a marcação de uma cobrança já marcada devolve JaRegistrado. Antes de
+// gravar consulta o provedor; se ele já reporta Success, o pagamento aconteceu
+// dentro do ecossistema (reconcilia e devolve ErrPagamentoExistente). Se o
+// provedor sabe fechar cobranças, fecha-a; se não sabe, deixa a marca
+// referencia_pode_ser_paga para que um pagamento posterior seja sinalizado
+// como duplicidade.
+func (s *Service) marcarCobrancaPagaManualmente(ctx context.Context, row chargeRow, d DadosPagamentoManual, aceitaTerminais bool, actorID, actorType, ip string) (PagamentoExternoResultado, error) {
+	resultado := PagamentoExternoResultado{ChargeResult: ChargeResult{ID: row.ID, ProviderChargeID: row.ProviderID, MerchantTransactionID: row.Merchant, Status: row.Status}, Valor: valorCobradoDoPayload(row.Payload)}
+	if externo, _ := row.Payload["pagamento_externo"].(bool); externo && isSuccessfulChargeStatus(row.Status) {
+		resultado.JaRegistrado = true
+		return resultado, nil
+	}
+	if isSuccessfulChargeStatus(row.Status) {
+		return resultado, ErrPagamentoExistente
+	}
+	if !cobrancaPodeSerMarcada(row.Status, aceitaTerminais) {
+		return resultado, ErrCobrancaNaoMarcavel
+	}
+	if err := d.ConferirValor(resultado.Valor); err != nil {
+		return resultado, err
+	}
+	live, verificada, err := s.statusAoVivoSeDisponivel(ctx, row)
+	if err != nil {
+		return resultado, err
+	}
+	if verificada && isSuccessfulChargeStatus(live) {
+		current, err := s.consultCharge(ctx, row, actorID, actorType, ip)
+		if err != nil {
+			return resultado, err
+		}
+		s.reconciliarPagamentoDescoberto(ctx, row.ID, actorID, actorType, ip)
+		return PagamentoExternoResultado{ChargeResult: current, Valor: resultado.Valor}, ErrPagamentoExistente
+	}
+
+	payload := copiarPayload(row.Payload)
+	if row.Provedor != "" && row.Provedor != ProvedorExterno && row.ProviderID != "" && !isTerminalChargeStatus(row.Status) {
+		if s.provedorPermiteFechar(row.Provedor) {
+			if err := s.fecharNoProvedor(ctx, row); err != nil {
+				return resultado, fmt.Errorf("%w: não foi possível fechar a cobrança no provedor; nada foi marcado, tente novamente", ErrUpstream)
+			}
+			payload["fechada_no_provedor"] = true
+		} else {
+			payload["referencia_pode_ser_paga"] = true
+		}
+	}
+	payload["status_anterior"] = row.Status
+	payload["status"] = "Success"
+	marcarPagamentoManual(payload, d, actorID, time.Now())
+	if err = s.record(ctx, row.ID, aggregates.CobrancaPagamentoExternoRegistrado, payload, actorID, actorType, ip); err != nil {
+		return resultado, err
+	}
+	resultado.Status = "Success"
+	return resultado, nil
+}
+
 // RegistrarPagamentoExternoCobranca marca uma cobrança real da academia, ainda
-// aguardando pagamento, como paga fora da plataforma. Antes de gravar consulta
-// o provedor: se ele já reporta Success, o pagamento aconteceu dentro do
-// ecossistema — reconcilia e devolve ErrPagamentoExistente.
+// aguardando pagamento, como paga fora da plataforma (ver
+// marcarCobrancaPagaManualmente).
 func (s *Service) RegistrarPagamentoExternoCobranca(ctx context.Context, academia, identifier string, in PagamentoExternoInput, actorID, actorType, ip string) (PagamentoExternoResultado, error) {
-	if err := normalizarCamposExternos(&in.Observacao, &in.ReferenciaExterna); err != nil {
+	if err := in.Normalizar(time.Now()); err != nil {
 		return PagamentoExternoResultado{}, err
 	}
 	if strings.TrimSpace(identifier) == "" {
@@ -167,45 +213,15 @@ func (s *Service) RegistrarPagamentoExternoCobranca(ctx context.Context, academi
 	if actorType != "academia" || strings.TrimSpace(academia) == "" || row.Contexto != ContextoAcademia || row.Academia != academia {
 		return PagamentoExternoResultado{}, fmt.Errorf("%w: cobrança não encontrada no contexto", ErrNotFound)
 	}
-	resultado := PagamentoExternoResultado{ChargeResult: ChargeResult{ID: row.ID, ProviderChargeID: row.ProviderID, MerchantTransactionID: row.Merchant, Status: row.Status}}
-
-	if externo, _ := row.Payload["pagamento_externo"].(bool); externo && isSuccessfulChargeStatus(row.Status) {
-		// Repetição do mesmo pedido: não grava outro evento, só garante que a
-		// confirmação de mensalidade (idempotente) foi aplicada.
-		if err = s.confirmMensalidadeCharge(ctx, row.ID, actorID, actorType, ip); err != nil {
-			return resultado, err
-		}
-		resultado.JaRegistrado = true
-		return resultado, nil
-	}
-	if isSuccessfulChargeStatus(row.Status) {
-		return resultado, ErrPagamentoExistente
-	}
-	if isTerminalChargeStatus(row.Status) {
-		return resultado, errors.New("somente cobranças aguardando pagamento podem ser marcadas como pagas fora da plataforma")
-	}
-
-	live, verificada, err := s.statusAoVivoSeDisponivel(ctx, row)
+	resultado, err := s.marcarCobrancaPagaManualmente(ctx, row, in, false, actorID, actorType, ip)
 	if err != nil {
-		return resultado, err
-	}
-	if verificada && isSuccessfulChargeStatus(live) {
-		current, err := s.consultCharge(ctx, row, actorID, actorType, ip)
-		if err != nil {
-			return resultado, err
+		if errors.Is(err, ErrCobrancaNaoMarcavel) {
+			return resultado, errors.New("somente cobranças aguardando pagamento podem ser marcadas como pagas fora da plataforma")
 		}
-		s.reconciliarPagamentoDescoberto(ctx, row.ID, actorID, actorType, ip)
-		return PagamentoExternoResultado{ChargeResult: current}, ErrPagamentoExistente
-	}
-
-	payload := copiarPayload(row.Payload)
-	payload["status_anterior"] = row.Status
-	payload["status"] = "Success"
-	marcarPagamentoExterno(payload, in.Observacao, in.ReferenciaExterna, actorID)
-	if err = s.record(ctx, row.ID, aggregates.CobrancaPagamentoExternoRegistrado, payload, actorID, actorType, ip); err != nil {
 		return resultado, err
 	}
-	resultado.Status = "Success"
+	// Idempotente: garante que a confirmação de mensalidade foi aplicada,
+	// também na repetição do mesmo pedido.
 	if err = s.confirmMensalidadeCharge(ctx, row.ID, actorID, actorType, ip); err != nil {
 		return resultado, err
 	}
@@ -225,7 +241,7 @@ func (s *Service) RegistrarPagamentoExternoMensalidades(ctx context.Context, aca
 	if actorType != "academia" || academia == "" || strings.TrimSpace(actorID) == "" {
 		return PagamentoExternoResultado{}, errors.New("somente a academia pode registar um pagamento feito fora da plataforma")
 	}
-	if err := normalizarCamposExternos(&in.Observacao, &in.ReferenciaExterna); err != nil {
+	if err := in.DadosPagamentoManual.Normalizar(time.Now()); err != nil {
 		return PagamentoExternoResultado{}, err
 	}
 	if in.CodigoEstudante == "" || len(in.Meses) == 0 {
@@ -269,6 +285,9 @@ func (s *Service) RegistrarPagamentoExternoMensalidades(ctx context.Context, aca
 		meses = append(meses, MensalidadeSelecaoMes{AnoLetivo: m.AnoLetivo, Mes: m.Mes})
 	}
 	total = roundAmount(total)
+	if err := in.DadosPagamentoManual.ConferirValor(total); err != nil {
+		return PagamentoExternoResultado{}, err
+	}
 	id := uuid.New()
 	request := ChargeRequest{
 		ContextoTipo:          ContextoAcademia,
@@ -284,7 +303,7 @@ func (s *Service) RegistrarPagamentoExternoMensalidades(ctx context.Context, aca
 	// Registro feito fora da plataforma: não há PSP por trás desta cobrança.
 	payload := comProvedor(chargePayload(id, request, "", "Success", nil), ProvedorExterno)
 	payload["status_anterior"] = EstadoPendente
-	marcarPagamentoExterno(payload, in.Observacao, in.ReferenciaExterna, actorID)
+	marcarPagamentoManual(payload, in.DadosPagamentoManual, actorID, time.Now())
 	if err := s.record(ctx, id, aggregates.CobrancaPagamentoExternoRegistrado, payload, actorID, actorType, ip); err != nil {
 		return PagamentoExternoResultado{}, err
 	}
@@ -368,4 +387,92 @@ func (s *Service) garantirObrigacaoServicoExtraSemPagamento(ctx context.Context,
 		return err
 	}
 	return s.garantirCobrancasSemPagamento(ctx, ids, actorID, actorType, ip)
+}
+
+// valorCobradoDoPayload devolve o valor cobrado (0 se o payload não o tiver).
+func valorCobradoDoPayload(payload map[string]any) float64 {
+	v, _ := valorDoPayload(payload["amount"])
+	return v
+}
+
+// PagamentoExternoServicoExtraInput marca o lançamento (mensalidade) de uma
+// inscrição de serviço extra, sem cobrança em aberto, como pago fora da
+// plataforma.
+type PagamentoExternoServicoExtraInput struct {
+	SolicitacaoID  string `json:"solicitacao_id"`
+	TipoLancamento string `json:"tipo_lancamento"`
+	Ano            int    `json:"ano"`
+	Mes            int    `json:"mes"`
+	DadosPagamentoManual
+}
+
+// RegistrarPagamentoExternoServicoExtra cria uma cobrança já paga para o
+// lançamento de serviço extra (para o pagamento aparecer no histórico) e
+// confirma o lançamento pelo mesmo caminho do pagamento normal. O preço vem do
+// serviço (decidido pelo servidor, nunca do cliente). Idempotente: repetir
+// depois de pago devolve ErrPagamentoExistente (nada é gravado de novo).
+func (s *Service) RegistrarPagamentoExternoServicoExtra(ctx context.Context, in PagamentoExternoServicoExtraInput, codigoAcademia, codigoEstudante string, preco float64, actorID, actorType, ip string) (PagamentoExternoResultado, error) {
+	codigoAcademia = strings.TrimSpace(codigoAcademia)
+	if actorType != "academia" || codigoAcademia == "" || strings.TrimSpace(actorID) == "" {
+		return PagamentoExternoResultado{}, errors.New("somente a academia pode registar um pagamento feito fora da plataforma")
+	}
+	if err := in.DadosPagamentoManual.Normalizar(time.Now()); err != nil {
+		return PagamentoExternoResultado{}, err
+	}
+	if in.TipoLancamento != "mensalidade" {
+		return PagamentoExternoResultado{}, errors.New("tipo_lancamento deve ser 'mensalidade'")
+	}
+	if in.Mes < 1 || in.Mes > 12 || in.Ano < 2000 {
+		return PagamentoExternoResultado{}, errors.New("ano e mes válidos são obrigatórios para mensalidade")
+	}
+	if preco <= 0 {
+		return PagamentoExternoResultado{}, errors.New("este serviço não tem preço a cobrar")
+	}
+	estado, err := s.estadoObrigacaoServicoExtra(ctx, in.SolicitacaoID, in.TipoLancamento, in.Ano, in.Mes)
+	if err != nil {
+		return PagamentoExternoResultado{}, err
+	}
+	switch estado {
+	case EstadoPago:
+		return PagamentoExternoResultado{}, ErrPagamentoExistente
+	case EstadoAnulado:
+		return PagamentoExternoResultado{}, errors.New("este lançamento está anulado: reative-o antes de registar o pagamento")
+	}
+	aberta, err := s.servicoExtraObrigacaoTemCobrancaAberta(ctx, in.SolicitacaoID, in.TipoLancamento, in.Ano, in.Mes)
+	if err != nil {
+		return PagamentoExternoResultado{}, err
+	}
+	if aberta {
+		return PagamentoExternoResultado{}, errors.New("este lançamento já possui cobrança em aberto: marque essa cobrança como paga")
+	}
+	if err = in.DadosPagamentoManual.ConferirValor(preco); err != nil {
+		return PagamentoExternoResultado{}, err
+	}
+	id := uuid.New()
+	mes, ano := in.Mes, in.Ano
+	request := ChargeRequest{
+		ContextoTipo:               ContextoAcademia,
+		CodigoAcademia:             codigoAcademia,
+		CodigoEstudante:            codigoEstudante,
+		CodigoInscricaoServico:     in.SolicitacaoID,
+		TipoLancamentoServicoExtra: in.TipoLancamento,
+		MesReferencia:              &mes,
+		AnoReferencia:              &ano,
+		Amount:                     preco,
+		Currency:                   "AOA",
+		Description:                fmt.Sprintf("Serviço extra %s - %02d/%d — pagamento fora da plataforma", codigoAcademia, in.Mes, in.Ano),
+		MerchantTransactionID:      merchantExterno(id),
+		PaymentMethod:              MetodoPagamentoExterno,
+	}
+	payload := comProvedor(chargePayload(id, request, "", "Success", nil), ProvedorExterno)
+	payload["status_anterior"] = EstadoPendente
+	marcarPagamentoManual(payload, in.DadosPagamentoManual, actorID, time.Now())
+	if err = s.record(ctx, id, aggregates.CobrancaPagamentoExternoRegistrado, payload, actorID, actorType, ip); err != nil {
+		return PagamentoExternoResultado{}, err
+	}
+	resultado := PagamentoExternoResultado{ChargeResult: ChargeResult{ID: id, MerchantTransactionID: request.MerchantTransactionID, Status: "Success"}, Valor: roundAmount(preco)}
+	if err = s.ConfirmarLancamentoServicoExtraPago(ctx, in.SolicitacaoID, in.TipoLancamento, in.Ano, in.Mes, actorID, actorType, ip); err != nil {
+		return resultado, err
+	}
+	return resultado, nil
 }

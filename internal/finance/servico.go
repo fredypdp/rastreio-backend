@@ -1026,6 +1026,13 @@ func (s *Service) consultCharge(ctx context.Context, row chargeRow, actorID, act
 	// provedor continuará a reportar Pending/Expired para sempre, então uma
 	// consulta nunca pode rebaixar esta cobrança de Success.
 	if externo, _ := row.Payload["pagamento_externo"].(bool); externo && isSuccessfulChargeStatus(row.Status) {
+		// Se o provedor não soube fechar a referência, confirma se ela foi paga
+		// depois da marcação manual (duplicidade), uma única vez.
+		if ainda, _ := row.Payload["referencia_pode_ser_paga"].(bool); ainda {
+			if err := s.sinalizarPagamentoPosManual(ctx, row, actorID, actorType, ip); err != nil {
+				return ChargeResult{}, err
+			}
+		}
 		return ChargeResult{ID: row.ID, ProviderChargeID: row.ProviderID, MerchantTransactionID: row.Merchant, Status: row.Status}, nil
 	}
 	// Retroativo: a consulta segue o provedor gravado na cobrança, não o
@@ -1268,6 +1275,14 @@ func (s *Service) AcceptWebhook(ctx context.Context, provedor, metodo, eventID s
 	if outcome.Status != "" || outcome.HasCode {
 		normalized := normalizeChargeStatus(outcome.Status)
 		success := isSuccessfulChargeStatus(normalized)
+		// Pagamento marcado manualmente e depois pago também no provedor: a
+		// cobrança continua definitiva, mas fica sinalizada "pago em
+		// duplicidade" (devolução a tratar), sem abater nenhuma outra dívida.
+		if success {
+			if marcada, loadErr := s.loadChargeDoProvedor(ctx, prov.ID(), eventID); loadErr == nil && marcada.Contexto == owner.ContextoTipo && marcada.Academia == owner.CodigoAcademia && cobrancaPagaExternamente(marcada) {
+				_ = s.sinalizarPagamentoPosManual(ctx, marcada, actor, "sistema", "webhook")
+			}
+		}
 		if charge, loadErr := s.loadChargeDoProvedor(ctx, prov.ID(), eventID); loadErr == nil && charge.Contexto == owner.ContextoTipo && charge.Academia == owner.CodigoAcademia &&
 			// Um webhook atrasado e não-bem-sucedido nunca sobrescreve uma
 			// cobrança que já chegou a um estado terminal (ex.: já paga, já

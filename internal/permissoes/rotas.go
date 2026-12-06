@@ -208,6 +208,7 @@ func init() {
 		"POST /financeiro/cobrancas", "POST /financeiro/qr-codes",
 		"POST /financeiro/cobrancas/:id/cancelar", "POST /financeiro/cobrancas/:id/pago-externamente",
 		"POST /financeiro/servicos-extras/obrigacao/anular", "POST /financeiro/servicos-extras/obrigacao/reativar",
+		"POST /financeiro/servicos-extras/obrigacao/pago-externamente",
 		"POST /financeiro/mensalidades/configuracoes", "PUT /financeiro/mensalidades/configuracoes",
 		"DELETE /financeiro/mensalidades/configuracoes",
 		"POST /financeiro/mensalidades/inicio-cobranca", "DELETE /financeiro/mensalidades/inicio-cobranca",

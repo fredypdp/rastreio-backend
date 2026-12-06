@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"spuri/internal/finance"
 	"spuri/internal/handlers/apoio"
+	"spuri/internal/middleware"
 	"spuri/internal/utils"
 )
 
@@ -18,22 +19,20 @@ import (
 // ConsultarCobrancaAppyPay e ReceberWebhookAppyPay. É idempotente e não faz
 // nada quando a cobrança não está com status Success.
 func executarEfeitosPagamentoConfirmado(c *gin.Context, identifier, actorID, actorType string) error {
-	ctx := c.Request.Context()
-	paga, err := apoio.FinanceiroService.CobrancaEstaPaga(ctx, identifier)
+	paga, err := apoio.FinanceiroService.CobrancaEstaPaga(c.Request.Context(), identifier)
 	if err != nil || !paga {
 		return err
 	}
-	if codigo, tipo, mes, ano, err := apoio.FinanceiroService.DadosServicoExtraDaCobranca(ctx, identifier); err == nil && codigo != "" {
-		switch tipo {
-		case "taxa_inscricao":
-			if err := apoio.EfetivarVinculoServicoExtraPago(c, codigo); err != nil {
-				return err
-			}
-		case "mensalidade", "preco_unico":
-			_ = apoio.FinanceiroService.ConfirmarLancamentoServicoExtraPago(ctx, codigo, tipo, ano, mes, actorID, actorType, c.ClientIP())
-		}
+	return aplicarEfeitosPagamento(c, identifier, actorID, actorType, c.ClientIP())
+}
+
+// atorRealDaRequisicao devolve quem de fato agiu (a academia ou o secretário
+// que age como ela), para a auditoria da marcação manual.
+func atorRealDaRequisicao(c *gin.Context) finance.AtorManual {
+	if id, tipo, ok := middleware.GetAtor(c); ok {
+		return finance.AtorManual{ID: id.String(), Tipo: tipo}
 	}
-	return nil
+	return finance.AtorManual{}
 }
 
 // bindJSONOpcional aceita corpo vazio (todos os campos são opcionais).
@@ -62,6 +61,7 @@ func RegistrarPagamentoExternoCobranca(c *gin.Context) {
 		utils.RespondWithForbiddenError(c, "somente a academia dona pode marcar um pagamento como feito fora da plataforma")
 		return
 	}
+	in.AtorReal = atorRealDaRequisicao(c)
 	out, err := apoio.FinanceiroService.RegistrarPagamentoExternoCobranca(c.Request.Context(), own, c.Param("id"), in, id.String(), typ, c.ClientIP())
 	if err != nil {
 		// Pagamento já feito dentro da plataforma: completa os efeitos que
@@ -100,6 +100,7 @@ func RegistrarPagamentoExternoMensalidades(c *gin.Context) {
 		return
 	}
 	in.CodigoEstudante = strings.TrimSpace(in.CodigoEstudante)
+	in.AtorReal = atorRealDaRequisicao(c)
 	if !academiaPossuiVinculoMensalidade(c, in.CodigoEstudante, own) {
 		utils.RespondWithForbiddenError(c, "estudante não pertence a esta academia")
 		return

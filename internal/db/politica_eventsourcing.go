@@ -273,6 +273,8 @@ var TabelasCRUD = []string{
 	"modulos_precos", "modulos_precos_versoes", "modulos_precos_alteracoes", "cadastro_vagas_reservas",
 	// Parte 10: pedido de contratação e de excedente (liga a cobrança do Spuri ao que ela compra).
 	"modulos_pedidos",
+	// Parte 11: solicitação de marcação manual (com código por e-mail) de cobranças do Spuri.
+	"modulos_pagamentos_manuais",
 }
 
 const (

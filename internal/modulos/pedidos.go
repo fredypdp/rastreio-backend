@@ -78,6 +78,9 @@ type Financeiro interface {
 	EstadoDaCobrancaDeModulo(ctx context.Context, id uuid.UUID) (finance.CobrancaModuloEstado, error)
 	ConsultarCobrancaDeModulo(ctx context.Context, id uuid.UUID, academia, actorID, actorType, ip string) (finance.CobrancaModuloEstado, error)
 	CancelarCobrancaDeModulo(ctx context.Context, id uuid.UUID, academia, motivo, actorID, actorType, ip string) (finance.CobrancaModuloEstado, error)
+	// Parte 11: pagamento manual (só o administrador FPP, com código por e-mail).
+	MarcarCobrancaDeModuloPagaManualmente(ctx context.Context, id uuid.UUID, d finance.DadosPagamentoManual, actorID, actorType, ip string) (finance.CobrancaModuloEstado, bool, error)
+	RegistrarCobrancaManualDeModulo(ctx context.Context, in finance.CobrancaManualModuloInput, d finance.DadosPagamentoManual, actorID, actorType, ip string) (finance.CobrancaModuloEstado, error)
 }
 
 // Pedido é uma linha de modulos_pedidos.
@@ -102,10 +105,12 @@ type Pedido struct {
 	CanceladoMotivo sql.NullString `db:"cancelado_motivo"`
 	EncerradoEm     sql.NullTime   `db:"encerrado_em"`
 	EncerradoMotivo sql.NullString `db:"encerrado_motivo"`
+	// InicioManual é a data de início combinada numa atribuição manual (Parte 11).
+	InicioManual sql.NullTime `db:"inicio_manual"`
 }
 
 const colunasPedido = `id, academia_id, codigo_academia, tipo, modulo, plano, limite, quantidade, valor::float8 AS valor, metodo,
-	cotacao, cobranca_id, criado_por, criado_em, aplicado_em, resultado, cancelado_em, cancelado_motivo, encerrado_em, encerrado_motivo`
+	cotacao, cobranca_id, criado_por, criado_em, aplicado_em, resultado, cancelado_em, cancelado_motivo, encerrado_em, encerrado_motivo, inicio_manual`
 
 // PagamentoView é o que a academia precisa para pagar uma cobrança aberta.
 type PagamentoView struct {
@@ -707,7 +712,7 @@ func (s *Servico) AplicarPagamento(ctx context.Context, fin Financeiro, cobranca
 		if ped.AplicadoEm.Valid {
 			return nil
 		}
-		res, e := s.efeitoDoPedido(ctx, ped, cobrancaID, ip)
+		res, e := s.efeitoDoPedido(ctx, ped, cobrancaID, est, ip)
 		if e != nil {
 			return e
 		}
@@ -740,7 +745,7 @@ func (s *Servico) AplicarPagamento(ctx context.Context, fin Financeiro, cobranca
 }
 
 // efeitoDoPedido executa o efeito no ledger (idempotente por cobrança).
-func (s *Servico) efeitoDoPedido(ctx context.Context, p Pedido, cobrancaID uuid.UUID, ip string) (ResultadoAplicacao, error) {
+func (s *Servico) efeitoDoPedido(ctx context.Context, p Pedido, cobrancaID uuid.UUID, est finance.CobrancaModuloEstado, ip string) (ResultadoAplicacao, error) {
 	chave := cobrancaID.String()
 	switch p.Tipo {
 	case PedidoContratacao:
@@ -748,9 +753,19 @@ func (s *Servico) efeitoDoPedido(ctx context.Context, p Pedido, cobrancaID uuid.
 		if err := json.Unmarshal(p.Cotacao, &cot); err != nil {
 			return ResultadoAplicacao{}, err
 		}
-		r, err := s.Ativar(ctx, EntradaAtivacao{CodigoAcademia: p.CodigoAcademia, Modulo: p.Modulo.String, Plano: p.Plano.String,
+		entrada := EntradaAtivacao{CodigoAcademia: p.CodigoAcademia, Modulo: p.Modulo.String, Plano: p.Plano.String,
 			Origem: OrigemPlataforma, Chave: chave, CobrancaID: &cobrancaID, Cotacao: cot,
-			AutorID: AutorPagamentoModulo, AutorTipo: "sistema", IP: ip})
+			AutorID: AutorPagamentoModulo, AutorTipo: "sistema", IP: ip}
+		// Cobrança marcada paga fora do sistema (Parte 11): o mesmo gancho, com
+		// origem manual e o administrador que marcou como autor.
+		if est.PagamentoManual && strings.TrimSpace(est.MarcadoPor) != "" {
+			entrada.Origem, entrada.AutorID, entrada.AutorTipo = OrigemManual, est.MarcadoPor, "admin"
+			if p.InicioManual.Valid {
+				t := p.InicioManual.Time
+				entrada.Inicio = &t
+			}
+		}
+		r, err := s.Ativar(ctx, entrada)
 		if err != nil {
 			return ResultadoAplicacao{}, err
 		}
@@ -761,7 +776,7 @@ func (s *Servico) efeitoDoPedido(ctx context.Context, p Pedido, cobrancaID uuid.
 		if err := json.Unmarshal(p.Cotacao, &cot); err != nil {
 			return ResultadoAplicacao{}, err
 		}
-		if _, err := s.AplicarExcedente(ctx, p.CodigoAcademia, chave, &cobrancaID, cot, AutorPagamentoModulo, "sistema", ip); err != nil {
+		if _, err := s.AplicarExcedente(ctx, p.CodigoAcademia, chave, &cobrancaID, cot, autorDoPagamento(est), tipoAutorDoPagamento(est), ip); err != nil {
 			return ResultadoAplicacao{}, err
 		}
 		res := ResultadoAplicacao{Tipo: p.Tipo}
@@ -779,4 +794,20 @@ func (s *Servico) efeitoDoPedido(ctx context.Context, p Pedido, cobrancaID uuid.
 		return res, nil
 	}
 	return ResultadoAplicacao{}, fmt.Errorf("tipo de pedido desconhecido: %s", p.Tipo)
+}
+
+// autorDoPagamento e tipoAutorDoPagamento dizem quem consta como autor do
+// efeito: o administrador FPP, se a cobrança foi marcada à mão; senão o sistema.
+func autorDoPagamento(est finance.CobrancaModuloEstado) string {
+	if est.PagamentoManual && strings.TrimSpace(est.MarcadoPor) != "" {
+		return est.MarcadoPor
+	}
+	return AutorPagamentoModulo
+}
+
+func tipoAutorDoPagamento(est finance.CobrancaModuloEstado) string {
+	if est.PagamentoManual && strings.TrimSpace(est.MarcadoPor) != "" {
+		return "admin"
+	}
+	return "sistema"
 }

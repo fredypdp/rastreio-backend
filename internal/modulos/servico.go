@@ -440,6 +440,10 @@ type EntradaAtivacao struct {
 	// Cotacao traz limite, valor e preços vigentes NA CONTRATAÇÃO (congelados).
 	Cotacao                Cotacao
 	AutorID, AutorTipo, IP string
+	// Inicio é a data de início combinada numa atribuição manual (Parte 11). Só
+	// vale quando a academia não tem período pago em curso do módulo (a
+	// renovação continua a somar ao fim atual) e nunca no futuro.
+	Inicio *time.Time
 }
 
 // ResultadoAtivacao informa o período e se esta chamada o criou.
@@ -544,6 +548,9 @@ func (s *Servico) Ativar(ctx context.Context, in EntradaAtivacao) (*ResultadoAti
 			} else if p.Fim.After(inicio) {
 				inicio = p.Fim
 			}
+		}
+		if in.Inicio != nil && in.Origem == OrigemManual && inicio.Equal(agora) && !in.Inicio.After(agora) {
+			inicio = in.Inicio.UTC()
 		}
 		fim := inicio.Add(time.Duration(pl.Dias) * 24 * time.Hour)
 		payload := map[string]any{

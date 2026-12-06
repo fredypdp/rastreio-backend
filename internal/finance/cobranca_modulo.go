@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
+
+	"spuri/internal/domain/aggregates"
 )
 
 // Cobrança de módulos (Parte 10): a academia paga o Spuri. A cobrança nasce no
@@ -56,6 +59,12 @@ type CobrancaModuloEstado struct {
 	Response map[string]any
 	// MensagemProvedor explica ao humano porque uma cobrança falhou.
 	MensagemProvedor string
+	// PagamentoManual: a cobrança foi marcada paga fora do sistema (Parte 11).
+	// MarcadoPor é o id de quem marcou (o administrador FPP).
+	PagamentoManual bool
+	MarcadoPor      string
+	// PagoEmDuplicidade: marcada manualmente e confirmada também no provedor.
+	PagoEmDuplicidade bool
 }
 
 // Paga diz se o pagamento está confirmado e pode ser aplicado: Success, valor
@@ -157,6 +166,8 @@ func estadoDeCobrancaDeModulo(row chargeRow) (CobrancaModuloEstado, error) {
 	st.PagamentoDivergente, _ = row.Payload["pagamento_divergente"].(bool)
 	st.Response, _ = row.Payload["response"].(map[string]any)
 	st.MensagemProvedor, _ = row.Payload["mensagem_provedor"].(string)
+	st.PagamentoManual, st.MarcadoPor = pagamentoManualDoPayload(row.Payload)
+	st.PagoEmDuplicidade, _ = row.Payload["pago_em_duplicidade"].(bool)
 	if st.PedidoID == "" || st.AcademiaPagadora == "" {
 		return CobrancaModuloEstado{}, fmt.Errorf("%w: cobrança não é de módulos", ErrNotFound)
 	}
@@ -199,6 +210,12 @@ func (s *Service) ConsultarCobrancaDeModulo(ctx context.Context, id uuid.UUID, a
 	// uma cobrança expirada ou falhada continua sendo consultada: o dinheiro
 	// pode entrar depois do prazo e o núcleo promove para Success.
 	if !isSuccessfulChargeStatus(row.Status) && !strings.EqualFold(row.Status, "cancelada") {
+		if _, err = s.consultCharge(ctx, row, actorID, actorType, ip); err != nil {
+			return CobrancaModuloEstado{}, err
+		}
+	} else if ainda, _ := row.Payload["referencia_pode_ser_paga"].(bool); ainda && cobrancaPagaExternamente(row) {
+		// Marcada paga à mão com a referência ainda aberta no provedor: confirma
+		// se foi paga também lá (duplicidade). Nunca rebaixa a cobrança.
 		if _, err = s.consultCharge(ctx, row, actorID, actorType, ip); err != nil {
 			return CobrancaModuloEstado{}, err
 		}
@@ -265,4 +282,90 @@ func comMetadadosModulo(payload map[string]any, academia, pedido string) map[str
 		payload["modulo_pedido_id"] = pedido
 	}
 	return payload
+}
+
+// MarcarCobrancaDeModuloPagaManualmente marca como paga, fora do sistema, a
+// cobrança aberta de um pedido de módulos (Parte 11). Só o administrador FPP
+// chega aqui (o handler exige o código por e-mail). Aceita cobrança pendente,
+// expirada ou falhada; nunca uma cancelada ou já paga. O segundo resultado é
+// true quando a cobrança já tinha sido marcada (repetição idempotente). Os
+// efeitos (ativar o módulo) NÃO são aplicados aqui: seguem pelo gancho de
+// pagamento confirmado, com origem manual.
+func (s *Service) MarcarCobrancaDeModuloPagaManualmente(ctx context.Context, id uuid.UUID, d DadosPagamentoManual, actorID, actorType, ip string) (CobrancaModuloEstado, bool, error) {
+	if err := d.Normalizar(time.Now()); err != nil {
+		return CobrancaModuloEstado{}, false, err
+	}
+	if strings.TrimSpace(actorID) == "" {
+		return CobrancaModuloEstado{}, false, errors.New("quem marca o pagamento é obrigatório")
+	}
+	row, err := s.loadChargeByID(ctx, id)
+	if err != nil {
+		return CobrancaModuloEstado{}, false, err
+	}
+	if _, err = estadoDeCobrancaDeModulo(row); err != nil {
+		return CobrancaModuloEstado{}, false, err
+	}
+	res, err := s.marcarCobrancaPagaManualmente(ctx, row, d, true, actorID, actorType, ip)
+	if err != nil {
+		st, e := s.EstadoDaCobrancaDeModulo(ctx, id)
+		if e != nil {
+			return CobrancaModuloEstado{}, false, err
+		}
+		return st, false, err
+	}
+	st, err := s.EstadoDaCobrancaDeModulo(ctx, id)
+	return st, res.JaRegistrado, err
+}
+
+// CobrancaManualModuloInput cria a cobrança de uma atribuição manual de módulo.
+type CobrancaManualModuloInput struct {
+	// ID, quando informado, torna a criação idempotente: repetir a chamada
+	// devolve a cobrança já criada em vez de criar outra.
+	ID             uuid.UUID
+	CodigoAcademia string
+	PedidoID       uuid.UUID
+	Valor          float64
+	Descricao      string
+}
+
+// RegistrarCobrancaManualDeModulo cria, de uma só vez, a cobrança de módulos de
+// uma atribuição manual já paga: sem provedor (nada é emitido), com a marca de
+// pagamento manual. Não aplica os efeitos (o módulo é ativado pelo gancho).
+func (s *Service) RegistrarCobrancaManualDeModulo(ctx context.Context, in CobrancaManualModuloInput, d DadosPagamentoManual, actorID, actorType, ip string) (CobrancaModuloEstado, error) {
+	if in.PedidoID == uuid.Nil || strings.TrimSpace(in.CodigoAcademia) == "" || in.Valor <= 0 {
+		return CobrancaModuloEstado{}, errors.New("pedido, academia e valor são obrigatórios")
+	}
+	if strings.TrimSpace(actorID) == "" {
+		return CobrancaModuloEstado{}, errors.New("quem marca o pagamento é obrigatório")
+	}
+	if err := d.Normalizar(time.Now()); err != nil {
+		return CobrancaModuloEstado{}, err
+	}
+	if err := d.ConferirValor(in.Valor); err != nil {
+		return CobrancaModuloEstado{}, err
+	}
+	id := in.ID
+	if id == uuid.Nil {
+		id = uuid.New()
+	} else if existente, err := s.loadChargeByID(ctx, id); err == nil {
+		st, e := estadoDeCobrancaDeModulo(existente)
+		return st, e
+	}
+	request := ChargeRequest{
+		ContextoTipo:          ContextoSpuri,
+		AcademiaPagadora:      in.CodigoAcademia,
+		PedidoModuloID:        in.PedidoID.String(),
+		Amount:                in.Valor,
+		Currency:              "AOA",
+		Description:           in.Descricao,
+		MerchantTransactionID: merchantExterno(id),
+		PaymentMethod:         MetodoPagamentoExterno,
+	}
+	payload := comProvedor(chargePayload(id, request, "", "Success", nil), ProvedorExterno)
+	payload["status_anterior"] = EstadoPendente
+	marcarPagamentoManual(payload, d, actorID, time.Now())
+	if err := s.record(ctx, id, aggregates.CobrancaPagamentoExternoRegistrado, payload, actorID, actorType, ip); err != nil {
+		return CobrancaModuloEstado{}, err
+	}
+	return s.EstadoDaCobrancaDeModulo(ctx, id)
 }

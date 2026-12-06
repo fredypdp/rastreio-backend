@@ -36,6 +36,8 @@ func FinanceError(c *gin.Context, err error) {
 		utils.RespondWithConflictError(c, finance.ErrPagamentoEmAndamento.Error())
 	case errors.Is(err, finance.ErrPagamentoExistente):
 		utils.RespondWithConflictError(c, finance.ErrPagamentoExistente.Error())
+	case errors.Is(err, finance.ErrCobrancaNaoMarcavel):
+		utils.RespondWithConflictError(c, finance.ErrCobrancaNaoMarcavel.Error())
 	case errors.Is(err, finance.ErrConflict):
 		utils.RespondWithConflictError(c, "operação financeira equivalente em processamento")
 	case errors.Is(err, finance.ErrUpstream):

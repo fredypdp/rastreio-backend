@@ -594,6 +594,63 @@ func alterarObrigacaoServicoExtra(c *gin.Context, reativar bool) {
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
+// RegistrarPagamentoExternoServicoExtra marca o lançamento (mensalidade) de uma
+// inscrição de serviço extra, sem cobrança em aberto, como pago fora da
+// plataforma (Parte 11). Só a academia dona (ou o secretário que age como ela).
+// O preço vem do serviço, nunca do cliente; "valor" só serve de conferência.
+func RegistrarPagamentoExternoServicoExtra(c *gin.Context) {
+	var in finance.PagamentoExternoServicoExtraInput
+	if c.ShouldBindJSON(&in) != nil {
+		utils.RespondWithValidationError(c, errors.New("payload inválido"))
+		return
+	}
+	sid, err := uuid.Parse(in.SolicitacaoID)
+	if err != nil {
+		utils.RespondWithValidationError(c, errors.New("solicitacao_id inválido"))
+		return
+	}
+	s, ok := apoio.LoadSolicitacaoServicoExtra(c, sid)
+	if !ok {
+		return
+	}
+	codigo, actor, ok := apoio.Academy(c)
+	if !ok {
+		return
+	}
+	if s.CodigoAcademia != codigo {
+		utils.RespondWithForbiddenError(c, "solicitação não pertence à academia")
+		return
+	}
+	if s.Status != aggregates.StatusInscricaoVinculada {
+		utils.RespondWithConflictError(c, "solicitação não possui obrigações pagáveis")
+		return
+	}
+	serv, err := apoio.GetServicosRepo(c).ResolverServico(c.Request.Context(), s.ServicoExtraID, s.RotaID)
+	if err != nil || serv.CodigoAcademia != codigo {
+		utils.RespondWithNotFoundError(c, "serviço extra")
+		return
+	}
+	if serv.Gratuito {
+		utils.RespondWithConflictError(c, "este serviço é gratuito: não há mensalidade a pagar")
+		return
+	}
+	inicio := time.Date(s.VinculadaEm.Year(), s.VinculadaEm.Month(), 1, 0, 0, 0, 0, time.UTC)
+	alvo := time.Date(in.Ano, time.Month(in.Mes), 1, 0, 0, 0, 0, time.UTC)
+	if !serv.MesCobrado(in.Mes) || alvo.Before(inicio) || alvo.After(time.Now()) {
+		utils.RespondWithConflictError(c, "este mês não é cobrado neste serviço para esta inscrição")
+		return
+	}
+	if id, tipo, okAtor := middleware.GetAtor(c); okAtor {
+		in.AtorReal = finance.AtorManual{ID: id.String(), Tipo: tipo}
+	}
+	out, err := apoio.FinanceiroService.RegistrarPagamentoExternoServicoExtra(c.Request.Context(), in, codigo, s.CodigoEstudante, serv.Preco, actor.String(), "academia", c.ClientIP())
+	if err != nil {
+		apoio.FinanceError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, out)
+}
+
 func AnularObrigacaoServicoExtra(c *gin.Context) { alterarObrigacaoServicoExtra(c, false) }
 
 func ReativarObrigacaoServicoExtra(c *gin.Context) { alterarObrigacaoServicoExtra(c, true) }

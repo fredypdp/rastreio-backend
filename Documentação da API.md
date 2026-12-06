@@ -1,8 +1,8 @@
 ---
-modificado: 04-12-2026 12:00
+modificado: 05-12-2026 14:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 6.1.0
+Versão atual: 7.0.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -114,6 +114,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **7.0.0** | 143 | **Incompatível.** Parte 11 (pagamento manual). (1) `motivo` passa a ser **obrigatório** em `POST /financeiro/cobrancas/:id/pago-externamente` e `POST /financeiro/mensalidades/obrigacoes/pago-externamente`, e o campo `observacao` **deixa de existir** (o texto vai em `motivo`, até 300 caracteres). Campos novos opcionais: `forma_pagamento`, `data_pagamento` e `valor` (conferência). (2) Rota nova `POST /financeiro/servicos-extras/obrigacao/pago-externamente` (lançamento de serviço extra sem cobrança). (3) Rotas novas só do FPP, sempre com código por e-mail: `GET /admin/modulos/pagamentos-manuais/pedidos`, `POST /admin/modulos/pagamentos-manuais/solicitacoes` e `POST /admin/modulos/pagamentos-manuais/solicitacoes/:id/confirmar` (seção 29.11). (4) Código de erro novo `409 pedido_nao_marcavel` e finalidade nova `pagamento_manual` do código por e-mail. Os módulos ativados à mão têm `origem: "manual"` nos períodos. Detalhes na seção 19 (Pagamento fora da plataforma) e na seção 29.11. |
 | **6.1.0** | 142 | Parte 10 (contratação paga de módulos e excedente), **compatível**: só acrescenta. Rotas novas (seção 29.10), todas reservadas à academia e isentas do bloqueio por módulo: `GET /academia/modulos/pagamento`, `POST /academia/modulos/contratacoes`, `POST /academia/modulos/excedente`, `GET /academia/modulos/pedidos`, `GET /academia/modulos/pedidos/:id` e `POST /academia/modulos/pedidos/:id/cancelar`. A cobrança sai no provedor ativo do Spuri (contexto `spuri`) e o módulo (ou o limite do excedente) só é ativado quando o pagamento é confirmado. Códigos de erro novos, só nas rotas novas: `pedido_pendente`, `pedido_ja_pago`, `pagamento_indisponivel`, `metodo_indisponivel`. Nenhuma rota existente mudou. |
 | **6.0.0** | 141 | **Incompatível.** Parte 9 (módulos e assinaturas). Toda ação (POST, PUT, PATCH, DELETE) das academias, secretários, professores, estudantes e encarregados passa a exigir o módulo ativo e responde `403` com `code` `modulo_inativo` (ou `recurso_indisponivel`) quando não está; a consulta (GET) continua. O cadastro de estudantes (individual e em lote) passa a respeitar o limite da Gestão Académica e responde `409` com `code` `limite_estudantes`. Rotas novas (seção 29): `GET /modulos/ativos`, `GET /academia/modulos`, `GET /academia/modulos/cotacao`, `GET /academia/modulos/excedente/cotacao`, `POST /academia/modulos/demonstracao`, `GET /admin/modulos/precos`, `GET /admin/modulos/precos/:chave/versoes`, `POST /admin/modulos/precos/alteracoes`, `POST /admin/modulos/precos/alteracoes/:id/confirmar`, `GET /admin/academias/:codigo/modulos`. Durante a demonstração gratuita, `POST /academia/secretarios` e `POST /academia/professores` exigem `email` e enviam as credenciais por e-mail (`credenciais.canal = "email"`). |
 | **5.1.0** | 140 | Parte 8 (validação do módulo financeiro). Acrescenta, sem remover nada: (1) **validador único de valor monetário** em toda entrada de dinheiro (`amount`, `minAmount`, `valor` da mensalidade, preços e taxa dos serviços): número finito, maior que zero, no máximo 2 casas decimais e no máximo `999999999999.99`; fora disso é recusado com `400` e nada é gravado (antes, um valor acima do limite só era recusado pelo banco depois de o evento já estar no ledger, e `valor` da mensalidade aceitava infinito); (2) **uma dívida nunca tem duas cobranças abertas**, mesmo com pedidos simultâneos (antes, 12 pedidos ao mesmo tempo geravam 10 cobranças; a restrição passa a ser do banco, migration 149); o pedido perdedor recebe a mesma recusa `já possui cobrança em aberto`; (3) **troca de provedor** (19.31): a cobrança pendente do outro provedor passa a ser **substituída também quando o provedor não sabe fechá-la (AppyPay)**, em vez de bloquear a nova; a resposta de geração ganha `cobranca.cobrancas_substituidas` e `cobranca.aviso_substituicao` (o estudante é avisado para não pagar pela referência antiga); (4) **pagamento tardio** de uma referência substituída é aplicado à dívida e a cobrança nova ainda aberta é cancelada; (5) **código de erro novo `409`** quando há pagamento em andamento (`há um pagamento em andamento para esta dívida; aguarde a confirmação antes de gerar outra referência`); a mensagem do `409` de cancelar/anular/reativar passa a dizer `pagamento em andamento (aguardando confirmação)`. (6) **corrigido:** uma consulta em que o provedor deixa de dizer sucesso (pendente, falhada, fechada) já não rebaixa uma cobrança **paga** para `aguardando_pagamento` (a mensalidade já ficava paga; a cobrança regredia). Comportamentos que mudam: com a AppyPay como provedor anterior, a cobrança nova deixa de ser recusada (era `já possui cobrança em aberto`); pagamento tardio em cobrança substituída deixa de gerar só `CobrancaConflitoPosCancelamento` e passa a quitar a dívida (cobranças canceladas por outro motivo continuam a gerar conflito). |
@@ -8925,6 +8926,29 @@ Regras do módulo financeiro, sem rota própria.
 - **Pagamento em duplicidade:** se duas cobranças confirmadas quitam a mesma dívida, a primeira quita e a segunda fica `pago_em_duplicidade=true` (com `duplicidade_com`), continua `Success` (o dinheiro entrou) mas **não é aplicada a nenhuma dívida**; a academia vê a marca na listagem (19.7) e no detalhe (19.6) para devolver o valor ao pagador.
 - **Pagamento divergente:** se o provedor confirma o pagamento de um pedido cujo valor **não** é o cobrado (tolerância de meio cêntimo), a cobrança **não quita**: fica no estado em que estava, com `pagamento_divergente=true` e `valor_pago_provedor`. Se o provedor corrigir o valor, a cobrança passa a quitar e a marca desaparece. Só vale para provedores que informam o valor do pedido (PayPay: campo `amount`); a AppyPay não é verificada.
 
+### Pagamento fora da plataforma (Parte 11)
+
+Qualquer cobrança de estudante (mensalidade ou serviço extra) pode ser marcada como **paga fora da plataforma** (numerário, depósito, transferência). Quem marca: a **academia** e o **secretário** (que age como a academia), só na própria academia, no recurso do módulo Finanças. O pagamento segue o **mesmo gancho** de um pagamento confirmado pelo provedor (mensalidade paga, vínculo do serviço efetivado), exatamente uma vez. A marcação é **definitiva**: não se cancela, anula nem reativa depois.
+
+| Rota | O que faz |
+| --- | --- |
+| `POST /financeiro/cobrancas/:id/pago-externamente` | Marca uma cobrança real aguardando pagamento (mensalidade, taxa ou serviço) |
+| `POST /financeiro/mensalidades/obrigacoes/pago-externamente` | `{ "codigo_estudante", "meses": [{ "ano_letivo", "mes" }] }` + os dados abaixo: marca pendências de mensalidade que ainda não têm cobrança (cria a cobrança já paga) |
+| `POST /financeiro/servicos-extras/obrigacao/pago-externamente` | `{ "solicitacao_id", "tipo_lancamento": "mensalidade", "ano", "mes" }` + os dados abaixo: marca o lançamento de um serviço extra sem cobrança em aberto. O preço vem do serviço, nunca do pedido |
+
+**Dados da marcação** (corpo, nas três rotas): `motivo` (**obrigatório**, até 300 caracteres), `forma_pagamento` (`dinheiro`, `deposito`, `transferencia` ou `outro`; opcional), `referencia_externa` (comprovativo, até 100 caracteres; opcional), `data_pagamento` (`AAAA-MM-DD`, fuso de Luanda, **não futura** e até 366 dias atrás; vazio = hoje) e `valor` (opcional, **só conferência**: tem de ser igual ao cobrado; só se aceita o pagamento total).
+
+**Resposta:** `id`, `status` (`Success`), `valor` e `ja_registrado` (`true` quando a mesma cobrança já tinha sido marcada: a operação é idempotente e não grava outro evento).
+
+**Auditoria:** a cobrança guarda `pagamento_externo_por` (quem marcou), `pagamento_manual_motivo`, `pagamento_manual_forma`, `pagamento_manual_data`, `pagamento_externo_referencia`, `origem_pagamento: "manual"` e, quando o ator real é um secretário, `pagamento_manual_ator_id` e `pagamento_manual_ator_tipo`.
+
+**Regras:**
+
+- Antes de marcar, o servidor pergunta ao provedor: se ele já confirma o pagamento, a cobrança é reconciliada pelo caminho normal e a resposta é `409` (`pagamento_existente`); nada é marcado à mão.
+- Se a cobrança ainda está aberta no provedor e ele sabe fechá-la (PayPay), ela é **fechada** antes de marcar; se o fecho falhar, `503` e nada é marcado. Se o provedor não sabe fechar (AppyPay), a cobrança fica com `referencia_pode_ser_paga: true`.
+- Se o provedor confirmar **depois** (webhook ou consulta), a cobrança continua paga uma só vez e fica com `pago_em_duplicidade: true` e `duplicidade_motivo: "pago_fora_e_no_provedor"`: o dinheiro entrou duas vezes e a devolução é tratada à parte. Nenhuma outra dívida é abatida.
+- Erros: `400` (sem `motivo`, `forma_pagamento` inválida, `data_pagamento` inválida ou futura, `valor` diferente do cobrado); `403` fora da academia dona; `404` cobrança, inscrição ou serviço desconhecidos; `409` já paga, anulada ou com cobrança em aberto (marque essa cobrança); `503` provedor indisponível.
+
 ## 20. Armazenamento
 
 ### Processos e Regras de Negócio — Armazenamento de Arquivos
@@ -9750,7 +9774,7 @@ O **estudante** desvincula-se do encarregado, e só **depois de concluir o níve
 
 ## 29. Módulos e assinatura (Partes 9 e 10)
 
-A academia contrata **módulos**. Cada módulo tem o seu prazo e é independente dos outros. Esta seção descreve o catálogo, o estado de cada módulo, o bloqueio, o limite de estudantes, a demonstração gratuita e a edição de preços pelo FPP. A **contratação por pagamento** (cobrança do módulo, ativação e excedente pagos) é a Parte 10 e está descrita em 29.10: a academia cria um pedido, paga a cobrança do Spuri e o módulo ativa quando o pagamento é confirmado. A demonstração gratuita continua a ativar sem cobrança.
+A academia contrata **módulos**. Cada módulo tem o seu prazo e é independente dos outros. Esta seção descreve o catálogo, o estado de cada módulo, o bloqueio, o limite de estudantes, a demonstração gratuita e a edição de preços pelo FPP. A **contratação por pagamento** (cobrança do módulo, ativação e excedente pagos) é a Parte 10 e está descrita em 29.10: a academia cria um pedido, paga a cobrança do Spuri e o módulo ativa quando o pagamento é confirmado. A demonstração gratuita continua a ativar sem cobrança. O **pagamento manual** (o FPP marca como paga uma cobrança paga por fora, ou atribui o módulo) é a Parte 11 e está em 29.11.
 
 ### 29.1 Catálogo
 
@@ -9895,3 +9919,27 @@ A academia **paga o Spuri**. A cobrança nasce no contexto `spuri`, no **provedo
 
 **Cobrança:** o payload da cobrança do Spuri ganha `academia_pagadora` (código da academia) e `modulo_pedido_id`. Esses campos só o servidor preenche; `POST /financeiro/cobrancas` não os aceita. O FPP vê estas cobranças na lista do contexto `spuri` (seção 19).
 
+### 29.11 Pagamento manual de cobranças do Spuri (Parte 11)
+
+Só o **FPP**. O FPP marca como paga, fora do sistema, a cobrança de um pedido de módulo ou de excedente, ou **atribui um módulo** que a academia pagou por fora. Rotas de admin, isentas do bloqueio por módulo e sempre em dois passos: **pedir o código** (nada muda) e **confirmar o código** (finalidade `pagamento_manual`, enviado ao e-mail verificado do próprio FPP, 6 dígitos, validade de 10 minutos; um pedido novo substitui o pendente do mesmo administrador).
+
+| Rota | O que faz |
+| --- | --- |
+| `GET /admin/modulos/pagamentos-manuais/pedidos?codigo_academia=&limite=` | Pedidos de qualquer academia (mais recentes primeiro, até 200): o pedido (seção 29.10) mais `codigo_academia`, `marcavel_manualmente`, `pagamento_manual` e `pago_em_duplicidade` |
+| `POST /admin/modulos/pagamentos-manuais/solicitacoes` | Valida e envia o código. Resposta: `data.solicitacao_id`, `data.previa`, `data.email_mascarado`, `data.expira_em_segundos`, `data.reenvio_em_segundos` |
+| `POST /admin/modulos/pagamentos-manuais/solicitacoes/:id/confirmar` | `{ "codigo" }`. Executa. Resposta: `data.tipo`, `data.codigo_academia`, `data.pedido` e `data.ja_confirmada` |
+
+**Solicitação, tipo `cobranca`:** `{ "tipo": "cobranca", "pedido_id" }` + os dados da marcação (seção 19, Pagamento fora da plataforma: `motivo` obrigatório, `forma_pagamento`, `referencia_externa`, `data_pagamento`, `valor`). Aceita a cobrança do pedido **pendente, expirada ou falhada**; recusa pedido já pago, cancelado ou sem cobrança (`409 pedido_nao_marcavel`).
+
+**Solicitação, tipo `atribuicao`:** `{ "tipo": "atribuicao", "codigo_academia", "modulo", "plano", "limite", "data_inicio" }` + os dados da marcação. O servidor cota ao **preço vigente** (congelado na solicitação), exige academia **ativa**, `limite` nos módulos que cobram por estudante (não menor que os estudantes ativos) e plano pago. `data_inicio` (`AAAA-MM-DD`) é opcional: **não futura**, no máximo **30 dias** atrás e dentro do prazo do plano; só vale **sem período pago em curso** (`409 periodo_pago_em_curso`; uma renovação soma sempre ao fim atual). Uma academia com pedido em aberto para o módulo recebe `409 pedido_aberto_do_modulo` (marque essa cobrança em vez de atribuir). Os pacotes de SMS ficam para a Parte do módulo Comunicação.
+
+**O que a confirmação faz:**
+
+- `cobranca`: marca a cobrança como paga (mesma lógica da seção 19: consulta o provedor, fecha a referência quando ele permite, regista a duplicidade se pagar depois) e aplica o pedido.
+- `atribuicao`: cria o pedido (`metodo: "MANUAL"`) e a cobrança **já paga**, sem provedor e sem emitir nada, no contexto `spuri`, e aplica o pedido. A cobrança só nasce na confirmação, para nunca sobrar uma cobrança pendente sem dono.
+- O módulo (ou o limite do excedente) é ativado pelo **mesmo gancho** do pagamento confirmado pelo provedor, só que com `origem: "manual"` e o administrador como autor do período.
+- **Idempotente**: repetir a confirmação devolve `ja_confirmada: true`, sem novo código e sem somar o prazo outra vez.
+
+**Auditoria:** `auditoria_crud`, entidade `ModuloPagamentoManual` (`PagamentoManualSolicitado` e `PagamentoManualConfirmado`, com o motivo) e `ModuloPedido` (`ModuloPedidoCriadoManualmente`). Tabela CRUD `modulos_pagamentos_manuais` (migration 152). O pedido ganha `inicio_manual` e o método `MANUAL`.
+
+**Erros:** `400` motivo, forma, datas ou valor inválidos, código errado ou expirado, `data_inicio` inválida; `403` quem não é FPP e e-mail não verificado; `404` pedido, academia, módulo, plano ou solicitação desconhecidos (ou de outro administrador); `409` `pedido_nao_marcavel`, `pedido_aberto_do_modulo`, `periodo_pago_em_curso`, `pagamento_existente`; `503` `pagamento_indisponivel`.

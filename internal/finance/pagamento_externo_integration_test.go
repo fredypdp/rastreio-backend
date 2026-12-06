@@ -124,7 +124,7 @@ func TestIntegrationPagamentoExternoMensalidadeSemCobranca(t *testing.T) {
 	ctx := context.Background()
 
 	out, err := f.service.RegistrarPagamentoExternoMensalidades(ctx, f.academia, PagamentoExternoMensalidadesInput{
-		CodigoEstudante: f.estudante, Meses: f.meses(), Observacao: "Pago em numerário na secretaria", ReferenciaExterna: "REC-001",
+		CodigoEstudante: f.estudante, Meses: f.meses(), DadosPagamentoManual: DadosPagamentoManual{Motivo: "Pago em numerário na secretaria", ReferenciaExterna: "REC-001"},
 	}, uuid.NewString(), "academia", "127.0.0.1")
 	if err != nil {
 		t.Fatalf("RegistrarPagamentoExternoMensalidades falhou: %v", err)
@@ -162,7 +162,7 @@ func TestIntegrationPagamentoExternoMensalidadeSemCobranca(t *testing.T) {
 		t.Fatal("a cobrança externa deveria aparecer em ListCobrancas com pagamento_externo=true")
 	}
 	// repetir é recusado: o mês já está pago
-	if _, err = f.service.RegistrarPagamentoExternoMensalidades(ctx, f.academia, PagamentoExternoMensalidadesInput{CodigoEstudante: f.estudante, Meses: f.meses()}, uuid.NewString(), "academia", "127.0.0.1"); !errors.Is(err, ErrPagamentoExistente) {
+	if _, err = f.service.RegistrarPagamentoExternoMensalidades(ctx, f.academia, PagamentoExternoMensalidadesInput{CodigoEstudante: f.estudante, Meses: f.meses(), DadosPagamentoManual: DadosPagamentoManual{Motivo: "Pago no balcão"}}, uuid.NewString(), "academia", "127.0.0.1"); !errors.Is(err, ErrPagamentoExistente) {
 		t.Fatalf("segundo pagamento externo do mesmo mês deveria falhar com ErrPagamentoExistente, obteve %v", err)
 	}
 	// regra 2: mês pago não pode ser anulado nem reativado
@@ -188,7 +188,7 @@ func TestIntegrationPagamentoExternoMensalidadeSemCobranca(t *testing.T) {
 func TestIntegrationPagamentoExternoMensalidadeRecusaMesComCobrancaAberta(t *testing.T) {
 	f := newExtFixture(t, true)
 	f.abrirCobranca(t)
-	_, err := f.service.RegistrarPagamentoExternoMensalidades(context.Background(), f.academia, PagamentoExternoMensalidadesInput{CodigoEstudante: f.estudante, Meses: f.meses()}, uuid.NewString(), "academia", "127.0.0.1")
+	_, err := f.service.RegistrarPagamentoExternoMensalidades(context.Background(), f.academia, PagamentoExternoMensalidadesInput{CodigoEstudante: f.estudante, Meses: f.meses(), DadosPagamentoManual: DadosPagamentoManual{Motivo: "Pago no balcão"}}, uuid.NewString(), "academia", "127.0.0.1")
 	if err == nil {
 		t.Fatal("pagamento externo por mês com cobrança aberta deveria exigir marcar a cobrança")
 	}
@@ -202,7 +202,7 @@ func TestIntegrationPagamentoExternoCobrancaAbertaSegueMesmoPipeline(t *testing.
 	ctx := context.Background()
 	id := f.abrirCobranca(t)
 
-	out, err := f.service.RegistrarPagamentoExternoCobranca(ctx, f.academia, id.String(), PagamentoExternoInput{ReferenciaExterna: "TRF-77"}, uuid.NewString(), "academia", "127.0.0.1")
+	out, err := f.service.RegistrarPagamentoExternoCobranca(ctx, f.academia, id.String(), PagamentoExternoInput{Motivo: "Transferência recebida", ReferenciaExterna: "TRF-77"}, uuid.NewString(), "academia", "127.0.0.1")
 	if err != nil {
 		t.Fatalf("RegistrarPagamentoExternoCobranca falhou: %v", err)
 	}
@@ -221,7 +221,7 @@ func TestIntegrationPagamentoExternoCobrancaAbertaSegueMesmoPipeline(t *testing.
 	}
 
 	// idempotente: repetir não grava outro evento nem outra confirmação
-	again, err := f.service.RegistrarPagamentoExternoCobranca(ctx, f.academia, id.String(), PagamentoExternoInput{}, uuid.NewString(), "academia", "127.0.0.1")
+	again, err := f.service.RegistrarPagamentoExternoCobranca(ctx, f.academia, id.String(), PagamentoExternoInput{Motivo: "Pago no balcão"}, uuid.NewString(), "academia", "127.0.0.1")
 	if err != nil || !again.JaRegistrado {
 		t.Fatalf("repetição deveria devolver JaRegistrado=true sem erro: %+v %v", again, err)
 	}
@@ -252,7 +252,7 @@ func TestIntegrationPagamentoExternoCobrancaJaPagaNoProvedorBloqueiaEReconcilia(
 	id := f.abrirCobranca(t)
 	f.transport.status = "Success" // o pagador pagou na AppyPay; o webhook ainda não chegou
 
-	_, err := f.service.RegistrarPagamentoExternoCobranca(ctx, f.academia, id.String(), PagamentoExternoInput{}, uuid.NewString(), "academia", "127.0.0.1")
+	_, err := f.service.RegistrarPagamentoExternoCobranca(ctx, f.academia, id.String(), PagamentoExternoInput{Motivo: "Pago no balcão"}, uuid.NewString(), "academia", "127.0.0.1")
 	if !errors.Is(err, ErrPagamentoExistente) {
 		t.Fatalf("esperava ErrPagamentoExistente, obteve %v", err)
 	}
@@ -273,7 +273,7 @@ func TestIntegrationPagamentoExternoCobrancaBloqueiaQuandoProvedorIndisponivel(t
 	id := f.abrirCobranca(t)
 	f.service.SetHTTPClient(&http.Client{Transport: failingTransport{}})
 
-	_, err := f.service.RegistrarPagamentoExternoCobranca(context.Background(), f.academia, id.String(), PagamentoExternoInput{}, uuid.NewString(), "academia", "127.0.0.1")
+	_, err := f.service.RegistrarPagamentoExternoCobranca(context.Background(), f.academia, id.String(), PagamentoExternoInput{Motivo: "Pago no balcão"}, uuid.NewString(), "academia", "127.0.0.1")
 	if !errors.Is(err, ErrUpstream) {
 		t.Fatalf("sem confirmar com o provedor deveria falhar com ErrUpstream, obteve %v", err)
 	}
@@ -285,11 +285,11 @@ func TestIntegrationPagamentoExternoCobrancaBloqueiaQuandoProvedorIndisponivel(t
 func TestIntegrationPagamentoExternoCobrancaRecusaOutraAcademia(t *testing.T) {
 	f := newExtFixture(t, true)
 	id := f.abrirCobranca(t)
-	_, err := f.service.RegistrarPagamentoExternoCobranca(context.Background(), "OUTRA-ACAD", id.String(), PagamentoExternoInput{}, uuid.NewString(), "academia", "127.0.0.1")
+	_, err := f.service.RegistrarPagamentoExternoCobranca(context.Background(), "OUTRA-ACAD", id.String(), PagamentoExternoInput{Motivo: "Pago no balcão"}, uuid.NewString(), "academia", "127.0.0.1")
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("outra academia deveria receber ErrNotFound, obteve %v", err)
 	}
-	if _, err = f.service.RegistrarPagamentoExternoCobranca(context.Background(), f.academia, id.String(), PagamentoExternoInput{}, uuid.NewString(), "admin", "127.0.0.1"); !errors.Is(err, ErrNotFound) {
+	if _, err = f.service.RegistrarPagamentoExternoCobranca(context.Background(), f.academia, id.String(), PagamentoExternoInput{Motivo: "Pago no balcão"}, uuid.NewString(), "admin", "127.0.0.1"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("ator que não é academia deveria receber ErrNotFound, obteve %v", err)
 	}
 }
@@ -485,7 +485,7 @@ func TestIntegrationWebhookNaoRebaixaCobrancaPagaExternamente(t *testing.T) {
 	if err != nil || row.ProviderID == "" {
 		t.Fatalf("a cobrança deveria ter provider id: %+v %v", row, err)
 	}
-	if _, err = f.service.RegistrarPagamentoExternoCobranca(ctx, f.academia, id.String(), PagamentoExternoInput{}, uuid.NewString(), "academia", "127.0.0.1"); err != nil {
+	if _, err = f.service.RegistrarPagamentoExternoCobranca(ctx, f.academia, id.String(), PagamentoExternoInput{Motivo: "Pago no balcão"}, uuid.NewString(), "academia", "127.0.0.1"); err != nil {
 		t.Fatal(err)
 	}
 	owner := WebhookOwner{CredentialID: uuid.New(), ContextoTipo: ContextoAcademia, CodigoAcademia: f.academia}

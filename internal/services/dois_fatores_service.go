@@ -47,6 +47,8 @@ const (
 	DoisFatoresFinalidadeLogin       = "login"
 	// Parte 9: confirmação da alteração de preço de módulo pelo FPP.
 	DoisFatoresFinalidadeAlteracaoPreco = "alteracao_preco"
+	// Parte 11: confirmação da marcação de pagamento manual (cobrança do Spuri) pelo FPP.
+	DoisFatoresFinalidadePagamentoManual = "pagamento_manual"
 
 	// DoisFatoresValidadeCodigo é o tempo de vida de um código.
 	DoisFatoresValidadeCodigo = 10 * time.Minute
@@ -161,7 +163,7 @@ func NewDoisFatoresService(db *sqlx.DB, sender DoisFatoresSender) *DoisFatoresSe
 var regexCodigoSeisDigitos = regexp.MustCompile(`^[0-9]{6}$`)
 
 func finalidadeValida(f string) bool {
-	return f == DoisFatoresFinalidadeAtivacao || f == DoisFatoresFinalidadeDesativacao || f == DoisFatoresFinalidadeLogin || f == DoisFatoresFinalidadeAlteracaoPreco
+	return f == DoisFatoresFinalidadeAtivacao || f == DoisFatoresFinalidadeDesativacao || f == DoisFatoresFinalidadeLogin || f == DoisFatoresFinalidadeAlteracaoPreco || f == DoisFatoresFinalidadePagamentoManual
 }
 
 func tipoUsuarioValido(t string) bool {

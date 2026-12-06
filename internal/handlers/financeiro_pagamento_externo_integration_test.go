@@ -121,7 +121,7 @@ func (f *pagamentoExternoHandlerFixture) eventos(t *testing.T, evento string) in
 func TestIntegrationPagamentoExternoConfirmaCobrancaComoWebhook(t *testing.T) {
 	f := newCobrancaPendenteFixture(t)
 
-	rec := f.post("/financeiro/appypay/cobrancas/"+f.chargeID+"/pago-externamente", `{"referencia_externa":"DEP-123","observacao":"depósito no balcão"}`)
+	rec := f.post("/financeiro/appypay/cobrancas/"+f.chargeID+"/pago-externamente", `{"referencia_externa":"DEP-123","motivo":"depósito no balcão"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
 	}
@@ -137,7 +137,7 @@ func TestIntegrationPagamentoExternoConfirmaCobrancaComoWebhook(t *testing.T) {
 	}
 
 	// repetir é idempotente: 200, ja_registrado, sem segundo evento
-	rec = f.post("/financeiro/appypay/cobrancas/"+f.chargeID+"/pago-externamente", `{}`)
+	rec = f.post("/financeiro/appypay/cobrancas/"+f.chargeID+"/pago-externamente", `{"motivo":"pago no balcão"}`)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ja_registrado":true`) {
 		t.Fatalf("repetição: status = %d: %s", rec.Code, rec.Body.String())
 	}
@@ -145,7 +145,7 @@ func TestIntegrationPagamentoExternoConfirmaCobrancaComoWebhook(t *testing.T) {
 		t.Fatalf("a repetição gravou outro evento: %d", n)
 	}
 	// uma cobrança paga fora da plataforma não pode ser cancelada
-	rec = f.post("/financeiro/appypay/cobrancas/"+f.chargeID+"/cancelar", `{}`)
+	rec = f.post("/financeiro/appypay/cobrancas/"+f.chargeID+"/cancelar", `{"motivo":"pago no balcão"}`)
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("cancelar cobrança paga: status = %d, queria 409: %s", rec.Code, rec.Body.String())
 	}
@@ -157,7 +157,7 @@ func TestIntegrationPagamentoExternoComProvedorJaPagoRespondeConflitoEReflitePag
 	f := newCobrancaPendenteFixture(t)
 	*f.providerStatus = "Success"
 
-	rec := f.post("/financeiro/appypay/cobrancas/"+f.chargeID+"/pago-externamente", `{}`)
+	rec := f.post("/financeiro/appypay/cobrancas/"+f.chargeID+"/pago-externamente", `{"motivo":"pago no balcão"}`)
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("status = %d, queria 409: %s", rec.Code, rec.Body.String())
 	}
@@ -193,7 +193,7 @@ func TestIntegrationPagamentoExternoSoAcademiaDona(t *testing.T) {
 			"/financeiro/mensalidades/obrigacoes/pago-externamente",
 		} {
 			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodPost, path, bytes.NewBufferString(`{"codigo_estudante":"X","meses":[{"ano_letivo":"2025_2026","mes":9}]}`))
+			req := httptest.NewRequest(http.MethodPost, path, bytes.NewBufferString(`{"codigo_estudante":"X","meses":[{"ano_letivo":"2025_2026","mes":9}],"motivo":"pago no balcão"}`))
 			req.Header.Set("Content-Type", "application/json")
 			router.ServeHTTP(rec, req)
 			if rec.Code != http.StatusForbidden {
@@ -208,7 +208,7 @@ func TestIntegrationPagamentoExternoSoAcademiaDona(t *testing.T) {
 
 func TestIntegrationPagamentoExternoMensalidadesExigeVinculoDoEstudante(t *testing.T) {
 	f := newCobrancaPendenteFixture(t)
-	rec := f.post("/financeiro/mensalidades/obrigacoes/pago-externamente", `{"codigo_estudante":"EST-INEXISTENTE","meses":[{"ano_letivo":"2025_2026","mes":9}]}`)
+	rec := f.post("/financeiro/mensalidades/obrigacoes/pago-externamente", `{"codigo_estudante":"EST-INEXISTENTE","meses":[{"ano_letivo":"2025_2026","mes":9}],"motivo":"pago no balcão"}`)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, queria 403: %s", rec.Code, rec.Body.String())
 	}

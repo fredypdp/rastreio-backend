@@ -24,6 +24,7 @@
 10. **Atualização de 2026-11-23 (versão final):** as Partes 4 e 5 foram implementadas (Tarefas 130 e 131 no back-end; 40 e 41 no front-end), com os detalhes integrados ao plano; entram o passo 9 (versão da API em SemVer) e as interpretações 56 a 64; a seção de renumeração foi removida.
 11. **Atualização de 2026-11-23 (Parte 2B):** nova **Parte 2B — Modelo híbrido: event sourcing só no que é sensível**, logo depois da Parte 2, com as listas aprovadas por você (o que fica em event sourcing e o que vai para CRUD), a **regra 17** e a nova redação da regra 6 (auditoria do CRUD). As Partes 16 e 19 passam a depender da 2B-1 e a Parte 28, da 2B-2; as Partes 7, 9, 12, 21 e 23 ganham uma nota de persistência; a Parte 19 deixa de depender do ledger e do `rebuild`. Interpretações 65 a 69.
 12. **Atualização de 2026-11-26 (Parte 2B, política revista por você):** o critério de event sourcing fica mais estreito: **só o que serve de prova de um fato e de base para reconstruir outros dados** (dinheiro, nota, falta, avaliação, ano letivo, identidade e trajetória do estudante). **Academia, admin, secretário, professor, encarregado, permissões e vínculos saem do ledger** (CRUD com `auditoria_crud`), e o **estudante** fica com a identidade e a trajetória no ledger e o cadastro em tabela própria. Entram as regras 18 a 20; as entregas **2B-0** (política e auditoria), **2B-4** (contas) e **2B-5** (estudante); a 2B-2 ganha uma tabela única de credenciais; a comunicação é convertida dentro da Parte 21; e as Partes 20, 22 e 28 passam a depender das entregas novas. A 2B sai da sequência obrigatória porque a Parte 6 já foi iniciada. Interpretações 70 a 78.
+13. **Atualização de 2026-12-05:** (a) a **Parte 11 (pagamento manual) foi implementada** (Tarefa 143 no back-end; 47 no front-end), liberando as Partes 12 e 23 (os pacotes de SMS e o recibo ligam-se ao mesmo gancho quando essas partes existirem); (b) a **Fase 6 — Gestão acadêmica** (antigas Partes 13 a 20) **passou para o `Plano de Atualizações 2.md`** (Partes 2 a 9 de lá), e este plano foi ajustado: as Partes 21 a 28 mantêm o número, e as dependências que apontavam para a Fase 6 apontam agora para o Plano 2.
 
 ---
 
@@ -74,23 +75,15 @@ Este documento é a fonte do que falta fazer. **Sempre que uma atualização ou 
 | **Fase 4 — Assinaturas e pagamento manual** | | | | |
 | 9 ✅ | Módulos e assinaturas: catálogo no código, preço por limite de estudantes, demonstração, bloqueio e ativação | 4 | Implementada | 141 (back) · 45 (front) |
 | 10 ✅ | Contratação paga de módulos e de excedente de estudantes | 8, 9 | Implementada | 142 (back) · 46 (front) |
-| 11 | Pagamento manual (fora do sistema) | 4, 8, 10 | Pendente | |
+| 11 ✅ | Pagamento manual (fora do sistema) | 4, 8, 10 | Implementada para estudantes e para módulos e excedente; falta só ligar os pacotes de SMS (Parte 23) e o recibo (Parte 12) ao mesmo gancho | 143 (back) · 47 (front) |
 | **Fase 5 — Facturação** | | | | |
 | 12 | Facturação com Ulemo | 8, 9, 10, 11 | Pendente | |
-| **Fase 6 — Gestão acadêmica** | | | | |
-| 13 | Notas e faltas só por professores + recálculo da avaliação final | 4 | Pendente | |
-| 14 | Avaliação final do ensino superior fixa no código | 2, 13 | Pendente | |
-| 15 | Horários das turmas | 4 | Pendente | |
-| 16 | Grupos do 4º ano de cursos técnicos | 4, 2B (2B-1 feita) | Parcial | |
-| 17 | Material de apoio | 4, 9 | Pendente | |
-| 18 | Refazer matrícula | 8, 13 | Pendente | |
-| 19 | Sumários sequenciais | 4, 2B (2B-1 feita) | Pendente | |
-| 20 | Documento de identificação alternativo (passaporte) | 4, 5, 2B-5 | Pendente | |
+| **Fase 6 — Gestão acadêmica** (movida para o `Plano de Atualizações 2.md`: Partes 2 a 9 de lá; as Partes 13 a 20 não existem mais aqui) | | | | |
 | **Fase 7 — Comunicação e notificações** | | | | |
 | 21 | Núcleo de notificações (e-mail e SMS) | 3, 5 | Parcial | |
 | 22 | Notificações de segurança e conta | 21, 2B-2, 2B-4 | Pendente | |
 | 23 | Pacotes de SMS: cota de envio da academia | 8, 9, 10, 11, 21 | Pendente | |
-| 24 | Notificações acadêmicas | 4, 13, 21, 23 | Pendente | |
+| 24 | Notificações acadêmicas | 4, Parte 2 do Plano 2 (antiga 13), 21, 23 | Pendente | |
 | 25 | Notificações financeiras e de serviços | 7, 8, 21, 23 | Pendente | |
 | 26 | SMS manual da academia (individual, coletivo, citação) | 9, 21, 23 | Parcial | |
 | 27 | SMS agendado e automático (academia e Spuri) | 26 | Pendente | |
@@ -106,10 +99,10 @@ Este documento é a fonte do que falta fazer. **Sempre que uma atualização ou 
 Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 → 2B-1 (restante) → 2B-2 → 2B-4 e 2B-5`. A 2B-3 só vem depois da 8.
 
 - A **2** (pacote `finance`) vem antes de **6** e **7**, porque as duas mexem nesse pacote. A **8** precisa das duas.
-- A **2B** saiu da sequência obrigatória em 2026-11-26, porque a Parte **6** foi iniciada em outro chat antes de a 2B terminar. A regra antiga (2B antes de 6 e 7) existia porque as duas mexem nos mesmos arquivos (`handlers`, `safe_queries.go`, `main.go`); agora isso se resolve **aplicando uma tarefa de cada vez** e conferindo `main` antes de substituir (ver Cuidados). Quem espera a 2B: **16** e **19** já estão liberadas (turmas e sumários, Tarefa 134); a **20** espera a **2B-5**; a **22** espera a **21**, a **2B-2** e a **2B-4**; a **28** espera a **2B-2** e a **2B-4**. A **2B-3** é condicional: só vem depois da **8** e só se a medição pedir.
+- A **2B** saiu da sequência obrigatória em 2026-11-26, porque a Parte **6** foi iniciada em outro chat antes de a 2B terminar. A regra antiga (2B antes de 6 e 7) existia porque as duas mexem nos mesmos arquivos (`handlers`, `safe_queries.go`, `main.go`); agora isso se resolve **aplicando uma tarefa de cada vez** e conferindo `main` antes de substituir (ver Cuidados). Quem espera a 2B: as antigas **16** e **19** (hoje Partes 5 e 8 do Plano 2) já estão liberadas (turmas e sumários, Tarefa 134); a antiga **20** (Parte 9 do Plano 2) espera a **2B-5**; a **22** espera a **21**, a **2B-2** e a **2B-4**; a **28** espera a **2B-2** e a **2B-4**. A **2B-3** é condicional: só vem depois da **8** e só se a medição pedir.
 - A **10** precisa da **8** e da **9**. A **11** precisa da **10**.
 - A **23** precisa da **11** e da **21**. A **26** precisa da **23**, e a **27**, da **26**.
-- Dependem das partes da sequência, mas ficam fora dela: **12** (depois da 11), **14** (depois da 13), **18** (depois da 8 e da 13), **22** (depois da 21, da 2B-2 e da 2B-4), **24** (depois da 13, 21 e 23) e **25** (depois da 7, 8, 21 e 23).
+- Dependem das partes da sequência, mas ficam fora dela: **12** (depois da 11), **22** (depois da 21, da 2B-2 e da 2B-4), **24** (depois da Parte 2 do Plano 2, da 21 e da 23) e **25** (depois da 7, 8, 21 e 23).
 - As Partes **1, 3, 4 e 5** já foram feitas.
 
 **2. Etapas em ordem, com o que pode andar em paralelo.** Em cada etapa, a coluna "Em paralelo" pode ser feita em qualquer combinação, desde que a parte de que ela depende já tenha fechado.
@@ -117,18 +110,18 @@ Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 →
 | Etapa | Obrigatória | Em paralelo | Observação |
 |---|---|---|---|
 | 0 | 1, 3, 4, 5 (feitas) | — | Já aplicadas (commit `7f9b70e`; Tarefas 130, 131, 40 e 41) |
-| 1 | 2 (pacote `finance`) | 13, 15, 21 | Nenhuma dessas mexe em `finance`, em Turma, em Sumário nem na autenticação. A 20 saiu daqui: espera a 2B-5 (mexe no cadastro do estudante). A 21 converte também a comunicação (2B) |
-| 1B | 2B-0, 2B-1 (restante) e 2B-2 | 16 e 19 (liberadas desde a Tarefa 134); 28 (depois da 2B-2 e da 2B-4) | Andam junto da etapa 2 (a Parte 6 foi iniciada antes). Uma tarefa de cada vez: a 2B mexe em `safe_queries.go` e `main.go`. A 2B-3 não entra aqui |
-| 2 | 6 e 7 (andam juntas) | 9; 14 (se a 13 já fechou); 22 (se a 21, a 2B-2 e a 2B-4 já fecharam) | A 9 está no caminho crítico e só depende da 4. **A 6 já está em andamento (outro chat)** |
-| 3 | 8 | 17 (precisa da 9); 2B-3 (condicional); 2B-4 e 2B-5 (depois da 2B-2, uma de cada vez; podem começar antes, na etapa 2); 20 (depois da 2B-5) | |
-| 4 | 10 | 18 (precisa da 8 e da 13) | |
+| 1 | 2 (pacote `finance`) | 21 (e, no Plano 2, as Partes 2 e 4, antigas 13 e 15) | Nenhuma dessas mexe em `finance`, em Turma, em Sumário nem na autenticação. A antiga 20 (Parte 9 do Plano 2) saiu daqui: espera a 2B-5 (mexe no cadastro do estudante). A 21 converte também a comunicação (2B) |
+| 1B | 2B-0, 2B-1 (restante) e 2B-2 | 28 (depois da 2B-2 e da 2B-4); no Plano 2, as Partes 5 e 8 (antigas 16 e 19, liberadas desde a Tarefa 134) | Andam junto da etapa 2 (a Parte 6 foi iniciada antes). Uma tarefa de cada vez: a 2B mexe em `safe_queries.go` e `main.go`. A 2B-3 não entra aqui |
+| 2 | 6 e 7 (andam juntas) | 9; 22 (se a 21, a 2B-2 e a 2B-4 já fecharam) | A 9 está no caminho crítico e só depende da 4. **A 6 já está em andamento (outro chat)** |
+| 3 | 8 | 2B-3 (condicional); 2B-4 e 2B-5 (depois da 2B-2, uma de cada vez; podem começar antes, na etapa 2); no Plano 2, a Parte 6 (antiga 17, precisa da 9) e a Parte 9 (antiga 20, depois da 2B-5) | |
+| 4 | 10 | no Plano 2, a Parte 7 (antiga 18, precisa da 8 e da Parte 2 do Plano 2) | |
 | 5 | 11 | O que sobrou das etapas anteriores | |
 | 6 | 12 e 23 | — | As duas só esperam a 11 (a 23 também espera a 21) |
 | 7 | 24, 25 e 26 | — | Esperam a 23 (e a 21) |
 | 8 | 27 | — | Espera a 26 |
 
 **Cuidados com o paralelo**
-- A **Parte 9** declara o módulo em **todas** as rotas. Se rodar ao mesmo tempo que partes que criam rotas (13, 15, 16, 19, 28...), aplique a 9 por último ou reconfira as rotas novas depois, pela regra 11.
+- A **Parte 9** declara o módulo em **todas** as rotas. Se rodar ao mesmo tempo que partes que criam rotas (28... e, no Plano 2, as Partes 2, 4, 5 e 8), aplique a 9 por último ou reconfira as rotas novas depois, pela regra 11.
 - Cada parte em paralelo é uma tarefa separada, com seu pacote de arquivos e seu documento de tarefa. Como cada entrega substitui arquivos inteiros, duas tarefas que mexam no **mesmo arquivo** se sobrescrevem: aplique uma de cada vez e rode o comando de divergência (`git fetch origin && git diff <commit-base> origin/main`) antes de substituir.
 - **Mais de um chat ao mesmo tempo (Parte 6 e 2B):** os arquivos mais disputados são este plano, `safe_queries.go`, `politica_eventsourcing.go`, `main.go`, a `Documentação da API.md` e a versão no `Dockerfile`. Antes de aplicar qualquer pacote: `git fetch origin && git diff --stat <commit-base-do-pacote> origin/main`. Se aparecer um arquivo que o pacote também altera, avise antes: o pacote entregue depois reaplica a sua alteração **em cima** do arquivo novo, em vez de substituí-lo. No plano, cada chat altera só as suas Partes e o Registro de andamento. A versão da API é a que estiver em `main` na hora de aplicar, mais o PATCH ou MINOR da tarefa.
 - Se preferir uma parte de cada vez, a ordem das etapas acima já serve como ordem única.
@@ -235,8 +228,8 @@ Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 →
 
 **Fica em event sourcing** (lista aprovada em 2026-11-23 e **revista em 2026-11-26**)
 - **Dinheiro:** cobranças e pagamentos (solicitada, criada, falhou, cancelada, conflito pós-cancelamento, pagamento externo e manual registrado, `MensalidadePaga`, `MensalidadesCobrancaConfirmada`, `ServicoExtraLancamentoPago`); obrigações de mensalidade e de serviço extra anuladas e reativadas; configuração de mensalidade e mês de início de cobrança; solicitações de serviço extra (criada, aprovada, vinculada, reprovada, cancelada); períodos de assinatura de módulo e cobranças do Spuri (Partes 9 a 11).
-- **Notas, faltas e resultados:** notas registradas e corrigidas; faltas registradas, corrigidas e eliminadas; avaliação final (escolar e superior), aprovação e reprovação e o recálculo da Parte 13.
-- **Estudante, identidade e trajetória:** criação com vínculo, desvinculação, reintegração, interrupção, abandono e retoma (fundamental, médio e superior), equivalências, ingresso no superior, alteração de curso, eliminação e refazer matrícula (Parte 18); dados críticos (nome, BI do estudante e do encarregado, data de nascimento, passaporte da Parte 20) e as solicitações de edição (criada, aprovada, reprovada). **Na 2B-5**, o evento de criação passa a levar só a identidade e o vínculo: sem hash de senha e sem contato; o cadastro (contato, endereço e dados não críticos) fica em tabela própria.
+- **Notas, faltas e resultados:** notas registradas e corrigidas; faltas registradas, corrigidas e eliminadas; avaliação final (escolar e superior), aprovação e reprovação e o recálculo da Parte 2 do Plano 2 (antiga 13).
+- **Estudante, identidade e trajetória:** criação com vínculo, desvinculação, reintegração, interrupção, abandono e retoma (fundamental, médio e superior), equivalências, ingresso no superior, alteração de curso, eliminação e refazer matrícula (Parte 7 do Plano 2, antiga 18); dados críticos (nome, BI do estudante e do encarregado, data de nascimento, passaporte da Parte 9 do Plano 2, antiga 20) e as solicitações de edição (criada, aprovada, reprovada). **Na 2B-5**, o evento de criação passa a levar só a identidade e o vínculo: sem hash de senha e sem contato; o cadastro (contato, endereço e dados não críticos) fica em tabela própria.
 - **Ano letivo:** `AnoLetivoAcademiaDefinido` e `AnoLetivoAcademiaFinalizado`. Condicionam a validade das notas e das faltas, e finalizar fecha as contas do ano. Hoje estão dentro do agregado `Academia`; quando a academia sair do ledger (2B-4) eles ficam num agregado próprio. **Desenho (decidido na 2B-0, Tarefa 138):** tipo de agregado `AnoLetivoAcademia`, com ID determinístico derivado do ID da academia (como era o da configuração de faltas), mesmos nomes de evento e mesmo conteúdo, incluindo o `CodigoAcademia` do momento. Os eventos antigos ficam congelados dentro dos streams de `Academia` (não há academias: nada se migra) e a projeção do ano letivo consome os dois tipos de agregado. Como pela regra 18 nenhuma projeção reconstruível escreve em tabela CRUD, o ano letivo ganha **tabela de projeção própria** (reconstruível), e as colunas de ano letivo que hoje estão em `projection_academias` saem de lá; as leituras (`AcademiaDTO`) passam a juntar as duas tabelas. A 2B-4 não precisa de nada além disto para separar o ano letivo.
 - **Solicitações aprovadas:** de alteração de NIF da academia e de edição de dado crítico do estudante (criada, aprovada, reprovada). A mudança aprovada é gravada em CRUD, com a auditoria apontando para o código da solicitação.
 
@@ -264,7 +257,7 @@ Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 →
 - **Regras 18 e 19 em teste e verificação global (Tarefa 138):** (a) toda projeção registrada declara as tabelas que o seu `Rebuild` apaga (`internal/projections/tabelas_declaradas.go`: `DeclaraTabelas` e `ProjecaoDeEfeito`); `cmd/server/projecoes_tabelas_test.go` lê o código de cada `Rebuild` e falha se a declaração divergir, se uma projeção reconstruível declarar ou esvaziar tabela de `TabelasCRUD` ou se aparecer outra projeção de efeito (a única é `turmas`). (b) `db.ValidarEventoParaLedger` roda nos dois `INSERT` de `event_store.go` e recusa campos de senha, hash e código de verificação no payload e no metadata; até a 2B-2, 8 tipos legados (as criações de academia, admin, conta de pessoa e estudante e as 4 alterações de senha) estão em `EventosComCredencialNoPayload`, lista que **só encolhe** (o teste varre os structs de evento e falha se um evento novo carregar credencial, ou se um tipo da lista já estiver limpo). (c) `VerificarTodasCadeiasAuditoria` e o `VerificadorAuditoria` conferem todas as cadeias da `auditoria_crud` na subida e depois de uma gravação auditada, no máximo a cada 24 h (`AUDITORIA_CRUD_VERIFICACAO_HORAS`), **sem temporizador, para não acordar o Neon**; alerta `[SECURITY][ALERTA]` no log e `integridade` em `GET /dominis/metrics`.
 - **Auditoria "em nome de" (Tarefa 134):** `db.AuditContext.Ator` leva à `auditoria_crud` quem realmente agiu (secretário como a academia). Todo handler CRUD novo passa `Ator: apoio.AtorDaRequisicao(c)`. **Nomes das colunas (feito na Tarefa 138, migration 147):** `ator_*` guardava a conta em nome de quem se agiu e `em_nome_de_*` quem agiu de fato, o inverso do que os nomes sugerem; viraram `conta_*` (a conta dona da ação, `AuditContext.UserID/UserType`) e `executor_*` (quem executou, `AuditContext.Ator`, o mesmo "ator" que o ledger grava em `metadata.ator_id`), sem alterar dados nem hashes. Em Go só mudaram `LinhaAuditoria` e os testes; `AuditContext` e os handlers ficam como estão. Testado em 2026-11-29 (PostgreSQL 16) sobre dados reais do esquema antigo: 72 cadeias (179 linhas), mesma validade antes e depois (71 íntegras e a adulteração proposital do teste antigo) e o mesmo conjunto de hashes. A migration é idempotente.
 - **Efeitos de eventos sobre tabelas CRUD (Tarefa 134):** quando um evento que continua em event sourcing precisa alterar uma tabela CRUD (ex.: avaliação final move o estudante de turma), a projeção permanece registrada só para aplicar o efeito, grava a auditoria na mesma transação e seu `Rebuild()` não faz nada (repetir o efeito desfaria correções).
-- **Fora da 2B-1:** `ServicoExtra` e `CategoriaServico` não são convertidos antes; a Parte 7 os substitui já em CRUD. `Turma` e `Sumario` são convertidos na 2B-1, porque as Partes 16 e 19 se apoiam neles.
+- **Fora da 2B-1:** `ServicoExtra` e `CategoriaServico` não são convertidos antes; a Parte 7 os substitui já em CRUD. `Turma` e `Sumario` são convertidos na 2B-1, porque as Partes 5 e 8 do Plano 2 (antigas 16 e 19) se apoiam neles.
 - **Endpoints de auditoria atuais:** `/eventos-estudante/:codigo`, `/eventos/:event_id` e `GET /dominis/auditoria/delecoes` leem o ledger. **Decisão da 2B-0 (Tarefa 138):** nenhuma rota é criada ou alterada agora. `/eventos-estudante/:codigo` e `/eventos/:event_id` continuam lendo o ledger, que segue guardando a identidade e a trajetória do estudante. A auditoria do CRUD ganha **rota própria**, só de leitura, para administradores (`GET /dominis/auditoria/crud?entidade_tipo=&entidade_id=`, em cima de `ListarAuditoria`), criada junto da primeira conversão que a precise na tela (2B-4, com o endpoint de deleções); até lá ela é consultada por `ListarAuditoria` e pelo SQL. Misturar as duas fontes nos endpoints atuais foi descartado: formatos e garantias diferentes (versão e cadeia por agregado no ledger, sequência por entidade na `auditoria_crud`), e o front-end não tem tela para isso. Achado de 2026-11-26: o endpoint de deleções lê `AcademiaDeletada`, `AdminDeletado` e `EstudanteDeletado` do ledger; depois da 2B-4 as duas primeiras estarão em `auditoria_crud`, e o endpoint terá de ler as duas fontes e juntar o resultado, com o mesmo contrato.
 - **2B-3 (condicional):** só entra depois da Parte 8 (os testes das quatro garantias são a rede de segurança) e se a medição no Neon (tamanho do `spuri_ledger` e das projeções, horas ativas do mês) mostrar ganho. Antes de mover os webhooks, a tarefa confere se a idempotência deles depende do ledger.
 - **Levantamento de 2026-11-26 (portão da 2B-4):** (a) os eventos de Academia, Admin e contas de pessoa são consumidos só pelas projeções `academia`, `admin`, `contas` e `categorias_nota` e pelo endpoint de deleções acima; nenhuma outra projeção os lê (conferido por leitura; a 2B-0 transforma isso em teste). (b) Os agregados `Academia` e `Admin` são carregados pelo ledger em 36 pontos de 12 arquivos de handlers e serviços (`administradores` 12, `academias` 11, `autenticacao` 8, `notas` 2, `apoio`, `credmigracao` e o bootstrap do admin). (c) O agregado `Academia` guarda também o ano letivo; só a projeção de academias o consome. (d) O ledger tem dois `INSERT` em `internal/db/event_store.go`: o validador da regra 19 entra neles. (e) O middleware lê `status`, `deve_alterar_senha` e `sessoes_validas_desde` de `projection_academias`, `projection_admins` e `projection_contas_pessoa`; em CRUD a mudança passa a valer na hora, sem esperar a projeção. (f) Credenciais: 31 arquivos de produção e 187 ocorrências de `senha_hash`, `deve_alterar_senha`, `sessoes_validas_desde`, `dois_fatores_ativo` e `email_verificado`, mais 25 arquivos de teste. **Se a 2B-0 achar projeção de outros dados que dependa dos eventos de conta além disto, a 2B-4 mantém só o evento mínimo de criação.**
@@ -273,8 +266,8 @@ Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 →
 
 **Como as outras partes se adaptam**
 - As Partes **7, 9, 12, 16, 19, 21 e 23** têm uma nota de persistência no próprio texto. As Partes **15, 17, 26 e 27** e a Parte 1 do `Plano de Atualizações 2.md` (Eventos da Comunidade) nascem em CRUD, com tabelas e a auditoria da 2B, sem tarefa de conversão.
-- As Partes **11** (pagamento manual), **13** (notas, faltas e recálculo), **18** (refazer matrícula) e **20** (passaporte, dados críticos) seguem em event sourcing.
-- A Parte **21** converte `RemetenteComunicacao` e `MensagemComunicacao` junto da migration de comunicação (ela já reescreve a tabela e os handlers). As Partes **16** e **19** dependiam da **2B-1** (turmas e sumários), **feita na Tarefa 134**. A **20** depende da **2B-5**; a **22**, da **21**, da **2B-2** e da **2B-4**; a **28**, da **2B-2** e da **2B-4**.
+- A Parte **11** (pagamento manual) e, no Plano 2, as Partes **2** (notas, faltas e recálculo, antiga 13), **7** (refazer matrícula, antiga 18) e **9** (passaporte, dados críticos, antiga 20) seguem em event sourcing.
+- A Parte **21** converte `RemetenteComunicacao` e `MensagemComunicacao` junto da migration de comunicação (ela já reescreve a tabela e os handlers). As Partes **5** e **8** do Plano 2 (antigas 16 e 19) dependiam da **2B-1** (turmas e sumários), **feita na Tarefa 134**. A Parte **9** do Plano 2 (antiga 20) depende da **2B-5**; a **22**, da **21**, da **2B-2** e da **2B-4**; a **28**, da **2B-2** e da **2B-4**.
 
 **Entregas** (a ordem é a da trilha: 2B-0 → 2B-1 → 2B-2 → 2B-4 e 2B-5; o número da tarefa é reservado ao começar, ver "Outras orientações")
 - [x] **2B-1 (feito):** regra 17 e lista aprovada em código, com teste-guarda (Tarefa 132: `internal/db/politica_eventsourcing.go`)
@@ -290,7 +283,7 @@ Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 →
   - [x] decisão documentada: auditoria do CRUD nos endpoints de auditoria atuais, e desenho do agregado de ano letivo
 - [x] **2B-1 — fim:** conversão para CRUD, um grupo por tarefa (resta só a comunicação, da Parte 21):
   - [x] cursos e matérias (Tarefa 133: `internal/cadastros`, migration 143)
-  - [x] turmas e sumários (Tarefa 134: migration 144; liberou as Partes 16 e 19)
+  - [x] turmas e sumários (Tarefa 134: migration 144; liberou as Partes 5 e 8 do Plano 2, antigas 16 e 19)
   - [x] configuração de faltas (Tarefa 135: migration 145)
   - [x] documentos extra (4 eventos), `ConfiguracaoSistema` (2) e categorias de nota (2; saem do agregado `Academia`) (Tarefa 139: migration 148)
   - [ ] comunicação (`RemetenteComunicacao`, `MensagemComunicacao`): feita **na Parte 21**
@@ -395,7 +388,7 @@ _Nota (2026-11-21): a última linha mudou porque os planos agora são fixos no c
 **Como ficou a implementação (resumo; o detalhe está na Documentação da API, seções 3.6 e 26 a 28)**
 - O secretário age **como a academia** e o encarregado **como o educando** (cabeçalho `X-Educando`), depois de uma porta com *negar por padrão*: rota não classificada em `internal/permissoes/rotas.go` fica inacessível. Um teste percorre o router e falha se aparecer rota sem decisão.
 - A auditoria grava **quem agiu** (`ator_id`, `ator_tipo`) e a conta em nome de quem se agiu.
-- O professor tem **rotas próprias de consulta** (`/professor/*`), já filtradas pelos vínculos; lançar e corrigir notas e faltas é a Parte 13.
+- O professor tem **rotas próprias de consulta** (`/professor/*`), já filtradas pelos vínculos; lançar e corrigir notas e faltas é a Parte 2 do Plano 2 (antiga 13).
 - O estudante e o encarregado novo são gravados **na mesma transação**.
 - Uma só tabela (`projection_contas_pessoa`, migration 140) guarda os três tipos de conta. Códigos de login `SC`, `PF` e `EN` + 6 dígitos; e-mail único entre **todos** os tipos de conta.
 - A Tarefa 130 e a 131 (e as 40 e 41 do front-end) entram no **mesmo pacote** e vão para produção **na mesma janela**, porque a Parte 5 é uma mudança incompatível (API 4.0.0).
@@ -414,7 +407,7 @@ _Nota (2026-11-21): a última linha mudou porque os planos agora são fixos no c
 
 **O que falta**
 - O admin hoje é só `fpp` e pode resetar **qualquer** estudante. A regra é: **`adm` ou `fpp`, só estudante sem nenhuma academia**. A academia continua só com os seus; **secretário** entra com a mesma regra da academia.
-- Cadastro do nível escolar: com a conta do encarregado (Parte 4), as credenciais do estudante **e do encarregado novo** vão só para o telefone do encarregado. Encarregado já existente é vinculado sem novas credenciais (identificado por telefone ou e-mail, como foi implementado; a identificação pelo bilhete de identidade é corrigida na Parte 20). Se o envio falhar, **nunca** cai para o telefone do estudante; a academia vê o erro e reenvia.
+- Cadastro do nível escolar: com a conta do encarregado (Parte 4), as credenciais do estudante **e do encarregado novo** vão só para o telefone do encarregado. Encarregado já existente é vinculado sem novas credenciais (identificado por telefone ou e-mail, como foi implementado; a identificação pelo bilhete de identidade é corrigida na Parte 9 do Plano 2, antiga 20). Se o envio falhar, **nunca** cai para o telefone do estudante; a academia vê o erro e reenvia.
 - A função de destino tem um caminho em que, sem nível definido, usa o telefone do estudante. Para estudante do nível escolar isso não pode acontecer.
 - Transformar na **regra única de contato**: dado um estudante, devolve telefone **e e-mail** certos (escolar → encarregado; superior → o próprio). É a única função usada pelas credenciais, pelas notificações (Parte 21) e pelos SMS (Partes 26 e 27).
 
@@ -517,7 +510,7 @@ _Nota (2026-11-21): a última linha mudou porque os planos agora são fixos no c
 **Atividade extracurricular**
 - Campos: nome ("Dança", "Jiu Jitsu"...); preço (pode ser gratuito); prazo (meses do ano civil, cobrados); instrutor ou responsável (nome); **horários**: lista de horários, cada um com **hora de início e de fim** (`hh:mm` a `hh:mm`), para cada um dos 7 dias da semana; **coletiva** (true/false).
 - **Individual** (`false`): só o estudante vinculado.
-- **Coletiva** (`true`): o estudante passa a fazer parte de uma **turma da atividade** (nome e lista de membros). Não é a `Turma` acadêmica e não se cruza com o horário acadêmico (Parte 15) (sugestão).
+- **Coletiva** (`true`): o estudante passa a fazer parte de uma **turma da atividade** (nome e lista de membros). Não é a `Turma` acadêmica e não se cruza com o horário acadêmico (Parte 4 do Plano 2, antiga 15) (sugestão).
 
 **Entregas**
 - [x] Catálogo fixo no código (Transporte, Atividade extracurricular) e remoção das rotas de criação genérica (Tarefa 137; as telas, na 43)
@@ -751,9 +744,9 @@ Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no si
 
 ---
 
-### Parte 11 — Pagamento manual (fora do sistema)
+### Parte 11 — Pagamento manual (fora do sistema) ✅
 
-**Estado:** Pendente · **Depende de:** 4, 8, 10
+**Estado:** Implementada (Tarefa 143 no back-end; 47 no front-end). Os pacotes de SMS (Parte 23) e o recibo (Parte 12) ligam-se ao mesmo gancho quando essas partes existirem · **Depende de:** 4, 8, 10
 
 **Já existe:** o **pagamento externo** das cobranças do estudante: a academia marca pendências como pagas fora da plataforma (`finance/pagamento_externo.go`, método `EXTERNO`, com observação e referência; handlers em `financeiro_pagamento_externo_handlers.go`; evento 31 do Anexo A). Não existe nada do lado do Spuri. A tarefa começa lendo o que o mecanismo atual cobre (mensalidades, serviços) e o **generaliza**.
 
@@ -790,13 +783,19 @@ Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no si
 | Marcar cobrança do Spuri (academia) como paga manualmente | ✘ | ✘ | ✘ | ✘ | ✘ | ✔ (só FPP, com código) |
 
 **Entregas**
-- [ ] Generalizar o pagamento externo para toda cobrança de estudante (mensalidade e serviços), com motivo e auditoria
-- [ ] Marcação manual das cobranças do Spuri (módulos, excedente de estudantes, SMS), só FPP, com código por e-mail
-- [ ] Atribuição manual de módulo (cria a cobrança e marca como paga)
-- [ ] Mesmo gancho `aplicarEfeitosPagamento` com origem `manual`; testes de que os efeitos são idênticos aos do provedor (ativação do módulo, créditos, recibo)
-- [ ] Regras de duplicidade e idempotência
-- [ ] Front-end: botão "Marcar como paga" (academia e secretário) e tela do FPP
-- [ ] Documentação da API atualizada
+- [x] Generalizar o pagamento externo para toda cobrança de estudante (mensalidade e serviços), com motivo e auditoria (Tarefa 143 · 47)
+- [x] Marcação manual das cobranças do Spuri (módulos e excedente de estudantes), só FPP, com código por e-mail (Tarefa 143 · 47). **Pacotes de SMS: ficam para a Parte 23**, que reutiliza a mesma rota e o mesmo gancho
+- [x] Atribuição manual de módulo (cria a cobrança já paga e ativa o módulo; só módulos, sem pacote de SMS) (Tarefa 143 · 47)
+- [x] Mesmo gancho `aplicarEfeitosPagamento` com origem `manual`; testes de que os efeitos são idênticos aos do provedor (ativação do módulo e soma do excedente, uma só vez) (Tarefa 143). **Créditos de SMS (Parte 23) e recibo (Parte 12): entram com essas partes**
+- [x] Regras de duplicidade e idempotência (Tarefa 143)
+- [x] Front-end: botão "Marcar como paga" (academia e secretário; cobranças, pendências de mensalidade e mensalidades de serviço extra) e tela do FPP em `/configuracoes/pagamentos-manuais` (Tarefa 47)
+- [x] Documentação da API atualizada (7.0.0, seções 19 e 29.11)
+
+**Como ficou (Tarefa 143)**
+- **Estudante → academia:** `motivo` obrigatório (até 300 caracteres); `forma_pagamento`, `referencia_externa`, `data_pagamento` (não futura, fuso de Luanda) e `valor` (conferência: tem de ser o cobrado) opcionais. Rota nova para o lançamento de serviço extra sem cobrança. O ator real (secretário) fica no payload da cobrança.
+- **Academia → Spuri:** `GET /admin/modulos/pagamentos-manuais/pedidos`, `POST .../solicitacoes` (valida e envia o código, finalidade `pagamento_manual`) e `POST .../solicitacoes/:id/confirmar`. Tabela CRUD `modulos_pagamentos_manuais` (migration 152). A cobrança da **atribuição manual** só nasce na confirmação, já paga e sem provedor, para nunca sobrar uma cobrança pendente sem dono.
+- **Duplicidade:** se o provedor sabe fechar a cobrança (PayPay), ela é fechada antes de marcar; se não sabe (AppyPay), fica `referencia_pode_ser_paga` e um pagamento posterior marca `pago_em_duplicidade` (aviso, nada é abatido).
+- **Interpretações adotadas:** `data_inicio` da atribuição só vale sem período pago em curso, nunca futura e até 30 dias atrás; cobrança **expirada ou falhada** do Spuri pode ser marcada, **cancelada** nunca; mudou o contrato (motivo obrigatório, `observacao` removida), por isso **API 7.0.0 (MAJOR)**.
 
 ---
 
@@ -838,223 +837,22 @@ Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no si
 
 ---
 
-# Fase 6 — Gestão acadêmica
+# Fase 6 — Gestão acadêmica (movida para o Plano de Atualizações 2)
 
-### Parte 13 — Notas e faltas só por professores + recálculo da avaliação final
+A Fase 6 inteira (as antigas Partes 13 a 20) foi transferida em 2026-12-05 para o `Plano de Atualizações 2.md`, onde passa a ser as **Partes 2 a 9**. A numeração das Partes 21 a 28 **não mudou**: a falta das Partes 13 a 20 neste plano é proposital, para que tarefas, commits e documentos já escritos continuem a citar o número certo.
 
-**Estado:** Pendente · **Depende de:** 4
+| Antiga (plano principal) | Nova (Plano 2) | O que é |
+|---|---|---|
+| 13 | Parte 2 | Notas e faltas só por professores + recálculo da avaliação final |
+| 14 | Parte 3 | Avaliação final do ensino superior fixa no código |
+| 15 | Parte 4 | Horários das turmas |
+| 16 | Parte 5 | Grupos do 4º ano de cursos técnicos |
+| 17 | Parte 6 | Material de apoio |
+| 18 | Parte 7 | Refazer matrícula |
+| 19 | Parte 8 | Sumários sequenciais |
+| 20 | Parte 9 | Documento de identificação alternativo: passaporte |
 
-**Já existe**
-- Hoje **só a academia** lança e corrige (`/academia/notas-aluno`, `/faltas-aluno`, `PATCH` e rotas `/async`). O **secretário já está impedido** de lançar (rota `Negada` em `internal/permissoes/rotas.go`, Tarefa 130). O professor já tem **rotas próprias de consulta** (`/professor/*`), filtradas pelos vínculos turma + matéria, mas ainda **não lança** nada.
-- [x] Configuração de limite de faltas e **reprovação por faltas** por academia (Tarefa 117).
-- **A regra de recálculo NÃO está em vigor** (você pediu para verificar). Corrigir uma nota só dispara a avaliação final se **ainda não existir** avaliação gravada; registrar ou corrigir **faltas não dispara nada**; depois de gravada, a avaliação **nunca é recalculada** (documento da Tarefa 117 diz isso expressamente).
-- [x] **Zerar por faltas só lê como 0; não altera a nota registrada** (verificado em `main` @ `ffc13e2`). O zero é aplicado num mapa em memória (`AplicarZeroPorFaltas`, em `internal/handlers/apoio/avaliacoes.go`, chamado por `CalcularResultadoMateriasAvaliacaoFinal`), montado a cada cálculo por um `SELECT` em `projection_notas`. A soma de faltas é só leitura. Só `Estudante.RegistrarNota` e `Estudante.CorrigirNota` escrevem em `projection_notas`, e só por ação explícita. O zero fica registrado no resultado (`notas_zeradas_por_faltas`), nunca na nota. **Falta um teste que prove isso:** hoje nenhum teste afirma que a nota registrada continua intacta.
-- **Código morto da avaliação final manual:** `RegistrarAvaliacaoFinal`, `RegistrarAvaliacaoFinalBatch`, `RegistrarAvaliacaoFinalBatchAsync` e o tipo de job `registrar_avaliacao_final_batch` não têm rota nem worker (já apontado no item 3.1 do `Manual avaliacao final ensino superior.md`). O `RegistrarAvaliacaoFinal` calcula a nota sem aplicar a regra de faltas. **Decisão: eliminar, sem suporte a legado.**
-
-**Registro de notas e faltas**
-- Lançar, corrigir e remover: **só o professor vinculado** à turma+disciplina. Academia e secretário apenas consultam. Os caminhos de escrita da academia (inclusive `/async`) são removidos ou fechados.
-- Cada nota/falta guarda **quem lançou**. Se o professor sai, a academia/secretário reatribui o vínculo e o novo professor passa a poder corrigir.
-
-**Recálculo da avaliação final (a implementar)**
-- Nota lançada ou corrigida → o resultado final é **recalculado**.
-- Falta adicionada, alterada ou removida → recalcula **somente se a academia ativou a reprovação por faltas**.
-- Só recalcula **enquanto o ano letivo do registro está em andamento** para a academia (`FinalizarAnoLetivoAcademia` ainda não aconteceu). Depois, o resultado fica fechado.
-- Como o ledger é imutável, o recálculo grava um **novo evento** com valor anterior, novo valor e motivo. Dois professores ao mesmo tempo: o resultado reflete sempre os dados atuais.
-- O recálculo **nunca grava nota**. A nota zerada por faltas continua sendo só leitura em memória: o evento de recálculo guarda o resultado novo e o motivo, e as notas registradas ficam como o professor lançou. Se as faltas deixarem de ultrapassar o limite, o recálculo volta a usar a nota original.
-
-**Entregas**
-- [ ] Rotas de professor para lançar/corrigir/remover notas e faltas (inclusive em lote)
-- [ ] Escrita da academia/secretário nessas rotas removida
-- [ ] Autor registrado em cada nota/falta
-- [ ] Recálculo ao corrigir nota e ao mudar falta, dentro do ano letivo, com evento de histórico
-- [ ] Testes: dentro e fora do período; falta com e sem reprovação por faltas
-- [ ] Teste de integração: com o limite de faltas excedido, o cálculo usa 0, mas `projection_notas` (nota, version, event_id, valor_anterior) e a contagem de eventos `NotasRegistradas`/`NotaCorrigida` no `spuri_ledger` ficam idênticos antes e depois; ao subir o limite, o cálculo volta a usar a nota original. Provar o teste desfazendo a regra (fazer o cálculo gravar 0 e ver o teste cair)
-- [ ] Mesmo teste depois do recálculo (faltas adicionadas, alteradas e removidas)
-- [ ] Eliminar o código morto da avaliação final manual, sem substituto (sem rota 410, sem stub, sem alias): `RegistrarAvaliacaoFinal` e `validarNotasParaAprovacao` (`internal/handlers/avaliacoes/avaliacao_final_handler.go`); `RegistrarAvaliacaoFinalBatch` (`batch_handlers.go`, arquivo inteiro); `RegistrarAvaliacaoFinalBatchAsync` (`async_batch_handlers.go`, arquivo inteiro); `JobTypeRegistrarAvaliacaoFinalBatch` (`internal/jobs/job.go`); `getRegraAvaliacaoFinal` e `carregarNotasFormula` (`avaliacao_final_regras.go`). **Manter** o resto de `avaliacao_final_handler.go` (`ListarAvaliacoes`, `GetAvaliacoesFinaisEstudante`, `ListarAprovacoes`, `ListarReprovacoes` e os filtros), o método `Estudante.RegistrarAvaliacaoFinal` do agregado (o cálculo automático o usa) e os eventos antigos do ledger
-- [ ] Prova de que nada mudou para quem usa a API depois da eliminação: lista de rotas registrada idêntica antes e depois; `go build`, `go vet` e `go test ./...` limpos
-- [ ] Atualizar o `Manual avaliacao final ensino superior.md` (nota de auditoria no início, achado do código morto e item 3.1): marcar como removido
-- [ ] Front-end: telas do professor; academia só consulta
-- [ ] Documentação da API atualizada
-
----
-
-### Parte 14 — Avaliação final do ensino superior fixa no código
-
-**Estado:** Pendente · **Depende de:** 2, 11
-
-**Já existe:** o modelo do **escolar já é fixo** (`regraAvaliacaoFinalEscolarFixa`). O **superior é configurável** pela academia (`POST/PUT/DELETE /academia/avaliacao-final/regras` com fórmula, e `/academia/categorias-nota`); há um manual em `docs/`. O código morto do registro manual da avaliação final (`RegistrarAvaliacaoFinal` e afins) **sai na Parte 13**; aqui só sobram as rotas e a lógica de regras configuráveis (`avaliacao_final_regras.go`, incluindo `getRegraAvaliacaoFinalPorID`).
-
-**Regras**
-- A estrutura atual vira **só a base**: o contrato do que um mecanismo recebe e devolve. Deixa de ser configurável.
-- Cada academia de ensino superior tem **seu mecanismo no código**, ligado à academia por identificador estável. Removem-se as rotas e telas de configuração do superior.
-- Academia superior **sem mecanismo**: o recurso fica **desabilitado** e a avaliação final **não é calculada** (nunca um padrão silencioso). Enquanto uma academia de ensino superior estiver com o recurso desabilitado: (a) os **administradores** recebem **aviso** (alerta que persiste, não só uma vez, e a lista de academias superiores sem mecanismo fica visível a eles); (b) a **própria academia** é avisada de que o recurso está desabilitado, com texto genérico e **sem detalhes da tecnologia do Spuri** (ex.: "Avaliação final indisponível no momento"; regra 10).
-- Como não há academias, **nada a reproduzir hoje**. Academia superior nova só tem avaliação final depois que o mecanismo dela for implementado e publicado (consequência de fixar tudo no código).
-- O nível escolar não muda.
-
-**Entregas**
-- [ ] Contrato do mecanismo e registro por academia
-- [ ] Rotas de configuração do superior removidas
-- [ ] Aviso aos administradores e à academia (texto genérico) enquanto o recurso estiver desabilitado
-- [ ] Front-end: telas de configuração removidas
-- [ ] Documentação da API atualizada
-
-**Como entra cada academia:** sempre que uma instituição de ensino superior for integrada, **você entrega as regras de avaliação dela** e isso habilita o recurso (cada mecanismo é uma tarefa pequena). Não há entrada pendente agora.
-
----
-
-### Parte 15 — Horários das turmas
-
-**Estado:** Pendente · **Depende de:** 4
-
-**Já existe:** nada (os "sumários de aula" da Tarefa 75 são outra coisa).
-
-**Regras**
-- O horário é uma lista de aulas: turma, disciplina, professor, dia da semana, hora de início e fim (sala opcional).
-- O professor vem do vínculo turma+disciplina (Parte 4); não se agenda aula sem professor vinculado.
-- **Conflito bloqueia salvar:** mesma turma com duas aulas ao mesmo tempo; mesmo professor em duas turmas ao mesmo tempo; mesma sala, se usada.
-- Pertence ao período letivo da turma. Se o professor do vínculo muda, as aulas passam ao novo e os conflitos são revalidados.
-- **Gerencia:** academia e secretário. **Vê:** professor (o seu), estudante e encarregado (o da turma), academia e secretário (todos). Módulo Gestão Académica (`gestao_academica`).
-
-**Entregas**
-- [ ] Modelo, regras de conflito e rotas
-- [ ] Visões por perfil
-- [ ] Front-end: montagem e consulta do horário
-- [ ] Documentação da API atualizada
-
----
-
-### Parte 16 — Grupos do 4º ano de cursos técnicos
-
-**Estado:** Parcial · **Depende de:** 4, 2B (2B-1, feita na Tarefa 134)
-
-**Já existe (Tarefa 116):** no `4_ano_medio` não há turmas, há **grupos**. O registro da turma (tabela `projection_turmas`, CRUD desde a Tarefa 134) continua sendo a fonte (`tipo_agrupamento` derivado do nível) e já tem **`tema_trabalho`** (opcional, até 200 caracteres). Vínculo de estudantes, histórico por ano letivo, faltas e notas já dependem de `Turma`; **não criar agregado paralelo** (`Turma` é CRUD desde a Tarefa 134; a regra de não criar estrutura paralela vale para a tabela).
-
-**O que falta**
-- Dados: **mentor** (professor ativo da mesma academia), descrição, estado (em formação, em andamento, concluído) e data de defesa (sugestão). Um mentor pode orientar vários grupos (limite a definir na tarefa).
-- Um estudante em **um só grupo por ano letivo**, matriculado no 4º ano técnico do mesmo curso. Grupo sem integrantes ou sem mentor não vai para "em andamento".
-- Mudanças de mentor, tema e integrantes ficam em histórico; "concluído" é só leitura.
-- **Cria/edita:** academia e secretário. **Vê:** o mentor (seus grupos), os integrantes e seus encarregados.
-- Se o estudante deixar o 4º ano técnico (ex.: refazer matrícula, Parte 18), sai do grupo.
-
-**Entregas**
-- [x] Grupo = turma do 4º ano médio, com tema (Tarefa 116)
-- [ ] Mentor, descrição, estado e histórico
-- [ ] Regra de um grupo por estudante/ano e validação do curso
-- [ ] Visões por perfil
-- [ ] Front-end e Documentação da API
-
----
-
-### Parte 17 — Material de apoio
-
-**Estado:** Pendente · **Depende de:** 4, 9
-
-**Já existe:** nada de material de apoio. Há camada de armazenamento (`internal/storage`, Mega ou local) e padrões de upload/download autenticado para reaproveitar.
-
-**Regras**
-- Tipos: **PDF, JPG e documentos do pacote Office** (Word, Excel, PowerPoint). Confere a extensão **e** o conteúdo real; outros são recusados.
-- Limite por arquivo e cota por academia, ajustáveis na Parte 3 (sugestão).
-- Caminho montado **só por identificadores internos**, nome do arquivo higienizado (impede acessar outras pastas). Cada academia só enxerga a sua pasta.
-
-| Nível | Caminho (dentro do diretório da academia) |
-|---|---|
-| Primário e Iº Ciclo | `/Material de Apoio/{N_ano_fundamental}/{identificador da matéria}/` |
-| Ensino Médio | `/Material de Apoio/{identificador do curso}/{N_ano_medio}/{identificador da matéria}/` |
-| Ensino Superior | `/Material de Apoio/{identificador do curso}/{identificador da matéria}/` |
-
-- **Envia e remove:** academia, secretário e professor da disciplina, só na sua matéria (sugestão). **Baixa:** estudantes matriculados naquele ano/curso/matéria (o ano atual), seus encarregados, o professor da disciplina, academia e secretário.
-- Download sempre pela API com verificação de acesso; sem link público permanente. Com o módulo Gestão Académica inativo: só consultar e baixar (Parte 9).
-
-**Entregas**
-- [ ] Upload com validação de tipo e conteúdo
-- [ ] Estrutura de pastas por nível e controle de acesso
-- [ ] Download autenticado
-- [ ] Front-end e Documentação da API
-
----
-
-### Parte 18 — Refazer matrícula
-
-**Estado:** Pendente · **Depende de:** 8, 11
-
-**Já existe:** não há rota dedicada para corrigir nível, ano ou curso da matrícula de um estudante (a Tarefa 94 só valida dependências ao trocar o nível escolar da academia).
-
-**Regras**
-- **Quem:** academia e secretário, só estudantes da própria academia; exige **motivo** e fica na auditoria.
-- Mesma pessoa e mesma conta (credenciais não mudam). Muda a matrícula: nível, ano, curso e turma. Refazer para a mesma situação é recusado.
-- A matrícula antiga fica no histórico como **"refeita"**, nunca apagada.
-- **Cobranças não pagas** da antiga são canceladas e **recalculadas** pelo preço da nova (Parte 8). **Cobranças pagas** não são apagadas nem devolvidas pelo sistema; a academia é avisada da diferença (a confirmar).
-- **Notas e faltas** da matrícula errada ficam no histórico dela; a avaliação final antiga fica "anulada" e a nova começa do zero (a confirmar).
-- Sai da turma e do grupo antigos. Horário e material de apoio seguem sozinhos a nova matrícula. O acesso do encarregado segue o novo nível (Parte 4).
-
-**Entregas**
-- [ ] Rota e agregado de refazer matrícula, com motivo e histórico
-- [ ] Efeitos em cobranças, notas/faltas, turma e grupo
-- [ ] Front-end e Documentação da API
-
----
-
-### Parte 19 — Sumários sequenciais
-
-**Estado:** Pendente · **Depende de:** 4, 2B (2B-1, feita na Tarefa 134)
-
-**Já existe (Tarefa 75; `internal/handlers/sumarios`; CRUD desde a Tarefa 134, em `internal/cadastros`):** o sumário pertence a uma academia e tem título, descrição, período, ano acadêmico, nível, curso (opcional) e **matéria**. **Não tem número de ordem**; a auditoria registra criado, dados atualizados e deletado. A tarefa confere como a listagem ordena hoje.
-
-**Regras**
-- Os sumários de uma **disciplina** (matéria) passam a poder ser **sequenciais**: cada um tem um **número de ordem** (1, 2, 3...) que define a ordem em que a matéria é dada. A sequência vale por (academia, matéria, curso quando houver, nível, ano acadêmico, período), a mesma chave que o sumário já usa (interpretação adotada).
-- A sequência é **opcional** por disciplina; sem ela, o comportamento atual continua (a confirmar).
-- Quem define e reordena: **só academia e secretário** (o secretário, com a permissão `sumarios.gerir` do catálogo da Parte 4, que a academia concede). **O professor não gerencia sumários**: só os visualiza, na ordem.
-- Numeração **sem lacunas e sem repetição**. O sumário novo nasce no fim (próximo número) ou numa posição escolhida, empurrando os seguintes.
-- **Reordenar** = mover um sumário para outra posição, renumerando os afetados **numa só operação**. Duas pessoas ao mesmo tempo nunca geram número repetido (guarda de versão).
-- Remover um sumário faz os seguintes subirem uma posição (a confirmar). O removido continua no histórico (regra 7).
-- **Persistência (Parte 2B, regra 17):** o sumário já é CRUD (Tarefa 134). O número de ordem é uma coluna da tabela do sumário, e cada criação com posição, reordenação e remoção grava um registro de histórico (ordem anterior, nova e autor) na mesma transação.
-- Estudantes, encarregados e professores veem os sumários **na ordem**. Módulo Gestão Académica (`gestao_academica`).
-
-**Entregas**
-- [ ] Número de ordem na tabela do sumário, com unicidade por escopo (migration que roda do zero)
-- [ ] Criar com posição, reordenar e remover renumerando, com registro de histórico
-- [ ] Listagens ordenadas pela sequência
-- [ ] Testes: sem lacuna e sem repetição, concorrência e histórico
-- [ ] Front-end: ordenar (arrastar) e exibir a sequência
-- [ ] Documentação da API atualizada
-
----
-
-### Parte 20 — Documento de identificação alternativo: passaporte
-
-**Estado:** Pendente · **Depende de:** 4, 5, 2B (2B-5)
-
-**Persistência (2B-5):** o passaporte e o BI são dados críticos do estudante e ficam em event sourcing; o arquivo e os metadados do documento ficam no cadastro, em CRUD. Por isso a Parte 20 começa depois da 2B-5, que separa o cadastro do estudante.
-
-Fica **fora das Partes 4 e 5 de propósito**: elas estão em implementação em outro chat; esta só começa depois de ambas.
-
-**Já existe:** o cadastro do estudante guarda o **BI do estudante** (`bilhete_identidade`) e o **BI do encarregado** (`bilhete_identidade_encarregado`), cada um com o arquivo do documento (`bi_estudante`, `bi_encarregado`). As regras estão em `internal/domain/aggregates/documentos_matricula.go`: o BI é obrigatório no ensino superior e o número exige o arquivo. A Parte 4 criou a conta do encarregado (código `EN`, identificado por telefone), mas o **BI do encarregado continuou nos documentos de matrícula do estudante**, não na conta dele.
-
-**Regras**
-- O cadastro passa a aceitar **passaporte** no lugar do BI, para o **estudante** e para o **encarregado**. São dois dados, como no BI: um campo para o **número do passaporte** e o armazenamento do **documento em PDF**. Número sem documento, ou o contrário, é recusado, como no BI.
-- O passaporte é **o único documento equivalente** ao BI: nenhum outro (cartão de residente etc.) o substitui.
-- **A academia ativa ou desativa** a aceitação do passaporte, numa configuração da própria academia. **Padrão: ativada.** Desativada, cadastros novos e edições que passem a usar passaporte são recusados com mensagem clara; os **cadastros já feitos com passaporte continuam válidos** (nada é invalidado, regra 7).
-- **Achar encarregado já existente (correção da Parte 5):** a Parte 5 foi implementada identificando por telefone ou e-mail. Aqui passa a ser pelo **bilhete de identidade do encarregado** e, com o passaporte, também pelo **código do passaporte** (confirmado por você). O BI do encarregado **fica na conta do encarregado** (decidido em 2026-11-28; ver a correção urgente abaixo).
-- Cada pessoa tem **BI ou passaporte**, nunca os dois no mesmo papel (sugestão). Onde hoje se exige BI (ex.: ensino superior), o passaporte cumpre a exigência.
-- Validação de formato do código: mínima, para não recusar passaporte estrangeiro válido (sugestão). A unicidade segue o que o BI já faz hoje; a tarefa confere.
-- Vale em todo lugar onde o BI aparece: cadastro individual e em lote (`/academia/estudante/register`), edição, lista de documentos faltantes, consulta e detalhes.
-
-**Correção urgente (2026-11-28): os documentos do encarregado ficam na conta do encarregado**
-- **O defeito** (verificado em `main` @ `452b3e3`): o BI do encarregado (`bilhete_identidade_encarregado` e o arquivo `bi_encarregado`) continua nos documentos de matrícula **do estudante** (`documentos_matricula.go`, projeção do estudante, `matricula_validation.go`), e `GET /academia/encarregados/buscar` acha o encarregado só por telefone ou e-mail. Como um encarregado pode ter **mais de um educando**, os documentos dele ficam, na prática, **no primeiro estudante cadastrado** com ele; um segundo educando procura os dados do encarregado nos dados de outro estudante, e o BI se repete (ou diverge) a cada educando.
-- **Ponto de referência = a conta do encarregado** (código `EN`). O **número do BI ou do passaporte e o PDF** pertencem à conta do encarregado, **uma vez só**, não importa quantos educandos ele tenha. Todo estudante chega aos dados do encarregado **pela relação estudante → conta do encarregado**, nunca pelos documentos de outro estudante.
-- **Sem repetição:** cadastrar um novo educando com um encarregado que já existe (achado por BI, passaporte ou telefone) **reaproveita a conta e os documentos** dele: não se pede nem se guarda o BI de novo. Se o cadastro trouxer um número diferente do guardado, **não sobrescreve em silêncio**: recusa com mensagem clara, e a troca do número e do arquivo se faz **na conta do encarregado** (por ele ou pela academia, auditada), nunca por um cadastro de estudante.
-- **O que sai do estudante:** `bilhete_identidade_encarregado`, `bi_encarregado` e o passaporte do encarregado deixam de existir nos documentos de matrícula do estudante (e na lista de documentos faltantes dele); a exigência "encarregado com documento" passa a ser lida da conta do encarregado. Sem academias, **sem migração de dados e sem legado** (mesmo critério da Parte 1).
-- **Urgência e ordem:** esta correção é uma **tarefa própria, antes das demais entregas da Parte 20** e **sem esperar a 2B-5** (depende só das Partes 4 e 5, já implementadas); o formato final de persistência (CRUD ou event sourcing) segue o que a 2B-5 e a 2B-4 decidirem para a conta de pessoa. Mudança incompatível na API (campos do encarregado saem do cadastro e da consulta do estudante e passam a vir da conta): **MAJOR**.
-
-**Entregas**
-- [ ] **Urgente:** documentos do encarregado (BI e arquivo) na conta do encarregado; saem dos documentos do estudante; busca do encarregado por BI; sem repetição entre educandos; testes com encarregado de dois educandos (segundo cadastro reaproveita, divergência recusada); front-end e documentação da API
-- [ ] Número e documento em PDF do passaporte para estudante e encarregado (migration, agregado, eventos, projeção)
-- [ ] Achar o encarregado já existente pelo BI e pelo passaporte (correção da Parte 5)
-- [ ] `documentos_matricula` aceitando BI ou passaporte
-- [ ] Configuração "aceitar passaporte" por academia (padrão ativada), com auditoria
-- [ ] Cadastro individual e em lote, edição e consulta
-- [ ] Front-end: escolha BI/passaporte nos formulários e chave na configuração da academia
-- [ ] Testes (academia com a opção ligada e desligada; cadastro antigo continua válido) e Documentação da API atualizada
+Onde este plano dependia de uma dessas partes, a dependência aponta para a Parte do Plano 2 (por exemplo, a Parte 24 depende da **Parte 2 do Plano 2**, a antiga 13).
 
 ---
 
@@ -1178,7 +976,7 @@ Eventos **21 a 29** do Anexo A. Destinatário de estudante do nível escolar é 
 - **SMS Academia (opcional, desligado por padrão):** notas e faltas em resumo; o SMS diário de faltas é a opção mais cara de todas.
 - **Evento 24, limite de faltas** (†): hoje o limite só é conferido na avaliação final. Precisa de verificação **ao lançar a falta**; no máximo **1 SMS por matéria e período**.
 - Eventos 26, 28 e 29 (ano letivo finalizado, solicitações e decisões) são só por e-mail.
-- Como só professores lançam notas e faltas (Parte 13), o gatilho nasce nas rotas do professor.
+- Como só professores lançam notas e faltas (Parte 2 do Plano 2, antiga 13), o gatilho nasce nas rotas do professor.
 
 **Entregas**
 - [ ] Resumos diário (notas) e semanal (faltas) por e-mail
@@ -1366,7 +1164,7 @@ Onde a lista original ou o arquivo de notificações deixava dúvida, usei o pad
 | 4 | Encarregado: "não pode consultar" x "consultas limitadas ao período escolar" | Sem ações e sem dados do período posterior; leitura do período escolar | 4 |
 | 5 | Marco de "finalizar o nível escolar" | Aprovado no último ano do médio ou matriculado no superior, o que vier primeiro | 4 |
 | 6 | Encarregados por estudante | Um por vez (trocável pela academia); um encarregado pode ter vários educandos | 4, 5 |
-| 7 | Como achar encarregado já existente | Hoje (Parte 5 implementada): telefone ou e-mail. **Correção na Parte 20:** pelo **bilhete de identidade do encarregado** e, com o passaporte, pelo **código do passaporte** | 5, 20 |
+| 7 | Como achar encarregado já existente | Hoje (Parte 5 implementada): telefone ou e-mail. **Correção na Parte 9 do Plano 2 (antiga 20):** pelo **bilhete de identidade do encarregado** e, com o passaporte, pelo **código do passaporte** | 5, Plano 2 (Parte 9) |
 | 8 | Papéis de admin | "ADMIN ou FPP" = papéis `adm` e `fpp` da hierarquia existente | 5, 9 |
 | 9 | "Pacote Finanças + paypay.go" | O pacote já existe (`internal/finance`; a Parte 2 o move para `internal/handlers/finance`); o PayPay entra como `provedor_paypay.go`, padrão do AppyPay | 6 |
 | 10 | Módulo inativo | **Confirmado por você:** o **bloqueio é no middleware do back-end** e vale só para **ações**; a **consulta continua**. O **front permite navegar** e bloqueia a ação, sempre com um **aviso (CTA)** que informa a contratação do módulo e leva, por um botão, à **página de assinatura daquele módulo**. Estudantes e encarregados só consultam e não pagam; na Gestão Académica, academia, secretário e professores só consultam. A academia sempre entra e paga; pagamentos já iniciados continuam sendo registrados. Para quem não contrata (secretário, professor, estudante, encarregado), o aviso é o genérico, sem botão (sugestão) | 9 |
@@ -1428,7 +1226,7 @@ Onde a lista original ou o arquivo de notificações deixava dúvida, usei o pad
 | 66 | O que fica em event sourcing | Só o sensível (dinheiro, nota, falta, identidade, permissões, trajetória), na lista da Parte 2B; o resto é CRUD com auditoria. **Listas aprovadas por você em 2026-11-23** | 2B |
 | 67 | Eventos antigos dos agregados convertidos | Como não há academias, a tarefa confere o ledger e **remove** os tipos de evento (como na Parte 1); se houver dado real, congela e nunca apaga | 2B |
 | 68 | 2B-3 (financeiro operacional) | Condicional: só depois da Parte 8 e se a medição do Neon (tamanho das tabelas e horas ativas) mostrar ganho. Pela planilha, o banco custa 4,0% (cenário 1) e 0,5% (cenário 5) da receita | 2B |
-| 69 | `ServicoExtra`, `CategoriaServico`, `Turma` e `Sumario` | `ServicoExtra` e `CategoriaServico` não são convertidos na 2B-1: a Parte 7 os substitui já em CRUD. `Turma` e `Sumario` são convertidos na 2B-1 porque as Partes 16 e 19 se apoiam neles | 2B, 7, 16, 19 |
+| 69 | `ServicoExtra`, `CategoriaServico`, `Turma` e `Sumario` | `ServicoExtra` e `CategoriaServico` não são convertidos na 2B-1: a Parte 7 os substitui já em CRUD. `Turma` e `Sumario` são convertidos na 2B-1 porque as Partes 5 e 8 do Plano 2 (antigas 16 e 19) se apoiam neles | 2B, 7, Plano 2 (Partes 5 e 8) |
 | 70 | **Critério do ledger revisto (2026-11-26)** | Só o que é prova de um fato e base para reconstruir outros dados fica em event sourcing: dinheiro, nota, falta, avaliação, ano letivo e identidade e trajetória do estudante. **Revisão pedida por você:** contas, acesso e permissões passam a CRUD com `auditoria_crud` (só inserção, hash encadeado, mesma transação) | 2B |
 | 71 | **Contas fora do ledger** | Academia, admin, secretário, professor, encarregado, permissões e vínculos (2B-4), com exclusão sempre lógica (regra 20). Decidido por segurança (a desativação vale na hora, sem esperar a projeção, e é atômica com a auditoria), convenção de mercado e simplicidade. Portão: se a 2B-0 achar projeção de outros dados que dependa desses eventos, fica só o evento mínimo de criação | 2B |
 | 72 | **Credenciais em tabela única** | `credenciais_conta` para todos os tipos de conta (inclusive o estudante), gravada na mesma transação da criação; o hash sai dos eventos de criação; o hash do admin FPP que já está no ledger é neutralizado com a troca forçada da senha | 2B |
@@ -1437,7 +1235,7 @@ Onde a lista original ou o arquivo de notificações deixava dúvida, usei o pad
 | 75 | **Comunicação** | `RemetenteComunicacao` e `MensagemComunicacao` são convertidos dentro da Parte 21, que já reescreve a tabela e os handlers | 2B, 21 |
 | 76 | **Colunas da auditoria** | Renomear `ator_*` para `conta_*` e `em_nome_de_*` para `executor_*` na 2B-0 (os nomes atuais são o inverso do que sugerem). Testado: as cadeias de hash continuam válidas | 2B |
 | 77 | **Vários chats em paralelo** | A Parte 6 corre em outro chat. Número de tarefa e de migration não são pré-atribuídos: cada tarefa reserva o seu ao começar e confere `origin/main`; os arquivos compartilhados (este plano, `safe_queries.go`, `politica_eventsourcing.go`, `main.go`, a API) exigem conferir divergência antes de substituir | 2B, 6 |
-| 78 | **Dependências conferidas contra o plano** | A Parte 9 trata bloqueio de **módulo**, não do ciclo de vida da academia, e a Parte 18 usa vínculo e trajetória (que ficam no ledger): nenhuma das duas espera a 2B-4 ou a 2B-5. Ficam as dependências reais: 20 ← 2B-5; 22 ← 21, 2B-2, 2B-4; 28 ← 2B-2, 2B-4. O cabeçalho da Parte 22 dizia "17"; a tabela e a ordem diziam 21, e foi corrigido | 2B, 20, 22, 28 |
+| 78 | **Dependências conferidas contra o plano** | A Parte 9 trata bloqueio de **módulo**, não do ciclo de vida da academia, e a Parte 7 do Plano 2 (antiga 18) usa vínculo e trajetória (que ficam no ledger): nenhuma das duas espera a 2B-4 ou a 2B-5. Ficam as dependências reais: Parte 9 do Plano 2 (antiga 20) ← 2B-5; 22 ← 21, 2B-2, 2B-4; 28 ← 2B-2, 2B-4. O cabeçalho da Parte 22 dizia "17"; a tabela e a ordem diziam 21, e foi corrigido | 2B, Plano 2 (Parte 9), 22, 28 |
 
 ## O que ainda preciso receber
 
@@ -1445,8 +1243,7 @@ Onde a lista original ou o arquivo de notificações deixava dúvida, usei o pad
 - **Parte 2B (revisão de 2026-11-26):** confirmar com o jurídico a retenção legal dos dados do estudante (ponto 73) e, antes da 2B-2, rodar em produção `SELECT aggregate_type, event_type, count(*) FROM spuri_ledger WHERE aggregate_type IN ('Academia','Admin','ContaPessoa','Estudante') GROUP BY 1, 2` para saber que contas reais já têm hash no ledger.
 - **Partes 4 e 5:** confirmar ou corrigir os pontos 56 a 64 da tabela acima. O que mais pesa: o ponto 56 (que ações são reservadas à academia) e o ponto 64 (reenvio de credenciais dos novos tipos, tratado agora na Parte 28).
 - **Parte 12:** as regras fiscais (NIF, séries, IVA ou isenção por tipo de serviço) que o Ulemo não resolver sozinho. A tarefa lê a documentação dele e lista só o que faltar.
-- **Parte 14:** as regras de avaliação de cada instituição de ensino superior, **sempre que uma for integrada** (você as entrega no momento; nada pendente agora).
-- **`Plano de Atualizações 2.md`:** preço e planos do módulo Comunidade.
+- **`Plano de Atualizações 2.md`:** preço e planos do módulo Comunidade e, na Gestão acadêmica de lá, as regras de avaliação de cada instituição de ensino superior (Parte 3, antiga 14), **sempre que uma for integrada** (você as entrega no momento; nada pendente agora).
 
 ## Fora do escopo deste plano
 
@@ -1489,4 +1286,6 @@ Preencher a cada entrega (ver "Como acompanhar o andamento").
 | 2026-11-30 | Parte 8 (todos os itens) | 140 (back) · 44 (front) | ver o texto do commit da Tarefa 140 | Migration 149. **API 5.1.0 (MINOR)**: o que passou a ser negado nunca funcionou (valor acima do teto só falhava no banco, depois de gravar no ledger; pedidos simultâneos geravam várias cobranças), por isso não é MAJOR. Defeitos reais corrigidos: duplicidade de cobrança em pedidos simultâneos (restrição no banco), valor acima do teto gravado no ledger, cobrança paga rebaixada por consulta posterior. Garantia 5 implementada com a confirmação do dia (AppyPay deixa de bloquear a cobrança nova; pagamento tardio da referência substituída quita a dívida) e com o aviso ao estudante. Deploy: **Tarefa 140 (back) primeiro**, depois a 44 (front). Validado com PostgreSQL real; front-end com `tsc` e `eslint` (sem `next build` por limitação de rede do ambiente e sem teste em navegador) |
 | 2026-12-02 | Parte 9 (back-end: catálogo, preços do FPP, demonstração, bloqueio por módulo, limite de estudantes, credenciais por e-mail na demonstração) | 141 (back) | ver o texto do commit da Tarefa 141 | Migration 150. **API 6.0.0 (MAJOR)**: toda ação passa a exigir o módulo ativo e o cadastro de estudantes respeita o limite. O front-end da Parte 9 (Tarefa 45) vai logo a seguir; até lá o front atual mostra o erro 403 genérico nas ações bloqueadas |
 | 2026-12-04 | Parte 10 (cobrança do módulo e do excedente no provedor do Spuri, ativação após confirmação, renovação e idempotência, pedidos, cancelamento; front-end na página de assinatura) | 142 (back) · 46 (front) | ver o texto do commit da Tarefa 142 | Migration 151. **API 6.1.0 (MINOR)**: só rotas novas, todas da academia (seção 29.10). Parte 9 marcada como implementada (Tarefas 141 e 45 confirmadas). Deploy: back-end primeiro, front-end logo a seguir. Fica de fora: pacotes de SMS (Parte 23), pagamento e cancelamento manuais pelo FPP (Parte 11) e a tela do FPP para ver pedidos |
+| 2026-12-05 | Parte 11 (estudante → academia e academia → Spuri: marcação manual, atribuição manual de módulo, duplicidade e idempotência; front-end com botão e tela do FPP) | 143 (back) · 47 (front) | ver o texto do commit da Tarefa 143 | Migration 152. **API 7.0.0 (MAJOR)**: `motivo` passa a ser obrigatório e `observacao` sai das rotas de pagamento externo. Pacotes de SMS e recibo ficam com as Partes 23 e 12. Validado com PostgreSQL 16 (suíte completa do back-end verde; front-end com `tsc` e `eslint`) |
+| 2026-12-05 | Fase 6 (antigas Partes 13 a 20) transferida para o `Plano de Atualizações 2.md` (Partes 2 a 9 de lá); Parte 24 e referências ajustadas | — | — | Só plano. As Partes 21 a 28 mantêm o número. Na antiga Parte 14, o cabeçalho dizia "Depende de: 2, 11" e a tabela "2, 13": prevaleceu a tabela (13). Idem na antiga Parte 18 ("8, 11" × "8, 13") |
 | | | | | |
