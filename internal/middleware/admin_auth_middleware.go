@@ -71,7 +71,8 @@ func RequireAdminRole(minRole string) gin.HandlerFunc {
 		var role, status string
 		var emailVerificado bool
 		err := client.DB().QueryRow(
-			`SELECT role, status, email_verificado FROM projection_admins WHERE id = $1`,
+			`SELECT role, status, COALESCE(email_verificado, FALSE)
+			   FROM projection_admins`+db.JoinCredenciaisAdmin("projection_admins.id")+` WHERE id = $1`,
 			uid,
 		).Scan(&role, &status, &emailVerificado)
 		if err != nil {

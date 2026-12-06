@@ -291,7 +291,8 @@ type DestinatarioAviso struct {
 func (s *Servico) OutrosFPP(ctx context.Context, excetoID uuid.UUID) ([]DestinatarioAviso, error) {
 	var out []DestinatarioAviso
 	err := s.dbx().SelectContext(ctx, &out, `SELECT id, nome, email, '' AS codigo FROM projection_admins
-		WHERE role = 'fpp' AND status = 'ativo' AND deleted_at IS NULL AND email_verificado = true AND COALESCE(email,'') <> '' AND id <> $1`, excetoID)
+		WHERE role = 'fpp' AND status = 'ativo' AND deleted_at IS NULL AND COALESCE(email,'') <> '' AND id <> $1
+		  AND EXISTS (SELECT 1 FROM credenciais_conta cr WHERE cr.conta_tipo = 'admin' AND cr.conta_id = projection_admins.id AND cr.email_verificado)`, excetoID)
 	return out, err
 }
 
@@ -302,6 +303,7 @@ func (s *Servico) AcademiasComModuloContratado(ctx context.Context, modulo strin
 	err := s.dbx().SelectContext(ctx, &out, `SELECT DISTINCT a.id, a.nome, a.email, a.codigo_academia AS codigo
 		FROM modulos_periodos p JOIN projection_academias a ON a.codigo_academia = p.codigo_academia
 		WHERE p.modulo = $1 AND p.origem <> 'demonstracao' AND p.cancelado_em IS NULL AND p.inicio <= $2 AND p.fim > $2
-		  AND a.deleted_at IS NULL AND a.email_verificado = true AND COALESCE(a.email,'') <> ''`, modulo, s.agora())
+		  AND a.deleted_at IS NULL AND COALESCE(a.email,'') <> ''
+		  AND EXISTS (SELECT 1 FROM credenciais_conta cr WHERE cr.conta_tipo = 'academia' AND cr.conta_id = a.id AND cr.email_verificado)`, modulo, s.agora())
 	return out, err
 }

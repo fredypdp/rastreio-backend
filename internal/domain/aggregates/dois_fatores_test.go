@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -104,58 +103,47 @@ func TestDoisFatoresCicloAtivarDesativarNosTresAgregados(t *testing.T) {
 	}
 }
 
-// O estado é reconstruído pelos eventos (event sourcing): reaplicar o histórico
-// num agregado novo tem de reproduzir o 2FA ativo/inativo.
-func TestAdminDoisFatoresEventosReconstroemEstado(t *testing.T) {
-	origem := novoAdminVerificado(t, true)
-	if err := origem.AtivarDoisFatores(); err != nil {
-		t.Fatal(err)
-	}
-	eventos := append([]DomainEvent{}, origem.UncommittedEvents...)
-
-	reconstruido := NewAdmin()
-	for _, ev := range eventos {
-		if err := reconstruido.Apply(ev); err != nil {
-			t.Fatalf("Apply(%s): %v", ev.GetEventType(), err)
-		}
-	}
-	if !reconstruido.DoisFatoresAtivo {
-		t.Fatal("o histórico com DoisFatoresAtivados deveria reconstruir o 2FA ativo")
-	}
-
-	if err := origem.DesativarDoisFatores(); err != nil {
-		t.Fatal(err)
-	}
-	ultimo := origem.UncommittedEvents[len(origem.UncommittedEvents)-1]
-	if ultimo.GetEventType() != "DoisFatoresDesativados" {
-		t.Fatalf("último evento deveria ser DoisFatoresDesativados, é %s", ultimo.GetEventType())
-	}
-	if err := reconstruido.Apply(ultimo); err != nil {
-		t.Fatal(err)
-	}
-	if reconstruido.DoisFatoresAtivo {
-		t.Fatal("DoisFatoresDesativados deveria desligar o 2FA no estado reconstruído")
-	}
-}
-
-func TestDoisFatoresEventosTemTipoEMetodo(t *testing.T) {
+// Desde a 2B-2 o 2FA não é evento do ledger: ativar/desativar registra uma
+// CredencialOp (gravada em credenciais_conta pelo repositório) e não levanta
+// evento algum.
+func TestDoisFatoresRegistraOperacaoDeCredencialSemEvento(t *testing.T) {
 	a := novoAdminVerificado(t, true)
+	eventosAntes := len(a.UncommittedEvents)
+	a.LimparCredenciaisPendentes()
+
 	if err := a.AtivarDoisFatores(); err != nil {
 		t.Fatal(err)
 	}
-	ev, ok := a.UncommittedEvents[len(a.UncommittedEvents)-1].(*DoisFatoresAtivadosEvent)
-	if !ok {
-		t.Fatalf("evento inesperado: %T", a.UncommittedEvents[len(a.UncommittedEvents)-1])
+	if err := a.DesativarDoisFatores(); err != nil {
+		t.Fatal(err)
 	}
-	if ev.GetEventType() != "DoisFatoresAtivados" || ev.Metodo != MetodoDoisFatoresEmail || ev.AggregateID != a.ID {
-		t.Fatalf("evento incorreto: %+v", ev)
+	if len(a.UncommittedEvents) != eventosAntes {
+		t.Fatalf("2FA não pode levantar evento de ledger: eventos %d -> %d", eventosAntes, len(a.UncommittedEvents))
 	}
-	if ev.AtivadoEm.IsZero() || time.Since(ev.AtivadoEm) > time.Minute {
-		t.Fatalf("AtivadoEm inválido: %v", ev.AtivadoEm)
+	ops := a.CredenciaisPendentes()
+	if len(ops) != 2 || ops[0].Tipo != CredOpDoisFatores || !ops[0].Ativo || ops[1].Tipo != CredOpDoisFatores || ops[1].Ativo {
+		t.Fatalf("operações inesperadas: %+v", ops)
 	}
-	raw, err := ev.ToJSON()
-	if err != nil || !strings.Contains(string(raw), `"Metodo":"email"`) {
-		t.Fatalf("payload inesperado: %s (%v)", raw, err)
+}
+
+// Eventos de credencial já gravados no ledger (o do admin FPP, por exemplo)
+// continuam legíveis: o replay os aceita e ignora; o estado vem de
+// credenciais_conta (CarregarCredenciais).
+func TestEventosDeCredencialLegadosSaoIgnoradosNoReplay(t *testing.T) {
+	for _, tipo := range []string{"DoisFatoresAtivados", "DoisFatoresDesativados", "EmailVerificado", "SenhaTemporariaDefinida", "AdminSenhaAlterada"} {
+		a := NewAdmin()
+		ev := &BaseEvent{EventType: tipo, AggregateID: a.ID}
+		if err := a.Apply(ev); err != nil {
+			t.Fatalf("%s: o replay deveria aceitar o evento legado: %v", tipo, err)
+		}
+		if a.DoisFatoresAtivo || a.EmailVerificado || a.SenhaHash != "" {
+			t.Fatalf("%s: o evento legado não pode mudar o estado de credencial", tipo)
+		}
+	}
+	a := NewAdmin()
+	a.CarregarCredenciais(EstadoCredenciais{SenhaHash: "h", EmailVerificado: true, DoisFatoresAtivo: true})
+	if !a.EmailVerificado || !a.DoisFatoresAtivo || a.SenhaHash != "h" {
+		t.Fatal("CarregarCredenciais deveria preencher o estado transitório")
 	}
 }
 

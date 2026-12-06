@@ -23,15 +23,16 @@ type Academia struct {
 	Nome               string
 	NIF                string
 	CodigoAcademia     string
-	SenhaHash          string
 	Provincia          string
 	Endereco           string
 	Telefone           *string
 	TelefoneVerificado bool
 	Email              *string
-	EmailVerificado    bool
-	// DoisFatoresAtivo (tarefa 122): verificação em duas etapas por e-mail ativa.
-	DoisFatoresAtivo bool
+	// Estado de credencial (2B-2): lido de credenciais_conta no Load, nunca vem
+	// de evento nem entra em snapshot.
+	SenhaHash        string `json:"-"`
+	EmailVerificado  bool   `json:"-"`
+	DoisFatoresAtivo bool   `json:"-"`
 	Website          *string
 	NivelEscolar     *string
 	// AnosAcademicos define os anos do ensino fundamental que esta academia oferece.
@@ -107,19 +108,10 @@ func (a *Academia) Apply(event DomainEvent) error {
 		// unmarshal genérico já popula ev.NIF corretamente. Mesmo padrão usado por
 		// Estudante para os eventos "*PorSolicitacao" (ver estudante.go Apply()).
 		return a.applyAcademiaDadosAtualizados(event)
-	case "EmailVerificado":
-		return a.applyEmailVerificado(event)
-	case "DoisFatoresAtivados":
-		a.DoisFatoresAtivo = true
+	case "EmailVerificado", "DoisFatoresAtivados", "DoisFatoresDesativados", "SenhaTemporariaDefinida", "AcademiaSenhaAlterada":
+		// Eventos de credencial legados (antes da 2B-2): congelados no ledger e
+		// ignorados na leitura. A credencial vive em credenciais_conta.
 		return nil
-	case "DoisFatoresDesativados":
-		a.DoisFatoresAtivo = false
-		return nil
-	case "SenhaTemporariaDefinida":
-		// Estado vive na projeção (deve_alterar_senha); o agregado só aceita o evento.
-		return nil
-	case "AcademiaSenhaAlterada":
-		return a.applyAcademiaSenhaAlterada(event)
 	case "CategoriaNotaAdicionada":
 		// applyCategoriaNotaAdicionada definido em academia_categorias_nota.go
 		return a.applyCategoriaNotaAdicionada(event)
@@ -210,7 +202,6 @@ func (a *Academia) Criar(
 		Nome:           nome,
 		NIF:            nif,
 		CodigoAcademia: codigoAcademia,
-		SenhaHash:      senhaHash,
 		Provincia:      provincia,
 		Endereco:       endereco,
 		Telefone:       telefone,
@@ -223,6 +214,10 @@ func (a *Academia) Criar(
 		CreatedAt:      time.Now(),
 	}
 
+	// 2B-2: o hash não entra no evento; vai para credenciais_conta na mesma
+	// transação da criação.
+	a.levantarCredencial(CredencialOp{Tipo: CredOpCriar, SenhaHash: senhaHash})
+	a.SenhaHash = senhaHash
 	a.RaiseEvent(event)
 	return a.Apply(event)
 }
@@ -233,13 +228,9 @@ func (a *Academia) AtivarDoisFatores() error {
 	if err := validarAtivacaoDoisFatores(a.DoisFatoresAtivo, a.Email != nil && *a.Email != "", a.EmailVerificado); err != nil {
 		return err
 	}
-	event := &DoisFatoresAtivadosEvent{
-		BaseEvent: BaseEvent{EventType: "DoisFatoresAtivados", AggregateID: a.ID},
-		Metodo:    MetodoDoisFatoresEmail,
-		AtivadoEm: time.Now(),
-	}
-	a.RaiseEvent(event)
-	return a.Apply(event)
+	a.levantarCredencial(CredencialOp{Tipo: CredOpDoisFatores, Ativo: true})
+	a.DoisFatoresAtivo = true
+	return nil
 }
 
 // DesativarDoisFatores desativa a verificação em duas etapas (exige estar ativa).
@@ -247,13 +238,9 @@ func (a *Academia) DesativarDoisFatores() error {
 	if err := validarDesativacaoDoisFatores(a.DoisFatoresAtivo); err != nil {
 		return err
 	}
-	event := &DoisFatoresDesativadosEvent{
-		BaseEvent:    BaseEvent{EventType: "DoisFatoresDesativados", AggregateID: a.ID},
-		Metodo:       MetodoDoisFatoresEmail,
-		DesativadoEm: time.Now(),
-	}
-	a.RaiseEvent(event)
-	return a.Apply(event)
+	a.levantarCredencial(CredencialOp{Tipo: CredOpDoisFatores, Ativo: false})
+	a.DoisFatoresAtivo = false
+	return nil
 }
 
 func (a *Academia) VerificarEmail() error {
@@ -261,13 +248,18 @@ func (a *Academia) VerificarEmail() error {
 		return fmt.Errorf("email já verificado")
 	}
 
-	event := &EmailVerificadoEvent{
-		BaseEvent:  BaseEvent{EventType: "EmailVerificado", AggregateID: a.ID},
-		VerifiedAt: time.Now(),
-	}
+	a.levantarCredencial(CredencialOp{Tipo: CredOpEmailVerificado})
+	a.EmailVerificado = true
+	return nil
+}
 
-	a.RaiseEvent(event)
-	return a.Apply(event)
+// TipoConta, CarregarCredenciais: ver CredenciaisCarregaveis.
+func (a *Academia) TipoConta() string { return CredContaAcademia }
+
+func (a *Academia) CarregarCredenciais(e EstadoCredenciais) {
+	a.SenhaHash = e.SenhaHash
+	a.EmailVerificado = e.EmailVerificado
+	a.DoisFatoresAtivo = e.DoisFatoresAtivo
 }
 
 // Ativar registra a ativação sem autor explícito (legado — mantido para
@@ -422,6 +414,10 @@ func (a *Academia) AtualizarDados(
 		UpdatedAt:        time.Now(),
 	}
 
+	if emailAlterado {
+		// Novo e-mail: a verificação anterior não vale (credenciais_conta).
+		a.levantarCredencial(CredencialOp{Tipo: CredOpEmailInvalidado})
+	}
 	a.RaiseEvent(event)
 	return a.Apply(event)
 }
@@ -462,31 +458,24 @@ func (a *Academia) AlterarNIFPorSolicitacao(novoNif, codigoSolicitacao, decidido
 // DefinirSenhaTemporaria registra que a conta nasceu (ou foi redefinida) com
 // senha temporária de troca obrigatória (SEC-04).
 func (a *Academia) DefinirSenhaTemporaria() error {
-	event := &SenhaTemporariaDefinidaEvent{
-		BaseEvent:  BaseEvent{EventType: "SenhaTemporariaDefinida", AggregateID: a.ID},
-		DefinidaEm: time.Now(),
-	}
-	a.RaiseEvent(event)
-	return a.Apply(event)
+	a.levantarCredencial(CredencialOp{Tipo: CredOpSenhaTemporaria})
+	return nil
 }
 
-// AlterarSenha emite o evento AcademiaSenhaAlterada via event sourcing.
-// FIX C1: senha agora passa pelo ledger.
+// AlterarSenha registra a troca de senha em credenciais_conta (2B-2: não é
+// evento do ledger; o hash nunca passa por ele).
 func (a *Academia) AlterarSenha(novaSenhaHash string, alteradoPor uuid.UUID, motivo string) error {
 	if novaSenhaHash == "" {
 		return fmt.Errorf("senha_hash não pode ser vazio")
 	}
 
-	event := &AcademiaSenhaAlteradaEvent{
-		BaseEvent:     BaseEvent{EventType: "AcademiaSenhaAlterada", AggregateID: a.ID},
-		NovaSenhaHash: novaSenhaHash,
-		AlteradoPor:   alteradoPor,
-		Motivo:        motivo,
-		ChangedAt:     time.Now(),
+	op := CredencialOp{Tipo: CredOpSenha, SenhaHash: novaSenhaHash, Motivo: motivo}
+	if alteradoPor != uuid.Nil {
+		op.AlteradoPor = alteradoPor.String()
 	}
-
-	a.RaiseEvent(event)
-	return a.Apply(event)
+	a.levantarCredencial(op)
+	a.SenhaHash = novaSenhaHash
+	return nil
 }
 
 // reAnoLetivo valida o formato YYYY_YYYY (ex: 2025_2026).
@@ -586,7 +575,6 @@ func (a *Academia) applyAcademiaCriada(event DomainEvent) error {
 	a.Nome = ev.Nome
 	a.NIF = ev.NIF
 	a.CodigoAcademia = ev.CodigoAcademia
-	a.SenhaHash = ev.SenhaHash
 	a.Provincia = ev.Provincia
 	a.Endereco = ev.Endereco
 	a.Telefone = ev.Telefone
@@ -718,27 +706,6 @@ func (a *Academia) applyAcademiaDadosAtualizados(event DomainEvent) error {
 	if ev.Cursos != nil {
 		a.Cursos = ev.Cursos
 	}
-	return nil
-}
-
-func (a *Academia) applyEmailVerificado(_ DomainEvent) error {
-	a.EmailVerificado = true
-	return nil
-}
-
-func (a *Academia) applyAcademiaSenhaAlterada(event DomainEvent) error {
-	data, err := json.Marshal(event.GetPayload())
-	if err != nil {
-		return fmt.Errorf("applyAcademiaSenhaAlterada: marshal error: %w", err)
-	}
-	var ev AcademiaSenhaAlteradaEvent
-	if err := json.Unmarshal(data, &ev); err != nil {
-		return fmt.Errorf("applyAcademiaSenhaAlterada: unmarshal error: %w", err)
-	}
-	if ev.NovaSenhaHash == "" {
-		return fmt.Errorf("applyAcademiaSenhaAlterada: NovaSenhaHash vazio no payload")
-	}
-	a.SenhaHash = ev.NovaSenhaHash
 	return nil
 }
 
@@ -877,7 +844,6 @@ type AcademiaCriadaEvent struct {
 	Nome           string
 	NIF            string
 	CodigoAcademia string
-	SenhaHash      string
 	Provincia      string
 	Endereco       string
 	Telefone       *string
@@ -976,18 +942,6 @@ type AcademiaNIFAlteradoPorSolicitacaoEvent struct {
 
 func (e *AcademiaNIFAlteradoPorSolicitacaoEvent) GetPayload() interface{} { return e }
 func (e *AcademiaNIFAlteradoPorSolicitacaoEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
-
-// AcademiaSenhaAlteradaEvent — FIX C1: evento de senha via event sourcing.
-type AcademiaSenhaAlteradaEvent struct {
-	BaseEvent
-	NovaSenhaHash string
-	AlteradoPor   uuid.UUID
-	Motivo        string
-	ChangedAt     time.Time
-}
-
-func (e *AcademiaSenhaAlteradaEvent) GetPayload() interface{} { return e }
-func (e *AcademiaSenhaAlteradaEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
 
 // AnoLetivoAcademiaDefinidoEvent registra a definição ou atualização do ano
 // letivo ativo de uma academia específica.

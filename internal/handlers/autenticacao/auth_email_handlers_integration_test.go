@@ -278,7 +278,7 @@ func TestIntegrationSolicitarRecuperacaoSenhaNaoAlteraSenhaEEnviaLink(t *testing
 	}
 	applyAdminEvents(t, client, userID)
 	var hash string
-	if err := client.DB().QueryRow(`SELECT senha_hash FROM projection_admins WHERE id = $1`, userID).Scan(&hash); err != nil {
+	if err := client.DB().QueryRow(`SELECT senha_hash FROM credenciais_conta WHERE conta_tipo = 'admin' AND conta_id = $1`, userID).Scan(&hash); err != nil {
 		t.Fatal(err)
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte("SenhaAntiga#123")) != nil {
@@ -434,7 +434,7 @@ func TestIntegrationRecuperacaoSenhaPorLinkFluxoCompleto(t *testing.T) {
 	var hash string
 	var deve bool
 	var desde sql.NullTime
-	if err := client.DB().QueryRow(`SELECT senha_hash, deve_alterar_senha, sessoes_validas_desde FROM projection_admins WHERE id = $1`, userID).Scan(&hash, &deve, &desde); err != nil {
+	if err := client.DB().QueryRow(`SELECT senha_hash, deve_alterar_senha, sessoes_validas_desde FROM credenciais_conta WHERE conta_tipo = 'admin' AND conta_id = $1`, userID).Scan(&hash, &deve, &desde); err != nil {
 		t.Fatal(err)
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte("NovaSenhaForte#456")) != nil {

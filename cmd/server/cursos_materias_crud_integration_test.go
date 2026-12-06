@@ -26,8 +26,8 @@ func academiaSuperiorParaCursos(t *testing.T, fx *turmaVinculoFixture, sufixo st
 	nif := fmt.Sprintf("%010d", (time.Now().UnixNano()+int64(sufixo[0]))%10_000_000_000)
 	_, err := fx.client.DB().Exec(`
 		INSERT INTO projection_academias
-			(id, nivel, nome, codigo_academia, senha_hash, provincia, endereco, version, created_at, type, nif, status)
-		VALUES ($1, 'superior', $2, $3, 'hash-de-teste', 'LDA', 'Rua de teste', 1, CURRENT_TIMESTAMP, 'private', $4, 'ativo')`,
+			(id, nivel, nome, codigo_academia, provincia, endereco, version, created_at, type, nif, status)
+		VALUES ($1, 'superior', $2, $3, 'LDA', 'Rua de teste', 1, CURRENT_TIMESTAMP, 'private', $4, 'ativo')`,
 		id, "Universidade "+codigo, codigo, nif)
 	if err != nil {
 		t.Fatalf("inserir academia superior: %v", err)

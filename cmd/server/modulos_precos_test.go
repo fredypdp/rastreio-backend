@@ -85,12 +85,18 @@ func TestModulosPrecosAlteracaoComCodigoVersoesAuditoriaEAvisos(t *testing.T) {
 	_ = outroFPP
 
 	// Academia A contratou Finanças (recebe o Evento 43); academia B não.
-	if _, err := fx.client.DB().Exec(`UPDATE projection_academias SET email_verificado = true, email = $2 WHERE id = $1`, fx.academia.ID, "acad-a-"+uuid.NewString()[:6]+"@teste.local"); err != nil {
+	if _, err := fx.client.DB().Exec(`UPDATE projection_academias SET email = $2 WHERE id = $1`, fx.academia.ID, "acad-a-"+uuid.NewString()[:6]+"@teste.local"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fx.client.DB().Exec(`UPDATE credenciais_conta SET email_verificado = TRUE WHERE conta_tipo = 'academia' AND conta_id = $1`, fx.academia.ID); err != nil {
 		t.Fatal(err)
 	}
 	var emailAcademiaA string
 	_ = fx.client.DB().QueryRow(`SELECT email FROM projection_academias WHERE id = $1`, fx.academia.ID).Scan(&emailAcademiaA)
-	if _, err := fx.client.DB().Exec(`UPDATE projection_academias SET email_verificado = true, email = $2 WHERE id = $1`, fx.outraAcademia.ID, "acad-b-"+uuid.NewString()[:6]+"@teste.local"); err != nil {
+	if _, err := fx.client.DB().Exec(`UPDATE projection_academias SET email = $2 WHERE id = $1`, fx.outraAcademia.ID, "acad-b-"+uuid.NewString()[:6]+"@teste.local"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fx.client.DB().Exec(`UPDATE credenciais_conta SET email_verificado = TRUE WHERE conta_tipo = 'academia' AND conta_id = $1`, fx.outraAcademia.ID); err != nil {
 		t.Fatal(err)
 	}
 	ativarParaTeste(t, fx, modulos.Financas, modulos.PlanoMensal, 100) // congela 15 por estudante

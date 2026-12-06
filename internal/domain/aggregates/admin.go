@@ -30,12 +30,13 @@ type Admin struct {
 	Email              string
 	Telefone           *string
 	TelefoneVerificado bool
-	SenhaHash          string
 	Role               string
 	Status             string
-	EmailVerificado    bool
-	// DoisFatoresAtivo (tarefa 122): verificação em duas etapas por e-mail ativa.
-	DoisFatoresAtivo bool
+	// Estado de credencial (2B-2): lido de credenciais_conta no Load, nunca vem
+	// de evento nem entra em snapshot.
+	SenhaHash        string `json:"-"`
+	EmailVerificado  bool   `json:"-"`
+	DoisFatoresAtivo bool   `json:"-"`
 	CreatedBy        *uuid.UUID
 	CreatedAt        time.Time
 
@@ -74,16 +75,9 @@ func (a *Admin) Apply(event DomainEvent) error {
 	switch event.GetEventType() {
 	case "AdminCriado":
 		return a.applyAdminCriado(event)
-	case "EmailVerificado":
-		return a.applyEmailVerificado(event)
-	case "DoisFatoresAtivados":
-		a.DoisFatoresAtivo = true
-		return nil
-	case "DoisFatoresDesativados":
-		a.DoisFatoresAtivo = false
-		return nil
-	case "SenhaTemporariaDefinida":
-		// Estado vive na projeção (deve_alterar_senha); o agregado só aceita o evento.
+	case "EmailVerificado", "DoisFatoresAtivados", "DoisFatoresDesativados", "SenhaTemporariaDefinida", "AdminSenhaAlterada":
+		// Eventos de credencial legados (antes da 2B-2): congelados no ledger e
+		// ignorados na leitura. A credencial vive em credenciais_conta.
 		return nil
 	case "AdminAtivado":
 		return a.applyAdminAtivado(event)
@@ -95,8 +89,6 @@ func (a *Admin) Apply(event DomainEvent) error {
 		return a.applyAdminDadosAtualizados(event)
 	case "AdminRoleAtualizado":
 		return a.applyAdminRoleAtualizado(event)
-	case "AdminSenhaAlterada":
-		return a.applyAdminSenhaAlterada(event)
 	case "AdminDeletado":
 		return a.applyAdminDeletado(event)
 	default:
@@ -137,28 +129,35 @@ func (a *Admin) Criar(nome, email string, telefone *string, senhaHash, role stri
 		Nome:      nome,
 		Email:     email,
 		Telefone:  telefone,
-		SenhaHash: senhaHash,
 		Role:      role,
 		CreatedBy: createdBy,
 		CreatedAt: time.Now(),
 	}
 
+	// 2B-2: o hash não entra no evento; vai para credenciais_conta na mesma
+	// transação da criação.
+	a.levantarCredencial(CredencialOp{Tipo: CredOpCriar, SenhaHash: senhaHash})
+	a.SenhaHash = senhaHash
 	a.RaiseEvent(event)
 	return a.Apply(event)
+}
+
+// TipoConta, CarregarCredenciais: ver CredenciaisCarregaveis.
+func (a *Admin) TipoConta() string { return CredContaAdmin }
+
+func (a *Admin) CarregarCredenciais(e EstadoCredenciais) {
+	a.SenhaHash = e.SenhaHash
+	a.EmailVerificado = e.EmailVerificado
+	a.DoisFatoresAtivo = e.DoisFatoresAtivo
 }
 
 func (a *Admin) VerificarEmail() error {
 	if a.EmailVerificado {
 		return fmt.Errorf("email já verificado")
 	}
-
-	event := &EmailVerificadoEvent{
-		BaseEvent:  BaseEvent{EventType: "EmailVerificado", AggregateID: a.ID},
-		VerifiedAt: time.Now(),
-	}
-
-	a.RaiseEvent(event)
-	return a.Apply(event)
+	a.levantarCredencial(CredencialOp{Tipo: CredOpEmailVerificado})
+	a.EmailVerificado = true
+	return nil
 }
 
 // AtivarDoisFatores ativa a verificação em duas etapas por e-mail.
@@ -167,13 +166,9 @@ func (a *Admin) AtivarDoisFatores() error {
 	if err := validarAtivacaoDoisFatores(a.DoisFatoresAtivo, a.Email != "", a.EmailVerificado); err != nil {
 		return err
 	}
-	event := &DoisFatoresAtivadosEvent{
-		BaseEvent: BaseEvent{EventType: "DoisFatoresAtivados", AggregateID: a.ID},
-		Metodo:    MetodoDoisFatoresEmail,
-		AtivadoEm: time.Now(),
-	}
-	a.RaiseEvent(event)
-	return a.Apply(event)
+	a.levantarCredencial(CredencialOp{Tipo: CredOpDoisFatores, Ativo: true})
+	a.DoisFatoresAtivo = true
+	return nil
 }
 
 // DesativarDoisFatores desativa a verificação em duas etapas (exige estar ativa).
@@ -181,13 +176,9 @@ func (a *Admin) DesativarDoisFatores() error {
 	if err := validarDesativacaoDoisFatores(a.DoisFatoresAtivo); err != nil {
 		return err
 	}
-	event := &DoisFatoresDesativadosEvent{
-		BaseEvent:    BaseEvent{EventType: "DoisFatoresDesativados", AggregateID: a.ID},
-		Metodo:       MetodoDoisFatoresEmail,
-		DesativadoEm: time.Now(),
-	}
-	a.RaiseEvent(event)
-	return a.Apply(event)
+	a.levantarCredencial(CredencialOp{Tipo: CredOpDoisFatores, Ativo: false})
+	a.DoisFatoresAtivo = false
+	return nil
 }
 
 func (a *Admin) Ativar(adminID uuid.UUID) error {
@@ -313,6 +304,10 @@ func (a *Admin) AtualizarDados(nome *string, email *string, telefone *string, up
 		UpdatedAt:        time.Now(),
 	}
 
+	if emailAlterado {
+		// Novo e-mail: a verificação anterior não vale (credenciais_conta).
+		a.levantarCredencial(CredencialOp{Tipo: CredOpEmailInvalidado})
+	}
 	a.RaiseEvent(event)
 	return a.Apply(event)
 }
@@ -352,15 +347,12 @@ func (a *Admin) AtualizarRole(novoRole string, updatedBy uuid.UUID, updatedByRol
 // DefinirSenhaTemporaria registra que a conta nasceu (ou foi redefinida) com
 // senha temporária de troca obrigatória (SEC-04).
 func (a *Admin) DefinirSenhaTemporaria() error {
-	event := &SenhaTemporariaDefinidaEvent{
-		BaseEvent:  BaseEvent{EventType: "SenhaTemporariaDefinida", AggregateID: a.ID},
-		DefinidaEm: time.Now(),
-	}
-	a.RaiseEvent(event)
-	return a.Apply(event)
+	a.levantarCredencial(CredencialOp{Tipo: CredOpSenhaTemporaria})
+	return nil
 }
 
-// AlterarSenha registra a troca de senha como evento no ledger.
+// AlterarSenha registra a troca de senha em credenciais_conta (2B-2: não é
+// evento do ledger; o hash nunca passa por ele).
 func (a *Admin) AlterarSenha(novaSenhaHash string, alteradoPor uuid.UUID, motivo string) error {
 	if a.Status != "ativo" {
 		return fmt.Errorf("administrador está inativo")
@@ -370,16 +362,13 @@ func (a *Admin) AlterarSenha(novaSenhaHash string, alteradoPor uuid.UUID, motivo
 		return fmt.Errorf("hash da nova senha não pode ser vazio")
 	}
 
-	event := &AdminSenhaAlteradaEvent{
-		BaseEvent:     BaseEvent{EventType: "AdminSenhaAlterada", AggregateID: a.ID},
-		NovaSenhaHash: novaSenhaHash,
-		AlteradoPor:   alteradoPor,
-		Motivo:        motivo,
-		ChangedAt:     time.Now(),
+	op := CredencialOp{Tipo: CredOpSenha, SenhaHash: novaSenhaHash, Motivo: motivo}
+	if alteradoPor != uuid.Nil {
+		op.AlteradoPor = alteradoPor.String()
 	}
-
-	a.RaiseEvent(event)
-	return a.Apply(event)
+	a.levantarCredencial(op)
+	a.SenhaHash = novaSenhaHash
+	return nil
 }
 
 // ValidatePermission verifica que este admin tem role ESTRITAMENTE superior ao targetRole.
@@ -423,17 +412,10 @@ func (a *Admin) applyAdminCriado(event DomainEvent) error {
 	a.Nome = ev.Nome
 	a.Email = ev.Email
 	a.Telefone = ev.Telefone
-	a.SenhaHash = ev.SenhaHash
 	a.Role = ev.Role
 	a.Status = "ativo"
-	a.EmailVerificado = false
 	a.CreatedBy = ev.CreatedBy
 	a.CreatedAt = ev.CreatedAt
-	return nil
-}
-
-func (a *Admin) applyEmailVerificado(_ DomainEvent) error {
-	a.EmailVerificado = true
 	return nil
 }
 
@@ -542,22 +524,6 @@ func (a *Admin) applyAdminRoleAtualizado(event DomainEvent) error {
 	return nil
 }
 
-func (a *Admin) applyAdminSenhaAlterada(event DomainEvent) error {
-	data, err := json.Marshal(event.GetPayload())
-	if err != nil {
-		return fmt.Errorf("applyAdminSenhaAlterada: marshal error: %w", err)
-	}
-	var ev AdminSenhaAlteradaEvent
-	if err := json.Unmarshal(data, &ev); err != nil {
-		return fmt.Errorf("applyAdminSenhaAlterada: unmarshal error: %w", err)
-	}
-	if ev.NovaSenhaHash == "" {
-		return fmt.Errorf("applyAdminSenhaAlterada: NovaSenhaHash vazio no payload")
-	}
-	a.SenhaHash = ev.NovaSenhaHash
-	return nil
-}
-
 // ============================================================================
 // Eventos
 // ============================================================================
@@ -567,7 +533,6 @@ type AdminCriadoEvent struct {
 	Nome      string
 	Email     string
 	Telefone  *string
-	SenhaHash string
 	Role      string
 	CreatedBy *uuid.UUID
 	CreatedAt time.Time
@@ -640,14 +605,3 @@ type AdminRoleAtualizadoEvent struct {
 
 func (e *AdminRoleAtualizadoEvent) GetPayload() interface{} { return e }
 func (e *AdminRoleAtualizadoEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
-
-type AdminSenhaAlteradaEvent struct {
-	BaseEvent
-	NovaSenhaHash string
-	AlteradoPor   uuid.UUID
-	Motivo        string
-	ChangedAt     time.Time
-}
-
-func (e *AdminSenhaAlteradaEvent) GetPayload() interface{} { return e }
-func (e *AdminSenhaAlteradaEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }

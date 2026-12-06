@@ -25,8 +25,8 @@ func seedMensalidadeAcademia(t *testing.T, client *db.Client, codigo, natureza, 
 		anos = `["6_ano_fundamental","7_ano_fundamental"]`
 	}
 	_, err := client.DB().Exec(`INSERT INTO projection_academias
-		(id,nivel,nome,nif,codigo_academia,senha_hash,provincia,endereco,nivel_escolar,status,cursos,anos_academicos,type,ano_letivo,created_at)
-		VALUES ($1,$2,$3,$4,$5,'hash','LUA','endereco',NULLIF($6,''),'ativo','[]'::jsonb,$7::jsonb,$8,$9,CURRENT_TIMESTAMP)`,
+		(id,nivel,nome,nif,codigo_academia,provincia,endereco,nivel_escolar,status,cursos,anos_academicos,type,ano_letivo,created_at)
+		VALUES ($1,$2,$3,$4,$5,'LUA','endereco',NULLIF($6,''),'ativo','[]'::jsonb,$7::jsonb,$8,$9,CURRENT_TIMESTAMP)`,
 		uuid.New(), map[bool]string{true: "superior", false: "escola"}[nivel == "superior"], "Academia de teste", strings.Map(func(r rune) rune {
 			if r >= '0' && r <= '9' {
 				return r

@@ -67,14 +67,9 @@ func (p *ContasProjection) Handle(event db.Event) error {
 	handlers := map[string]func(db.Event) error{
 		"ContaPessoaCriada":               p.handleCriada,
 		"ContaPessoaDadosAtualizados":     p.handleDadosAtualizados,
-		"ContaPessoaSenhaAlterada":        p.handleSenhaAlterada,
 		"ContaPessoaAtivada":              p.handleStatus("ativo"),
 		"ContaPessoaDesativada":           p.handleStatus("inativo"),
 		"ContaPessoaDeletada":             p.handleDeletada,
-		"EmailVerificado":                 p.handleEmailVerificado,
-		"SenhaTemporariaDefinida":         p.handleSenhaTemporaria,
-		"DoisFatoresAtivados":             p.handleDoisFatores(true),
-		"DoisFatoresDesativados":          p.handleDoisFatores(false),
 		"SecretarioPermissoesDefinidas":   p.handlePermissoes,
 		"ProfessorVinculoAtribuido":       p.handleVinculoAtribuido,
 		"ProfessorVinculoRemovido":        p.handleVinculoRemovido,
@@ -139,7 +134,6 @@ func (p *ContasProjection) handleCriada(event db.Event) error {
 		DataNascimento time.Time
 		Email          *string
 		Telefone       string
-		SenhaHash      string
 		AcademiaID     *uuid.UUID
 		CodigoAcademia string
 		Permissoes     []string
@@ -168,11 +162,11 @@ func (p *ContasProjection) handleCriada(event db.Event) error {
 	// trava o Manager (o handler já valida código e e-mail antes de gravar o evento).
 	_, err := p.client.DB().Exec(`
 		INSERT INTO projection_contas_pessoa
-			(id, tipo, codigo, nome, genero, data_nascimento, email, telefone, senha_hash, status,
+			(id, tipo, codigo, nome, genero, data_nascimento, email, telefone, status,
 			 academia_id, codigo_academia, permissoes, criado_por, created_at, updated_at, version, last_event_id)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'ativo',$10,$11,$12,$13,$14,CURRENT_TIMESTAMP,$15,$16)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'ativo',$9,$10,$11,$12,$13,CURRENT_TIMESTAMP,$14,$15)
 		ON CONFLICT DO NOTHING
-	`, event.AggregateID, pl.Tipo, pl.Codigo, pl.Nome, pl.Genero, pl.DataNascimento, pl.Email, pl.Telefone, pl.SenhaHash,
+	`, event.AggregateID, pl.Tipo, pl.Codigo, pl.Nome, pl.Genero, pl.DataNascimento, pl.Email, pl.Telefone,
 		academiaID, codAcademia, pq.Array(perms), criadoPor, pl.CreatedAt, event.EventVersion, event.EventID)
 	return err
 }
@@ -219,12 +213,6 @@ func (p *ContasProjection) handleDadosAtualizados(event db.Event) error {
 			if _, err := tx.Exec(`UPDATE `+tabelaContas+` SET email=$1 WHERE id=$2`, *pl.Email, event.AggregateID); err != nil {
 				return err
 			}
-			if pl.EmailAlterado {
-				// Sem e-mail verificado não há 2FA por e-mail (mesma regra do agregado).
-				if _, err := tx.Exec(`UPDATE `+tabelaContas+` SET email_verificado=FALSE, dois_fatores_ativo=FALSE WHERE id=$1`, event.AggregateID); err != nil {
-					return err
-				}
-			}
 		} else {
 			return err
 		}
@@ -244,20 +232,6 @@ func (p *ContasProjection) handleDadosAtualizados(event db.Event) error {
 		return err
 	}
 	return tx.Commit()
-}
-
-func (p *ContasProjection) handleSenhaAlterada(event db.Event) error {
-	var pl struct {
-		NovaSenhaHash string
-		Motivo        string
-	}
-	if err := json.Unmarshal(event.Payload, &pl); err != nil {
-		return err
-	}
-	if pl.NovaSenhaHash == "" {
-		return fmt.Errorf("ContaPessoaSenhaAlterada: NovaSenhaHash vazio no payload")
-	}
-	return aplicarSenhaAlterada(p.client.DB(), tabelaContas, pl.NovaSenhaHash, pl.Motivo, event)
 }
 
 func (p *ContasProjection) handleStatus(status string) func(db.Event) error {
@@ -302,22 +276,6 @@ func (p *ContasProjection) handleDeletada(event db.Event) error {
 		return err
 	}
 	return tx.Commit()
-}
-
-func (p *ContasProjection) handleEmailVerificado(event db.Event) error {
-	_, err := p.client.DB().Exec(`UPDATE `+tabelaContas+` SET email_verificado=TRUE, version=$1, updated_at=CURRENT_TIMESTAMP, last_event_id=$2 WHERE id=$3`,
-		event.EventVersion, event.EventID, event.AggregateID)
-	return err
-}
-
-func (p *ContasProjection) handleSenhaTemporaria(event db.Event) error {
-	return setSenhaTemporaria(p.client.DB(), tabelaContas, event)
-}
-
-func (p *ContasProjection) handleDoisFatores(ativo bool) func(db.Event) error {
-	return func(event db.Event) error {
-		return setDoisFatoresAtivo(p.client.DB(), tabelaContas, ativo, event)
-	}
 }
 
 func (p *ContasProjection) handlePermissoes(event db.Event) error {
@@ -471,8 +429,13 @@ type ContaDTO struct {
 	CreatedAt        time.Time  `json:"created_at"`
 }
 
-const colunasConta = `id, tipo, codigo, nome, genero, to_char(data_nascimento,'YYYY-MM-DD'), email, email_verificado, telefone,
-	senha_hash, status, academia_id, codigo_academia, permissoes, deve_alterar_senha, dois_fatores_ativo, criado_por, created_at`
+// colunasConta lê as colunas de credencial de credenciais_conta (2B-2) através
+// de fromContas (LEFT JOIN LATERAL), por isso o COALESCE.
+const colunasConta = `id, tipo, codigo, nome, genero, to_char(data_nascimento,'YYYY-MM-DD'), email, COALESCE(email_verificado, FALSE), telefone,
+	COALESCE(senha_hash, ''), status, academia_id, codigo_academia, permissoes, COALESCE(deve_alterar_senha, FALSE), COALESCE(dois_fatores_ativo, FALSE), criado_por, created_at`
+
+// fromContas é a tabela de contas com as credenciais anexadas.
+var fromContas = tabelaContas + db.JoinCredenciais(tabelaContas+".tipo", tabelaContas+".id")
 
 type scanner interface {
 	Scan(dest ...interface{}) error
@@ -516,7 +479,7 @@ func (p *ContasProjection) GetByID(id uuid.UUID, tipo string) (*ContaDTO, error)
 	if id == uuid.Nil {
 		return nil, fmt.Errorf("UUID inválido")
 	}
-	q := `SELECT ` + colunasConta + ` FROM ` + tabelaContas + ` WHERE id = $1`
+	q := `SELECT ` + colunasConta + ` FROM ` + fromContas + ` WHERE id = $1`
 	args := []interface{}{id}
 	if tipo != "" {
 		q += ` AND tipo = $2`
@@ -533,14 +496,14 @@ func (p *ContasProjection) GetByCodigoOrEmailParaLogin(identificador string) (*C
 	if identificador == "" {
 		return nil, nil
 	}
-	return scanConta(p.client.DB().QueryRow(`SELECT `+colunasConta+` FROM `+tabelaContas+`
+	return scanConta(p.client.DB().QueryRow(`SELECT `+colunasConta+` FROM `+fromContas+`
 		WHERE status <> 'deletado' AND (UPPER(codigo) = UPPER($1) OR LOWER(email) = LOWER($1))
 		ORDER BY (UPPER(codigo) = UPPER($1)) DESC LIMIT 1`, identificador))
 }
 
 // GetByEmail devolve a conta não deletada com o e-mail (qualquer tipo).
 func (p *ContasProjection) GetByEmail(email string) (*ContaDTO, error) {
-	return scanConta(p.client.DB().QueryRow(`SELECT `+colunasConta+` FROM `+tabelaContas+`
+	return scanConta(p.client.DB().QueryRow(`SELECT `+colunasConta+` FROM `+fromContas+`
 		WHERE LOWER(email) = LOWER($1) AND status <> 'deletado' LIMIT 1`, strings.TrimSpace(email)))
 }
 
@@ -551,7 +514,7 @@ func (p *ContasProjection) GetEncarregadoPorContato(telefone, email string) (*Co
 	if telefone == "" && email == "" {
 		return nil, nil
 	}
-	return scanConta(p.client.DB().QueryRow(`SELECT `+colunasConta+` FROM `+tabelaContas+`
+	return scanConta(p.client.DB().QueryRow(`SELECT `+colunasConta+` FROM `+fromContas+`
 		WHERE tipo='encarregado' AND status <> 'deletado'
 		  AND (($1 <> '' AND telefone = $1) OR ($2 <> '' AND LOWER(email) = LOWER($2)))
 		ORDER BY created_at ASC LIMIT 1`, telefone, email))
@@ -559,7 +522,7 @@ func (p *ContasProjection) GetEncarregadoPorContato(telefone, email string) (*Co
 
 // ListarDaAcademia lista secretários ou professores (não deletados) da academia.
 func (p *ContasProjection) ListarDaAcademia(tipo, codigoAcademia string) ([]ContaDTO, error) {
-	rows, err := p.client.DB().Query(`SELECT `+colunasConta+` FROM `+tabelaContas+`
+	rows, err := p.client.DB().Query(`SELECT `+colunasConta+` FROM `+fromContas+`
 		WHERE tipo=$1 AND codigo_academia=$2 AND status <> 'deletado' ORDER BY nome ASC`, tipo, codigoAcademia)
 	if err != nil {
 		return nil, err
@@ -697,7 +660,7 @@ func (p *ContasProjection) EducandoAtivo(encarregadoID uuid.UUID, codigoEstudant
 
 // EncarregadoDoEstudante devolve o encarregado ATIVO do estudante, ou nil.
 func (p *ContasProjection) EncarregadoDoEstudante(estudanteID uuid.UUID) (*ContaDTO, error) {
-	return scanConta(p.client.DB().QueryRow(`SELECT `+colunasConta+` FROM `+tabelaContas+`
+	return scanConta(p.client.DB().QueryRow(`SELECT `+colunasConta+` FROM `+fromContas+`
 		WHERE status <> 'deletado' AND id = (
 			SELECT encarregado_id FROM projection_encarregado_educandos
 			WHERE estudante_id=$1 AND desvinculado_em IS NULL LIMIT 1)`, estudanteID))

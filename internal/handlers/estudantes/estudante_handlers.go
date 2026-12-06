@@ -485,7 +485,9 @@ func ListarEstudantes(c *gin.Context) {
 
 	// data_nascimento é NOT NULL após a migration — scan direto como time.Time.
 	const selectCols = `
-		SELECT e.id, e.nome, e.codigo_estudante, e.email, e.telefone, e.email_verificado,
+		SELECT e.id, e.nome, e.codigo_estudante, e.email, e.telefone,
+			COALESCE((SELECT cr.email_verificado FROM credenciais_conta cr
+			           WHERE cr.conta_tipo = 'estudante' AND cr.conta_id = e.id), FALSE),
 			e.bilhete_identidade, e.bilhete_identidade_encarregado, e.codigo_academia,
 			e.status, e.status_escolar_fundamental, e.status_escolar_medio, e.status_superior,
 			e.ano_escolar_fundamental, e.ano_escolar_medio, e.ano_superior, e.semestre_atual,

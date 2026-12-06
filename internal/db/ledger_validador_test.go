@@ -77,21 +77,35 @@ func TestValidadorLedgerAceitaDadosNormais(t *testing.T) {
 	}
 }
 
-func TestValidadorLedgerOLegadoDeTransicaoSoValeParaOsTiposDaLista(t *testing.T) {
+func TestValidadorLedgerNaoTemMaisLegadoDeTransicao(t *testing.T) {
 	payload := []byte(`{"SenhaHash":"$2a$10$x"}`)
-	if err := ValidarEventoParaLedger("AdminCriado", payload, nil); err != nil {
-		t.Fatalf("AdminCriado ainda é legado até a 2B-2, err = %v", err)
+	// 2B-2: nem as criações de conta carregam o hash — a lista de transição está vazia.
+	if len(EventosComCredencialNoPayload) != 0 {
+		t.Fatalf("a lista de transição deveria estar vazia depois da 2B-2: %v", EventosComCredencialNoPayload)
 	}
-	if err := ValidarEventoParaLedger("NotasRegistradas", payload, nil); !errors.Is(err, ErrLedgerCampoProibido) {
-		t.Fatalf("evento fora da lista deveria ser recusado, err = %v", err)
-	}
-	// Nem o legado pode levar o hash no metadata.
-	if err := ValidarEventoParaLedger("AdminCriado", payload, []byte(`{"senha_hash":"x"}`)); !errors.Is(err, ErrLedgerCampoProibido) {
-		t.Fatalf("metadata com hash deveria ser recusado mesmo no legado, err = %v", err)
+	for _, tipo := range []string{"AdminCriado", "AcademiaCriada", "ContaPessoaCriada", "EstudanteCriadoComVinculo", "NotasRegistradas"} {
+		if err := ValidarEventoParaLedger(tipo, payload, nil); !errors.Is(err, ErrLedgerCampoProibido) {
+			t.Fatalf("%s com hash deveria ser recusado, err = %v", tipo, err)
+		}
 	}
 	// JSON inválido não passa em silêncio.
 	if err := ValidarEventoParaLedger("NotasRegistradas", []byte(`{`), nil); err == nil {
 		t.Fatal("JSON inválido deveria falhar")
+	}
+}
+
+// Os 9 tipos de credencial que a 2B-2 tirou do ledger continuam legíveis (o
+// ledger de produção os tem), mas nada novo pode ser gravado com eles.
+func TestValidadorLedgerRecusaTiposDeCredencialConvertidos(t *testing.T) {
+	tipos := []string{"SenhaAlterada", "AcademiaSenhaAlterada", "AdminSenhaAlterada", "ContaPessoaSenhaAlterada",
+		"SenhaTemporariaDefinida", "DoisFatoresAtivados", "DoisFatoresDesativados", "EmailVerificado", "EmailVerificadoEstudante"}
+	for _, tipo := range tipos {
+		if !EventosConvertidosHistoricos[tipo] {
+			t.Errorf("%s deveria estar em EventosConvertidosHistoricos", tipo)
+		}
+		if err := ValidarEventoParaLedger(tipo, []byte(`{}`), nil); !errors.Is(err, ErrLedgerTipoConvertido) {
+			t.Errorf("%s: gravar deveria falhar com ErrLedgerTipoConvertido, err = %v", tipo, err)
+		}
 	}
 }
 
@@ -146,36 +160,26 @@ func camposProibidosDoTipo(tipo reflect.Type, visto map[reflect.Type]bool) []str
 // Os eventos reais que carregam hash: a reflexão acha o campo, e o validador
 // recusa o payload gravado de verdade (marshal do struct).
 func TestReflexaoAchaOHashNosEventosReais(t *testing.T) {
-	eventos := map[string]any{
-		"AcademiaCriada":            aggregates.AcademiaCriadaEvent{SenhaHash: "$2a$10$x"},
-		"AdminCriado":               aggregates.AdminCriadoEvent{SenhaHash: "$2a$10$x"},
-		"ContaPessoaCriada":         aggregates.ContaPessoaCriadaEvent{SenhaHash: "$2a$10$x"},
-		"EstudanteCriadoComVinculo": aggregates.EstudanteCriadoComVinculoEvent{SenhaHash: "$2a$10$x"},
-		"SenhaAlterada":             aggregates.SenhaAlteradaEvent{NovaSenhaHash: "$2a$10$x"},
-		"AcademiaSenhaAlterada":     aggregates.AcademiaSenhaAlteradaEvent{NovaSenhaHash: "$2a$10$x"},
-		"AdminSenhaAlterada":        aggregates.AdminSenhaAlteradaEvent{NovaSenhaHash: "$2a$10$x"},
-		"ContaPessoaSenhaAlterada":  aggregates.ContaPessoaSenhaAlteradaEvent{NovaSenhaHash: "$2a$10$x"},
+	// 2B-2: os eventos reais de criação de conta NÃO têm mais campo de credencial.
+	reais := map[string]any{
+		"AcademiaCriada":            aggregates.AcademiaCriadaEvent{},
+		"AdminCriado":               aggregates.AdminCriadoEvent{},
+		"ContaPessoaCriada":         aggregates.ContaPessoaCriadaEvent{},
+		"EstudanteCriadoComVinculo": aggregates.EstudanteCriadoComVinculoEvent{},
 	}
-	for tipo, ev := range eventos {
-		campos := camposProibidosDoTipo(reflect.TypeOf(ev), map[reflect.Type]bool{})
-		if len(campos) == 0 {
-			t.Errorf("%s: a reflexão não achou campo proibido", tipo)
-		}
-		if _, ok := EventosComCredencialNoPayload[tipo]; !ok {
-			t.Errorf("%s carrega hash mas não está em EventosComCredencialNoPayload", tipo)
-		}
-		bruto, err := json.Marshal(ev)
-		if err != nil {
-			t.Fatal(err)
-		}
-		// Fora da lista de transição, o MESMO payload é recusado.
-		if err := ValidarEventoParaLedger("NotasRegistradas", bruto, nil); !errors.Is(err, ErrLedgerCampoProibido) {
-			t.Errorf("%s: payload com hash deveria ser recusado fora da lista, err = %v", tipo, err)
+	for tipo, ev := range reais {
+		if campos := camposProibidosDoTipo(reflect.TypeOf(ev), map[reflect.Type]bool{}); len(campos) != 0 {
+			t.Errorf("%s ainda carrega campo de credencial: %v", tipo, campos)
 		}
 	}
-	// Um evento sem credencial não acusa nada.
-	if campos := camposProibidosDoTipo(reflect.TypeOf(aggregates.SenhaTemporariaDefinidaEvent{}), map[reflect.Type]bool{}); len(campos) != 0 {
-		t.Errorf("SenhaTemporariaDefinida não tem credencial, achou %v", campos)
+	// A reflexão em si continua achando o campo num struct que o tenha.
+	type eventoRuim struct{ NovaSenhaHash string }
+	if len(camposProibidosDoTipo(reflect.TypeOf(eventoRuim{}), map[reflect.Type]bool{})) == 0 {
+		t.Error("a reflexão deveria achar NovaSenhaHash")
+	}
+	bruto, _ := json.Marshal(eventoRuim{NovaSenhaHash: "$2a$10$x"})
+	if err := ValidarEventoParaLedger("NotasRegistradas", bruto, nil); !errors.Is(err, ErrLedgerCampoProibido) {
+		t.Errorf("payload com hash deveria ser recusado, err = %v", err)
 	}
 }
 
@@ -366,8 +370,21 @@ func TestLedgerRecusaHashNosDoisINSERT(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// O legado de transição (criação com hash) ainda entra até a 2B-2.
-	if err := es.appendDirect(ctx, novo("EstudanteCriadoComVinculo", `{"SenhaHash":"$2a$10$x"}`)); err != nil {
-		t.Fatalf("legado EstudanteCriadoComVinculo: %v", err)
+	// 2B-2: nem a criação do estudante leva o hash...
+	if err := es.appendDirect(ctx, novo("EstudanteCriadoComVinculo", `{"SenhaHash":"$2a$10$x"}`)); !errors.Is(err, ErrLedgerCampoProibido) {
+		t.Fatalf("EstudanteCriadoComVinculo com hash: err = %v, queria ErrLedgerCampoProibido", err)
 	}
+	// ... e os tipos de credencial convertidos não se gravam mais.
+	if err := es.appendDirect(ctx, novo("AdminSenhaAlterada", `{}`)); !errors.Is(err, ErrLedgerTipoConvertido) {
+		t.Fatalf("appendDirect de tipo convertido: err = %v, queria ErrLedgerTipoConvertido", err)
+	}
+	tx, err = client.BeginTx(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := es.AppendTx(ctx, tx, novo("DoisFatoresAtivados", `{}`)); !errors.Is(err, ErrLedgerTipoConvertido) {
+		_ = tx.Rollback()
+		t.Fatalf("AppendTx de tipo convertido: err = %v, queria ErrLedgerTipoConvertido", err)
+	}
+	_ = tx.Rollback()
 }

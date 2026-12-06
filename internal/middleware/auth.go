@@ -410,7 +410,9 @@ func consultarEstadoUsuario(c *gin.Context, userID uuid.UUID, userType string) (
 	if ehContaPessoa(userType) {
 		var est estadoUsuario
 		err := client.DB().QueryRow(
-			`SELECT status, deve_alterar_senha, sessoes_validas_desde FROM projection_contas_pessoa WHERE id::text = $1 AND tipo = $2`,
+			`SELECT status, COALESCE(deve_alterar_senha, FALSE), sessoes_validas_desde
+			   FROM projection_contas_pessoa`+db.JoinCredenciais("projection_contas_pessoa.tipo", "projection_contas_pessoa.id")+`
+			  WHERE id::text = $1 AND tipo = $2`,
 			userID.String(), userType,
 		).Scan(&est.Status, &est.DeveAlterarSenha, &est.SessoesValidasDesde)
 		if err == sql.ErrNoRows {
@@ -423,14 +425,17 @@ func consultarEstadoUsuario(c *gin.Context, userID uuid.UUID, userType string) (
 		return &est, finalizarVerificacaoStatusUsuario(userType, est.Status, nil)
 	}
 
-	var table string
+	var table, join string
 	switch userType {
 	case "estudante":
 		table = "projection_estudantes"
+		join = db.JoinCredenciaisEstudante("projection_estudantes.id")
 	case "academia":
 		table = "projection_academias"
+		join = db.JoinCredenciaisAcademia("projection_academias.id")
 	case "admin":
 		table = "projection_admins"
+		join = db.JoinCredenciaisAdmin("projection_admins.id")
 	default:
 		// Tipo desconhecido — não bloqueamos; o middleware específico de role tratará.
 		return nil, nil
@@ -443,15 +448,15 @@ func consultarEstadoUsuario(c *gin.Context, userID uuid.UUID, userType string) (
 	)
 	if userType == "academia" {
 		err = client.DB().QueryRow(
-			`SELECT status, codigo_academia, deve_alterar_senha, sessoes_validas_desde
-			   FROM projection_academias WHERE id::text = $1`, userID.String(),
+			`SELECT status, codigo_academia, COALESCE(deve_alterar_senha, FALSE), sessoes_validas_desde
+			   FROM projection_academias`+db.JoinCredenciaisAcademia("projection_academias.id")+` WHERE id::text = $1`, userID.String(),
 		).Scan(&est.Status, &codigoAcademia, &est.DeveAlterarSenha, &est.SessoesValidasDesde)
 		if codigoAcademia.Valid {
 			c.Set("codigo_academia", codigoAcademia.String)
 		}
 	} else {
 		err = client.DB().QueryRow(
-			`SELECT status, deve_alterar_senha, sessoes_validas_desde FROM `+table+` WHERE id::text = $1`, userID.String(),
+			`SELECT status, COALESCE(deve_alterar_senha, FALSE), sessoes_validas_desde FROM `+table+join+` WHERE id::text = $1`, userID.String(),
 		).Scan(&est.Status, &est.DeveAlterarSenha, &est.SessoesValidasDesde)
 	}
 	if err == sql.ErrNoRows {

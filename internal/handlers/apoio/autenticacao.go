@@ -181,8 +181,16 @@ func TelefoneDestinoCredenciaisAcademia(telefone *string) (string, error) {
 // "codigo_estudante" ou "codigo_academia") e coluna a coluna SQL equivalente.
 // Falha silenciosa: a lista nunca deixa de ser devolvida por causa deste indicador.
 func AnexarDeveAlterarSenha(client *db.Client, tabela, coluna, chave string, itens []map[string]interface{}) {
+	// tipoConta é o conta_tipo em credenciais_conta (2B-2: a flag deixou de ser
+	// coluna das projeções).
+	var tipoConta string
 	switch tabela + "/" + coluna {
-	case "projection_estudantes/codigo_estudante", "projection_academias/codigo_academia", "projection_admins/id::text":
+	case "projection_estudantes/codigo_estudante":
+		tipoConta = "estudante"
+	case "projection_academias/codigo_academia":
+		tipoConta = "academia"
+	case "projection_admins/id::text":
+		tipoConta = "admin"
 	default:
 		return
 	}
@@ -194,7 +202,9 @@ func AnexarDeveAlterarSenha(client *db.Client, tabela, coluna, chave string, ite
 	}
 	pendentes := map[string]bool{}
 	if len(ids) > 0 {
-		rows, err := client.DB().Query(`SELECT `+coluna+` FROM `+tabela+` WHERE deve_alterar_senha = TRUE AND `+coluna+` = ANY($1)`, pq.Array(ids))
+		rows, err := client.DB().Query(`SELECT t.`+coluna+` FROM `+tabela+` t
+			  JOIN credenciais_conta cr ON cr.conta_tipo = $2 AND cr.conta_id = t.id
+			 WHERE cr.deve_alterar_senha = TRUE AND t.`+coluna+` = ANY($1)`, pq.Array(ids), tipoConta)
 		if err != nil {
 			log.Printf("[WARN] anexarDeveAlterarSenha(%s): %v", tabela, err)
 		} else {

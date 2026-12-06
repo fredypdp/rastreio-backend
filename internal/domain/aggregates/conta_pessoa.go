@@ -41,17 +41,19 @@ const (
 type ContaPessoa struct {
 	BaseAggregate
 
-	Tipo             string
-	Codigo           string
-	Nome             string
-	Genero           string
-	DataNascimento   time.Time
-	Email            *string
-	Telefone         string
-	SenhaHash        string
-	Status           string
-	EmailVerificado  bool
-	DoisFatoresAtivo bool
+	Tipo           string
+	Codigo         string
+	Nome           string
+	Genero         string
+	DataNascimento time.Time
+	Email          *string
+	Telefone       string
+	Status         string
+	// Estado de credencial (2B-2): lido de credenciais_conta no Load, nunca vem
+	// de evento nem entra em snapshot.
+	SenhaHash        string `json:"-"`
+	EmailVerificado  bool   `json:"-"`
+	DoisFatoresAtivo bool   `json:"-"`
 	// AcademiaID/CodigoAcademia só existem para secretário e professor.
 	AcademiaID     *uuid.UUID
 	CodigoAcademia string
@@ -133,7 +135,6 @@ type ContaPessoaCriadaEvent struct {
 	DataNascimento time.Time
 	Email          *string
 	Telefone       string
-	SenhaHash      string
 	AcademiaID     *uuid.UUID
 	CodigoAcademia string
 	// Permissoes só é preenchido para secretário (já normalizado).
@@ -159,16 +160,6 @@ type ContaPessoaDadosAtualizadosEvent struct {
 
 func (e *ContaPessoaDadosAtualizadosEvent) GetPayload() interface{} { return e }
 func (e *ContaPessoaDadosAtualizadosEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
-
-type ContaPessoaSenhaAlteradaEvent struct {
-	BaseEvent
-	NovaSenhaHash string
-	Motivo        string
-	ChangedAt     time.Time
-}
-
-func (e *ContaPessoaSenhaAlteradaEvent) GetPayload() interface{} { return e }
-func (e *ContaPessoaSenhaAlteradaEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
 
 type ContaPessoaAtivadaEvent struct {
 	BaseEvent
@@ -228,7 +219,6 @@ func (c *ContaPessoa) aplicarComum(event DomainEvent) (bool, error) {
 		c.DataNascimento = ev.DataNascimento
 		c.Email = ev.Email
 		c.Telefone = ev.Telefone
-		c.SenhaHash = ev.SenhaHash
 		c.AcademiaID = ev.AcademiaID
 		c.CodigoAcademia = ev.CodigoAcademia
 		c.CriadoPor = ev.CriadoPor
@@ -261,16 +251,6 @@ func (c *ContaPessoa) aplicarComum(event DomainEvent) (bool, error) {
 			c.Telefone = *ev.Telefone
 		}
 		return true, nil
-	case "ContaPessoaSenhaAlterada":
-		var ev ContaPessoaSenhaAlteradaEvent
-		if err := decodificar(event, &ev); err != nil {
-			return true, err
-		}
-		if ev.NovaSenhaHash == "" {
-			return true, fmt.Errorf("ContaPessoaSenhaAlterada: NovaSenhaHash vazio no payload")
-		}
-		c.SenhaHash = ev.NovaSenhaHash
-		return true, nil
 	case "ContaPessoaAtivada":
 		c.Status = StatusContaAtivo
 		return true, nil
@@ -280,17 +260,9 @@ func (c *ContaPessoa) aplicarComum(event DomainEvent) (bool, error) {
 	case "ContaPessoaDeletada":
 		c.Status = StatusContaDeletado
 		return true, nil
-	case "EmailVerificado":
-		c.EmailVerificado = true
-		return true, nil
-	case "DoisFatoresAtivados":
-		c.DoisFatoresAtivo = true
-		return true, nil
-	case "DoisFatoresDesativados":
-		c.DoisFatoresAtivo = false
-		return true, nil
-	case "SenhaTemporariaDefinida":
-		// Estado vive na projeção (deve_alterar_senha); o agregado só aceita o evento.
+	case "EmailVerificado", "DoisFatoresAtivados", "DoisFatoresDesativados", "SenhaTemporariaDefinida", "ContaPessoaSenhaAlterada":
+		// Eventos de credencial legados (antes da 2B-2): congelados no ledger e
+		// ignorados na leitura. A credencial vive em credenciais_conta.
 		return true, nil
 	}
 	return false, nil
@@ -314,6 +286,10 @@ func (c *ContaPessoa) criarComum(tipo string, d DadosContaPessoa, academiaID *uu
 	if tipo != TipoContaEncarregado && (academiaID == nil || strings.TrimSpace(codigoAcademia) == "") {
 		return fmt.Errorf("%s precisa de uma academia", tipo)
 	}
+	// 2B-2: o hash não entra no evento; vai para credenciais_conta na mesma
+	// transação da criação.
+	c.levantarCredencial(CredencialOp{Tipo: CredOpCriar, SenhaHash: d.SenhaHash})
+	c.SenhaHash = d.SenhaHash
 	return c.levantar(&ContaPessoaCriadaEvent{
 		BaseEvent:      BaseEvent{EventType: "ContaPessoaCriada", AggregateID: c.ID},
 		Tipo:           tipo,
@@ -323,7 +299,6 @@ func (c *ContaPessoa) criarComum(tipo string, d DadosContaPessoa, academiaID *uu
 		DataNascimento: d.DataNascimento,
 		Email:          d.Email,
 		Telefone:       d.Telefone,
-		SenhaHash:      d.SenhaHash,
 		AcademiaID:     academiaID,
 		CodigoAcademia: codigoAcademia,
 		Permissoes:     permissoes,
@@ -334,10 +309,18 @@ func (c *ContaPessoa) criarComum(tipo string, d DadosContaPessoa, academiaID *uu
 
 // DefinirSenhaTemporaria registra que a conta nasceu com senha temporária.
 func (c *ContaPessoa) DefinirSenhaTemporaria() error {
-	return c.levantar(&SenhaTemporariaDefinidaEvent{
-		BaseEvent:  BaseEvent{EventType: "SenhaTemporariaDefinida", AggregateID: c.ID},
-		DefinidaEm: time.Now(),
-	})
+	c.levantarCredencial(CredencialOp{Tipo: CredOpSenhaTemporaria})
+	return nil
+}
+
+// TipoConta, CarregarCredenciais: ver CredenciaisCarregaveis. O conta_tipo é o
+// próprio tipo da conta (secretario, professor ou encarregado).
+func (c *ContaPessoa) TipoConta() string { return c.Tipo }
+
+func (c *ContaPessoa) CarregarCredenciais(e EstadoCredenciais) {
+	c.SenhaHash = e.SenhaHash
+	c.EmailVerificado = e.EmailVerificado
+	c.DoisFatoresAtivo = e.DoisFatoresAtivo
 }
 
 // AlterarSenhaComMotivo grava a troca de senha (mesmos motivos das demais contas).
@@ -348,12 +331,9 @@ func (c *ContaPessoa) AlterarSenhaComMotivo(novaSenhaHash, motivo string) error 
 	if novaSenhaHash == "" {
 		return fmt.Errorf("hash da nova senha não pode ser vazio")
 	}
-	return c.levantar(&ContaPessoaSenhaAlteradaEvent{
-		BaseEvent:     BaseEvent{EventType: "ContaPessoaSenhaAlterada", AggregateID: c.ID},
-		NovaSenhaHash: novaSenhaHash,
-		Motivo:        motivo,
-		ChangedAt:     time.Now(),
-	})
+	c.levantarCredencial(CredencialOp{Tipo: CredOpSenha, SenhaHash: novaSenhaHash, Motivo: motivo})
+	c.SenhaHash = novaSenhaHash
+	return nil
 }
 
 // VerificarEmail marca o e-mail como verificado.
@@ -361,10 +341,9 @@ func (c *ContaPessoa) VerificarEmail() error {
 	if c.EmailVerificado {
 		return fmt.Errorf("email já verificado")
 	}
-	return c.levantar(&EmailVerificadoEvent{
-		BaseEvent:  BaseEvent{EventType: "EmailVerificado", AggregateID: c.ID},
-		VerifiedAt: time.Now(),
-	})
+	c.levantarCredencial(CredencialOp{Tipo: CredOpEmailVerificado})
+	c.EmailVerificado = true
+	return nil
 }
 
 // AtivarDoisFatores / DesativarDoisFatores: mesma regra das outras contas.
@@ -372,22 +351,18 @@ func (c *ContaPessoa) AtivarDoisFatores() error {
 	if err := validarAtivacaoDoisFatores(c.DoisFatoresAtivo, c.Email != nil && *c.Email != "", c.EmailVerificado); err != nil {
 		return err
 	}
-	return c.levantar(&DoisFatoresAtivadosEvent{
-		BaseEvent: BaseEvent{EventType: "DoisFatoresAtivados", AggregateID: c.ID},
-		Metodo:    MetodoDoisFatoresEmail,
-		AtivadoEm: time.Now(),
-	})
+	c.levantarCredencial(CredencialOp{Tipo: CredOpDoisFatores, Ativo: true})
+	c.DoisFatoresAtivo = true
+	return nil
 }
 
 func (c *ContaPessoa) DesativarDoisFatores() error {
 	if err := validarDesativacaoDoisFatores(c.DoisFatoresAtivo); err != nil {
 		return err
 	}
-	return c.levantar(&DoisFatoresDesativadosEvent{
-		BaseEvent:    BaseEvent{EventType: "DoisFatoresDesativados", AggregateID: c.ID},
-		Metodo:       MetodoDoisFatoresEmail,
-		DesativadoEm: time.Now(),
-	})
+	c.levantarCredencial(CredencialOp{Tipo: CredOpDoisFatores, Ativo: false})
+	c.DoisFatoresAtivo = false
+	return nil
 }
 
 // AtualizarDados altera os dados pessoais. Telefone e e-mail seguem as regras
@@ -442,6 +417,10 @@ func (c *ContaPessoa) AtualizarDados(nome, genero *string, dataNascimento *time.
 	}
 	if !mudou {
 		return nil
+	}
+	if ev.EmailAlterado {
+		// Novo e-mail: a verificação anterior e o 2FA por e-mail não valem mais.
+		c.levantarCredencial(CredencialOp{Tipo: CredOpEmailInvalidado})
 	}
 	return c.levantar(ev)
 }

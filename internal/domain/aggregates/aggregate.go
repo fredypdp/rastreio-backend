@@ -33,6 +33,10 @@ type BaseAggregate struct {
 	ID                uuid.UUID
 	Version           int
 	UncommittedEvents []DomainEvent
+	// credOps são as operações de credencial pendentes (2B-2): não são eventos
+	// e nunca vão para o ledger; o repositório as grava em credenciais_conta,
+	// na mesma transação dos eventos. Ver credenciais.go.
+	credOps []CredencialOp
 }
 
 func (a *BaseAggregate) GetID() uuid.UUID {

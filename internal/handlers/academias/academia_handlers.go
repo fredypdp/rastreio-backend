@@ -898,7 +898,10 @@ func ListarTodasAcademias(c *gin.Context) {
 	const baseSelect = `
 		SELECT pa.id, pa.nivel, pa.type, pa.nome, pa.codigo_academia, pa.provincia, pa.endereco,
 		       pa.telefone, pa.telefone_verificado, pa.email, pa.website, pa.nivel_escolar, pa.anos_academicos, pa.status,
-		       pa.cursos, pa.email_verificado, pa.created_at, pa.updated_at,
+		       pa.cursos,
+		       COALESCE((SELECT cr.email_verificado FROM credenciais_conta cr
+		                  WHERE cr.conta_tipo = 'academia' AND cr.conta_id = pa.id), FALSE) AS email_verificado,
+		       pa.created_at, pa.updated_at,
 		       COALESCE(est_count.total_estudantes, 0) AS total_estudantes,
 		       pa.version
 		FROM projection_academias pa

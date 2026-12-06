@@ -153,6 +153,12 @@ func (r *AggregateRepository) Load(id uuid.UUID, aggregateType string) (aggregat
 		}
 	}
 
+	// 2B-2: o estado de credencial (hash, 2FA, e-mail verificado) não vem do
+	// ledger; é lido de credenciais_conta para as contas.
+	if err := r.hidratarCredenciais(aggregate, id); err != nil {
+		return nil, err
+	}
+
 	return aggregate, nil
 }
 
@@ -165,7 +171,7 @@ func (r *AggregateRepository) Load(id uuid.UUID, aggregateType string) (aggregat
 // pois COALESCE(MAX(...), 0) nunca retorna sql.ErrNoRows.
 func (r *AggregateRepository) Save(aggregate aggregates.Aggregate) error {
 	uncommittedEvents := aggregate.GetUncommittedEvents()
-	if len(uncommittedEvents) == 0 {
+	if len(uncommittedEvents) == 0 && len(credenciaisPendentes(aggregate)) == 0 {
 		return nil
 	}
 
@@ -191,12 +197,19 @@ func (r *AggregateRepository) Save(aggregate aggregates.Aggregate) error {
 		}
 	}
 
+	if err := r.persistirCredenciaisTx(r.ctx, tx, aggregate, AuditContext{}); err != nil {
+		return err
+	}
+
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("erro ao confirmar transação: %w", err)
 	}
 
 	aggregate.ClearUncommittedEvents()
-	notifyLedgerWritten()
+	limparCredenciaisPendentes(aggregate)
+	if len(uncommittedEvents) > 0 {
+		notifyLedgerWritten()
+	}
 	return nil
 }
 
@@ -237,7 +250,7 @@ func (r *AggregateRepository) SaveWithAudit(aggregate aggregates.Aggregate, audi
 
 func (r *AggregateRepository) saveWithAuditOnce(aggregate aggregates.Aggregate, audit AuditContext) error {
 	uncommittedEvents := aggregate.GetUncommittedEvents()
-	if len(uncommittedEvents) == 0 {
+	if len(uncommittedEvents) == 0 && len(credenciaisPendentes(aggregate)) == 0 {
 		return nil
 	}
 
@@ -263,12 +276,20 @@ func (r *AggregateRepository) saveWithAuditOnce(aggregate aggregates.Aggregate, 
 		}
 	}
 
+	// 2B-2: as operações de credencial entram na MESMA transação dos eventos.
+	if err := r.persistirCredenciaisTx(r.ctx, tx, aggregate, audit); err != nil {
+		return err
+	}
+
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("erro ao confirmar transação: %w", err)
 	}
 
 	aggregate.ClearUncommittedEvents()
-	notifyLedgerWritten()
+	limparCredenciaisPendentes(aggregate)
+	if len(uncommittedEvents) > 0 {
+		notifyLedgerWritten()
+	}
 	return nil
 }
 
@@ -294,7 +315,7 @@ func (r *AggregateRepository) SaveManyWithAudit(audit AuditContext, aggs ...aggr
 func (r *AggregateRepository) saveManyWithAuditOnce(audit AuditContext, aggs []aggregates.Aggregate) error {
 	pendentes := make([]aggregates.Aggregate, 0, len(aggs))
 	for _, a := range aggs {
-		if a != nil && len(a.GetUncommittedEvents()) > 0 {
+		if a != nil && (len(a.GetUncommittedEvents()) > 0 || len(credenciaisPendentes(a)) > 0) {
 			pendentes = append(pendentes, a)
 		}
 	}
@@ -320,14 +341,24 @@ func (r *AggregateRepository) saveManyWithAuditOnce(audit AuditContext, aggs []a
 				return fmt.Errorf("erro ao salvar evento: %w", err)
 			}
 		}
+		if err := r.persistirCredenciaisTx(r.ctx, tx, a, audit); err != nil {
+			return err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("erro ao confirmar transação: %w", err)
 	}
+	houveEvento := false
 	for _, a := range pendentes {
+		if len(a.GetUncommittedEvents()) > 0 {
+			houveEvento = true
+		}
 		a.ClearUncommittedEvents()
+		limparCredenciaisPendentes(a)
 	}
-	notifyLedgerWritten()
+	if houveEvento {
+		notifyLedgerWritten()
+	}
 	return nil
 }
 

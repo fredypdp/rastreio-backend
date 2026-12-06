@@ -20,7 +20,6 @@ type Estudante struct {
 
 	Nome                          string
 	CodigoEstudante               string
-	SenhaHash                     string
 	Email                         *string
 	Telefone                      *string
 	TelefoneVerificado            bool
@@ -42,9 +41,11 @@ type Estudante struct {
 	CursoMedioID                  *uuid.UUID
 	CursoSuperiorID               *uuid.UUID
 	CreatedAt                     time.Time
-	EmailVerificado               bool
-	// DoisFatoresAtivo (tarefa 122): verificação em duas etapas por e-mail ativa.
-	DoisFatoresAtivo bool
+	// Estado de credencial (2B-2): lido de credenciais_conta no Load, nunca vem
+	// de evento nem entra em snapshot.
+	SenhaHash        string `json:"-"`
+	EmailVerificado  bool   `json:"-"`
+	DoisFatoresAtivo bool   `json:"-"`
 	Documentos       map[string]DocumentoMatricula
 
 	// AvaliacoesPorAno previne double-submit de avaliações finais.
@@ -127,18 +128,9 @@ func (e *Estudante) Apply(event DomainEvent) error {
 		return e.applyDadosPessoaisAtualizados(event)
 	case "DadosAcademicosAtualizados":
 		return e.applyDadosAcademicosAtualizados(event)
-	case "SenhaAlterada":
-		return e.applySenhaAlterada(event)
-	case "SenhaTemporariaDefinida":
-		// Estado vive na projeção (deve_alterar_senha); o agregado só aceita o evento.
-		return nil
-	case "EmailVerificadoEstudante":
-		return e.applyEmailVerificado(event)
-	case "DoisFatoresAtivados":
-		e.DoisFatoresAtivo = true
-		return nil
-	case "DoisFatoresDesativados":
-		e.DoisFatoresAtivo = false
+	case "SenhaAlterada", "SenhaTemporariaDefinida", "EmailVerificadoEstudante", "DoisFatoresAtivados", "DoisFatoresDesativados":
+		// Eventos de credencial legados (antes da 2B-2): congelados no ledger e
+		// ignorados na leitura. A credencial vive em credenciais_conta.
 		return nil
 	case "EstudanteDeletado":
 		return e.applyEstudanteDeletado(event)
@@ -157,7 +149,6 @@ type EstudanteCriadoComVinculoEvent struct {
 	BaseEvent
 	Nome                          string
 	CodigoEstudante               string
-	SenhaHash                     string
 	Email                         *string
 	Telefone                      *string
 	TelefoneVerificado            bool
@@ -358,27 +349,6 @@ type CursoAlteradoEvent struct {
 func (e *CursoAlteradoEvent) GetPayload() interface{} { return e }
 func (e *CursoAlteradoEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
 
-type SenhaAlteradaEvent struct {
-	BaseEvent
-	NovaSenhaHash string
-	AlteradaAt    time.Time
-	// Motivo é opcional (omitempty): eventos antigos não o têm e valem como
-	// alteracao_usuario. Mesmo nome de campo dos eventos de senha de Admin e
-	// Academia (SEC-04).
-	Motivo string `json:",omitempty"`
-}
-
-func (e *SenhaAlteradaEvent) GetPayload() interface{} { return e }
-func (e *SenhaAlteradaEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
-
-type EmailVerificadoEstudanteEvent struct {
-	BaseEvent
-	VerifiedAt time.Time
-}
-
-func (e *EmailVerificadoEstudanteEvent) GetPayload() interface{} { return e }
-func (e *EmailVerificadoEstudanteEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
-
 // ============================================================================
 // validarDataNascimento — regra central, compartilhada por CriarComVinculo
 // e AtualizarDadosPessoais. A data deve ser estritamente no passado (antes
@@ -568,7 +538,6 @@ func (e *Estudante) criarComVinculoComStatus(
 		BaseEvent:                BaseEvent{EventType: "EstudanteCriadoComVinculo", AggregateID: e.ID},
 		Nome:                     nome,
 		CodigoEstudante:          codigoEstudante,
-		SenhaHash:                senhaHash,
 		Email:                    email,
 		Telefone:                 telefone,
 		TelefoneEncarregado:      telefoneEncarregado,
@@ -591,6 +560,10 @@ func (e *Estudante) criarComVinculoComStatus(
 		Documentos:               documentos,
 		StatusGeral:              statusGeral,
 	}
+	// 2B-2: o hash não entra no evento; vai para credenciais_conta na mesma
+	// transação da criação.
+	e.levantarCredencial(CredencialOp{Tipo: CredOpCriar, SenhaHash: senhaHash})
+	e.SenhaHash = senhaHash
 	e.RaiseEvent(event)
 	return e.Apply(event)
 }
@@ -601,13 +574,9 @@ func (e *Estudante) AtivarDoisFatores() error {
 	if err := validarAtivacaoDoisFatores(e.DoisFatoresAtivo, e.Email != nil && *e.Email != "", e.EmailVerificado); err != nil {
 		return err
 	}
-	event := &DoisFatoresAtivadosEvent{
-		BaseEvent: BaseEvent{EventType: "DoisFatoresAtivados", AggregateID: e.ID},
-		Metodo:    MetodoDoisFatoresEmail,
-		AtivadoEm: time.Now(),
-	}
-	e.RaiseEvent(event)
-	return e.Apply(event)
+	e.levantarCredencial(CredencialOp{Tipo: CredOpDoisFatores, Ativo: true})
+	e.DoisFatoresAtivo = true
+	return nil
 }
 
 // DesativarDoisFatores desativa a verificação em duas etapas (exige estar ativa).
@@ -615,25 +584,27 @@ func (e *Estudante) DesativarDoisFatores() error {
 	if err := validarDesativacaoDoisFatores(e.DoisFatoresAtivo); err != nil {
 		return err
 	}
-	event := &DoisFatoresDesativadosEvent{
-		BaseEvent:    BaseEvent{EventType: "DoisFatoresDesativados", AggregateID: e.ID},
-		Metodo:       MetodoDoisFatoresEmail,
-		DesativadoEm: time.Now(),
-	}
-	e.RaiseEvent(event)
-	return e.Apply(event)
+	e.levantarCredencial(CredencialOp{Tipo: CredOpDoisFatores, Ativo: false})
+	e.DoisFatoresAtivo = false
+	return nil
 }
 
 func (e *Estudante) VerificarEmail() error {
 	if e.EmailVerificado {
 		return fmt.Errorf("email já verificado")
 	}
-	event := &EmailVerificadoEstudanteEvent{
-		BaseEvent:  BaseEvent{EventType: "EmailVerificadoEstudante", AggregateID: e.ID},
-		VerifiedAt: time.Now(),
-	}
-	e.RaiseEvent(event)
-	return e.Apply(event)
+	e.levantarCredencial(CredencialOp{Tipo: CredOpEmailVerificado})
+	e.EmailVerificado = true
+	return nil
+}
+
+// TipoConta, CarregarCredenciais: ver CredenciaisCarregaveis.
+func (e *Estudante) TipoConta() string { return CredContaEstudante }
+
+func (e *Estudante) CarregarCredenciais(c EstadoCredenciais) {
+	e.SenhaHash = c.SenhaHash
+	e.EmailVerificado = c.EmailVerificado
+	e.DoisFatoresAtivo = c.DoisFatoresAtivo
 }
 
 // AlterarSenha troca a senha pelo próprio titular (motivo alteracao_usuario).
@@ -642,32 +613,24 @@ func (e *Estudante) AlterarSenha(novaSenhaHash string) error {
 	return e.AlterarSenhaComMotivo(novaSenhaHash, MotivoSenhaAlteracaoUsuario)
 }
 
-// AlterarSenhaComMotivo troca a senha registando o motivo no evento
-// (alteracao_usuario, reset_senha ou credenciais_reenviadas), que decide o que
-// a projeção faz com deve_alterar_senha e sessoes_validas_desde.
+// AlterarSenhaComMotivo troca a senha em credenciais_conta (2B-2) registando o
+// motivo (alteracao_usuario, reset_senha, troca_senha_temporaria ou
+// credenciais_reenviadas), que decide o que acontece com deve_alterar_senha e
+// sessoes_validas_desde.
 func (e *Estudante) AlterarSenhaComMotivo(novaSenhaHash, motivo string) error {
 	if len(novaSenhaHash) < 60 {
 		return fmt.Errorf("senhaHash inválido: esperado hash bcrypt (mínimo 60 caracteres)")
 	}
-	event := &SenhaAlteradaEvent{
-		BaseEvent:     BaseEvent{EventType: "SenhaAlterada", AggregateID: e.ID},
-		NovaSenhaHash: novaSenhaHash,
-		AlteradaAt:    time.Now(),
-		Motivo:        motivo,
-	}
-	e.RaiseEvent(event)
-	return e.Apply(event)
+	e.levantarCredencial(CredencialOp{Tipo: CredOpSenha, SenhaHash: novaSenhaHash, Motivo: motivo})
+	e.SenhaHash = novaSenhaHash
+	return nil
 }
 
 // DefinirSenhaTemporaria registra que a conta nasceu (ou foi redefinida) com
 // senha temporária de troca obrigatória (SEC-04).
 func (e *Estudante) DefinirSenhaTemporaria() error {
-	event := &SenhaTemporariaDefinidaEvent{
-		BaseEvent:  BaseEvent{EventType: "SenhaTemporariaDefinida", AggregateID: e.ID},
-		DefinidaEm: time.Now(),
-	}
-	e.RaiseEvent(event)
-	return e.Apply(event)
+	e.levantarCredencial(CredencialOp{Tipo: CredOpSenhaTemporaria})
+	return nil
 }
 
 // AtualizarDadosPessoais — nome, genero, bilhetes de identidade e data_nascimento não podem ser alterados após o cadastro.
@@ -756,6 +719,10 @@ func (e *Estudante) AtualizarDadosPessoais(
 		TelefoneAlterado:      telefoneAlterado,
 		TelefoneEncAlterado:   telefoneEncAlterado,
 		UpdatedAt:             time.Now(),
+	}
+	if emailAlterado {
+		// Novo e-mail: a verificação anterior não vale (credenciais_conta).
+		e.levantarCredencial(CredencialOp{Tipo: CredOpEmailInvalidado})
 	}
 	e.RaiseEvent(event)
 	return e.Apply(event)
@@ -1101,7 +1068,6 @@ func (e *Estudante) applyEstudanteCriadoComVinculo(event DomainEvent) error {
 	}
 	e.Nome = ev.Nome
 	e.CodigoEstudante = ev.CodigoEstudante
-	e.SenhaHash = ev.SenhaHash
 	e.Email = ev.Email
 	e.Telefone = ev.Telefone
 	e.TelefoneEncarregado = ev.TelefoneEncarregado
@@ -1389,27 +1355,6 @@ func (e *Estudante) applyDadosAcademicosAtualizados(event DomainEvent) error {
 	if ev.CursoSuperiorID != nil {
 		e.CursoSuperiorID = ev.CursoSuperiorID
 	}
-	return nil
-}
-
-func (e *Estudante) applySenhaAlterada(event DomainEvent) error {
-	data, err := json.Marshal(event.GetPayload())
-	if err != nil {
-		return fmt.Errorf("applySenhaAlterada: marshal error: %w", err)
-	}
-	var ev SenhaAlteradaEvent
-	if err := json.Unmarshal(data, &ev); err != nil {
-		return fmt.Errorf("applySenhaAlterada: unmarshal error: %w", err)
-	}
-	if ev.NovaSenhaHash == "" {
-		return fmt.Errorf("applySenhaAlterada: NovaSenhaHash vazio no payload")
-	}
-	e.SenhaHash = ev.NovaSenhaHash
-	return nil
-}
-
-func (e *Estudante) applyEmailVerificado(_ DomainEvent) error {
-	e.EmailVerificado = true
 	return nil
 }
 

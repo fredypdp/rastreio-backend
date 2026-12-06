@@ -377,7 +377,7 @@ type adminAtor struct {
 
 func carregarAdmin(c *gin.Context, id uuid.UUID) (*adminAtor, error) {
 	var a adminAtor
-	err := apoio.GetDbClient(c).DB().GetContext(c.Request.Context(), &a, `SELECT id, nome, COALESCE(email,'') AS email, COALESCE(email_verificado,false) AS email_verificado FROM projection_admins WHERE id = $1 AND status = 'ativo' AND deleted_at IS NULL`, id)
+	err := apoio.GetDbClient(c).DB().GetContext(c.Request.Context(), &a, `SELECT id, nome, COALESCE(email,'') AS email, COALESCE((SELECT cr.email_verificado FROM credenciais_conta cr WHERE cr.conta_tipo = 'admin' AND cr.conta_id = projection_admins.id), false) AS email_verificado FROM projection_admins WHERE id = $1 AND status = 'ativo' AND deleted_at IS NULL`, id)
 	return &a, err
 }
 

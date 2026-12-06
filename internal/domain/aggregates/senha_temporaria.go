@@ -1,19 +1,14 @@
 package aggregates
 
-import (
-	"encoding/json"
-	"time"
-)
-
 // Tarefa 123 (SEC-04) — troca obrigatória da senha temporária.
 //
-// Toda conta criada por terceiros (estudante, academia, administrador) nasce
-// com uma senha temporária. O evento SenhaTemporariaDefinida, igual nos três
-// agregados (as projeções filtram por aggregate_type, como em "EmailVerificado"
-// e nos eventos do 2FA), liga a flag deve_alterar_senha na projeção. A flag é
-// consequência do ledger e é reconstruída em qualquer rebuild.
+// Toda conta criada por terceiros (estudante, academia, administrador,
+// secretário, professor, encarregado) nasce com uma senha temporária. Desde a
+// 2B-2 a flag deve_alterar_senha vive em credenciais_conta (não há mais evento
+// SenhaTemporariaDefinida: o comando DefinirSenhaTemporaria registra uma
+// CredencialOp, gravada na transação da criação).
 //
-// Quem a desliga é o evento de troca de senha, conforme o motivo:
+// Quem a desliga é a troca de senha (CredOpSenha), conforme o motivo:
 //   - alteracao_usuario     → desliga (o titular trocou a própria senha);
 //   - troca_senha_temporaria → desliga e invalida as sessões anteriores (Tarefa 127:
 //     quem entrou com a senha temporária antes do titular perde o acesso);
@@ -34,12 +29,3 @@ const (
 	// senha e reenviou credenciais temporárias.
 	MotivoSenhaCredenciaisReenviadas = "credenciais_reenviadas"
 )
-
-// SenhaTemporariaDefinidaEvent registra que a conta nasceu com senha temporária.
-type SenhaTemporariaDefinidaEvent struct {
-	BaseEvent
-	DefinidaEm time.Time
-}
-
-func (e *SenhaTemporariaDefinidaEvent) GetPayload() interface{} { return e }
-func (e *SenhaTemporariaDefinidaEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }

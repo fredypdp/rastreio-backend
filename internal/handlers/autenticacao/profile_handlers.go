@@ -429,22 +429,17 @@ func BuscarUsuario(c *gin.Context) {
 
 // contaComSenhaTemporaria indica se a conta ainda tem deve_alterar_senha ligado.
 func contaComSenhaTemporaria(client *db.Client, userType string, id uuid.UUID) bool {
-	tabelas := map[string]string{
-		"admin":     "projection_admins",
-		"academia":  "projection_academias",
-		"estudante": "projection_estudantes",
-		// Parte 4: os três tipos novos vivem numa só tabela (id é único).
-		"secretario":  "projection_contas_pessoa",
-		"professor":   "projection_contas_pessoa",
-		"encarregado": "projection_contas_pessoa",
+	switch userType {
+	case "admin", "academia", "estudante", "secretario", "professor", "encarregado":
+	default:
+		return false
 	}
-	tabela, ok := tabelas[userType]
-	if !ok || client == nil {
+	if client == nil {
 		return false
 	}
 	var deve bool
 	if err := client.DB().QueryRow(
-		`SELECT COALESCE(deve_alterar_senha, FALSE) FROM `+tabela+` WHERE id = $1`, id,
+		`SELECT COALESCE(deve_alterar_senha, FALSE) FROM credenciais_conta WHERE conta_tipo = $1 AND conta_id = $2`, userType, id,
 	).Scan(&deve); err != nil {
 		return false
 	}

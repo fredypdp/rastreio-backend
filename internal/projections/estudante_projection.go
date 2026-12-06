@@ -89,18 +89,8 @@ func (p *EstudanteProjection) Handle(event db.Event) error {
 		return p.handleDadosPessoaisAtualizados(event)
 	case "DadosAcademicosAtualizados":
 		return p.handleDadosAcademicosAtualizados(event)
-	case "EmailVerificadoEstudante":
-		return p.handleEmailVerificadoEstudante(event)
-	case "DoisFatoresAtivados":
-		return setDoisFatoresAtivo(p.client.DB(), "projection_estudantes", true, event)
-	case "DoisFatoresDesativados":
-		return setDoisFatoresAtivo(p.client.DB(), "projection_estudantes", false, event)
 	case "CursoAlterado":
 		return p.handleCursoAlterado(event)
-	case "SenhaAlterada":
-		return p.handleSenhaAlterada(event)
-	case "SenhaTemporariaDefinida":
-		return setSenhaTemporaria(p.client.DB(), "projection_estudantes", event)
 	case "AvaliacaoFinalEscolar", "AvaliacaoFinalSuperior":
 		return p.handleAvaliacaoFinalAnoAcademico(event)
 	case "NotasRegistradas", "FaltasRegistradas":
@@ -240,7 +230,6 @@ func (p *EstudanteProjection) applyEstudanteCriadoComVinculo(
 	var payload struct {
 		Nome                     string                                   `json:"Nome"`
 		CodigoEstudante          string                                   `json:"CodigoEstudante"`
-		SenhaHash                string                                   `json:"SenhaHash"`
 		Email                    *string                                  `json:"Email"`
 		Telefone                 *string                                  `json:"Telefone"`
 		TelefoneEncarregado      *string                                  `json:"TelefoneEncarregado"`
@@ -333,24 +322,23 @@ func (p *EstudanteProjection) applyEstudanteCriadoComVinculo(
 	// Adicionamos log detalhado para diagnóstico futuro.
 	_, err = p.client.DB().Exec(`
 		INSERT INTO projection_estudantes (
-			id, nome, codigo_estudante, senha_hash, email, telefone, telefone_encarregado, email_verificado,
+			id, nome, codigo_estudante, email, telefone, telefone_encarregado,
 			bilhete_identidade, bilhete_identidade_encarregado, genero,
 			data_nascimento,
 			status, status_escolar_fundamental, status_escolar_medio, status_superior,
 			ano_escolar_fundamental, ano_escolar_medio, ano_superior, semestre_atual, curso_medio_id, curso_superior_id,
 			codigo_academia, created_at, updated_at, version, last_event_id, documentos
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, FALSE,
-			$8, $9, $10,
-			$11,
-			$26, $12, $13, $14,
-			$15, $16, $17, $18, $19, $20,
-			$21, $22, CURRENT_TIMESTAMP, $23, $24, $25
+			$1, $2, $3, $4, $5, $6,
+			$7, $8, $9,
+			$10,
+			$25, $11, $12, $13,
+			$14, $15, $16, $17, $18, $19,
+			$20, $21, CURRENT_TIMESTAMP, $22, $23, $24
 		)
 		ON CONFLICT (id) DO UPDATE SET
 			nome                           = EXCLUDED.nome,
 			codigo_estudante               = EXCLUDED.codigo_estudante,
-			senha_hash                     = EXCLUDED.senha_hash,
 			email                          = EXCLUDED.email,
 			telefone                       = EXCLUDED.telefone,
 			telefone_encarregado            = EXCLUDED.telefone_encarregado,
@@ -375,7 +363,7 @@ func (p *EstudanteProjection) applyEstudanteCriadoComVinculo(
 			last_event_id                  = EXCLUDED.last_event_id,
 			documentos                     = EXCLUDED.documentos
 	`,
-		event.AggregateID, payload.Nome, payload.CodigoEstudante, payload.SenhaHash,
+		event.AggregateID, payload.Nome, payload.CodigoEstudante,
 		payload.Email, payload.Telefone, payload.TelefoneEncarregado,
 		payload.BilheteIdentidade, payload.BilheteIdentidadeResp, payload.Genero,
 		payload.DataNascimento,
@@ -704,9 +692,6 @@ func (p *EstudanteProjection) handleDadosPessoaisAtualizados(event db.Event) err
 		args = append(args, *payload.Email)
 		idx++
 	}
-	if payload.EmailAlterado {
-		setClauses = append(setClauses, "email_verificado = FALSE")
-	}
 	if payload.Telefone != nil {
 		setClauses = append(setClauses, fmt.Sprintf("telefone = $%d", idx))
 		args = append(args, *payload.Telefone)
@@ -851,16 +836,6 @@ func (p *EstudanteProjection) handleDadosAcademicosAtualizados(event db.Event) e
 	return err
 }
 
-func (p *EstudanteProjection) handleEmailVerificadoEstudante(event db.Event) error {
-	_, err := p.client.DB().Exec(`
-		UPDATE projection_estudantes
-		SET email_verificado = TRUE,
-			version = $1, updated_at = CURRENT_TIMESTAMP, last_event_id = $2
-		WHERE id = $3
-	`, event.EventVersion, event.EventID, event.AggregateID)
-	return err
-}
-
 func (p *EstudanteProjection) handleCursoAlterado(event db.Event) error {
 	var payload struct {
 		TipoEnsino string    `json:"TipoEnsino"`
@@ -889,18 +864,6 @@ func (p *EstudanteProjection) handleCursoAlterado(event db.Event) error {
 	default:
 		return fmt.Errorf("handleCursoAlterado: TipoEnsino inválido: %q", payload.TipoEnsino)
 	}
-}
-
-func (p *EstudanteProjection) handleSenhaAlterada(event db.Event) error {
-	var payload struct {
-		NovaSenhaHash string `json:"NovaSenhaHash"`
-		Motivo        string `json:"Motivo"`
-	}
-	if err := json.Unmarshal(event.Payload, &payload); err != nil {
-		return fmt.Errorf("handleSenhaAlterada: parse error: %w", err)
-	}
-	// O motivo decide deve_alterar_senha e sessoes_validas_desde (SEC-04/SEC-10).
-	return aplicarSenhaAlterada(p.client.DB(), "projection_estudantes", payload.NovaSenhaHash, payload.Motivo, event)
 }
 
 func (p *EstudanteProjection) handleAvaliacaoFinalAnoAcademico(event db.Event) error {
@@ -1108,7 +1071,7 @@ type EstudanteDTO struct {
 }
 
 const estudanteCols = `
-	id, nome, codigo_estudante, email, telefone, telefone_verificado, telefone_encarregado, telefone_encarregado_verificado, email_verificado,
+	id, nome, codigo_estudante, email, telefone, telefone_verificado, telefone_encarregado, telefone_encarregado_verificado, COALESCE(email_verificado, FALSE),
 	bilhete_identidade, bilhete_identidade_encarregado, genero,
 	data_nascimento,
 	codigo_academia, status, status_escolar_fundamental, status_escolar_medio, status_superior,
@@ -1160,25 +1123,25 @@ func scanEstudanteRows(rows *sql.Rows) ([]EstudanteDTO, error) {
 
 func (p *EstudanteProjection) GetByID(id uuid.UUID) (*EstudanteDTO, error) {
 	return scanEstudante(p.client.DB().QueryRow(
-		`SELECT `+estudanteCols+` FROM projection_estudantes WHERE id = $1`, id,
+		`SELECT `+estudanteCols+` FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+` WHERE id = $1`, id,
 	))
 }
 
 func (p *EstudanteProjection) GetByCodigo(codigo string) (*EstudanteDTO, error) {
 	return scanEstudante(p.client.DB().QueryRow(
-		`SELECT `+estudanteCols+` FROM projection_estudantes WHERE codigo_estudante = $1`, codigo,
+		`SELECT `+estudanteCols+` FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+` WHERE codigo_estudante = $1`, codigo,
 	))
 }
 
 func (p *EstudanteProjection) GetByEmail(email string) (*EstudanteDTO, error) {
 	return scanEstudante(p.client.DB().QueryRow(
-		`SELECT `+estudanteCols+` FROM projection_estudantes WHERE email = $1 AND status <> 'deletado'`, email,
+		`SELECT `+estudanteCols+` FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+` WHERE email = $1 AND status <> 'deletado'`, email,
 	))
 }
 
 func (p *EstudanteProjection) GetAll() ([]EstudanteDTO, error) {
 	rows, err := p.client.DB().Query(
-		`SELECT ` + estudanteCols + ` FROM projection_estudantes WHERE status <> 'deletado' ORDER BY nome ASC`,
+		`SELECT ` + estudanteCols + ` FROM projection_estudantes` + db.JoinCredenciaisEstudante("projection_estudantes.id") + ` WHERE status <> 'deletado' ORDER BY nome ASC`,
 	)
 	if err != nil {
 		return nil, err
@@ -1189,7 +1152,7 @@ func (p *EstudanteProjection) GetAll() ([]EstudanteDTO, error) {
 
 func (p *EstudanteProjection) GetByAcademia(codigoAcademia string) ([]EstudanteDTO, error) {
 	rows, err := p.client.DB().Query(
-		`SELECT `+estudanteCols+` FROM projection_estudantes WHERE codigo_academia = $1 AND status <> 'deletado' ORDER BY nome ASC`,
+		`SELECT `+estudanteCols+` FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+` WHERE codigo_academia = $1 AND status <> 'deletado' ORDER BY nome ASC`,
 		codigoAcademia,
 	)
 	if err != nil {
@@ -1289,8 +1252,8 @@ type EstudanteAuthDTO struct {
 func (p *EstudanteProjection) GetAuthByCodigo(codigo string) (*EstudanteAuthDTO, error) {
 	var e EstudanteAuthDTO
 	err := p.client.DB().QueryRow(
-		`SELECT id, nome, codigo_estudante, status, senha_hash
-		 FROM projection_estudantes WHERE codigo_estudante = $1`,
+		`SELECT id, nome, codigo_estudante, status, COALESCE(senha_hash, '')
+		 FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+` WHERE codigo_estudante = $1`,
 		codigo,
 	).Scan(&e.ID, &e.Nome, &e.Codigo, &e.Status, &e.Hash)
 	if err == sql.ErrNoRows {
@@ -1305,8 +1268,8 @@ func (p *EstudanteProjection) GetAuthByCodigo(codigo string) (*EstudanteAuthDTO,
 func (p *EstudanteProjection) GetAuthByID(id uuid.UUID) (*EstudanteAuthDTO, error) {
 	var e EstudanteAuthDTO
 	err := p.client.DB().QueryRow(
-		`SELECT id, nome, codigo_estudante, status, senha_hash
-		 FROM projection_estudantes WHERE id = $1`,
+		`SELECT id, nome, codigo_estudante, status, COALESCE(senha_hash, '')
+		 FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+` WHERE id = $1`,
 		id,
 	).Scan(&e.ID, &e.Nome, &e.Codigo, &e.Status, &e.Hash)
 	if err == sql.ErrNoRows {
@@ -1322,9 +1285,9 @@ func (p *EstudanteProjection) GetAuthByIdentificador(identificador string) (*Est
 	var e EstudanteAuthDTO
 	var emailNull sql.NullString
 	err := p.client.DB().QueryRow(`
-		SELECT id, nome, codigo_estudante, status, senha_hash,
+		SELECT id, nome, codigo_estudante, status, COALESCE(senha_hash, ''),
 		       email, COALESCE(email_verificado, FALSE)
-		FROM projection_estudantes
+		FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+`
 		WHERE (codigo_estudante = $1 OR email = $1)
 		  AND status <> 'deletado'
 		LIMIT 1
@@ -1344,7 +1307,7 @@ func (p *EstudanteProjection) GetAuthByIdentificador(identificador string) (*Est
 
 func (p *EstudanteProjection) GetByBilheteIdentidadePrincipal(bilhete string) (*EstudanteDTO, error) {
 	return scanEstudante(p.client.DB().QueryRow(
-		`SELECT `+estudanteCols+` FROM projection_estudantes
+		`SELECT `+estudanteCols+` FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+`
 		 WHERE lower(btrim(bilhete_identidade)) = lower(btrim($1))
 		   AND status <> 'deletado'
 		 LIMIT 1`,
@@ -1354,7 +1317,7 @@ func (p *EstudanteProjection) GetByBilheteIdentidadePrincipal(bilhete string) (*
 
 func (p *EstudanteProjection) GetByBilheteIdentidadePrincipalExcludingID(bilhete string, estudanteID uuid.UUID) (*EstudanteDTO, error) {
 	return scanEstudante(p.client.DB().QueryRow(
-		`SELECT `+estudanteCols+` FROM projection_estudantes
+		`SELECT `+estudanteCols+` FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+`
 		 WHERE lower(btrim(bilhete_identidade)) = lower(btrim($1))
 		   AND id <> $2
 		   AND status <> 'deletado'
@@ -1366,7 +1329,7 @@ func (p *EstudanteProjection) GetByBilheteIdentidadePrincipalExcludingID(bilhete
 
 func (p *EstudanteProjection) GetEscolarByBilheteIdentidadePrincipal(bilhete string) (*EstudanteDTO, error) {
 	return scanEstudante(p.client.DB().QueryRow(
-		`SELECT `+estudanteCols+` FROM projection_estudantes
+		`SELECT `+estudanteCols+` FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+`
 		 WHERE lower(btrim(bilhete_identidade)) = lower(btrim($1))
 		   AND (ano_escolar_fundamental IS NOT NULL OR ano_escolar_medio IS NOT NULL)
 		 LIMIT 1`,
@@ -1376,7 +1339,7 @@ func (p *EstudanteProjection) GetEscolarByBilheteIdentidadePrincipal(bilhete str
 
 func (p *EstudanteProjection) GetEscolarByBilheteIdentidadePrincipalExcludingID(bilhete string, estudanteID uuid.UUID) (*EstudanteDTO, error) {
 	return scanEstudante(p.client.DB().QueryRow(
-		`SELECT `+estudanteCols+` FROM projection_estudantes
+		`SELECT `+estudanteCols+` FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+`
 		 WHERE lower(btrim(bilhete_identidade)) = lower(btrim($1))
 		   AND (ano_escolar_fundamental IS NOT NULL OR ano_escolar_medio IS NOT NULL)
 		   AND id <> $2

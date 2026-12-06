@@ -45,11 +45,6 @@ func (p *AcademiaProjection) Handle(event db.Event) error {
 			"CursosAtualizados":                         p.handleCursosAtualizados,
 			"AcademiaDadosAtualizados":                  p.handleAcademiaDadosAtualizados,
 			"AcademiaNIFAlteradoPorSolicitacao":         p.handleAcademiaDadosAtualizados,
-			"EmailVerificado":                           p.handleEmailVerificado,
-			"SenhaTemporariaDefinida":                   p.handleSenhaTemporariaDefinida,
-			"DoisFatoresAtivados":                       p.handleDoisFatoresAtivados,
-			"DoisFatoresDesativados":                    p.handleDoisFatoresDesativados,
-			"AcademiaSenhaAlterada":                     p.handleAcademiaSenhaAlterada,
 			"AnoLetivoAcademiaDefinido":                 p.handleAnoLetivoAcademiaDefinido,
 			"AnoLetivoAcademiaFinalizado":               p.handleAnoLetivoAcademiaFinalizado,
 			"AcademiaDocumentosObrigatoriosAtualizados": p.handleDocumentosObrigatoriosAtualizados,
@@ -81,11 +76,6 @@ func (p *AcademiaProjection) HandleTx(tx *sql.Tx, event db.Event) error {
 			"CursosAtualizados":                         p.handleCursosAtualizadosTx,
 			"AcademiaDadosAtualizados":                  p.handleAcademiaDadosAtualizadosTx,
 			"AcademiaNIFAlteradoPorSolicitacao":         p.handleAcademiaDadosAtualizadosTx,
-			"EmailVerificado":                           p.handleEmailVerificadoTx,
-			"SenhaTemporariaDefinida":                   p.handleSenhaTemporariaDefinidaTx,
-			"DoisFatoresAtivados":                       p.handleDoisFatoresAtivadosTx,
-			"DoisFatoresDesativados":                    p.handleDoisFatoresDesativadosTx,
-			"AcademiaSenhaAlterada":                     p.handleAcademiaSenhaAlteradaTx,
 			"AnoLetivoAcademiaDefinido":                 p.handleAnoLetivoAcademiaDefinidoTx,
 			"AnoLetivoAcademiaFinalizado":               p.handleAnoLetivoAcademiaFinalizadoTx,
 			"AcademiaDocumentosObrigatoriosAtualizados": p.handleDocumentosObrigatoriosAtualizadosTx,
@@ -151,14 +141,6 @@ func (p *AcademiaProjection) handleCursosAtualizadosTx(tx *sql.Tx, event db.Even
 
 func (p *AcademiaProjection) handleAcademiaDadosAtualizadosTx(tx *sql.Tx, event db.Event) error {
 	return p.handleAcademiaDadosAtualizados(event)
-}
-
-func (p *AcademiaProjection) handleEmailVerificadoTx(tx *sql.Tx, event db.Event) error {
-	return p.handleEmailVerificado(event)
-}
-
-func (p *AcademiaProjection) handleAcademiaSenhaAlteradaTx(tx *sql.Tx, event db.Event) error {
-	return p.handleAcademiaSenhaAlterada(event)
 }
 
 func (p *AcademiaProjection) handleAnoLetivoAcademiaDefinidoTx(tx *sql.Tx, event db.Event) error {
@@ -299,7 +281,6 @@ func (p *AcademiaProjection) handleAcademiaCriada(event db.Event) error {
 		Nome           string    `json:"Nome"`
 		NIF            string    `json:"NIF"`
 		CodigoAcademia string    `json:"CodigoAcademia"`
-		SenhaHash      string    `json:"SenhaHash"`
 		Provincia      string    `json:"Provincia"`
 		Endereco       string    `json:"Endereco"`
 		Telefone       *string   `json:"Telefone"`
@@ -330,17 +311,17 @@ func (p *AcademiaProjection) handleAcademiaCriada(event db.Event) error {
 
 	_, err := p.client.DB().Exec(`
 		INSERT INTO projection_academias (
-			id, nivel, type, nome, nif, codigo_academia, senha_hash,
+			id, nivel, type, nome, nif, codigo_academia,
 			provincia, endereco, telefone, telefone_verificado, email, website,
-			nivel_escolar, anos_academicos, cursos, status, email_verificado,
+			nivel_escolar, anos_academicos, cursos, status,
 			total_estudantes,
 			created_at, updated_at, version, last_event_id
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7,
-			$8, $9, $10, FALSE, $11, $12,
-			$13, $14, $15, 'inativo', FALSE,
+			$1, $2, $3, $4, $5, $6,
+			$7, $8, $9, FALSE, $10, $11,
+			$12, $13, $14, 'inativo',
 			0,
-			$16, CURRENT_TIMESTAMP, $17, $18
+			$15, CURRENT_TIMESTAMP, $16, $17
 		)
 		ON CONFLICT (codigo_academia) DO UPDATE SET
 			id              = EXCLUDED.id,
@@ -348,7 +329,6 @@ func (p *AcademiaProjection) handleAcademiaCriada(event db.Event) error {
 			type            = EXCLUDED.type,
 			nome            = EXCLUDED.nome,
 			nif             = EXCLUDED.nif,
-			senha_hash      = EXCLUDED.senha_hash,
 			provincia       = EXCLUDED.provincia,
 			endereco        = EXCLUDED.endereco,
 			telefone        = EXCLUDED.telefone,
@@ -362,7 +342,7 @@ func (p *AcademiaProjection) handleAcademiaCriada(event db.Event) error {
 			version         = EXCLUDED.version,
 			last_event_id   = EXCLUDED.last_event_id
 	`,
-		event.AggregateID, payload.Nivel, payload.Type, payload.Nome, payload.NIF, payload.CodigoAcademia, payload.SenhaHash,
+		event.AggregateID, payload.Nivel, payload.Type, payload.Nome, payload.NIF, payload.CodigoAcademia,
 		payload.Provincia, payload.Endereco, payload.Telefone, payload.Email, payload.Website,
 		payload.NivelEscolar, anosValue, cursosJSON,
 		payload.CreatedAt, event.EventVersion, event.EventID,
@@ -660,9 +640,6 @@ func (p *AcademiaProjection) handleAcademiaDadosAtualizados(event db.Event) erro
 		args = append(args, *payload.Email)
 		argIdx++
 	}
-	if payload.EmailAlterado {
-		setClauses = append(setClauses, "email_verificado = FALSE")
-	}
 	if payload.Website != nil {
 		setClauses = append(setClauses, fmt.Sprintf("website = $%d", argIdx))
 		args = append(args, *payload.Website)
@@ -712,62 +689,6 @@ func (p *AcademiaProjection) handleAcademiaDadosAtualizados(event db.Event) erro
 
 	_, err := p.client.DB().Exec(query, args...)
 	return err
-}
-
-func (p *AcademiaProjection) handleEmailVerificado(event db.Event) error {
-	_, err := p.client.DB().Exec(`
-		UPDATE projection_academias
-		SET email_verificado = TRUE,
-		    updated_at = CURRENT_TIMESTAMP,
-		    version = $1,
-		    last_event_id = $2
-		WHERE id = $3
-	`, event.EventVersion, event.EventID, event.AggregateID)
-	return err
-}
-
-// handleDoisFatoresAtivados / handleDoisFatoresDesativados (tarefa 122) refletem
-// o estado da verificação em duas etapas na projeção (idempotentes).
-func (p *AcademiaProjection) handleDoisFatoresAtivados(event db.Event) error {
-	return setDoisFatoresAtivo(p.client.DB(), "projection_academias", true, event)
-}
-
-func (p *AcademiaProjection) handleDoisFatoresDesativados(event db.Event) error {
-	return setDoisFatoresAtivo(p.client.DB(), "projection_academias", false, event)
-}
-
-func (p *AcademiaProjection) handleDoisFatoresAtivadosTx(_ *sql.Tx, event db.Event) error {
-	return p.handleDoisFatoresAtivados(event)
-}
-
-func (p *AcademiaProjection) handleDoisFatoresDesativadosTx(_ *sql.Tx, event db.Event) error {
-	return p.handleDoisFatoresDesativados(event)
-}
-
-// handleAcademiaSenhaAlterada atualiza o hash de senha na projeção.
-func (p *AcademiaProjection) handleAcademiaSenhaAlterada(event db.Event) error {
-	var payload struct {
-		NovaSenhaHash string `json:"NovaSenhaHash"`
-		Motivo        string `json:"Motivo"`
-	}
-	if err := json.Unmarshal(event.Payload, &payload); err != nil {
-		return fmt.Errorf("handleAcademiaSenhaAlterada: parse error: %w", err)
-	}
-	if payload.NovaSenhaHash == "" {
-		return fmt.Errorf("handleAcademiaSenhaAlterada: NovaSenhaHash vazio no payload")
-	}
-
-	// O motivo decide deve_alterar_senha e sessoes_validas_desde (SEC-04/SEC-10).
-	return aplicarSenhaAlterada(p.client.DB(), "projection_academias", payload.NovaSenhaHash, payload.Motivo, event)
-}
-
-// handleSenhaTemporariaDefinida liga deve_alterar_senha (SEC-04).
-func (p *AcademiaProjection) handleSenhaTemporariaDefinida(event db.Event) error {
-	return setSenhaTemporaria(p.client.DB(), "projection_academias", event)
-}
-
-func (p *AcademiaProjection) handleSenhaTemporariaDefinidaTx(_ *sql.Tx, event db.Event) error {
-	return p.handleSenhaTemporariaDefinida(event)
 }
 
 // handleAnoLetivoAcademiaDefinido persiste o ano letivo ativo da academia.
@@ -889,7 +810,7 @@ type AcademiaDTO struct {
 	Nome                   string              `json:"nome"`
 	CodigoAcademia         string              `json:"codigo_academia"`
 	NIF                    string              `json:"nif"`
-	SenhaHash              string              `json:"-"`
+	SenhaHash              string              `json:"-"` // credenciais_conta (2B-2), via JoinCredenciaisAcademia
 	Provincia              string              `json:"provincia"`
 	Endereco               string              `json:"endereco"`
 	Telefone               *string             `json:"telefone,omitempty"`
@@ -920,13 +841,13 @@ type AcademiaDTO struct {
 
 func (p *AcademiaProjection) GetByID(id uuid.UUID) (*AcademiaDTO, error) {
 	row := p.client.DB().QueryRow(`
-		SELECT id, nivel, nome, nif, codigo_academia, senha_hash,
+		SELECT id, nivel, nome, nif, codigo_academia, COALESCE(senha_hash, ''),
 			type,
 			provincia, endereco, telefone, telefone_verificado, email, website,
-			nivel_escolar, anos_academicos, status, motivo_desativacao, cursos, email_verificado,
+			nivel_escolar, anos_academicos, status, motivo_desativacao, cursos, COALESCE(email_verificado, FALSE),
 			created_at, updated_at, total_estudantes, version,
 			ano_letivo, tipo_ano_letivo, ano_letivo_ativado_em, anos_letivos_lista, documentos_obrigatorios
-		FROM projection_academias
+		FROM projection_academias`+db.JoinCredenciaisAcademia("projection_academias.id")+`
 		WHERE id = $1
 	`, id)
 	return scanAcademia(row)
@@ -934,13 +855,13 @@ func (p *AcademiaProjection) GetByID(id uuid.UUID) (*AcademiaDTO, error) {
 
 func (p *AcademiaProjection) GetByCodigo(codigo string) (*AcademiaDTO, error) {
 	row := p.client.DB().QueryRow(`
-		SELECT id, nivel, nome, nif, codigo_academia, senha_hash,
+		SELECT id, nivel, nome, nif, codigo_academia, COALESCE(senha_hash, ''),
 			type,
 			provincia, endereco, telefone, telefone_verificado, email, website,
-			nivel_escolar, anos_academicos, status, motivo_desativacao, cursos, email_verificado,
+			nivel_escolar, anos_academicos, status, motivo_desativacao, cursos, COALESCE(email_verificado, FALSE),
 			created_at, updated_at, total_estudantes, version,
 			ano_letivo, tipo_ano_letivo, ano_letivo_ativado_em, anos_letivos_lista, documentos_obrigatorios
-		FROM projection_academias
+		FROM projection_academias`+db.JoinCredenciaisAcademia("projection_academias.id")+`
 		WHERE codigo_academia = $1
 	`, codigo)
 	return scanAcademia(row)
@@ -948,13 +869,13 @@ func (p *AcademiaProjection) GetByCodigo(codigo string) (*AcademiaDTO, error) {
 
 func (p *AcademiaProjection) GetByNIF(nif string) (*AcademiaDTO, error) {
 	row := p.client.DB().QueryRow(`
-		SELECT id, nivel, nome, nif, codigo_academia, senha_hash,
+		SELECT id, nivel, nome, nif, codigo_academia, COALESCE(senha_hash, ''),
 			type,
 			provincia, endereco, telefone, telefone_verificado, email, website,
-			nivel_escolar, anos_academicos, status, motivo_desativacao, cursos, email_verificado,
+			nivel_escolar, anos_academicos, status, motivo_desativacao, cursos, COALESCE(email_verificado, FALSE),
 			created_at, updated_at, total_estudantes, version,
 			ano_letivo, tipo_ano_letivo, ano_letivo_ativado_em, anos_letivos_lista, documentos_obrigatorios
-		FROM projection_academias
+		FROM projection_academias`+db.JoinCredenciaisAcademia("projection_academias.id")+`
 		WHERE nif = $1 AND status <> 'deletado'
 	`, nif)
 	return scanAcademia(row)
@@ -962,13 +883,13 @@ func (p *AcademiaProjection) GetByNIF(nif string) (*AcademiaDTO, error) {
 
 func (p *AcademiaProjection) GetByEmail(email string) (*AcademiaDTO, error) {
 	row := p.client.DB().QueryRow(`
-		SELECT id, nivel, nome, nif, codigo_academia, senha_hash,
+		SELECT id, nivel, nome, nif, codigo_academia, COALESCE(senha_hash, ''),
 			type,
 			provincia, endereco, telefone, telefone_verificado, email, website,
-			nivel_escolar, anos_academicos, status, motivo_desativacao, cursos, email_verificado,
+			nivel_escolar, anos_academicos, status, motivo_desativacao, cursos, COALESCE(email_verificado, FALSE),
 			created_at, updated_at, total_estudantes, version,
 			ano_letivo, tipo_ano_letivo, ano_letivo_ativado_em, anos_letivos_lista, documentos_obrigatorios
-		FROM projection_academias
+		FROM projection_academias`+db.JoinCredenciaisAcademia("projection_academias.id")+`
 		WHERE email = $1 AND status <> 'deletado'
 	`, email)
 	return scanAcademia(row)

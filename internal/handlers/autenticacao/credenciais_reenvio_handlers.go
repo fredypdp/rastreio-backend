@@ -97,7 +97,7 @@ func ReenviarCredenciaisEstudante(c *gin.Context) {
 	err := apoio.GetDbClient(c).DB().QueryRow(`
 		SELECT id::text, nome, COALESCE(codigo_academia,''), sessoes_validas_desde,
 		       COALESCE(deve_alterar_senha, FALSE)
-		  FROM projection_estudantes WHERE codigo_estudante = $1 AND status <> 'deletado'`, codigo,
+		  FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+` WHERE codigo_estudante = $1 AND status <> 'deletado'`, codigo,
 	).Scan(&idStr, &nome, &codigoAcademia, &desde, &pendente)
 	if err == sql.ErrNoRows {
 		utils.RespondWithNotFoundError(c, "estudante")
@@ -206,7 +206,7 @@ func ReenviarCredenciaisAcademia(c *gin.Context) {
 	)
 	err := apoio.GetDbClient(c).DB().QueryRow(`
 		SELECT id::text, nome, telefone, sessoes_validas_desde, COALESCE(deve_alterar_senha, FALSE)
-		  FROM projection_academias WHERE codigo_academia = $1`, codigo,
+		  FROM projection_academias`+db.JoinCredenciaisAcademia("projection_academias.id")+` WHERE codigo_academia = $1`, codigo,
 	).Scan(&idStr, &nome, &telefone, &desde, &pendente)
 	if err == sql.ErrNoRows {
 		utils.RespondWithNotFoundError(c, "academia")
@@ -293,7 +293,7 @@ func ReenviarCredenciaisAdmin(c *gin.Context) {
 	)
 	err = apoio.GetDbClient(c).DB().QueryRow(`
 		SELECT nome, email, role, sessoes_validas_desde, COALESCE(deve_alterar_senha, FALSE)
-		  FROM projection_admins WHERE id::text = $1`, alvoID.String(),
+		  FROM projection_admins`+db.JoinCredenciaisAdmin("projection_admins.id")+` WHERE id::text = $1`, alvoID.String(),
 	).Scan(&nome, &email, &role, &desde, &pendente)
 	if err == sql.ErrNoRows {
 		utils.RespondWithNotFoundError(c, "administrador")

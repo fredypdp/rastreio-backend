@@ -1,6 +1,6 @@
 # Plano de Atualizações 2 — Módulo Comunidade e Gestão acadêmica
 
-Atualizado em 2026-12-05. Este plano reúne **tudo sobre o módulo Comunidade e seus recursos** (Parte 1) e a **Gestão acadêmica** (Partes 2 a 9), que veio do plano principal em 2026-12-05 (eram as Partes 13 a 20 da Fase 6). O resto das atualizações está em `Plano de Atualizações 1.md` (o "plano principal"). Aqui as partes têm numeração própria; as partes do plano principal são sempre citadas como "Parte N do plano principal".
+Atualizado em 2026-12-06. Este plano reúne **tudo sobre o módulo Comunidade e seus recursos** (Parte 1) e a **Gestão acadêmica** (Partes 2 a 9), que veio do plano principal em 2026-12-05 (eram as Partes 13 a 20 da Fase 6), e a **Parte 10**, um complemento da Parte 11 do plano principal (pagamento manual) que deve ser feito logo depois da Parte 1. O resto das atualizações está em `Plano de Atualizações 1.md` (o "plano principal"). Aqui as partes têm numeração própria; as partes do plano principal são sempre citadas como "Parte N do plano principal".
 
 Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano de cursos técnicos, antiga 16) já tem itens implementados (Tarefas 116, 117 e 134).
 
@@ -19,6 +19,7 @@ Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano
 | Parte | O que é | Depende de | Estado | Tarefa |
 |---|---|---|---|---|
 | 1 | Módulo Comunidade: Eventos | Partes 4 e 9 do plano principal | Pendente | |
+| 10 | Complemento da Parte 11 do plano principal: bloquear a data de início na atribuição manual (só front-end). **Segunda a fazer** | Parte 11 do plano principal (Tarefas 143 e 47) | Pendente | |
 | 2 | Notas e faltas só por professores + recálculo da avaliação final *(antiga 13)* | Parte 4 do plano principal | Pendente | |
 | 3 | Avaliação final do ensino superior fixa no código *(antiga 14)* | Parte 2 do plano principal; Parte 2 deste plano | Pendente | |
 | 4 | Horários das turmas *(antiga 15)* | Parte 4 do plano principal | Pendente | |
@@ -28,9 +29,9 @@ Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano
 | 8 | Sumários sequenciais *(antiga 19)* | Parte 4 e 2B (2B-1 feita) do plano principal | Pendente | |
 | 9 | Documento de identificação alternativo: passaporte *(antiga 20)* | Partes 4 e 5 e 2B-5 do plano principal | Pendente | |
 
-**Ordem dentro deste plano:** a Parte 3 e a Parte 7 esperam a Parte 2; a Parte 9 espera a 2B-5 do plano principal (a correção do encarregado, dentro dela, não espera). As demais não dependem uma da outra e podem andar em paralelo, uma tarefa de cada vez nos arquivos disputados (`main.go`, `Documentação da API.md` e os dois planos). No plano principal, a Parte 24 depende da **Parte 2 deste plano**.
+**Ordem dentro deste plano:** a **Parte 10** é a segunda a fazer, logo depois da Parte 1 (não depende de nenhuma das outras e só mexe no front-end). A Parte 3 e a Parte 7 esperam a Parte 2; a Parte 9 espera a 2B-5 do plano principal (a correção do encarregado, dentro dela, não espera). As demais não dependem uma da outra e podem andar em paralelo, uma tarefa de cada vez nos arquivos disputados (`main.go`, `Documentação da API.md` e os dois planos). No plano principal, a Parte 24 depende da **Parte 2 deste plano**.
 
-**Numeração:** estas partes foram as Partes 13 a 20 do plano principal (13→2, 14→3, 15→4, 16→5, 17→6, 18→7, 19→8, 20→9). Tarefas e commits anteriores a 2026-12-05 citam os números antigos.
+**Numeração:** estas partes foram as Partes 13 a 20 do plano principal (13→2, 14→3, 15→4, 16→5, 17→6, 18→7, 19→8, 20→9). A Parte 10 é nova, criada em 2026-12-06 com o número livre seguinte para não renumerar as outras. Tarefas e commits anteriores a 2026-12-05 citam os números antigos.
 
 ---
 
@@ -287,6 +288,28 @@ Fica **fora das Partes 4 e 5 do plano principal de propósito**: elas estão em 
 
 ---
 
+### Parte 10 — Complemento da Parte 11 do plano principal: bloquear a data de início na atribuição manual (só front-end)
+
+**Estado:** Pendente · **Depende de:** Parte 11 do plano principal (Tarefas 143 e 47). **Prioridade:** logo depois da Parte 1; não depende de nenhuma das Partes 2 a 9.
+
+Hoje a tela `/configuracoes/pagamentos-manuais` deixa o campo "Data de início" sempre editável. O servidor já recusa a data quando a academia tem plano pago em curso do módulo (409 `periodo_pago_em_curso`), mas só depois de o FPP clicar em "Enviar código". O ajuste faz o front-end avisar antes.
+
+- Ao preencher o código da academia, a tela consulta os módulos dela (`GET /admin/academias/:codigo/modulos`, que já existe).
+- Se a academia já tem **plano pago em vigor do módulo escolhido**, o campo "Data de início" fica **desativado e vazio**, com a frase "Esta academia já tem este módulo em vigor até DD/MM/AAAA; a renovação começa nessa data".
+- Ao trocar de módulo, a verificação é refeita, porque cada módulo tem os seus períodos.
+- **Demonstração gratuita** em curso não bloqueia o campo (o servidor também não a trata como plano pago).
+- O campo ganha `min` de 30 dias atrás (hoje só tem `max` igual a hoje) e o front-end valida o intervalo antes de enviar.
+- Se a consulta dos módulos falhar, o campo continua editável e o servidor decide (o front-end sozinho não é segurança).
+
+**Fora de escopo:** qualquer mudança no back-end (as regras de `data_inicio` ficam como na Tarefa 143), aceitar data futura e alterar a janela de 30 dias.
+
+**Entregas**
+- [ ] Consulta dos módulos da academia na tela do FPP e desativação do campo "Data de início" com a frase
+- [ ] `min` e validação do intervalo da data no front-end
+- [ ] Teste do comportamento: com plano pago em curso o campo fica desativado; com demonstração ou sem período fica editável; troca de módulo refaz a verificação
+
+---
+
 ## O que ainda preciso receber
 
 - **Preço e planos do módulo Comunidade.**
@@ -328,4 +351,5 @@ Preencher a cada entrega.
 | 2026-11-22 | — | — | — | Plano criado: a Parte 28 (Módulo Comunidade: Eventos) do plano principal passou para cá. Só análise e planejamento |
 | 2026-11-27 | — | — | — | Registadas aqui, por pedido, duas dúvidas em aberto sobre o PayPay (Parte 6 do plano principal), com hipóteses. Sem relação com o módulo Comunidade; sem alteração de código |
 | 2026-12-05 | — | — | — | A **Fase 6 — Gestão acadêmica** do plano principal (antigas Partes 13 a 20) passou para cá como **Partes 2 a 9**, com as dependências reescritas ("do plano principal" / "deste plano"). Texto preservado; no cabeçalho das antigas Partes 14 e 18 a dependência "11" era engano de numeração e vale a da tabela (13, hoje Parte 2 deste plano). Só plano; sem alteração de código |
+| 2026-12-06 | 10 (nova) | — | — | Criada a **Parte 10**, complemento da Parte 11 do plano principal: bloquear a "Data de início" na atribuição manual quando a academia já tem plano pago em curso. Só front-end, a fazer logo depois da Parte 1. Só plano; sem alteração de código |
 | | | | | |

@@ -134,7 +134,7 @@ func TestIntegrationConfiguracaoSistemaDefineEAuditaDeXParaY(t *testing.T) {
 	client, admin := prepararConfigSistema(t)
 	t.Setenv("EMAIL_FROM", "ambiente@exemplo.ao")
 	nome := "Admin Config " + uuid.NewString()[:6]
-	if _, err := client.DB().Exec(`INSERT INTO projection_admins (id, nome, email, senha_hash, role) VALUES ($1,$2,$3,'x','fpp')`, admin, nome, admin.String()[:8]+"@config.test"); err != nil {
+	if _, err := client.DB().Exec(`INSERT INTO projection_admins (id, nome, email, role) VALUES ($1, $2, $3, 'fpp')`, admin, nome, admin.String()[:8]+"@config.test"); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = client.DB().Exec(`DELETE FROM projection_admins WHERE id = $1`, admin) })

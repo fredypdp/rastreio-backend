@@ -25,8 +25,8 @@ import (
 
 // Opcoes controla o que o comando faz. O zero value é o dry-run.
 type Opcoes struct {
-	// MarcarContas (passo 1, grátis): emite SenhaTemporariaDefinida para os
-	// estudantes e academias com senha = código, ligando deve_alterar_senha. O
+	// MarcarContas (passo 1, grátis): liga deve_alterar_senha (credenciais_conta)
+	// para os estudantes e academias com senha = código. O
 	// titular passa a ser obrigado a trocar a senha no próximo login. NÃO elimina
 	// a janela de risco (quem sabe o código ainda pode entrar primeiro): o passo
 	// 2 é o reenvio de credenciais pela interface (Reenviar credenciais).
@@ -71,11 +71,11 @@ func Executar(ctx context.Context, client *db.Client, repo *db.AggregateReposito
 		return nil, fmt.Errorf("RedefinirAdmins exige BREVO_API_KEY e EMAIL_FROM configurados: sem e-mail os administradores ficariam sem acesso")
 	}
 
-	est, err := carregar(client, `SELECT id::text, codigo_estudante, senha_hash, nome FROM projection_estudantes WHERE deve_alterar_senha = FALSE AND senha_hash IS NOT NULL`, "Estudante")
+	est, err := carregar(client, `SELECT id::text, codigo_estudante, senha_hash, nome FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+` WHERE deve_alterar_senha = FALSE AND senha_hash IS NOT NULL`, "Estudante")
 	if err != nil {
 		return nil, err
 	}
-	aca, err := carregar(client, `SELECT id::text, codigo_academia, senha_hash, nome FROM projection_academias WHERE deve_alterar_senha = FALSE AND senha_hash IS NOT NULL`, "Academia")
+	aca, err := carregar(client, `SELECT id::text, codigo_academia, senha_hash, nome FROM projection_academias`+db.JoinCredenciaisAcademia("projection_academias.id")+` WHERE deve_alterar_senha = FALSE AND senha_hash IS NOT NULL`, "Academia")
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +88,7 @@ func Executar(ctx context.Context, client *db.Client, repo *db.AggregateReposito
 
 	var admins []candidato
 	if len(op.SenhasPublicasAdmin) > 0 {
-		todos, err := carregar(client, `SELECT id::text, email, senha_hash, nome FROM projection_admins WHERE senha_hash IS NOT NULL`, "Admin")
+		todos, err := carregar(client, `SELECT id::text, email, senha_hash, nome FROM projection_admins`+db.JoinCredenciaisAdmin("projection_admins.id")+` WHERE senha_hash IS NOT NULL`, "Admin")
 		if err != nil {
 			return nil, err
 		}

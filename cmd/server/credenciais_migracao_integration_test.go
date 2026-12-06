@@ -33,7 +33,7 @@ func TestMigracaoCredenciaisCorrigeContasComSenhaPrevisivel(t *testing.T) {
 	legadoCodigo := codigoEstudante(legado)
 	ult := aplicarEventosEstudante(t, fx, legadoID, 0)
 	hashLegado, _ := bcrypt.GenerateFromPassword([]byte(legadoCodigo), bcrypt.MinCost)
-	if _, err := fx.client.DB().Exec(`UPDATE projection_estudantes SET senha_hash = $1, deve_alterar_senha = FALSE WHERE id::text = $2`, string(hashLegado), legadoID); err != nil {
+	if _, err := fx.client.DB().Exec(`UPDATE credenciais_conta SET senha_hash = $1, deve_alterar_senha = FALSE WHERE conta_tipo = 'estudante' AND conta_id::text = $2`, string(hashLegado), legadoID); err != nil {
 		t.Fatal(err)
 	}
 	// Estudante "controle": senha temporária aleatória que NÃO é o código.
@@ -41,12 +41,12 @@ func TestMigracaoCredenciaisCorrigeContasComSenhaPrevisivel(t *testing.T) {
 	controle := decodeMap(t, rec2.Body.Bytes())
 	controleID := dataMap(controle)["id"].(string)
 	aplicarEventosEstudante(t, fx, controleID, 0)
-	if _, err := fx.client.DB().Exec(`UPDATE projection_estudantes SET deve_alterar_senha = FALSE WHERE id::text = $1`, controleID); err != nil {
+	if _, err := fx.client.DB().Exec(`UPDATE credenciais_conta SET deve_alterar_senha = FALSE WHERE conta_tipo = 'estudante' AND conta_id::text = $1`, controleID); err != nil {
 		t.Fatal(err)
 	}
 	// Academia legado: senha = código da academia.
 	hashAca, _ := bcrypt.GenerateFromPassword([]byte(fx.academia.CodigoAcademia), bcrypt.MinCost)
-	if _, err := fx.client.DB().Exec(`UPDATE projection_academias SET senha_hash = $1, deve_alterar_senha = FALSE WHERE id = $2`, string(hashAca), fx.academia.ID); err != nil {
+	if _, err := fx.client.DB().Exec(`UPDATE credenciais_conta SET senha_hash = $1, deve_alterar_senha = FALSE WHERE conta_tipo = 'academia' AND conta_id = $2`, string(hashAca), fx.academia.ID); err != nil {
 		t.Fatal(err)
 	}
 	// Admin com uma "senha pública".
@@ -55,7 +55,8 @@ func TestMigracaoCredenciaisCorrigeContasComSenhaPrevisivel(t *testing.T) {
 
 	flag := func(tabela, id string) bool {
 		var v bool
-		if err := fx.client.DB().QueryRow(`SELECT deve_alterar_senha FROM `+tabela+` WHERE id::text = $1`, id).Scan(&v); err != nil {
+		tipo := map[string]string{"projection_estudantes": "estudante", "projection_academias": "academia", "projection_admins": "admin"}[tabela]
+		if err := fx.client.DB().QueryRow(`SELECT deve_alterar_senha FROM credenciais_conta WHERE conta_tipo = $1 AND conta_id::text = $2`, tipo, id).Scan(&v); err != nil {
 			t.Fatal(err)
 		}
 		return v

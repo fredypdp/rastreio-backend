@@ -79,8 +79,8 @@ func carregarIdentidadeAuth(ctx context.Context, conn *sqlx.DB, tipo string, id 
 	switch tipo {
 	case "admin":
 		row = conn.QueryRowContext(ctx,
-			`SELECT nome, email, status, role, senha_hash, email_verificado, dois_fatores_ativo
-			   FROM projection_admins WHERE id = $1 AND status <> 'deletado'`, id)
+			`SELECT nome, email, status, role, COALESCE(senha_hash, ''), COALESCE(email_verificado, FALSE), COALESCE(dois_fatores_ativo, FALSE)
+			   FROM projection_admins`+db.JoinCredenciaisAdmin("projection_admins.id")+` WHERE id = $1 AND status <> 'deletado'`, id)
 		var role sql.NullString
 		if err := row.Scan(&ident.Nome, &email, &ident.Status, &role, &ident.SenhaHash, &ident.EmailVerificado, &ident.DoisFatoresAtivo); err != nil {
 			return nil, naoEncontradoOuErro(err)
@@ -89,22 +89,22 @@ func carregarIdentidadeAuth(ctx context.Context, conn *sqlx.DB, tipo string, id 
 		ident.Identificador = strings.TrimSpace(email.String) // admin identifica-se pelo e-mail
 	case "academia":
 		row = conn.QueryRowContext(ctx,
-			`SELECT nome, codigo_academia, email, status, senha_hash, email_verificado, dois_fatores_ativo
-			   FROM projection_academias WHERE id = $1 AND status <> 'deletado'`, id)
+			`SELECT nome, codigo_academia, email, status, COALESCE(senha_hash, ''), COALESCE(email_verificado, FALSE), COALESCE(dois_fatores_ativo, FALSE)
+			   FROM projection_academias`+db.JoinCredenciaisAcademia("projection_academias.id")+` WHERE id = $1 AND status <> 'deletado'`, id)
 		if err := row.Scan(&ident.Nome, &ident.Identificador, &email, &ident.Status, &ident.SenhaHash, &ident.EmailVerificado, &ident.DoisFatoresAtivo); err != nil {
 			return nil, naoEncontradoOuErro(err)
 		}
 	case "estudante":
 		row = conn.QueryRowContext(ctx,
-			`SELECT nome, codigo_estudante, email, status, senha_hash, COALESCE(email_verificado, FALSE), dois_fatores_ativo
-			   FROM projection_estudantes WHERE id = $1 AND status <> 'deletado'`, id)
+			`SELECT nome, codigo_estudante, email, status, COALESCE(senha_hash, ''), COALESCE(email_verificado, FALSE), COALESCE(dois_fatores_ativo, FALSE)
+			   FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+` WHERE id = $1 AND status <> 'deletado'`, id)
 		if err := row.Scan(&ident.Nome, &ident.Identificador, &email, &ident.Status, &ident.SenhaHash, &ident.EmailVerificado, &ident.DoisFatoresAtivo); err != nil {
 			return nil, naoEncontradoOuErro(err)
 		}
 	case "secretario", "professor", "encarregado":
 		row = conn.QueryRowContext(ctx,
-			`SELECT nome, codigo, email, status, senha_hash, email_verificado, dois_fatores_ativo
-			   FROM projection_contas_pessoa WHERE id = $1 AND tipo = $2 AND status <> 'deletado'`, id, tipo)
+			`SELECT nome, codigo, email, status, COALESCE(senha_hash, ''), COALESCE(email_verificado, FALSE), COALESCE(dois_fatores_ativo, FALSE)
+			   FROM projection_contas_pessoa`+db.JoinCredenciais("projection_contas_pessoa.tipo", "projection_contas_pessoa.id")+` WHERE id = $1 AND tipo = $2 AND status <> 'deletado'`, id, tipo)
 		if err := row.Scan(&ident.Nome, &ident.Identificador, &email, &ident.Status, &ident.SenhaHash, &ident.EmailVerificado, &ident.DoisFatoresAtivo); err != nil {
 			return nil, naoEncontradoOuErro(err)
 		}

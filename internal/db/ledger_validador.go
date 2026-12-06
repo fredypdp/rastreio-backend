@@ -20,13 +20,20 @@ import (
 // recusam qualquer evento cujo payload ou metadata traga um campo de senha, de
 // hash de senha ou de código de verificação.
 //
-// TRANSIÇÃO (até a 2B-2): hoje 8 tipos de evento carregam o hash bcrypt (as
-// criações de academia, admin, conta de pessoa e estudante, e as quatro
-// alterações de senha). Eles estão em EventosComCredencialNoPayload, com a
-// entrega que os limpa. A lista SÓ PODE ENCOLHER: o teste por reflexão
-// (ledger_validador_test.go) falha se surgir um evento novo com campo proibido
-// fora dela, e também se um tipo da lista deixar de ter o campo (para a lista
-// não ficar velha). Quando a 2B-2 terminar, a lista fica vazia.
+// A 2B-2 esvaziou a lista de transição (EventosComCredencialNoPayload): nenhum
+// evento carrega mais o hash. As criações de academia, admin, conta de pessoa e
+// estudante não levam o hash (ele vai para credenciais_conta na mesma
+// transação) e as alterações de senha, o 2FA e o e-mail verificado deixaram de
+// ser eventos. O teste por reflexão (ledger_validador_test.go) falha se surgir
+// um evento novo com campo proibido; a lista só poderia voltar a crescer com
+// uma exceção explícita e justificada, o que não se espera.
+//
+// Os tipos de evento de credencial que já existem no ledger (o do admin FPP,
+// por exemplo) são EventosConvertidosHistoricos: legíveis, nunca regravados.
+
+// ErrLedgerTipoConvertido é devolvido quando se tenta gravar um tipo de evento já
+// convertido para CRUD (EventosConvertidosHistoricos): ele só pode ser lido.
+var ErrLedgerTipoConvertido = errors.New("ledger: tipo de evento convertido para CRUD não pode mais ser gravado")
 
 // ErrLedgerCampoProibido é devolvido quando um evento traz campo proibido.
 var ErrLedgerCampoProibido = errors.New("ledger: campo de senha, hash ou código de verificação não pode ser gravado")
@@ -47,20 +54,9 @@ var camposProibidosLedger = map[string]bool{
 	"verificationcode": true, "otp": true,
 }
 
-// EventosComCredencialNoPayload são os tipos de evento que, ATÉ a entrega
-// indicada, ainda podem levar hash de senha no payload (legado). Só encolhe.
-var EventosComCredencialNoPayload = map[string]string{
-	// Criações: a 2B-2 passa a gravar o hash só em credenciais_conta.
-	"AcademiaCriada":            EntregaConversao2B2,
-	"AdminCriado":               EntregaConversao2B2,
-	"ContaPessoaCriada":         EntregaConversao2B2,
-	"EstudanteCriadoComVinculo": EntregaConversao2B2,
-	// Alterações de senha: a 2B-2 tira estes tipos do ledger.
-	"SenhaAlterada":            EntregaConversao2B2,
-	"AcademiaSenhaAlterada":    EntregaConversao2B2,
-	"AdminSenhaAlterada":       EntregaConversao2B2,
-	"ContaPessoaSenhaAlterada": EntregaConversao2B2,
-}
+// EventosComCredencialNoPayload eram os tipos de evento que, até a 2B-2, ainda
+// podiam levar hash de senha no payload. Está vazia desde a 2B-2.
+var EventosComCredencialNoPayload = map[string]string{}
 
 // normalizarChaveLedger deixa "NovaSenhaHash", "nova_senha_hash" e
 // "nova-senha-hash" iguais.
@@ -106,6 +102,10 @@ func buscaChaveProibidaLedger(no any) string {
 // proibido no payload ou no metadata, exceto nos tipos de transição de
 // EventosComCredencialNoPayload (e, mesmo neles, nunca no metadata).
 func ValidarEventoParaLedger(eventType string, payload, metadata []byte) error {
+	// Tipo convertido (2B-2 em diante): só existe para ler o ledger antigo.
+	if EventosConvertidosHistoricos[eventType] {
+		return fmt.Errorf("%w: evento %s", ErrLedgerTipoConvertido, eventType)
+	}
 	if _, ok := EventosComCredencialNoPayload[eventType]; !ok {
 		chave, err := ChaveProibidaNoLedger(payload)
 		if err != nil {

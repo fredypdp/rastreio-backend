@@ -107,8 +107,8 @@ func emailEnomeDaConta(c *gin.Context, tipo string, id uuid.UUID) (email, nome s
 func buscarContaParaRecuperacao(c *gin.Context, tipo, identificador string) (id uuid.UUID, email, nome string, verificado, ok bool) {
 	var idStr string
 	err := apoio.GetDbClient(c).DB().QueryRow(`
-		SELECT id::text, COALESCE(email,''), nome, email_verificado
-		  FROM projection_contas_pessoa
+		SELECT id::text, COALESCE(email,''), nome, COALESCE(email_verificado, FALSE)
+		  FROM projection_contas_pessoa`+db.JoinCredenciais("projection_contas_pessoa.tipo", "projection_contas_pessoa.id")+`
 		 WHERE tipo = $1 AND status <> 'deletado' AND (UPPER(codigo) = UPPER($2) OR LOWER(email) = LOWER($2))
 		 LIMIT 1`, tipo, strings.TrimSpace(identificador)).Scan(&idStr, &email, &nome, &verificado)
 	if err != nil {
@@ -122,7 +122,7 @@ func buscarContaParaRecuperacao(c *gin.Context, tipo, identificador string) (id 
 func resetarSenhaContaPessoa(c *gin.Context, info *services.TokenInfo, hash string, invalidarPendentes func()) {
 	var verificado bool
 	if err := apoio.GetDbClient(c).DB().QueryRow(
-		`SELECT email_verificado FROM projection_contas_pessoa WHERE id = $1 AND tipo = $2`, info.UserID, info.UserType).Scan(&verificado); err != nil {
+		`SELECT COALESCE(email_verificado, FALSE) FROM credenciais_conta WHERE conta_id = $1 AND conta_tipo = $2`, info.UserID, info.UserType).Scan(&verificado); err != nil {
 		utils.RespondWithNotFoundError(c, info.UserType)
 		return
 	}

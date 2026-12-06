@@ -50,9 +50,13 @@ func novaAcademia(t *testing.T, c *db.Client, status string) (uuid.UUID, string)
 	t.Helper()
 	id := uuid.New()
 	codigo := "MT" + strings.ToUpper(strings.ReplaceAll(id.String(), "-", ""))[:8]
-	_, err := c.DB().Exec(`INSERT INTO projection_academias (id, nivel, nivel_escolar, nome, codigo_academia, senha_hash, provincia, endereco, created_at, type, nif, status, email, email_verificado)
-		VALUES ($1,'escola','fundamental','Academia Teste',$2,'x','LDA','Rua 1',now(),'private','1234567890',$3,$4,true)`, id, codigo, status, codigo+"@teste.local")
+	_, err := c.DB().Exec(`INSERT INTO projection_academias (id, nivel, nivel_escolar, nome, codigo_academia, provincia, endereco, created_at, type, nif, status, email)
+		VALUES ($1, 'escola', 'fundamental', 'Academia Teste', $2, 'LDA', 'Rua 1', now(), 'private', '1234567890', $3, $4)`, id, codigo, status, codigo+"@teste.local")
 	if err != nil {
+		t.Fatal(err)
+	}
+	// e-mail verificado (2B-2: vive em credenciais_conta)
+	if _, err := c.DB().Exec(`INSERT INTO credenciais_conta (conta_tipo, conta_id, senha_hash, email_verificado) VALUES ('academia', $1, 'x', TRUE)`, id); err != nil {
 		t.Fatal(err)
 	}
 	return id, codigo
@@ -62,8 +66,8 @@ func novoEstudante(t *testing.T, c *db.Client, codigoAcademia, statusNivel strin
 	t.Helper()
 	id := uuid.New()
 	cod := strings.ToUpper(strings.ReplaceAll(id.String(), "-", ""))[:7]
-	_, err := c.DB().Exec(`INSERT INTO projection_estudantes (id, nome, codigo_estudante, senha_hash, telefone, codigo_academia, status, status_escolar_medio, created_at)
-		VALUES ($1,'Estudante Teste',$2,'x','900000001',$3,'ativo',$4,now())`, id, cod, codigoAcademia, statusNivel)
+	_, err := c.DB().Exec(`INSERT INTO projection_estudantes (id, nome, codigo_estudante, telefone, codigo_academia, status, status_escolar_medio, created_at)
+		VALUES ($1, 'Estudante Teste', $2, '900000001', $3, 'ativo', $4, now())`, id, cod, codigoAcademia, statusNivel)
 	if err != nil {
 		t.Fatal(err)
 	}

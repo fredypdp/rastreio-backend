@@ -204,17 +204,6 @@ var ConversaoPendenteEventos = map[string]string{
 	"RemetenteComunicacaoConfigurado": EntregaConversaoParte21,
 	"MensagemComunicacaoRegistrada":   EntregaConversaoParte21,
 
-	// ── 2B-2: autenticação (senha, verificação em duas etapas, e-mail) ──
-	"SenhaAlterada":            EntregaConversao2B2,
-	"AcademiaSenhaAlterada":    EntregaConversao2B2,
-	"AdminSenhaAlterada":       EntregaConversao2B2,
-	"ContaPessoaSenhaAlterada": EntregaConversao2B2,
-	"SenhaTemporariaDefinida":  EntregaConversao2B2,
-	"DoisFatoresAtivados":      EntregaConversao2B2,
-	"DoisFatoresDesativados":   EntregaConversao2B2,
-	"EmailVerificado":          EntregaConversao2B2,
-	"EmailVerificadoEstudante": EntregaConversao2B2,
-
 	// ── 2B-3 (condicional): pagamentos, parte operacional ──
 	"CredenciaisAppyPayConfiguradas":       EntregaConversao2B3,
 	"CredenciaisAppyPayRemovidas":          EntregaConversao2B3,
@@ -243,7 +232,21 @@ var ConversaoPendenteEventos = map[string]string{
 // (replay e verificação de integridade). A tarefa de conversão MOVE o tipo de
 // ConversaoPendente* para cá; nada novo pode ser gravado com eles.
 var (
-	EventosConvertidosHistoricos   = map[string]bool{}
+	EventosConvertidosHistoricos = map[string]bool{
+		// ── 2B-2: autenticação (senha, verificação em duas etapas, e-mail) ──
+		// A credencial vive em credenciais_conta. O admin FPP é real e tem esses
+		// eventos no ledger de produção: continuam legíveis (replay ignora),
+		// mas nada novo é gravado com eles (ValidarEventoParaLedger).
+		"SenhaAlterada":            true,
+		"AcademiaSenhaAlterada":    true,
+		"AdminSenhaAlterada":       true,
+		"ContaPessoaSenhaAlterada": true,
+		"SenhaTemporariaDefinida":  true,
+		"DoisFatoresAtivados":      true,
+		"DoisFatoresDesativados":   true,
+		"EmailVerificado":          true,
+		"EmailVerificadoEstudante": true,
+	}
 	AgregadosConvertidosHistoricos = map[string]bool{}
 )
 
@@ -275,6 +278,8 @@ var TabelasCRUD = []string{
 	"modulos_pedidos",
 	// Parte 11: solicitação de marcação manual (com código por e-mail) de cobranças do Spuri.
 	"modulos_pagamentos_manuais",
+	// 2B-2: hash de senha, 2FA, senha temporária e e-mail verificado das contas.
+	TabelaCredenciaisConta,
 }
 
 const (
@@ -287,6 +292,8 @@ const (
 	TabelaDocumentosExtra     = "projection_documentos_extra"
 	TabelaCategoriasNota      = "projection_categorias_nota"
 	TabelaConfiguracaoSistema = "projection_configuracao_sistema"
+	// 2B-2: credenciais das contas (sem chave estrangeira para projeções).
+	TabelaCredenciaisConta = "credenciais_conta"
 )
 
 // FKCRUDPerigosa é uma chave estrangeira de uma tabela CRUD para uma tabela

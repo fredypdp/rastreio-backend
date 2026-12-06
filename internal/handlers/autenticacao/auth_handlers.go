@@ -308,24 +308,16 @@ func responderLoginComSucesso(c *gin.Context, userID uuid.UUID, userType, userNa
 	c.JSON(http.StatusOK, resp)
 }
 
-// deveAlterarSenhaDe lê deve_alterar_senha da projeção do usuário. Em caso de
+// deveAlterarSenhaDe lê deve_alterar_senha de credenciais_conta. Em caso de
 // erro devolve false: o AuthMiddleware impõe a regra de qualquer forma.
 func deveAlterarSenhaDe(c *gin.Context, userID uuid.UUID, userType string) bool {
-	var table string
 	switch userType {
-	case "admin":
-		table = "projection_admins"
-	case "academia":
-		table = "projection_academias"
-	case "estudante":
-		table = "projection_estudantes"
-	case "secretario", "professor", "encarregado":
-		table = "projection_contas_pessoa"
+	case "admin", "academia", "estudante", "secretario", "professor", "encarregado":
 	default:
 		return false
 	}
 	var deve bool
-	if err := apoio.GetDbClient(c).DB().QueryRow(`SELECT deve_alterar_senha FROM `+table+` WHERE id::text = $1`, userID.String()).Scan(&deve); err != nil {
+	if err := apoio.GetDbClient(c).DB().QueryRow(`SELECT deve_alterar_senha FROM credenciais_conta WHERE conta_tipo = $1 AND conta_id::text = $2`, userType, userID.String()).Scan(&deve); err != nil {
 		return false
 	}
 	return deve

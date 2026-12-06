@@ -55,18 +55,13 @@ func (p *AdminProjection) Handle(event db.Event) error {
 		return nil
 	}
 	handlers := map[string]func(db.Event) error{
-		"AdminCriado":             p.handleAdminCriado,
-		"AdminAtivado":            p.handleStatusChange("ativo"),
-		"AdminDesativado":         p.handleStatusChange("inativo"),
-		"AcaoAdminRegistrada":     p.handleAcaoAdminRegistrada,
-		"AdminDadosAtualizados":   p.handleAdminDadosAtualizados,
-		"AdminRoleAtualizado":     p.handleAdminRoleAtualizado,
-		"EmailVerificado":         p.handleEmailVerificado,
-		"SenhaTemporariaDefinida": p.handleSenhaTemporariaDefinida,
-		"DoisFatoresAtivados":     p.handleDoisFatoresAtivados,
-		"DoisFatoresDesativados":  p.handleDoisFatoresDesativados,
-		"AdminSenhaAlterada":      p.handleAdminSenhaAlterada,
-		"AdminDeletado":           p.handleAdminDeletado,
+		"AdminCriado":           p.handleAdminCriado,
+		"AdminAtivado":          p.handleStatusChange("ativo"),
+		"AdminDesativado":       p.handleStatusChange("inativo"),
+		"AcaoAdminRegistrada":   p.handleAcaoAdminRegistrada,
+		"AdminDadosAtualizados": p.handleAdminDadosAtualizados,
+		"AdminRoleAtualizado":   p.handleAdminRoleAtualizado,
+		"AdminDeletado":         p.handleAdminDeletado,
 	}
 	if handler, ok := handlers[event.EventType]; ok {
 		return handler(event)
@@ -129,7 +124,6 @@ func (p *AdminProjection) handleAdminCriado(event db.Event) error {
 		Nome      string
 		Email     string
 		Telefone  *string
-		SenhaHash string
 		Role      string
 		CreatedBy *uuid.UUID
 		CreatedAt time.Time
@@ -145,12 +139,12 @@ func (p *AdminProjection) handleAdminCriado(event db.Event) error {
 
 	_, err := p.client.DB().Exec(`
 		INSERT INTO projection_admins
-			(id, nome, email, telefone, senha_hash, role, status, email_verificado,
+			(id, nome, email, telefone, role, status,
 			 created_by, created_at, updated_at, version, last_event_id)
-		VALUES ($1, $2, $3, $4, $5, $6, 'ativo', FALSE, $7, $8, CURRENT_TIMESTAMP, $9, $10)
+		VALUES ($1, $2, $3, $4, $5, 'ativo', $6, $7, CURRENT_TIMESTAMP, $8, $9)
 		ON CONFLICT (id) DO NOTHING
 	`,
-		event.AggregateID, payload.Nome, payload.Email, payload.Telefone, payload.SenhaHash, payload.Role,
+		event.AggregateID, payload.Nome, payload.Email, payload.Telefone, payload.Role,
 		createdBy, payload.CreatedAt, event.EventVersion, event.EventID,
 	)
 	return err
@@ -271,14 +265,6 @@ func (p *AdminProjection) handleAdminDadosAtualizados(event db.Event) error {
 		); err != nil {
 			return fmt.Errorf("erro ao atualizar email: %w", err)
 		}
-		if payload.EmailAlterado {
-			if _, err := tx.Exec(
-				`UPDATE projection_admins SET email_verificado = FALSE WHERE id = $1`,
-				event.AggregateID,
-			); err != nil {
-				return fmt.Errorf("erro ao resetar email_verificado: %w", err)
-			}
-		}
 	}
 
 	if payload.Telefone != nil {
@@ -316,50 +302,6 @@ func (p *AdminProjection) handleAdminRoleAtualizado(event db.Event) error {
 	return err
 }
 
-func (p *AdminProjection) handleEmailVerificado(event db.Event) error {
-	_, err := p.client.DB().Exec(`
-		UPDATE projection_admins
-		SET email_verificado = TRUE, version = $1, updated_at = CURRENT_TIMESTAMP, last_event_id = $2
-		WHERE id = $3
-	`, event.EventVersion, event.EventID, event.AggregateID)
-	return err
-}
-
-// handleDoisFatoresAtivados / handleDoisFatoresDesativados (tarefa 122) refletem
-// o estado da verificação em duas etapas na projeção. Idempotentes: repetir o
-// evento grava o mesmo valor.
-func (p *AdminProjection) handleDoisFatoresAtivados(event db.Event) error {
-	return setDoisFatoresAtivo(p.client.DB(), "projection_admins", true, event)
-}
-
-func (p *AdminProjection) handleDoisFatoresDesativados(event db.Event) error {
-	return setDoisFatoresAtivo(p.client.DB(), "projection_admins", false, event)
-}
-
-// handleAdminSenhaAlterada aplica a nova senha_hash na projeção.
-// Garante que rebuild restaura a senha correta.
-func (p *AdminProjection) handleAdminSenhaAlterada(event db.Event) error {
-	var payload struct {
-		NovaSenhaHash string
-		Motivo        string
-	}
-	if err := json.Unmarshal(event.Payload, &payload); err != nil {
-		return err
-	}
-
-	if payload.NovaSenhaHash == "" {
-		return fmt.Errorf("AdminSenhaAlterada: NovaSenhaHash vazio no payload")
-	}
-
-	// O motivo decide deve_alterar_senha e sessoes_validas_desde (SEC-04/SEC-10).
-	return aplicarSenhaAlterada(p.client.DB(), "projection_admins", payload.NovaSenhaHash, payload.Motivo, event)
-}
-
-// handleSenhaTemporariaDefinida liga deve_alterar_senha (SEC-04).
-func (p *AdminProjection) handleSenhaTemporariaDefinida(event db.Event) error {
-	return setSenhaTemporaria(p.client.DB(), "projection_admins", event)
-}
-
 // ============================================================================
 // Queries de leitura
 // ============================================================================
@@ -388,18 +330,18 @@ func (p *AdminProjection) GetByID(id uuid.UUID) (*AdminDTO, error) {
 		return nil, fmt.Errorf("UUID inválido")
 	}
 	row := p.client.DB().QueryRow(`
-		SELECT id, nome, email, senha_hash, role, status, email_verificado, telefone, telefone_verificado,
+		SELECT id, nome, email, COALESCE(senha_hash, ''), role, status, COALESCE(email_verificado, FALSE), telefone, telefone_verificado,
 			created_by, created_at, updated_at, version, total_acoes_realizadas
-		FROM projection_admins WHERE id = $1
+		FROM projection_admins`+db.JoinCredenciaisAdmin("projection_admins.id")+`WHERE id = $1
 	`, id)
 	return scanAdmin(row)
 }
 
 func (p *AdminProjection) GetByEmail(email string) (*AdminDTO, error) {
 	row := p.client.DB().QueryRow(`
-		SELECT id, nome, email, senha_hash, role, status, email_verificado, telefone, telefone_verificado,
+		SELECT id, nome, email, COALESCE(senha_hash, ''), role, status, COALESCE(email_verificado, FALSE), telefone, telefone_verificado,
 			created_by, created_at, updated_at, version, total_acoes_realizadas
-		FROM projection_admins WHERE email = $1 AND status <> 'deletado'
+		FROM projection_admins`+db.JoinCredenciaisAdmin("projection_admins.id")+`WHERE email = $1 AND status <> 'deletado'
 	`, email)
 	return scanAdmin(row)
 }
@@ -411,9 +353,9 @@ func (p *AdminProjection) GetByEmailForLogin(email string) (*AdminDTO, error) {
 
 func (p *AdminProjection) GetAll() ([]AdminDTO, error) {
 	rows, err := p.client.DB().Query(`
-		SELECT id, nome, email, senha_hash, role, status, email_verificado, telefone, telefone_verificado,
+		SELECT id, nome, email, COALESCE(senha_hash, ''), role, status, COALESCE(email_verificado, FALSE), telefone, telefone_verificado,
 			created_by, created_at, updated_at, version, total_acoes_realizadas
-		FROM projection_admins
+		FROM projection_admins` + db.JoinCredenciaisAdmin("projection_admins.id") + `
 		WHERE status <> 'deletado'
 		ORDER BY created_at DESC
 	`)
@@ -460,10 +402,10 @@ func (p *AdminProjection) GetAll() ([]AdminDTO, error) {
 //     pedida para este aviso.
 func (p *AdminProjection) GetAdminsParaNotificarNovaAcademia() ([]AdminDTO, error) {
 	rows, err := p.client.DB().Query(`
-		SELECT id, nome, email, senha_hash, role, status, email_verificado, telefone, telefone_verificado,
+		SELECT id, nome, email, COALESCE(senha_hash, ''), role, status, COALESCE(email_verificado, FALSE), telefone, telefone_verificado,
 			created_by, created_at, updated_at, version, total_acoes_realizadas
-		FROM projection_admins
-		WHERE status = 'ativo' AND email_verificado = TRUE AND role IN ('adm', 'fpp')
+		FROM projection_admins` + db.JoinCredenciaisAdmin("projection_admins.id") + `
+		WHERE status = 'ativo' AND COALESCE(email_verificado, FALSE) = TRUE AND role IN ('adm', 'fpp')
 		ORDER BY created_at ASC
 	`)
 	if err != nil {

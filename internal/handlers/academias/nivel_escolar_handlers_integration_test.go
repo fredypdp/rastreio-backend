@@ -48,8 +48,8 @@ func TestAtualizarNivelEscolarBloqueiaComDependenciasAtivas(t *testing.T) {
 	academiaID := testsupport.CriarAcademiaEscolarParaTeste(t, client, codigo, "fundamental", []string{"1_ano_fundamental"})
 
 	_, err := client.DB().Exec(`
-		INSERT INTO projection_estudantes (id, nome, senha_hash, telefone, codigo_academia, status, status_escolar_fundamental, ano_escolar_fundamental, status_escolar_medio, created_at, updated_at)
-		VALUES ($1, 'Estudante IT Ativo', 'hash', '900000099', $2, 'ativo', 'em_andamento', '1_ano_fundamental', 'inativo', now(), now())
+		INSERT INTO projection_estudantes (id, nome, telefone, codigo_academia, status, status_escolar_fundamental, ano_escolar_fundamental, status_escolar_medio, created_at, updated_at)
+		VALUES ($1, 'Estudante IT Ativo', '900000099', $2, 'ativo', 'em_andamento', '1_ano_fundamental', 'inativo', now(), now())
 	`, uuid.New(), codigo)
 	if err != nil {
 		t.Fatalf("erro ao inserir estudante de teste: %v", err)
@@ -154,8 +154,8 @@ func TestAtualizarNivelEscolarParaMistoNaoExigeValidacao(t *testing.T) {
 	academiaID := testsupport.CriarAcademiaEscolarParaTeste(t, client, codigo, "fundamental", []string{"1_ano_fundamental"})
 
 	_, err := client.DB().Exec(`
-		INSERT INTO projection_estudantes (id, nome, senha_hash, telefone, codigo_academia, status, status_escolar_fundamental, ano_escolar_fundamental, status_escolar_medio, created_at, updated_at)
-		VALUES ($1, 'Estudante IT Ativo Misto', 'hash', '900000098', $2, 'ativo', 'em_andamento', '1_ano_fundamental', 'inativo', now(), now())
+		INSERT INTO projection_estudantes (id, nome, telefone, codigo_academia, status, status_escolar_fundamental, ano_escolar_fundamental, status_escolar_medio, created_at, updated_at)
+		VALUES ($1, 'Estudante IT Ativo Misto', '900000098', $2, 'ativo', 'em_andamento', '1_ano_fundamental', 'inativo', now(), now())
 	`, uuid.New(), codigo)
 	if err != nil {
 		t.Fatalf("erro ao inserir estudante de teste: %v", err)

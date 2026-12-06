@@ -56,8 +56,8 @@ func novaAcademia(t *testing.T, client *db.Client) academiaTeste {
 	nif := fmt.Sprintf("%010d", (time.Now().UnixNano()+nifSeq.Add(1))%10_000_000_000)
 	_, err := client.DB().Exec(`
 		INSERT INTO projection_academias
-			(id, nivel, nome, codigo_academia, senha_hash, provincia, endereco, version, created_at, type, nif, status)
-		VALUES ($1, 'superior', $2, $3, 'hash-de-teste', 'LDA', 'Rua de teste', 1, CURRENT_TIMESTAMP, 'private', $4, 'ativo')`,
+			(id, nivel, nome, codigo_academia, provincia, endereco, version, created_at, type, nif, status)
+		VALUES ($1, 'superior', $2, $3, 'LDA', 'Rua de teste', 1, CURRENT_TIMESTAMP, 'private', $4, 'ativo')`,
 		id, "Academia "+codigo, codigo, nif)
 	if err != nil {
 		t.Fatalf("inserir academia de teste: %v", err)

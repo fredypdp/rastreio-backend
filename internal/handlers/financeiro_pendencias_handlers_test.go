@@ -32,8 +32,8 @@ func seedAcademiaEscolarPrivadaComTurma(t *testing.T, client *db.Client, academi
 	}
 	nif = nif[:10]
 	if _, err := client.DB().Exec(`INSERT INTO projection_academias
-		(id,nivel,nome,nif,codigo_academia,senha_hash,provincia,endereco,nivel_escolar,status,cursos,anos_academicos,type,ano_letivo,created_at)
-		VALUES ($1,'escola','Academia HTTP teste',$2,$3,'hash','LUA','endereco','fundamental','ativo','[]'::jsonb,$4::jsonb,'private',$5,CURRENT_TIMESTAMP)`,
+		(id,nivel,nome,nif,codigo_academia,provincia,endereco,nivel_escolar,status,cursos,anos_academicos,type,ano_letivo,created_at)
+		VALUES ($1,'escola','Academia HTTP teste',$2,$3,'LUA','endereco','fundamental','ativo','[]'::jsonb,$4::jsonb,'private',$5,CURRENT_TIMESTAMP)`,
 		uuid.New(), nif, academia, `["`+anoAcademico+`"]`, anoLetivo); err != nil {
 		t.Fatal(err)
 	}

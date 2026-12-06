@@ -22,7 +22,7 @@ import (
 func seedEstudanteParaCobrancas(t *testing.T, client *db.Client, codigoEstudante, academia string) uuid.UUID {
 	t.Helper()
 	id := uuid.New()
-	if _, err := client.DB().Exec(`INSERT INTO projection_estudantes (id,nome,codigo_estudante,senha_hash,telefone,codigo_academia,status,created_at) VALUES ($1,'Estudante de teste',$2,'hash',$3,$4,'ativo',CURRENT_TIMESTAMP)`,
+	if _, err := client.DB().Exec(`INSERT INTO projection_estudantes (id,nome,codigo_estudante,telefone,codigo_academia,status,created_at) VALUES ($1,'Estudante de teste',$2,$3,$4,'ativo',CURRENT_TIMESTAMP)`,
 		id, codigoEstudante, "923"+codigoEstudante, academia); err != nil {
 		t.Fatal(err)
 	}

@@ -163,11 +163,16 @@ func seedEstudanteDoisFatores(t *testing.T, client *db.Client, senha, status str
 	codigo = "E" + testsupport.GeraDigitos(6)
 	email = "estudante-" + uuid.NewString() + "@example.test"
 	_, err := client.DB().Exec(`
-		INSERT INTO projection_estudantes (id, nome, codigo_estudante, senha_hash, telefone, codigo_academia, status, genero, data_nascimento,
-		                                   ano_escolar_fundamental, email, email_verificado, dois_fatores_ativo, created_at, updated_at)
-		VALUES ($1, 'Estudante 2FA', $2, $3, $4, $5, $6, 'feminino', '2012-05-10', '7_ano_fundamental', $7, $8, $9, now(), now())`,
-		id, codigo, hashRapido(t, senha), "9"+testsupport.GeraDigitos(8), academia, status, email, emailVerificado, doisFatores)
+		INSERT INTO projection_estudantes (id, nome, codigo_estudante, telefone, codigo_academia, status, genero, data_nascimento,
+		                                   ano_escolar_fundamental, email, created_at, updated_at)
+		VALUES ($1, 'Estudante 2FA', $2, $3, $4, $5, 'feminino', '2012-05-10', '7_ano_fundamental', $6, now(), now())`,
+		id, codigo, "9"+testsupport.GeraDigitos(8), academia, status, email)
 	if err != nil {
+		t.Fatal(err)
+	}
+	// credenciais vivem em credenciais_conta (2B-2)
+	if _, err := client.DB().Exec(`INSERT INTO credenciais_conta (conta_tipo, conta_id, senha_hash, email_verificado, dois_fatores_ativo)
+		VALUES ('estudante', $1, $2, $3, $4)`, id, hashRapido(t, senha), emailVerificado, doisFatores); err != nil {
 		t.Fatal(err)
 	}
 	return id, codigo, email
@@ -178,9 +183,12 @@ func seedAcademiaDoisFatores(t *testing.T, client *db.Client, senha string, dois
 	codigo = "DFA" + uuid.NewString()[:6]
 	id = testsupport.SeedAcademiaParaCategoriaServico(t, client, codigo)
 	email = "academia-" + uuid.NewString() + "@example.test"
+	if _, err := client.DB().Exec(`UPDATE projection_academias SET email = $2 WHERE id = $1`, id, email); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := client.DB().Exec(
-		`UPDATE projection_academias SET senha_hash = $2, email = $3, email_verificado = TRUE, dois_fatores_ativo = $4 WHERE id = $1`,
-		id, hashRapido(t, senha), email, doisFatores); err != nil {
+		`UPDATE credenciais_conta SET senha_hash = $2, email_verificado = TRUE, dois_fatores_ativo = $3 WHERE conta_tipo = 'academia' AND conta_id = $1`,
+		id, hashRapido(t, senha), doisFatores); err != nil {
 		t.Fatal(err)
 	}
 	return id, codigo, email
@@ -675,14 +683,18 @@ func eventoDF(tipoAgregado, tipoEvento string, id uuid.UUID, versao int) db.Even
 
 func lerDoisFatoresAtivo(t *testing.T, client *db.Client, tabela string, id uuid.UUID) bool {
 	t.Helper()
+	tipo := map[string]string{"projection_admins": "admin", "projection_academias": "academia", "projection_estudantes": "estudante"}[tabela]
 	var ativo bool
-	if err := client.DB().Get(&ativo, `SELECT dois_fatores_ativo FROM `+tabela+` WHERE id = $1`, id); err != nil {
+	if err := client.DB().Get(&ativo, `SELECT dois_fatores_ativo FROM credenciais_conta WHERE conta_tipo = $1 AND conta_id = $2`, tipo, id); err != nil {
 		t.Fatal(err)
 	}
 	return ativo
 }
 
-func TestIntegrationDoisFatoresProjecoesDosTresTipos(t *testing.T) {
+// 2B-2: o 2FA não é mais evento do ledger. Os eventos DoisFatoresAtivados/
+// Desativados que já existam no ledger são aceitos pelas projeções e IGNORADOS:
+// o estado vive em credenciais_conta.
+func TestIntegrationDoisFatoresEventosLegadosNaoMexemNasCredenciais(t *testing.T) {
 	client := testsupport.IntegrationFinanceClient(t)
 
 	adminID, _ := seedAdminParaRecuperacao(t, client, "SenhaForte#123", true)
@@ -705,44 +717,10 @@ func TestIntegrationDoisFatoresProjecoesDosTresTipos(t *testing.T) {
 			t.Fatalf("%s: começa desativado", c.nome)
 		}
 		if err := c.handler(eventoDF(c.tipo, "DoisFatoresAtivados", c.id, 100+i)); err != nil {
-			t.Fatalf("%s: ativar: %v", c.nome, err)
-		}
-		if !lerDoisFatoresAtivo(t, client, c.tabela, c.id) {
-			t.Errorf("%s: DoisFatoresAtivados deveria ligar a coluna", c.nome)
-		}
-		// Idempotente: reaplicar o mesmo evento não muda nada.
-		if err := c.handler(eventoDF(c.tipo, "DoisFatoresAtivados", c.id, 100+i)); err != nil {
-			t.Fatalf("%s: reaplicar: %v", c.nome, err)
-		}
-		if err := c.handler(eventoDF(c.tipo, "DoisFatoresDesativados", c.id, 101+i)); err != nil {
-			t.Fatalf("%s: desativar: %v", c.nome, err)
+			t.Fatalf("%s: a projeção deveria aceitar o evento legado: %v", c.nome, err)
 		}
 		if lerDoisFatoresAtivo(t, client, c.tabela, c.id) {
-			t.Errorf("%s: DoisFatoresDesativados deveria desligar a coluna", c.nome)
+			t.Errorf("%s: o evento legado não pode ligar o 2FA (vive em credenciais_conta)", c.nome)
 		}
-	}
-
-	// A projeção de academia também processa o evento na variante transacional.
-	tx, err := client.DB().Begin()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := projections.NewAcademiaProjection(client).HandleTx(tx, eventoDF("Academia", "DoisFatoresAtivados", acadID, 200)); err != nil {
-		_ = tx.Rollback()
-		t.Fatal(err)
-	}
-	if err := tx.Commit(); err != nil {
-		t.Fatal(err)
-	}
-	if !lerDoisFatoresAtivo(t, client, "projection_academias", acadID) {
-		t.Error("academia: HandleTx deveria ligar a coluna")
-	}
-
-	// Um evento de OUTRO tipo de agregado com o mesmo nome não afeta esta projeção.
-	if err := projections.NewAdminProjection(client).Handle(eventoDF("Estudante", "DoisFatoresAtivados", adminID, 300)); err != nil {
-		t.Fatal(err)
-	}
-	if lerDoisFatoresAtivo(t, client, "projection_admins", adminID) {
-		t.Error("a projeção de admin não pode reagir a eventos de Estudante")
 	}
 }

@@ -226,7 +226,8 @@ func TestVarreduraDeRotasPorEstadoDaConta(t *testing.T) {
 	}, http.StatusForbidden, http.StatusUnauthorized)
 
 	// 2) desvinculado: leitura livre; escrita só a lista permitida.
-	sql(`UPDATE projection_estudantes SET deve_alterar_senha = FALSE, status = 'inativo' WHERE id = $1`, estID)
+	sql(`UPDATE credenciais_conta SET deve_alterar_senha = FALSE WHERE conta_tipo = 'estudante' AND conta_id = $1`, estID)
+	sql(`UPDATE projection_estudantes SET status = 'inativo' WHERE id = $1`, estID)
 	exigir("estudante inativo (escrita)", tokEst, func(r rota) bool {
 		return r.metodo == http.MethodGet || r.metodo == http.MethodHead || r.metodo == http.MethodOptions ||
 			middleware.RotaPermitidaEstudanteInativo(r.metodo, r.padrao)

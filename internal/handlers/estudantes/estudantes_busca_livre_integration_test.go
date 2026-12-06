@@ -16,8 +16,8 @@ import (
 func seedEstudanteParaBusca(t *testing.T, client *db.Client, codigoAcademia, codigoEstudante, nome, bilhete, telefone, email string) {
 	t.Helper()
 	_, err := client.DB().Exec(`
-		INSERT INTO projection_estudantes (id, nome, codigo_estudante, senha_hash, telefone, email, bilhete_identidade, codigo_academia, status, created_at, updated_at)
-		VALUES ($1, $2, $3, 'hash', $4, $5, $6, $7, 'ativo', now(), now())
+		INSERT INTO projection_estudantes (id, nome, codigo_estudante, telefone, email, bilhete_identidade, codigo_academia, status, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, 'ativo', now(), now())
 	`, uuid.New(), nome, codigoEstudante, telefone, email, bilhete, codigoAcademia)
 	if err != nil {
 		t.Fatal(err)

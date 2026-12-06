@@ -1,6 +1,7 @@
 package projections
 
 import (
+	"github.com/google/uuid"
 	"os"
 	"testing"
 
@@ -39,19 +40,24 @@ func TestGetAdminsParaNotificarNovaAcademiaFiltraPorPermissao(t *testing.T) {
 
 	const bootstrapID = "00000000-0000-0000-0000-0000000000aa"
 	if _, err := client.DB().Exec(`
-		INSERT INTO projection_admins (id, nome, email, senha_hash, role, status, email_verificado, created_by, created_at, updated_at, version)
-		VALUES ($1, 'FPP Bootstrap Verificado Ativo', 'fpp.bootstrap@example.com', 'x', 'fpp', 'ativo', true, NULL, now(), now(), 1)
+		INSERT INTO projection_admins (id, nome, email, role, status, created_by, created_at, updated_at, version)
+		VALUES ($1, 'FPP Bootstrap Verificado Ativo', 'fpp.bootstrap@example.com', 'fpp', 'ativo', NULL, now(), now(), 1)
 	`, bootstrapID); err != nil {
 		t.Fatalf("insert bootstrap fixture: %v", err)
 	}
 
 	insert := func(nome, email, role, status string, verificado bool) {
 		t.Helper()
+		id := uuid.New()
 		if _, err := client.DB().Exec(`
-			INSERT INTO projection_admins (id, nome, email, senha_hash, role, status, email_verificado, created_by, created_at, updated_at, version)
-			VALUES (gen_random_uuid(), $1, $2, 'x', $3, $4, $5, $6, now(), now(), 1)
-		`, nome, email, role, status, verificado, bootstrapID); err != nil {
+			INSERT INTO projection_admins (id, nome, email, role, status, created_by, created_at, updated_at, version)
+			VALUES ($1, $2, $3, $4, $5, $6, now(), now(), 1)
+		`, id, nome, email, role, status, bootstrapID); err != nil {
 			t.Fatalf("insert fixture %s: %v", email, err)
+		}
+		// e-mail verificado vive em credenciais_conta (2B-2)
+		if _, err := client.DB().Exec(`INSERT INTO credenciais_conta (conta_tipo, conta_id, senha_hash, email_verificado) VALUES ('admin', $1, 'x', $2)`, id, verificado); err != nil {
+			t.Fatalf("insert credenciais %s: %v", email, err)
 		}
 	}
 

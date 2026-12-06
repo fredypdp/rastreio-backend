@@ -146,7 +146,7 @@ func TestIntegrationFinanceRejectsNonFPPAdmins(t *testing.T) {
 	for _, role := range []string{"gerente", "adm"} {
 		t.Run(role, func(t *testing.T) {
 			adminID := uuid.New()
-			if _, err := client.DB().Exec(`INSERT INTO projection_admins (id,nome,email,senha_hash,role,status,created_by) VALUES ($1,$2,$3,'hash',$4,'ativo',$1)`, adminID, role, role+"-"+uuid.NewString()+"@example.test", role); err != nil {
+			if _, err := client.DB().Exec(`INSERT INTO projection_admins (id,nome,email,role,status,created_by) VALUES ($1,$2,$3,$4,'ativo',$1)`, adminID, role, role+"-"+uuid.NewString()+"@example.test", role); err != nil {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _, _ = client.DB().Exec(`DELETE FROM projection_admins WHERE id=$1`, adminID) })
@@ -176,7 +176,7 @@ func TestIntegrationFinanceFPPAdminCannotCancelAcademyCharge(t *testing.T) {
 		t.Fatal(err)
 	}
 	adminID := uuid.New()
-	if _, err := client.DB().Exec(`INSERT INTO projection_admins (id,nome,email,senha_hash,role,status,created_by) VALUES ($1,'fpp-cancel',$2,'hash','fpp','ativo',$1)`, adminID, "fpp-cancel-"+uuid.NewString()+"@example.test"); err != nil {
+	if _, err := client.DB().Exec(`INSERT INTO projection_admins (id,nome,email,role,status,created_by) VALUES ($1,'fpp-cancel',$2,'fpp','ativo',$1)`, adminID, "fpp-cancel-"+uuid.NewString()+"@example.test"); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = client.DB().Exec(`DELETE FROM projection_admins WHERE id=$1`, adminID) })

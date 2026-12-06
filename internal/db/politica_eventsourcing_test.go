@@ -260,7 +260,8 @@ func TestEventosPendentesDeConversaoOrdenadosEPorEntrega(t *testing.T) {
 			t.Fatalf("%s não é da 2B-2", e)
 		}
 	}
-	if len(EventosPendentesDeConversao(EntregaConversao2B2)) == 0 {
-		t.Fatal("2B-2 sem pendências: lista de autenticação vazia")
+	// A 2B-2 converteu os eventos de autenticação: não restam pendências dela.
+	if p := EventosPendentesDeConversao(EntregaConversao2B2); len(p) != 0 {
+		t.Fatalf("2B-2 ainda com pendências: %v", p)
 	}
 }

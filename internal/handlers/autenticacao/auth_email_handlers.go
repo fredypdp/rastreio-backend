@@ -315,21 +315,21 @@ func SolicitarRecuperacaoSenha(c *gin.Context) {
 		case "estudante":
 			errBusca = client.DB().QueryRow(
 				`SELECT id, COALESCE(email,''), nome, COALESCE(email_verificado, FALSE)
-				 FROM projection_estudantes
+				 FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+`
 				 WHERE codigo_estudante = $1 OR email = $1`,
 				req.Identificador,
 			).Scan(&idStr, &e, &n, &verificado)
 		case "academia":
 			errBusca = client.DB().QueryRow(
 				`SELECT id, COALESCE(email,''), nome, COALESCE(email_verificado, FALSE)
-				 FROM projection_academias
+				 FROM projection_academias`+db.JoinCredenciaisAcademia("projection_academias.id")+`
 				 WHERE codigo_academia = $1 OR email = $1`,
 				req.Identificador,
 			).Scan(&idStr, &e, &n, &verificado)
 		case "admin":
 			errBusca = client.DB().QueryRow(
 				`SELECT id, email, nome, COALESCE(email_verificado, FALSE)
-				 FROM projection_admins WHERE email = $1`,
+				 FROM projection_admins`+db.JoinCredenciaisAdmin("projection_admins.id")+` WHERE email = $1`,
 				req.Identificador,
 			).Scan(&idStr, &e, &n, &verificado)
 		case "secretario", "professor", "encarregado":
@@ -424,7 +424,7 @@ func ResetarSenha(c *gin.Context) {
 	case "admin":
 		var emailVerificado bool
 		if err = client.DB().QueryRow(
-			`SELECT COALESCE(email_verificado, FALSE) FROM projection_admins WHERE id = $1`,
+			`SELECT COALESCE(email_verificado, FALSE) FROM projection_admins`+db.JoinCredenciaisAdmin("projection_admins.id")+` WHERE id = $1`,
 			tokenInfo.UserID,
 		).Scan(&emailVerificado); err != nil {
 			utils.RespondWithNotFoundError(c, "administrador")
@@ -466,7 +466,7 @@ func ResetarSenha(c *gin.Context) {
 	case "academia":
 		var emailVerificado bool
 		if err = client.DB().QueryRow(
-			`SELECT COALESCE(email_verificado, FALSE) FROM projection_academias WHERE id = $1`,
+			`SELECT COALESCE(email_verificado, FALSE) FROM projection_academias`+db.JoinCredenciaisAcademia("projection_academias.id")+` WHERE id = $1`,
 			tokenInfo.UserID,
 		).Scan(&emailVerificado); err != nil {
 			utils.RespondWithNotFoundError(c, "academia")
@@ -508,7 +508,7 @@ func ResetarSenha(c *gin.Context) {
 	case "estudante":
 		var emailVerificado bool
 		if err = client.DB().QueryRow(
-			`SELECT COALESCE(email_verificado, FALSE) FROM projection_estudantes WHERE id = $1`,
+			`SELECT COALESCE(email_verificado, FALSE) FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+` WHERE id = $1`,
 			tokenInfo.UserID,
 		).Scan(&emailVerificado); err != nil {
 			utils.RespondWithNotFoundError(c, "estudante")

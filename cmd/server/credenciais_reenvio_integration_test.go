@@ -60,7 +60,7 @@ func criarAdminParaTeste(t *testing.T, fx *turmaVinculoFixture, criador uuid.UUI
 	}
 	aplicarEventosAdmin(t, fx, adm.ID.String(), 0)
 	// RequireAdmin exige e-mail verificado para o painel administrativo.
-	if _, err := fx.client.DB().Exec(`UPDATE projection_admins SET email_verificado = TRUE WHERE id = $1`, adm.ID); err != nil {
+	if _, err := fx.client.DB().Exec(`UPDATE credenciais_conta SET email_verificado = TRUE WHERE conta_tipo = 'admin' AND conta_id = $1`, adm.ID); err != nil {
 		t.Fatal(err)
 	}
 	return adm.ID.String(), email
@@ -261,7 +261,10 @@ func TestCredenciaisReenvio03AcademiaEAdministradorSoParaFPP(t *testing.T) {
 
 	// ── SEC-06 no login da academia por e-mail não verificado ───────────────
 	emailAcademia := "academia-" + uuid.NewString() + "@spuri.test"
-	if _, err := fx.client.DB().Exec(`UPDATE projection_academias SET email = $1, email_verificado = FALSE WHERE id = $2`, emailAcademia, fx.academia.ID); err != nil {
+	if _, err := fx.client.DB().Exec(`UPDATE projection_academias SET email = $1 WHERE id = $2`, emailAcademia, fx.academia.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fx.client.DB().Exec(`UPDATE credenciais_conta SET email_verificado = FALSE WHERE conta_tipo = 'academia' AND conta_id = $1`, fx.academia.ID); err != nil {
 		t.Fatal(err)
 	}
 	rErr, errSenha := chamarJSON(fx, http.MethodPost, "/login", "", map[string]any{"usuario": emailAcademia, "senha": "errada-errada"})
@@ -344,7 +347,7 @@ func TestCredenciaisListasIndicamContasComSenhaTemporaria(t *testing.T) {
 	if buscar()["deve_alterar_senha"] != true {
 		t.Fatal("recém-criado com senha temporária: deve_alterar_senha deveria ser true na lista")
 	}
-	if _, err := fx.client.DB().Exec(`UPDATE projection_estudantes SET deve_alterar_senha = FALSE WHERE id::text = $1`, id); err != nil {
+	if _, err := fx.client.DB().Exec(`UPDATE credenciais_conta SET deve_alterar_senha = FALSE WHERE conta_tipo = 'estudante' AND conta_id::text = $1`, id); err != nil {
 		t.Fatal(err)
 	}
 	if buscar()["deve_alterar_senha"] != false {
@@ -355,7 +358,7 @@ func TestCredenciaisListasIndicamContasComSenhaTemporaria(t *testing.T) {
 	raiz := criarAdminCriador(t, fx)
 	fppID, _ := criarAdminParaTeste(t, fx, raiz, "fpp", "SenhaFpp#12345")
 	admID, _ := criarAdminParaTeste(t, fx, raiz, "adm", "SenhaAdm#12345")
-	if _, err := fx.client.DB().Exec(`UPDATE projection_admins SET deve_alterar_senha = TRUE WHERE id::text = $1`, admID); err != nil {
+	if _, err := fx.client.DB().Exec(`UPDATE credenciais_conta SET deve_alterar_senha = TRUE WHERE conta_tipo = 'admin' AND conta_id::text = $1`, admID); err != nil {
 		t.Fatal(err)
 	}
 	r, corpo := chamarJSON(fx, http.MethodGet, "/dominis/admin-lista", tokenDe(t, fppID, "admin"), nil)
