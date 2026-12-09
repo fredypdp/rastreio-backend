@@ -190,9 +190,7 @@ func logStorageProviderStartup(provider storage.StorageProvider) {
 // produção.
 func registrarProjecoes(pm *projections.Manager, client *db.Client) {
 	// ── Tier 1 — sem dependências externas ───────────────────────────────
-	pm.RegisterProjection("admins", projections.NewAdminProjection(client))
-	pm.RegisterProjection("contas", projections.NewContasProjection(client))
-	pm.RegisterProjection("academias", projections.NewAcademiaProjection(client))
+	pm.RegisterProjection("anos_letivos_academia", projections.NewAnoLetivoAcademiaProjection(client)) // 2B-4
 	pm.RegisterProjection("remetentes_comunicacao", projections.NewRemetenteComunicacaoProjection(client))
 	pm.RegisterProjection("mensagens_comunicacao", projections.NewMensagemComunicacaoProjection(client))
 	pm.RegisterProjection("solicitacoes_servico_extra", projections.NewSolicitacaoServicoExtraProjection(client))

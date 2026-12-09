@@ -1,6 +1,7 @@
 package db
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -105,37 +106,120 @@ func TestPoliticaSensivelContinuaAprovado(t *testing.T) {
 }
 
 // Regra 17 revista em 2026-11-26: contas, acesso, permissões, vínculos e a
-// academia NÃO são prova de fato — saem do ledger na 2B-4. Este teste trava a
+// academia NÃO são prova de fato — saíram do ledger na 2B-4. Este teste trava a
 // classificação para que ninguém os devolva à lista aprovada por engano.
-func TestPoliticaContasEAcessoSaemDoLedgerNa2B4(t *testing.T) {
-	devemSair := []string{
+// 2B-4, grupo 3: a academia saiu do ledger e o ano letivo (prova) ficou, em
+// agregado próprio.
+func TestPoliticaAcademiaSaiuDoLedgerEOAnoLetivoFicou(t *testing.T) {
+	sairam := []string{
 		"AcademiaCriada", "AcademiaAtivada", "AcademiaDesativada", "AcademiaDeletada",
 		"AcademiaNIFAlteradoPorSolicitacao", "AcademiaDadosAtualizados", "CursosAtualizados",
 		"AcademiaDocumentosObrigatoriosAtualizados",
-		"AdminCriado", "AdminAtivado", "AdminDesativado", "AdminDeletado", "AdminRoleAtualizado",
-		"AdminDadosAtualizados", "AcaoAdminRegistrada",
+	}
+	for _, e := range sairam {
+		if got := ClassificarEventType(e); got != ESConvertidoHistorico {
+			t.Errorf("evento %s: classificação %v, queria convertido histórico", e, got)
+		}
+		if err := ValidarEventoParaLedger(e, []byte(`{}`), nil); !errors.Is(err, ErrLedgerTipoConvertido) {
+			t.Errorf("evento %s deveria ser recusado no ledger, err = %v", e, err)
+		}
+	}
+	if ClassificarAggregateType("Academia") != ESConvertidoHistorico || !AgregadoGravadoEmTabela("Academia") {
+		t.Error("agregado Academia deveria ser convertido histórico e gravado em tabela")
+	}
+	// O ano letivo é prova (condiciona notas e faltas): continua em event sourcing.
+	for _, e := range []string{"AnoLetivoAcademiaDefinido", "AnoLetivoAcademiaFinalizado"} {
+		if got := ClassificarEventType(e); got != ESAprovado {
+			t.Errorf("evento %s: classificação %v, queria aprovado", e, got)
+		}
+	}
+	if ClassificarAggregateType("AnoLetivoAcademia") != ESAprovado || AgregadoGravadoEmTabela("AnoLetivoAcademia") {
+		t.Error("AnoLetivoAcademia deveria ser agregado aprovado de event sourcing")
+	}
+	achou := false
+	for _, tb := range TabelasCRUD {
+		if tb == TabelaAcademias {
+			achou = true
+		}
+	}
+	if !achou {
+		t.Error("projection_academias deveria estar em TabelasCRUD")
+	}
+	// Nada ficou pendente da 2B-4 (as entregas 2B-3 e seguintes seguem na lista).
+	for e, entrega := range ConversaoPendenteEventos {
+		if entrega == EntregaConversao2B4 {
+			t.Errorf("evento %s ainda pendente da 2B-4", e)
+		}
+	}
+	for a, entrega := range ConversaoPendenteAgregados {
+		if entrega == EntregaConversao2B4 {
+			t.Errorf("agregado %s ainda pendente da 2B-4", a)
+		}
+	}
+}
+
+// 2B-4, grupo 2: secretário, professor e encarregado saíram do ledger (contas,
+// permissões e vínculos viraram tabela, com auditoria).
+func TestPoliticaContasDePessoaSairamDoLedgerNa2B4(t *testing.T) {
+	eventos := []string{
 		"ContaPessoaCriada", "ContaPessoaAtivada", "ContaPessoaDesativada", "ContaPessoaDeletada",
 		"ContaPessoaDadosAtualizados", "SecretarioPermissoesDefinidas",
 		"EncarregadoEducandoVinculado", "EncarregadoEducandoDesvinculado", "EncarregadoRelacaoAtualizada",
 		"ProfessorVinculoAtribuido", "ProfessorVinculoRemovido",
 	}
-	for _, e := range devemSair {
-		if got := ClassificarEventType(e); got != ESPendenteConversao {
-			t.Errorf("evento %s: classificação %v, queria pendente de conversão", e, got)
-			continue
+	for _, e := range eventos {
+		if got := ClassificarEventType(e); got != ESConvertidoHistorico {
+			t.Errorf("evento %s: classificação %v, queria convertido histórico", e, got)
 		}
-		if got := EntregaDeConversaoDoEvento(e); got != EntregaConversao2B4 {
-			t.Errorf("evento %s: entrega %q, queria %q", e, got, EntregaConversao2B4)
-		}
-	}
-	for _, a := range []string{"Admin", "Secretario", "Professor", "Encarregado"} {
-		if ClassificarAggregateType(a) != ESPendenteConversao || ConversaoPendenteAgregados[a] != EntregaConversao2B4 {
-			t.Errorf("agregado %s deveria ser pendente da 2B-4", a)
+		if err := ValidarEventoParaLedger(e, []byte(`{}`), nil); !errors.Is(err, ErrLedgerTipoConvertido) {
+			t.Errorf("evento %s deveria ser recusado no ledger, err = %v", e, err)
 		}
 	}
-	// O agregado Academia fica aprovado até a 2B-4 porque guarda o ano letivo.
-	if ClassificarAggregateType("Academia") != ESAprovado {
-		t.Error("agregado Academia deveria continuar aprovado até a 2B-4 (guarda o ano letivo)")
+	for _, a := range []string{"Secretario", "Professor", "Encarregado"} {
+		if ClassificarAggregateType(a) != ESConvertidoHistorico || !AgregadoGravadoEmTabela(a) {
+			t.Errorf("agregado %s deveria ser convertido histórico e gravado em tabela", a)
+		}
+	}
+	for _, tb := range []string{TabelaContasPessoa, TabelaProfessorVinculos, TabelaEncarregadoEducand} {
+		achou := false
+		for _, c := range TabelasCRUD {
+			if c == tb {
+				achou = true
+			}
+		}
+		if !achou {
+			t.Errorf("tabela %s deveria estar em TabelasCRUD", tb)
+		}
+	}
+}
+
+// 2B-4, grupo 1: o Admin saiu do ledger. Os eventos antigos (o admin FPP real
+// os tem em produção) seguem legíveis, mas nada novo é gravado; a tabela é o
+// registro oficial.
+func TestPoliticaAdminSaiuDoLedgerNa2B4(t *testing.T) {
+	for _, e := range []string{"AdminCriado", "AdminAtivado", "AdminDesativado", "AdminDeletado",
+		"AdminRoleAtualizado", "AdminDadosAtualizados", "AcaoAdminRegistrada"} {
+		if got := ClassificarEventType(e); got != ESConvertidoHistorico {
+			t.Errorf("evento %s: classificação %v, queria convertido histórico", e, got)
+		}
+		if err := ValidarEventoParaLedger(e, []byte(`{}`), nil); !errors.Is(err, ErrLedgerTipoConvertido) {
+			t.Errorf("evento %s deveria ser recusado no ledger, err = %v", e, err)
+		}
+	}
+	if ClassificarAggregateType("Admin") != ESConvertidoHistorico {
+		t.Error("agregado Admin deveria ser convertido histórico")
+	}
+	if !AgregadoGravadoEmTabela("Admin") {
+		t.Error("Admin deveria estar registrado como agregado gravado em tabela")
+	}
+	crud := false
+	for _, tb := range TabelasCRUD {
+		if tb == TabelaAdmins {
+			crud = true
+		}
+	}
+	if !crud {
+		t.Error("projection_admins deveria estar em TabelasCRUD")
 	}
 }
 

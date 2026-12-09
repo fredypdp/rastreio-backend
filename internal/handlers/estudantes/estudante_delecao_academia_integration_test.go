@@ -213,3 +213,58 @@ func TestDeletarContaEstudantePorAcademiaMotivoObrigatorio(t *testing.T) {
 		t.Fatalf("esperava 400 (motivo obrigatório), recebeu %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+// 2B-4, grupo 2: o encarregado passou a ser tabela, mas o estudante continua em
+// event sourcing. Deletar a conta do estudante tem de continuar encerrando o
+// vínculo dele com o encarregado — agora pelo repositório, na mesma transação
+// que grava EstudanteDeletado, com a linha de auditoria.
+func TestDeletarContaEstudanteEncerraOVinculoDoEncarregadoComAuditoria(t *testing.T) {
+	client := testsupport.NivelEscolarTestClient(t)
+	estID, codigoAcademia := criarEstudanteVinculadoParaTeste(t, client)
+	academia, err := projections.NewAcademiaProjection(client).GetByCodigo(codigoAcademia)
+	if err != nil || academia == nil {
+		t.Fatalf("academia de teste: %v", err)
+	}
+	est, err := projections.NewEstudanteProjection(client).GetByID(estID)
+	if err != nil || est == nil {
+		t.Fatalf("estudante de teste: %v", err)
+	}
+
+	// Um encarregado vinculado ao estudante (linhas diretas: a tabela é o registro).
+	encID := uuid.New()
+	if _, err := client.DB().Exec(`
+		INSERT INTO projection_contas_pessoa (id, tipo, codigo, nome, genero, data_nascimento, telefone, status, created_at, version)
+		VALUES ($1, 'encarregado', $2, 'Encarregado Teste', 'M', '1980-01-01', $3, 'ativo', NOW(), 1)`,
+		encID, "ENC"+encID.String()[:8], "9"+encID.String()[:8]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.DB().Exec(`
+		INSERT INTO projection_encarregado_educandos (encarregado_id, estudante_id, codigo_estudante, vinculado_em)
+		VALUES ($1, $2, $3, NOW())`, encID, estID, est.CodigoEstudante); err != nil {
+		t.Fatal(err)
+	}
+
+	router := setupDelecaoAcademiaTestRouter(client, academia.ID)
+	rec := deletarContaEstudantePorAcademia(router, est.CodigoEstudante, "pedido do titular")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("esperava 200, recebeu %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var motivo string
+	var fechado bool
+	if err := client.DB().QueryRow(`SELECT COALESCE(motivo_desvinculo, ''), desvinculado_em IS NOT NULL
+		FROM projection_encarregado_educandos WHERE encarregado_id = $1 AND estudante_id = $2`, encID, estID).Scan(&motivo, &fechado); err != nil {
+		t.Fatal(err)
+	}
+	if !fechado || motivo != "conta_do_estudante_excluida" {
+		t.Fatalf("o vínculo deveria estar encerrado por conta_do_estudante_excluida: fechado=%v motivo=%q", fechado, motivo)
+	}
+	var auditadas int
+	if err := client.DB().QueryRow(`SELECT COUNT(*) FROM auditoria_crud WHERE entidade_tipo = 'Encarregado'
+		AND entidade_id = $1 AND acao = 'EncarregadoEducandoDesvinculado'`, encID.String()).Scan(&auditadas); err != nil {
+		t.Fatal(err)
+	}
+	if auditadas != 1 {
+		t.Fatalf("o encerramento deveria gerar 1 linha de auditoria, gerou %d", auditadas)
+	}
+}

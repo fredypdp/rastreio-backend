@@ -36,14 +36,8 @@ type ProjecaoDeEfeito interface {
 	TabelasCRUDAfetadas() []string
 }
 
-func (p *AdminProjection) TabelasReconstruidas() []string { return []string{"projection_admins"} }
-
-func (p *ContasProjection) TabelasReconstruidas() []string {
-	return []string{"projection_contas_pessoa", "projection_professor_vinculos", "projection_encarregado_educandos"}
-}
-
-func (p *AcademiaProjection) TabelasReconstruidas() []string {
-	return []string{"projection_academias"}
+func (p *AnoLetivoAcademiaProjection) TabelasReconstruidas() []string {
+	return []string{"projection_anos_letivos_academia", "projection_anos_letivos_academia_finalizacoes"}
 }
 
 func (p *RemetenteComunicacaoProjection) TabelasReconstruidas() []string {

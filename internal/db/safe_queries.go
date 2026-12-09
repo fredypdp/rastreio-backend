@@ -190,6 +190,7 @@ var validAggregateTypes = map[string]bool{
 	"SolicitacaoServicoExtra":        true,
 	"Estudante":                      true,
 	"Academia":                       true,
+	"AnoLetivoAcademia":              true, // 2B-4: ano letivo da academia, agregado próprio
 	"Admin":                          true,
 	"Secretario":                     true,
 	"Professor":                      true,

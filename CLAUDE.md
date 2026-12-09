@@ -1,0 +1,303 @@
+# CLAUDE.md — `rastreio-backend` (Spuri)
+
+> Fonte fixa para conferir se o código continua de acordo com o planejado. É lido em toda conversa e **vale mais do que a memória do chat**. Criado na Tarefa 145 (Parte 29 do Plano de Atualizações 1). **Atualize-o na mesma entrega** que mudar uma regra, um módulo, onde uma regra é aplicada ou o processo de entrega (a 29-1 acompanha cada conversão da 2B-4 e da 2B-5).
+
+Como usar: **(1)** antes de mexer em qualquer coisa, leia a seção do módulo tocado (seção 5) e as regras transversais (seção 3); **(2)** depois de mexer, rode a validação (seção 9) e confira que **o teste que prova cada regra continua passando**; **(3)** se o código fizer algo que o plano não diz, **não invente a regra**: acrescente-a à lista "a confirmar" (seção 6).
+
+---
+
+## 1. Ordem de verdade (qual fonte vale quando divergem)
+
+1. O **código** e os **testes** dizem o que o sistema faz hoje.
+2. A **`Documentação da API.md`** (raiz) diz o contrato das rotas (versão no topo, seção 1.2).
+3. O **plano** (`docs/Planos de Atualização/Plano de Atualizações 1.md` e `…2.md`) diz o que **deve** acontecer e o que ainda falta; as 20 regras transversais vivem nele.
+4. Os **documentos de tarefa** (`docs/Tarefas feitas/`) dizem **por que** cada mudança foi feita e como foi validada.
+
+Se o código faz algo que o plano não diz: vai para a seção 6. Se o código contradiz o plano: o plano vence, e a divergência é reportada ao usuário antes de qualquer correção.
+
+## 2. Mapa do repositório
+
+| Caminho | O que é |
+| --- | --- |
+| `cmd/server/main.go` | rotas, middlewares, registro de projeções e jobs; testes de ponta a ponta (`cmd/server/*_integration_test.go`) |
+| `internal/db/` | cliente, ledger (`spuri_ledger`), `AggregateRepository`, **política de event sourcing** (`politica_eventsourcing.go`), whitelist (`safe_queries.go`), auditoria (`auditoria_crud.go`), credenciais (`credenciais_conta.go`) e o armazenamento em tabela dos agregados de conta (`crud_*.go`) |
+| `internal/domain/aggregates/` | regras de domínio (estados, transições, validações). Os de event sourcing geram eventos; os de conta (Admin, Academia, Secretário, Professor, Encarregado) são **entidades de domínio gravadas em tabela** |
+| `internal/projections/` | projeções reconstruíveis a partir do ledger e consultas (DTOs) |
+| `internal/handlers/<modulo>/` | HTTP por módulo; `apoio/` tem helpers compartilhados; `testsupport/` tem semeadores de teste |
+| `internal/finance/`, `internal/modulos/`, `internal/cadastros/` | financeiro e provedores, módulos e assinaturas, cadastros em CRUD (cursos, matérias, turmas, sumários, serviços…) |
+| `internal/services/` | e-mail (Brevo), SMS (Ziett/GoSMS), 2FA, senha temporária, contato do estudante |
+| `internal/permissoes/`, `internal/middleware/`, `internal/sysconfig/` | catálogo de permissões do secretário, autenticação e sessão, configurações editáveis do sistema |
+| `migrations/` | SQL numerado; **rodam do zero** em banco vazio |
+| `docs/` | plano, tarefas, modelo de tarefa, depurações, integrações |
+
+**Modelo híbrido (Parte 2B).** Event sourcing só no que é **prova de um fato** e base para reconstruir outros dados: dinheiro, nota, falta, avaliação final, **ano letivo**, identidade e trajetória do estudante. O resto é CRUD, com `auditoria_crud`. A lista aprovada está em `internal/db/politica_eventsourcing.go` e é imposta por teste (`PoliticaGuardaReprovaTipoNovoForaDaLista`). Hoje:
+
+- **Em tabela, sem evento no ledger:** cursos, matérias, turmas, sumários, configuração de faltas, documentos extra, categorias de nota, configuração do sistema, **credenciais** (`credenciais_conta`), **administradores** (`projection_admins`), **academias** (`projection_academias`), **secretários, professores e encarregados** com permissões e vínculos (`projection_contas_pessoa`, `projection_professor_vinculos`, `projection_encarregado_educandos`). Os nomes `projection_*` são **históricos**: são tabelas de registro, nunca reconstruídas (`db.TabelasCRUD`).
+- **Em event sourcing:** estudante, notas, faltas, avaliação final, financeiro (cobranças, mensalidades, módulos e períodos), **`AnoLetivoAcademia`** (ID derivado do ID da academia), solicitações de edição e de NIF, serviços extras.
+- **Como o agregado de conta é gravado** (2B-4): o handler continua fazendo `repository.Load(id, "Admin")`, chamando o comando e `SaveWithAudit`. O repositório (`db/crud_agregados.go`) lê a linha, aplica o efeito de cada comando como `UPDATE/INSERT` **na mesma transação** da auditoria e das credenciais, e **não escreve no ledger**. Os "eventos" levantados pelo agregado só descrevem o comando (viram a ação da auditoria). Eventos antigos seguem legíveis no ledger (o admin FPP real os tem).
+- **Efeitos de eventos do ledger sobre tabelas** (`efeitosEmTabelaDoEventoTx`, mesma transação do evento): `EstudanteCriadoComVinculo` soma 1 em `total_estudantes` da academia; `EstudanteDeletado` encerra o vínculo do estudante com o encarregado (motivo `conta_do_estudante_excluida`) e audita.
+- **Projeções reconstruíveis que restam:** `anos_letivos_academia`, `estudantes`, `estudante_vinculos`, `turmas` (só leitura), `solicitacoes_edicao_dados_estudante`, `notas`, `faltas`, `avaliacao_final`, financeiro, comunicação, módulos. Rebuild: `POST /dominis/projections/rebuild/:name` (só `fpp`).
+
+## 3. Regras transversais (resumo; o texto completo está em "Regras que valem para todas as partes" do Plano 1)
+
+| # | Regra em uma frase | Onde é imposta / prova |
+| --- | --- | --- |
+| 1 | O back-end decide permissão, assinatura e preço; o front só mostra ou esconde | `PermissoesTodaRotaTemDecisaoParaOSecretario`, `ModulosTodaRotaDeclaraModuloOuIsencao` |
+| 2 | Nenhuma academia acessa dados de outra | `Seguranca15IsolamentoEntreAcademiasAposTransferencia`, `Contas05SecretarioNaoAlcancaOutraAcademia…`, `IntegrationConsultarCobrancasEstudanteRejeitaOutroEstudante` |
+| 3 | Dinheiro em Kwanza, calculado no servidor, `NUMERIC(14,2)`, validador único, nunca `==` | `ValidarValorMonetario`, `ChargeValidationRejectsInvalidMonetaryAmounts`, `AmountContractRoundingComparisonAndJSONRoundTrip`, `IntegrationMensalidadeRecusaValorInvalidoSemGravarNoLedger` |
+| 4 | Datas no fuso de Luanda (UTC+1); plano = 30 dias | `MensalidadeAnoLetivoEMesesRespeitamPeriodosFixos` |
+| 5 | Segredos criptografados, nunca devolvidos nem logados | `IntegrationConfiguracaoSistemaSegredoNuncaApareceEmLugarNenhum`, `SegurancaLogsNaoEscrevemSegredos`, `SanitizeNeverKeepsSecrets`, `EncryptionRoundTripAndNoFallbackKey` |
+| 6 | Ação sensível é auditada (quem, quando, o quê) | ledger + `SaveWithAudit`; em tabela, `auditoria_crud` (`ComAuditoriaAlteracaoEAuditoriaEntramJuntas`) |
+| 7 | Histórico nunca apagado: pagamentos, notas, documentos fiscais e matrículas são arquivados ou anulados | `IntegrationHandlersRemoverCredencialComCobrancaPendenteArquivaEAvisa`, `CorrigirNotaPreservaEventoOriginal` |
+| 8 | Repetir uma operação não duplica cobrança, SMS, e-mail ou recibo | `IntegrationCriacoesSimultaneasGeramUmaSoCobranca`, `IntegrationAcceptWebhookIsIdempotent`, `PagamentoConfirmadoAtivaUmaVezSoComOPrecoCongeladoNoPedido`, guarda de operação única (`unique_operation_guard_test.go`) |
+| 9 | Menor de idade: contato do estudante do nível escolar é o do encarregado | `ResolverContatoPorNivel`, `ResolverContatoTelefoneInvalidoDoEncarregadoNaoCaiNoDoEstudante` |
+| 10 | Mensagens sensíveis de assinatura são genéricas (exceção: o aviso de contratação à academia) | `ModulosSemAssinaturaBloqueiaAcaoEPermiteConsulta` |
+| 11 | Todo recurso novo declara o módulo que o protege | `ModulosTodaRotaDeclaraModuloOuIsencao` |
+| 12 | SMS pago pela academia nasce desligado | **a confirmar** (Parte 23 ainda não implementada) |
+| 13 | Toda parte atualiza a `Documentação da API.md` e a versão (SemVer) e entrega migrations que rodam do zero | processo (seção 8) |
+| 14 | Toda parte atualiza o plano | processo (seção 8) |
+| 15 | Módulos por estudante cobram pelo **limite contratado**; passar dele exige pagar o excedente | `LimiteDeCadastroAtomicoSobConcorrencia`, `ExcedenteUsaPrecoCongeladoENuncaOPrecoNovo`, `ModulosLimiteDeEstudantesIndividualELote` |
+| 16 | Toda cobrança pode ser marcada como paga manualmente, com a mesma sequência de efeitos | `IntegrationPagamentoExternoCobrancaAbertaSegueMesmoPipeline`, `PagamentoManualMarcaCobrancaDoPedidoEAtivaComOrigemManualUmaSo` |
+| 17 | Event sourcing só no que é prova de fato; o resto é CRUD com `auditoria_crud` (inserção apenas, hash encadeado, mesma transação); nenhum agregado ou evento novo fora da lista aprovada | `PoliticaEventSourcingRespeitadaPeloCodigo`, `PoliticaGuardaReprovaTipoNovoForaDaLista`, `AuditoriaCrudEhSomenteInsercao`, `AuditoriaCrudCadeiaDeHashEOrdem` |
+| 18 | Uma tabela é do ledger **ou** é CRUD, nunca as duas; reconstrução não esvazia tabela CRUD | `NenhumaProjecaoReconstruivelDeclaraTabelaCRUD`, `NenhumRebuildEsvaziaTabelaCRUDNoCodigo`, `TabelasCRUDNaoDependemDeProjecoesReconstruiveis`, `ReconstrucaoRealPreservaTabelasCRUD`, `PortaoDa2B4ProjecoesRestantesNaoDependemDosEventosDeContaEAcademia` |
+| 19 | Credenciais ficam em `credenciais_conta`; hash, senha temporária e código nunca entram em evento, auditoria ou log | `CredenciaisCriacaoGravaHashSoEmCredenciaisConta`, `ValidadorLedgerRecusaCamposProibidos`, `AuditoriaCrudBancoRecusaChaveProibida`, `SerializarAuditoriaRecusaChavesProibidas` |
+| 20 | Conta nunca é apagada de verdade: exclusão lógica (`status = 'deletado'`) com motivo | `AcademiaCicloDeVidaGravaTabelaEAuditoriaSemLedger`, `AdminCicloDeVidaGravaTabelaEAuditoriaSemLedger`, `SecretarioGravaTabelaEAuditoriaSemLedger` |
+
+---
+
+## 4. Papéis
+
+`fpp` (máximo: cria admins e academias, rebuilds, preços de módulos) · `adm` (ativa e desativa academias e admins de nível inferior) · `gerente` (consultas e ações básicas) · `academia` · `secretario` (trabalha **em nome da academia**, só com as permissões concedidas) · `professor` (só as turmas e matérias a que está vinculado) · `encarregado` (responde pelos educandos do nível escolar) · `estudante`. Detalhe das proteções por rota: API, seções 1 e 16 a 28. A hierarquia entre admins é estrita (`AdminValidatePermissionAplicaHierarquiaEstrita`).
+
+## 5. Regras e processos de negócio por módulo
+
+Formato: **regra** · quem pode · estados e transições · invariantes · **prova** (nome do teste). "API §N" aponta a seção da `Documentação da API.md`.
+
+### 5.1 Autenticação e contas (API §3, §4, §5)
+
+| Recurso | Regra · quem · estados · invariantes | Prova |
+| --- | --- | --- |
+| Login | Oito tipos de conta. Conta desativada ou academia inativa **perde o acesso na hora**; o middleware **falha fechado** se o banco falhar | `Contas04SecretarioDesativadoOuAcademiaInativaPerdeOAcessoNaHora`, `AuthMiddlewareFalhaFechadoQuandoOBancoFalha`, `VarreduraDeRotasPorEstadoDaConta` |
+| Rotas de segurança | Não existe rota que gere token fora do login; os limitadores desativados foram removidos | `Seguranca01RotasGerarTokenNaoExistem`, `Seguranca02LimitadoresDesativadosForamRemovidos` |
+| Senha temporária | Toda conta criada por terceiros nasce com **senha aleatória** que passa na validação de senha; **não existe senha padrão** nem canal de e-mail fora do Brevo; a primeira ação é trocar a senha | `GenerateTempPasswordFormato`, `GenerateTempPasswordPassaNaValidacaoDeSenha`, `SegurancaNaoExisteSenhaPadraoNemCanalDeEmailForaDoBrevo`, `SegurancaPontosDeCriacaoUsamSenhaTemporaria` |
+| Troca forçada | Com senha temporária só vale uma allowlist exata de rotas; trocar a senha **encerra as sessões anteriores** e devolve novo token | `RotaTrocaSenhaObrigatoriaAllowlistExata`, `TrocaSenhaTemporariaEncerraSessoesAnterioresEDevolveNovoToken`, `SessaoInvalidadaPorReset` |
+| Envio das credenciais | Por SMS ao telefone de destino (regra única de contato). Telefone inválido **não cria** a conta; falha de SMS **não desfaz** a criação; fora de produção só há log de desenvolvimento, nunca em produção | `CredenciaisTemporarias01…`, `CredenciaisTemporarias02TelefoneDeDestinoInvalidoNaoCriaConta`, `CredenciaisTemporarias03FalhaDeSMSNaoDesfazACriacao`, `CredenciaisLogDevNuncaEmProducao` |
+| Reenvio de credenciais | Academia reenvia a estudante (invalida sessões, exige troca); secretário só com a permissão e como a academia; academia e admin só pelo FPP; estudante escolar sem encarregado nunca cai no telefone dele | `CredenciaisReenvio01…03`, `CredenciaisReset01…03` |
+| Recuperação de senha | Pedido **não altera** a senha e responde **igual para qualquer conta** (não revela existência); novo pedido invalida o link anterior; link de **uso único**, mesmo sob concorrência; sem Brevo responde 503 | `IntegrationSolicitarRecuperacaoSenhaNaoAlteraSenhaEEnviaLink`, `…RespostaIdenticaParaQualquerConta`, `IntegrationRecuperacaoNovoPedidoInvalidaOLinkAnterior`, `IntegrationRecuperacaoTokenDeUsoUnicoSobConcorrencia`, `IntegrationSolicitarRecuperacaoSenhaSemBrevoDevolve503` |
+| E-mail verificado | Token persistido; sem Brevo 503 e **sem registrar o link em log** | `IntegrationSolicitarVerificacaoEmailGeraTokenPersistido`, `SendVerificationEmailSemBrevoFalhaFechadoSemLogarLink` |
+| 2FA (código por e-mail) | Ativar exige **e-mail verificado**. Código de 6 dígitos, guardado só como hash amarrado ao desafio, usuário e tipo; expira; limite de tentativas; intervalo mínimo e teto por hora entre envios; **novo código invalida o anterior**; uso único, mesmo sob concorrência | `IntegrationDoisFatoresAtivacaoExigeEmailVerificado`, `…CodigoNaoFicaEmTextoPuro`, `…Expiracao`, `…LimiteDeTentativas`, `…IntervaloMinimoEntreEnvios`, `…TetoDeEnviosPorHoraNaoContaSucessos`, `…NovoCodigoInvalidaOAnterior`, `…VerificacaoConcorrenteSoUmSucesso`, `HashCodigoDoisFatoresAmarraDesafioUsuarioETipo` |
+| 2FA no login | Senha errada **não envia** código; falha de envio **não emite token**; login sem e-mail verificado falha fechado; conta desativada entre as etapas não recebe token; desativar o 2FA limita tentativas de senha | `IntegrationDoisFatoresSenhaErradaNaoEnviaCodigo`, `…FalhaDeEnvioNoLoginNaoEmiteToken`, `…LoginSemEmailVerificadoFalhaFechado`, `…ContaDesativadaEntreAsEtapasNaoRecebeToken`, `…DesativacaoLimitaTentativasDeSenha` |
+| E-mail e telefone | Mudar o e-mail **zera a verificação e o 2FA**; com 2FA ativo o e-mail não muda; o reset só acontece quando o valor realmente muda | `MudarEmailZeraVerificacaoEDoisFatores`, `AdminNaoAlteraEmailComDoisFatoresAtivo` (e os de academia e estudante), `AdminAtualizarDadosResetaVerificacoesApenasQuandoValorMuda` |
+| Credenciais fora do ledger | O comando de credencial vira uma operação gravada em `credenciais_conta` na mesma transação; eventos antigos de credencial são ignorados no replay | `CredenciaisFalhaNaCredencialDesfazOEvento`, `DoisFatoresRegistraOperacaoDeCredencialSemEvento`, `EventosDeCredencialLegadosSaoIgnoradosNoReplay` |
+| Bootstrap do FPP | Sem token configurado no servidor: 403; token ausente ou errado: 401; senha fraca recusada; token de desenvolvimento só fora de produção; o FPP inicial é obrigado a trocar a senha | `BootstrapSemTokenConfiguradoNoServidorDevolve403`, `BootstrapTokenAusenteOuErradoDevolve401`, `BootstrapSenhaFracaERecusadaComTokenCorreto`, `BootstrapTokenDevSoForaDeProducao`, `Migration153CopiaCredenciaisForcaTrocaDoFPPERemoveColunas` |
+
+### 5.2 Usuários e permissões (API §16.4, §26, §27, §28)
+
+| Recurso | Regra · quem · estados · invariantes | Prova |
+| --- | --- | --- |
+| Administrador | Criado com **e-mail e telefone** em qualquer role; só um admin sem criador por role (`idx_bootstrap_fpp_unique`); ciclo ativo ↔ inativo → **deletado (terminal, lógico, com motivo)**; quem pode agir sobre quem segue a hierarquia estrita; cada ação administrativa vira linha de auditoria e soma em `total_acoes_realizadas` | `AdminCriarExigeEmailETelefoneParaQualquerRole`, `AdminValidatePermissionAplicaHierarquiaEstrita`, `AdminCicloDeVidaGravaTabelaEAuditoriaSemLedger`, `AdminDeletadoFicaForaDoLedgerEApareceNaAuditoriaDeDelecoes`, `AdminEmailDuplicadoNaoGravaNemAudita` |
+| Secretário | Trabalha **em nome da academia**, só com as permissões concedidas; permissões validadas pelo catálogo (com implicações, sem chaves fora do catálogo, nunca vazio); não alcança outra academia nem gere outros secretários; **lançar notas e faltas é só dos professores** (interpretação 2 do plano); herda o módulo da academia e não pode contratar | `Contas01…Contas05`, `NormalizarRecusaChavesForaDoCatalogo`, `SecretarioNaoAceitaPermissaoInvalidaNemVazia`, `PermissoesTodaRotaTemDecisaoParaOSecretario`, `ModulosSecretarioHerdaOModuloDaAcademiaSemPoderContratar`, `SecretarioGravaTabelaEAuditoriaSemLedger` |
+| Professor | Vínculo professor↔turma+disciplina é **único por par ativo**, com início e fim; vê só as suas turmas; eliminar o professor encerra os vínculos (`conta_eliminada`) | `ProfessorVinculosSaoUnicosPorPar`, `Contas06ProfessorTemVinculosEVeSoAsSuasTurmas`, `ProfessorVinculosENaoReativarSoComVinculoAtivo` |
+| Encarregado | Um estudante tem **um encarregado ativo** por vez (a academia troca, na mesma transação); um encarregado pode ter vários educandos; relação opcional e, se "outro", o texto é obrigatório; age em nome do educando só o vinculado e só no nível escolar; o estudante só desvincula depois do nível escolar; excluir o estudante encerra o vínculo | `Encarregado01…06`, `RelacaoDoEncarregado`, `EncarregadoUmEducandoNaoSeVinculaDuasVezesERecarrega`, `EncarregadoEducandosEmTabela`, `DeletarContaEstudanteEncerraOVinculoDoEncarregadoComAuditoria` |
+| Conta de pessoa (comum) | E-mail não pode repetir entre contas ativas; exclusão lógica; auditoria na mesma transação | `ContaPessoaValidaCamposComuns`, `ContaPessoaCicloDeVida`, `ContaDePessoaEmailEmUsoNaoGravaNemAudita` |
+
+### 5.3 Academias (API §6)
+
+| Recurso | Regra · quem · estados · invariantes | Prova |
+| --- | --- | --- |
+| Cadastro público | Rota **pública**; força `criado_por` nulo; exige senha própria; a academia nasce **inativa** e os admins elegíveis (`adm`/`fpp`, ativos, e-mail verificado) são avisados; o cadastro por admin não aceita senha | `AcademiaCadastroPublicoRouteIsPublic`, `RegisterAcademiaPublicaForcesNilCriadoPor`, `RegisterAcademiaPublicaRequiresCustomPassword`, `RegisterAcademiaDoesNotAcceptCustomPassword`, `GetAdminsParaNotificarNovaAcademiaFiltraPorPermissao` |
+| Ciclo de vida | inativa → ativa ↔ inativa (com motivo) → **deletada (terminal, lógica)**; uma academia deletada não é reativada nem aparece nas listagens | `AcademiaCicloDeVidaGravaTabelaEAuditoriaSemLedger`, `AcademiaCodigoDuplicadoNaoGravaNemAudita` |
+| Dados | Escola exige nível escolar; mudar o nível é **bloqueado com dependências ativas**; e-mail e telefone só por rotas dedicadas; NIF de 10 dígitos e **só muda por solicitação** aprovada (solicitação é terminal, reprovar exige motivo, NIF igual é rejeitado) | `AcademiaCriarExigeNivelEscolarParaEscola`, `AtualizarNivelEscolarBloqueiaComDependenciasAtivas`, `RejectAcademiaDadosRestrictedFieldsRejectsDedicatedAndSensitiveFields`, `RejectDedicatedContactFieldsRejectsEmailAndPreservesAtomicity`, `AcademiaAlterarNIFPorSolicitacao`, `SolicitacaoAlteracaoNIFAcademiaTerminal`, `SolicitacaoAlteracaoNIFAcademiaReprovarExigeMotivo` |
+| `total_estudantes` | Soma 1 a cada estudante criado com vínculo, na transação que grava o evento | `EstudanteCriadoComVinculoSomaTotalEstudantesDaAcademia` |
+| Ano letivo | Formato `YYYY_YYYY` com anos consecutivos; tipo `escolar` ou `superior`; **agregado `AnoLetivoAcademia`** (event sourcing, ID derivado da academia) com histórico dos anos; finalizar só na janela permitida; sem ano letivo ativo, o registro de notas e faltas é **bloqueado**; o ano global do FPP é por tipo | `AnoLetivoAcademiaEventSourcingProjecaoELeitura`, `ProjecaoDoAnoLetivoEntendeEventosAntigosDoFluxoDaAcademia`, `AnoLetivoValidacaoComparacaoEProximo`, `MesPermiteFinalizacaoAnoLetivo`, `PeriodoFixoPorTipoAnoLetivo`, `Migration154CopiaOAnoLetivoERemoveAsColunas` |
+
+### 5.4 Estudantes (API §8)
+
+| Recurso | Regra · quem · estados · invariantes | Prova |
+| --- | --- | --- |
+| Cadastro | O canal único é o cadastro pela academia (e secretário). Status derivado do nível (fundamental, médio, superior); mais de um nível é rejeitado; **bilhetes iguais** (estudante e encarregado) rejeitados; nível escolar **exige encarregado**; turma opcional no cadastro (vínculo na mesma operação, com retry em conflito) | `CriarComVinculoDerivaStatusPorNivel*`, `CriarComVinculoRejeitaMaisDeUmNivelInformado`, `EstudanteCriarComVinculoRejeitaBilhetesIguais`, `Encarregado02CadastroEscolarSemDadosDoEncarregadoNaoCriaNada`, `TurmaVinculo01…11` |
+| Documentos de matrícula | Obrigatórios por nível e ano (declaração do ano anterior, certificados, BI do estudante no superior; encarregado e identificação no escolar); documento incompleto **não ativa** | `ValidarDocumentosMatricula*`, `CompletarDocumentosPendentesNaoAtivaComDocumentosIncompletos`, `DocumentosMatriculaFaltantesSegueNivelEAnoAtual` |
+| Unicidade | BI e solicitações pendentes têm guarda de operação única (409 enquanto outra equivalente está em andamento) | `StudentCreationHandlersReserveBIUniquenessGuard`, `SolicitacaoEdicaoHandlersReserveAndReleasePendingGuard`, `unique_operation_guard_integration_test.go` |
+| Dados pessoais | Campos imutáveis (ex.: data de nascimento) recusados; estudante vinculado só **solicita com aprovação**, o desvinculado usa a rota direta; aprovar a edição de BI promove o documento a oficial | `EstudanteAtualizarDadosPessoaisRejeitaCamposImutaveis`, `EstudanteVinculadoNaoPodeUsarRotaDireta`, `EstudanteDesvinculadoPodeUsarRotaDiretaMasNaoSolicitacao`, `AprovarSolicitacaoEdicaoBI*` |
+| Percurso | Interromper exige exatamente uma etapa em andamento; reintegrar exige status inativo e preserva ou reinicia curso/ano/semestre conforme o curso; desvincular deixa o status inativo e preserva o histórico | `InterromperPercursoAcademicoInterrompeNivelCorretoAposCadastroMedio`, `Reintegrar*`, `DebugReintegracaoExigeStatusInativo`, `DebugDesvinculacaoDefineStatusInativoEPreservaHistorico` |
+| Exclusão da conta | Pela academia que o cadastrou, **com motivo**, só se ainda vinculado a ela; exclusão lógica | `DeletarContaEstudantePorAcademia*`, `DeletarPorAcademiaFalha*` |
+| Auditoria do estudante | Só admin, a própria academia (mesmo código) ou o próprio estudante | `PodeAuditarEstudante*` |
+
+### 5.5 Gestão acadêmica (API §10 a §15, §22)
+
+| Recurso | Regra · quem · estados · invariantes | Prova |
+| --- | --- | --- |
+| Cursos | Médio nasce de um **modelo** (anos derivados, nunca manuais, nunca períodos); superior tem períodos sequenciais e anos derivados; campos obrigatórios; ciclo de status; apagar um curso valida as turmas antes e é **atômico** | `CursoMedioModeloObrigatorioEValido`, `CursoMedioRejeitaAnosAcademicosManuais`, `CursoSuperiorPeriodosPrecisamSerSequenciais`, `CursoCicloDeStatus`, `DeletarCursoEmCascataEhAtomico`, `CursosMaterias133FluxoCompletoPorHTTP` |
+| Matérias | Superior só ativa com período; "pendência permitida" só no superior; médio pode ter mais de um ano e a PAP só no curso técnico; não muda para curso de outra academia | `MateriaSuperiorSoAtivaComPeriodo`, `MateriaEscolarNaoPermiteCriarPendenciaMesmoFalse`, `ValidarAnosAcademicosMateriaMedioBloqueiaQuartoAno`, `ValidarAnosAcademicosMateriaPermitePAPSomenteTecnico`, `MateriaNaoPodeMudarParaCursoDeOutraAcademia` |
+| Turmas | Código normalizado e único por academia (também sob concorrência); compatibilidade turma×estudantes (nível e curso); identidade só muda sem histórico; **grupo do 4º ano médio** aceita tema, o resto não; apagar exige turma **inativa e sem estudantes**; alteração recusada não grava nem audita | `NormalizarCodigoTurma`, `TurmaCodigoRepetidoConcorrenteCriaSoUma`, `ValidarCompatibilidadeTurmaComEstudantes_*`, `TurmaAtualizarDadosBloqueiaIdentidadeComHistorico`, `TurmaTemaDeTrabalhoRejeitadoForaDoQuartoAnoMedio`, `TurmaDeletarExigeInativaESemEstudantes` |
+| Notas | Escala por ano acadêmico; ano inferido pelo ano do estudante e da matéria; **correção preserva o evento original** (e sobrevive à reconstrução); só o professor lança | `ValidarEscalaNotaPorAnoAcademico`, `InferirAnoAcademicoParaNota_*`, `CorrigirNotaPreservaEventoOriginal`, `IntegrationRebuildNotasEFaltasMantemRegistrosCorrigidos` |
+| Faltas | Escolar **exige período válido**; superior usa o período da matéria; corrigir exige motivo; a mesma chave com período diferente é aceita; reconstruir preserva o período | `FaltasPeriodo02…14`, `CorrigirFaltaExigeMotivo`, `RegistrarFaltaTipoEscolarComPeriodoValido` |
+| Limite de faltas | Configuração por academia, isolada entre academias; **zerar por faltas é só leitura em memória** (nunca grava nota): no limite exato não zera; escolar zera só a nota do professor do período excedido; superior zera só o exame final | `IntegrationConfiguracaoFaltasIsoladaPorAcademia`, `AplicarZeroPorFaltasNoLimiteExatoNaoZera`, `AplicarZeroPorFaltasEscolarZeraSoANotaDoProfessorDoPeriodoExce…`, `AplicarZeroPorFaltasSuperiorZeraSoOExameFinal`, `IntegrationAvaliacaoFinalZeraNotaDoProfessorPorFaltas` |
+| Avaliação final | Regras escolares fixas por ano e categoria; superior por fórmula textual (precedência, parênteses, pesos, divisão por zero tratada); **duplicidade bloqueada** no mesmo ano letivo e nível; ausente vira zero quando a regra manda; progressão do fundamental diferencia promoção, finalização e repetência | `RegraAvaliacaoFinalEscolarFixaPorAno`, `FormulaTextualValidaPrecedenciaParentesesPesos`, `RegistrarAvaliacaoFinalBloqueiaDuplicidadeNoMesmoAnoLetivo`, `SubstituirNotasAusentesPorZero*`, `CalcularProximoAnoFundamentalDiferenciaPromocaoFinalizacaoERep…`, `MotivoProgressaoFundamentalSemOferta` |
+| Sumários e categorias de nota | CRUD com auditoria; código de categoria normalizado e recadastro reativa a removida | `SumarioCicloCompletoComAuditoria`, `CategoriasNotaRecadastrarCodigoRemovidoReativa`, `NormalizarCodigoCategoriaNota` |
+| Documentos extra | Rótulo único entre os ativos; anos ordenados sem duplicados; auditoria com versão e "antes" | `DocumentoExtraRegrasDeCriacao`, `DocumentosExtraRotuloUnicoEntreOsAtivos`, `DocumentosExtraCriarAuditaEAlteraComVersaoEAntes` |
+| Registros em lote | Importação e cadastro em massa por job assíncrono, com reprocesso só dos itens que falharam; a academia nunca consulta código de terceiro | `BuildRetryFailedPayload`, `ParseFiltrosRegistros_AcademiaBloqueiaCodigoAcademiaDeTerceiro` |
+
+### 5.6 Financeiro (API §19)
+
+| Recurso | Regra · quem · estados · invariantes | Prova |
+| --- | --- | --- |
+| Provedores | Catálogo com AppyPay e PayPay; **um provedor ativo por academia**, definido com credenciais; cobrança nova usa o provedor ativo e um método que ele suporta; cobrança pendente segue o provedor original; o webhook nunca autentica entre provedores; credenciais cifradas, e editar com pendentes cria **snapshot** | `IntegrationDefinirProvedorExigeCredenciaisEUnicoAtivo`, `IntegrationCobrancaNovaUsaProvedorAtivoEMetodoSuportado`, `IntegrationRetroativoCobrancaPendenteSegueProvedorOriginal`, `IntegrationWebhookNaoAutenticaEntreProvedores`, `IntegrationEditarCredenciaisComPendentesCriaSnapshotQueCon…` |
+| Troca de provedor | Troca **fecha a cobrança aberta** no provedor antigo e emite a nova; se o fecho for recusado não cria nova; pagamento em andamento recusa a troca; pagamento tardio da cobrança substituída **quita a dívida** sem cobrar duas vezes | `IntegrationTrocaAppyPayParaPayPaySubstituiACobrancaPendent…`, `IntegrationTrocaComPagamentoEmAndamentoRecusaACobrancaNova`, `IntegrationPagamentoTardioDaReferenciaSubstituidaQuitaADiv…` |
+| Mensalidade | Configurada por academia, nível, ano e curso; **valor sai da configuração e congela na cobrança**; histórico de preço, ano e curso preservado; mês de início de cobrança respeita o ano letivo; anular e reativar; meses removidos só cancelam cobrança pendente; **não existe data de vencimento nem lembrete** | `IntegrationG2ValorSaiDaConfiguracaoECongelaNaCobranca`, `IntegrationMensalidadeResolvePrecoHistorico`, `IntegrationMensalidadeAnularEReativar`, `IntegrationMesesRemovidosSoCancelamCobrancaPendente`, `IntegrationMensalidadeValidaGranularidade` |
+| Cobrança e pagamento | Pago nunca volta a pendente; o webhook exige confirmação ao vivo e é idempotente; pagamento duplicado e divergente **não quita** a segunda; cancelada manualmente e paga depois vira **conflito** registrado; REF criada nunca é lida como pago | `IntegrationG1ProvedorConfirmaUmaVezEPagoNaoVoltaAPendente`, `IntegrationAcceptWebhookIsIdempotent`, `IntegrationPagamentoEmDuplicidadeNaoAplicaASegundaCobranca`, `IntegrationWebhookTardioMantemCancelamentoERegistraConflito`, `IntegrationCreateChargeREFNuncaEClassificadaComoPagamentoSucedidoNaCriacao` |
+| Pendências e lista unificada | Mensalidades em aberto sem cobrança aparecem como **pendência sintética** na lista unificada e paginada; meses pagos ou anulados saem; exige escopo (academia) | `ListarPagamentosUnificado*`, `IntegrationPendenciasSemCobranca*`, `PendenciaParaPagamentoResumoIDDeterministico` |
+| Pagamento manual | Toda cobrança (estudante→academia e academia→Spuri) pode ser marcada paga fora; **motivo obrigatório**; só a academia dona (o FPP não anula nem reativa mensalidade); valor, se informado, deve conferir; se depois pagar no provedor fica em duplicidade; cobrança cancelada é recusada, expirada é aceita | `IntegrationPagamentoExternoSoAcademiaDona`, `IntegrationFPPAdminNaoPodeAnularOuReativarMensalidade`, `IntegrationPagamentoManualGravaAuditoriaERecusaValorDiferente`, `IntegrationPagamentoManualDepoisPagoNoProvedorFicaEmDuplicidade`, `PagamentoManualAceitaCobrancaExpiradaERecusaCancelada` |
+| Reconciliação | Consulta periódica das cobranças pendentes com recuo exponencial, disjuntor, limitador e cache de credenciais; erro do provedor **não muda o estado**; desiste na idade máxima sem mudar o estado | `RecuoExponencialComTeto`, `DisjuntorAbreAposErrosSeguidosEFechaNoSucesso`, `IntegrationReconciliacaoErroDoProvedorNaoMudaEstadoEAbreDi…`, `IntegrationReconciliacaoDesisteNaIdadeMaximaSemMudarEstado` |
+| Escopo | Academia só vê o seu; admin sem papel FPP não mexe em cobrança de academia; estudante só vê as suas | `IntegrationFinanceRejectsAcademyChargeOutsideScope`, `IntegrationFinanceRejectsNonFPPAdmins`, `IntegrationConsultarCobrancasEstudanteRejeitaOutroEstudante` |
+
+### 5.7 Módulos e assinaturas (API §29)
+
+| Recurso | Regra · quem · estados · invariantes | Prova |
+| --- | --- | --- |
+| Catálogo e preços | Módulos, recursos e planos definidos no código; **preços editáveis só pelo FPP**, com código, versões, auditoria e aviso; demonstração só de Gestão e Finanças | `PrecosIniciaisCarregadosNoBanco`, `CatalogoDemonstracaoSoGestaoEFinancas`, `ModulosPrecosAlteracaoComCodigoVersoesAuditoriaEAvisos` |
+| Bloqueio | Toda **ação** (POST, PUT, PATCH, DELETE) exige o módulo ativo e responde 403 (`modulo_inativo` ou `recurso_indisponivel`); **a consulta continua**; toda rota declara módulo ou isenção; expira pela data sem ação de ninguém | `ModulosSemAssinaturaBloqueiaAcaoEPermiteConsulta`, `ModulosTodaRotaDeclaraModuloOuIsencao`, `ModulosExpiramPelaDataSemAcaoDeNinguem` |
+| Demonstração | **Uma vez só**, dois módulos, 15 dias, exige academia aprovada; substituída pelo pago; exclui cadastro de estudante e de encarregado na credencial por e-mail | `DemonstracaoUmaVezSoDoisModulosQuinzeDiasESubstituidaPorPago`, `DemonstracaoExigeAcademiaAprovada`, `ModulosDemonstracaoUmaVezSoEExcluiCadastroDeEstudanteEEncarregado` |
+| Contratação | Cria pedido e cobrança e **não ativa antes do pagamento**; pedido igual é reaproveitado, diferente conflita até cancelar; o preço fica **congelado** no pedido; pagamento tardio ainda ativa; cobrança cancelada por nós não ativa; valor que não confere não ativa; pedido pago não cancela | `ContratacaoCriaPedidoECobrancaENaoAtivaAntesDoPagamento`, `PedidoIgualEReaproveitadoEDiferenteEConflitoAteCancelar`, `PagamentoConfirmadoAtivaUmaVezSoComOPrecoCongeladoNoPedido`, `PagamentoDepoisDeExpirarAindaAtiva`, `ValorDaCobrancaQueNaoConfereComOPedidoNaoAtiva`, `PedidoJaPagoNaoSeCancela` |
+| Limite e excedente | Limite de estudantes ativos **atômico sob concorrência** (individual e em lote); vaga liberada por estudante inativo; excedente soma ao limite uma vez, com preço congelado, e só existe com Gestão paga em curso | `LimiteDeCadastroAtomicoSobConcorrencia`, `VagaLiberadaEConfirmadaEEstudanteInativoLiberaVaga`, `ExcedenteAplicadoSomaAoLimiteUmaVezEUsaPrecoCongelado`, `ExcedenteSemGestaoPagaEmCursoNaoExiste` |
+| Efeitos do pagamento | Rodam fora da requisição, uma vez só, e podem ser reaplicados sem somar prazo de novo | `IntegrationEfeitosPagamentoAtivamOModuloDoPedidoUmaVezSo`, `ReaplicarDepoisDeQuedaAntesDoMarcadorNaoSomaPrazoDeNovo` |
+| Atribuição manual (FPP) | Cria pedido, cobrança paga e ativa uma só vez; com data de início só sem período pago em curso, não futura e até 30 dias atrás; solicitação expirada não executa | `AtribuicaoManualCriaPedidoCobrancaPagaEAtivaUmaSoVez`, `AtribuicaoManualComDataDeInicioEBloqueios`, `SolicitacaoManualExpiradaNaoExecuta` |
+| Leitura da assinatura | A lista de períodos **nunca é `null`** (`[]` quando vazia) | `PeriodosDaAcademiaSemPeriodoSerializaComoListaVazia` |
+
+### 5.8 Serviços extras (API §23)
+
+| Recurso | Regra · quem · estados · invariantes | Prova |
+| --- | --- | --- |
+| Catálogo | **Fixo**: Transporte e Atividade extracurricular. Transporte geral e rota não definem a mesma coisa; atividade coletiva exige turma ativa e guarda de membro; atividade usada não apaga nem troca de modalidade | `TransporteGeralBloqueiaRotaComValorProprio`, `AtividadeColetivaExigeTurmaAtiva`, `ServicosAtividadeUsadaNaoApagaNemTrocaDeModalidade`, `IntegrationServicosAtividadeColetivaExigeTurmaEGuardaMembro` |
+| Solicitação | Criar → aprovar (sem taxa vincula; com taxa fica **aguardando pagamento**) → vincular após o pagamento; reprovar e cancelar; elegibilidade por nível | `SolicitacaoServicoExtraAprovarSemTaxaVincula`, `SolicitacaoServicoExtraAprovarComTaxaAguardaPagamento`, `SolicitacaoServicoExtraVincularAposPagamento`, `ElegivelParaServicoExtra` |
+| Cobrança | Os métodos oferecidos ao pagador são os do provedor ativo; anular cancela cobrança aberta e **não** cancela a paga | `IntegrationServicosFiltramMetodosParaOPagadorEMantemAVisaoDaAcademia`, `IntegrationServicoExtraAnularCancelaCobrancaAbertaNaoPaga` |
+
+### 5.9 Comunicação (API §21, §25)
+
+| Recurso | Regra · quem · estados · invariantes | Prova |
+| --- | --- | --- |
+| E-mail | Só pelo **Brevo**, falhando fechado sem configuração e sem logar segredo ou link; HTML escapa o nome do usuário; envio rejeita destinatário vazio | `SendAdminWelcomeEmailSemBrevoNaoLogaSenha`, `EnviosRejeitamEmailVazio`, `RenderVerificationEmailHTML_EscapesUserName`, `SendBrevoEmailWithBCCEnviaUmSoPedidoComBcc` |
+| SMS | Telefone no formato nacional de 9 dígitos, convertido para E.164; mensagem de credenciais cabe em **um segmento ASCII**; remetente e chave guardados cifrados | `ValidatePhoneStrictNationalAcceptsOnlyNineNationalDigits`, `FormatAngolanMobileE164`, `MensagemCredenciaisSMSAsciiEUmSegmento`, `ComunicacaoCryptoRoundTrip` |
+| Remetente e mensagem | Remetente configurado por academia (agregado `RemetenteComunicacao`) e mensagem registrada (`MensagemComunicacao`) — ainda em event sourcing até a Parte 21 | `RemetenteComunicacaoConfigurar`, `MensagemComunicacaoRegistrar` |
+
+### 5.10 Administração, auditoria e sistema (API §16, §17, §18, §20)
+
+| Recurso | Regra · quem · estados · invariantes | Prova |
+| --- | --- | --- |
+| Ledger | Só inserção, com **hash encadeado**; o verificador roda por intervalo e alerta cadeia quebrada; o rebuild **aborta** se a integridade falhar; só **1 rebuild por vez** | `LedgerAppendOnlyTriggersAndIntegrityIfDatabaseAvailable`, `VerificarTodasCadeiasAcusaSoAAdulterada`, `VerificadorAlertaQuandoHaCadeiaQuebrada`, `RebuildLockRejectsConcurrentRebuildAndReleasesAfterFailure` |
+| `auditoria_crud` | Só inserção, hash encadeado, na mesma transação da alteração; o banco **recusa chave proibida**; falha da auditoria desfaz a alteração | `AuditoriaCrudEhSomenteInsercao`, `AuditoriaCrudDetectaAdulteracao`, `ComAuditoriaFalhaDepoisDaAlteracaoDesfazTudo`, `AuditoriaCrudBancoRecusaChaveProibida` |
+| Reconstrução | Reconstruir nunca apaga tabela CRUD; toda projeção declara suas tabelas; a ordem padrão cobre todas as registradas | `ReconstrucaoRealPreservaTabelasCRUD`, `TodaProjecaoRegistradaDeclaraSuasTabelas`, `DefaultRebuildOrderCoversAllRegisteredProjections` |
+| Deleções (`GET /dominis/auditoria/delecoes`) | Exige papel `adm` ou superior (`RequireAdm`); junta **ledger** (antigas e de estudante) e **`auditoria_crud`** (administrador e academia); mais recentes primeiro | `AdminDeletadoFicaForaDoLedgerEApareceNaAuditoriaDeDelecoes` |
+| Configurações do sistema | Lista aprovada de chaves, segredos mascarados, banco vence o ambiente e remover volta ao ambiente; mudança auditada "de X para Y"; algumas só valem no reinício (avisa) | `IntegrationConfiguracaoSistemaDefineEAuditaDeXParaY`, `IntegrationConfiguracaoSistemaRemoverVoltaAoAmbiente`, `IntegrationConfiguracaoSistemaAvisaQuandoSoValeNoReinicio`, `BancoVenceSobreOAmbienteEORemocaoVoltaAoAmbiente` |
+| Armazenamento | Mega obrigatório (sem queda para disco local em produção); credenciais do Mega nunca aparecem em erro | `NewStorageProviderRequiresMegaCredentials`, `SanitizeMegaErrorRedigeCredenciaisDoBanco`, `InitStorageDoesNotFallbackToLocalWhenMegaConfigurationFails` |
+
+---
+
+## 6. A confirmar (o código faz, o plano não diz — não foi inventado)
+
+1. **Quem pode cada ação do financeiro** (alguns recursos têm a proteção só na API §19; os testes provam o isolamento por escopo, não a matriz completa de papéis).
+2. **Regra 12** (SMS pago nasce desligado): depende das Partes 23 e 27, ainda não implementadas.
+3. **Catálogo exato de permissões do secretário**: está em `internal/permissoes`; este arquivo não o reproduz. Conferir lá antes de afirmar uma permissão.
+4. **E-mail em conflito e vínculo em conflito**: a projeção antiga descartava em silêncio; na 2B-4 passaram a **ser recusados com erro** (decisão de segurança desta tarefa). Confirmar se algum fluxo dependia do silêncio.
+5. **Agregados convertidos ainda têm `Apply`/replay** para ler eventos antigos (o admin FPP real tem eventos no ledger). Os testes de agregado que "recarregam do ledger" (ex.: `SecretarioCriarNormalizaPermissoesERecarregaDoLedger`) exercitam esse caminho, que **não é mais o de produção**. Limpeza candidata depois da 2B-5.
+6. **Efeito de evento sobre tabela por gancho do repositório**: o plano (regra 18) previa uma "projeção de efeito" registrada; a 2B-4 usou um gancho na transação do repositório (mais forte: atômico com o evento). Confirmar a escolha.
+7. **Isolamento de academia na leitura de `/eventos/:event_id`** e outras rotas de auditoria do ledger: provado só para o estudante (`PodeAuditarEstudante*`).
+8. **Retenção legal dos dados do estudante** (ponto 73 do plano): depende do jurídico.
+9. **Correção de nota recalcular a avaliação final sozinha**: o teste `HTTPIntegrationCorrigirNotaRecalculaAvaliacaoFinal` está **saltado** (`t.Skip`: "ver Tarefa 50, Seção 3.2 — requer decisão de design"). Não é regra provada; **não** a trate como vigente.
+10. **Falta histórica sem período continuar listável e corrigível**: o teste `FaltasPeriodo15HistoricaSemPeriodoListavelECorrigivel` está **saltado** ("ver Tarefa 50, Seção 3.1 — requer decisão de design"). Mesma observação.
+
+## 7. Estados e decisões que quebram fácil (leia antes de mexer)
+
+- **Nunca** reabilitar escrita de evento para um tipo convertido: `ValidarEventoParaLedger` recusa (`ErrLedgerTipoConvertido`) e há teste.
+- **Nunca** pôr `senha_hash`, código ou token em payload de auditoria ou de evento; chaves proibidas são recusadas na gravação e **por trigger**. A chave `codigo` é proibida (ela é o código de verificação): o código da conta vai como `codigo_conta`.
+- `projection_*` convertidas **não** entram em `TRUNCATE`. Uma FK de tabela CRUD para tabela reconstruível é recusada pelo gestor de rebuild.
+- `AnoLetivoAcademia` precisa do **ID derivado** (`aggregates.AnoLetivoAcademiaID`). Use `apoio.CarregarAnoLetivoDaAcademia`; em teste, `testsupport.DefinirAnoLetivoParaTeste`.
+- Os testes de integração só rodam de verdade com PostgreSQL descartável: `RUN_POSTGRES_INTEGRATION=1` e `SPURI_RUN_DB_INTEGRITY_TESTS=1` com `DATABASE_URL`. Vários testes **assumem banco vazio** (códigos fixos): recrie o banco entre execuções completas. Isto é uma fragilidade antiga, não de uma tarefa.
+
+---
+
+## 8. Como criar ou atualizar um plano de atualizações (29-1, parte 2)
+
+**Estrutura do arquivo** (`docs/Planos de Atualização/Plano de Atualizações N.md`), nesta ordem: (1) título e **cabeçalho com a base verificada** (repositório, `main` @ commit, o que foi executado e o que **não** foi); (2) **O que mudou nesta versão** (lista numerada, uma entrada por atualização, com data); (3) **Como acompanhar o andamento**; (4) **Visão geral** (tabela: Parte · nome · depende de · Estado · Tarefa) e **Ordem de execução**; (5) **Termos usados**; (6) **Regras que valem para todas as partes**; (7) as **Partes**, agrupadas em **Fases**; (8) **Anexos**; (9) **Interpretações adotadas e pontos a confirmar** (tabela numerada); (10) **O que ainda preciso receber**; (11) **Fora do escopo**; (12) **Registro de andamento** (última seção, uma linha por entrega).
+
+**Divisão.** Fase = tema; Parte = unidade que cabe em uma ou duas tarefas. Quando uma Fase cresce a ponto de atrapalhar a leitura ou tem ritmo próprio, **separe em outro plano** (a Gestão acadêmica foi para o Plano 2) e deixe no plano de origem um ponteiro e a explicação.
+
+**Numeração.** Partes numeradas em sequência (`1, 2, 2B, 3…`); entregas de uma Parte `NN-n` (ex.: `2B-4`, `29-1`). **Número de tarefa e de migration não são pré-atribuídos**: cada tarefa os reserva ao começar, conferindo o último em `origin/main` (`ls "docs/Tarefas feitas"`, `ls migrations | tail`).
+
+**Ordem por prioridade:** (1) segurança e perda de dado; (2) o que **destrava** outras Partes; (3) o que o usuário **vê**; (4) melhoria.
+
+**Cada Parte escreve:**
+- **Estado:** `Pendente` · `Parcial` · `Implementado ✅` (✅ no fim do título quando implementada).
+- **Depende de:** Partes ou entregas específicas; só está liberada quando a dependência está `Implementado` (ou o item específico está `[x]`).
+- **Já existe:** o que o código **já faz**, **sempre conferido no código, com o commit** — nunca de memória.
+- **Regras:** o comportamento pedido, em frases verificáveis.
+- **Entregas:** `[ ]` / `[x]` com `(Tarefa N)`; ao fechar todas, mude o Estado e a linha da Visão geral.
+
+**Ao atualizar:** corrija a regra no texto se a implementação a mudou; acrescente linha ao Registro de andamento (data, o que foi feito, tarefa, versão da API, migration); renove a base verificada no cabeçalho; **o plano atualizado vai em toda entrega de back-end**, no zip, junto da tarefa e da `Documentação da API.md`.
+
+**Decisão pendente:** escreva o padrão adotado marcado **(a confirmar)**, registre na tabela de Interpretações e pergunte ao usuário só o que muda o resultado.
+
+---
+
+## 9. Como criar uma tarefa (29-2)
+
+### 9.1 Princípios (valem nos dois modos)
+
+1. **Analise antes de implementar.** Backend: `db/`, `aggregates`, `models.go`, `handlers`, `projections` e a `Documentação da API.md`. Leia **todos** os arquivos relevantes, não só o que parece óbvio. Para tudo o que o usuário não instruiu, escolha **a melhor opção para a segurança do sistema** e deixe claro que escolheu.
+2. **Ambiguidade:** escolha a interpretação mais razoável, diga qual foi e pergunte **no fim, só o que muda o resultado**.
+3. **Valide de verdade** o que puder: PostgreSQL real, migrations do zero, testes de integração ligados. O que não foi possível validar é dito, com o motivo. Documente falhas que **já existiam** em `main` para não serem atribuídas à tarefa.
+4. **Cada regra crítica tem teste e ciclo reverter → falhar → restaurar.** Reverta a regra, veja o teste falhar, restaure e veja passar.
+5. **Documento de tarefa** pelo `docs/Tarefas feitas/Modelo de Tarefa - Backend.md`: só **explica o que foi atualizado e onde** (arquivo → função ou trecho e linha → o que mudou), **sem código de implementação**, com a evidência real da validação, a ordem de deploy e o **fora de escopo**.
+6. **Numeração:** continue a sequência do repositório (última em `docs/Tarefas feitas/`). **Pendente** nasce em `docs/Lista de Tarefas/` com `Estado: pendente`; tarefa já implementada nasce em `docs/Tarefas feitas/` com `Estado: feito` e a seção Resultado.
+7. **Base e divergência:** diga o commit de `main` usado como base e dê o comando para detectar divergência antes de substituir (`git fetch origin && git diff --stat <hash> origin/main -- <arquivos>`).
+8. **Ordem de deploy** entre backend e frontend, dita explicitamente; **fora de escopo** listado.
+9. **Apagar, renomear ou mover** arquivo: liste **cada caminho**, e confira com `git ls-tree` que existe na base.
+10. **Atualize junto:** `Documentação da API.md` (e a versão no topo, na tabela 1.2 e no `LABEL version` do `Dockerfile`), este `CLAUDE.md` se uma regra mudou, e o plano.
+11. **Termine com UM bloco de comandos git por repositório**, na ordem de deploy (formato em 9.4).
+
+### 9.2 Modo A — pelo site do Claude (sem acesso ao repositório vivo)
+
+Reconheça: você recebeu **zips** do repositório (ou links), tem um sandbox e **não** tem o repositório como diretório de trabalho com `git` remoto autenticado.
+- Trabalhe numa cópia; `git fetch origin main` pode falhar em repositório privado: diga a base que usou e **dê o comando** para o usuário conferir.
+- Entregue **um pacote zip por repositório** com os **arquivos completos e atualizados** (nunca patches), na **mesma estrutura de pastas** do repositório, para o usuário **copiar por cima da raiz**. Cada arquivo substitui o existente por inteiro.
+- Entregue o documento da tarefa e o plano **dentro do zip**.
+- O bloco git **assume que o zip já foi copiado por cima da raiz**: só faz a parte do git.
+
+### 9.3 Modo B — Claude Code no CLI (com o repositório)
+
+Reconheça: o diretório de trabalho **é** o repositório e você tem `git`.
+- **Altere o código direto**, rode a validação (seção 10) e **não gere zip**.
+- Edite no repositório o **documento da tarefa** e o **plano**; atualize a `Documentação da API.md`.
+- Antes de começar, `git fetch origin main` e confira se a base mudou; reserve número de tarefa e de migration conferindo `origin/main`.
+- **Faça o commit você mesmo**, com **o mesmo texto de commit** do modo A (formato em 9.4). Só faça `git push` se o usuário pedir.
+- Apagar, renomear e mover: use `git rm` e `git mv` direto.
+
+### 9.4 Bloco git (modo A) e texto de commit (os dois modos)
+
+Um único bloco por repositório, na ordem de deploy, **só comandos git**, encadeados com `\` e `&&` (se um passo falhar, nenhum seguinte roda; o `git push` entra na última linha, depois do `EOF`), caminhos relativos à raiz entre aspas se tiverem espaço:
+
+```
+git rm -q -- <caminhos> \          # omita se não houver o que apagar
+&& git mv <origem> <destino> \     # omita se não houver o que renomear ou mover
+&& git add -A \
+&& git commit -F - <<'EOF'
+tipo(escopo): resumo (tarefa N)
+
+- item
+- item
+EOF
+&& git push origin main
+```
+
+Mensagem em **ASCII, sem acentos**: título `tipo(escopo): resumo (tarefa N)`, linha em branco e linhas `- item`. Se não houver o que apagar, renomear ou mover, **diga isso** e comece o bloco em `git add -A`.
+
+## 10. Validação mínima antes de entregar
+
+```bash
+gofmt -l .                      # nada além de arquivos com fim de linha CRLF antigos
+go build ./...
+go vet ./...
+RUN_POSTGRES_INTEGRATION=1 SPURI_RUN_DB_INTEGRITY_TESTS=1 DATABASE_URL=postgres://… go test -p 1 -count=1 ./...
+```
+
+Banco **novo** para cada execução completa (ver seção 7). Migrations aplicadas do zero. Para cada regra crítica: reverter → falhar → restaurar.

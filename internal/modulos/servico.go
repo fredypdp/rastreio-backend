@@ -141,9 +141,15 @@ const colunasPeriodo = `id, codigo_academia, modulo, plano, origem, inicio, fim,
 	preco_fixo, preco_unitario, valor, cobranca_id, cancelado_em`
 
 // PeriodosDaAcademia lista todos os períodos (histórico) do mais novo ao mais antigo.
+// Nunca devolve nil: em Go, um slice nil vira `null` no JSON e o front quebrava
+// com `Cannot read properties of null (reading 'length')` (Tarefa 29-3). Uma
+// academia sem período recebe `[]`.
 func (s *Servico) PeriodosDaAcademia(ctx context.Context, codigo string) ([]Periodo, error) {
-	var out []Periodo
+	out := []Periodo{}
 	err := s.dbx().SelectContext(ctx, &out, `SELECT `+colunasPeriodo+` FROM modulos_periodos WHERE codigo_academia = $1 ORDER BY modulo, inicio DESC`, codigo)
+	if out == nil {
+		out = []Periodo{}
+	}
 	return out, err
 }
 

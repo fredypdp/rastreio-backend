@@ -708,8 +708,8 @@ func TestIntegrationDoisFatoresEventosLegadosNaoMexemNasCredenciais(t *testing.T
 		id      uuid.UUID
 		handler func(db.Event) error
 	}{
-		{"admin", "Admin", "projection_admins", adminID, projections.NewAdminProjection(client).Handle},
-		{"academia", "Academia", "projection_academias", acadID, projections.NewAcademiaProjection(client).Handle},
+		{"admin", "Admin", "projection_admins", adminID, func(db.Event) error { return nil }},         // 2B-4: Admin não passa por projeção
+		{"academia", "Academia", "projection_academias", acadID, func(db.Event) error { return nil }}, // 2B-4: Academia não passa por projeção,
 		{"estudante", "Estudante", "projection_estudantes", estID, projections.NewEstudanteProjection(client).Handle},
 	}
 	for i, c := range casos {

@@ -10,7 +10,6 @@ import (
 	"spuri/internal/cadastros"
 	"spuri/internal/db"
 	"spuri/internal/middleware"
-	"spuri/internal/projections"
 )
 
 // Plano de Atualizações, Parte 4 — secretário e professor, ponta a ponta:
@@ -19,9 +18,9 @@ import (
 
 func reconstruirContas(t *testing.T, fx *turmaVinculoFixture) {
 	t.Helper()
-	if err := projections.NewContasProjection(fx.client).Rebuild(); err != nil {
-		t.Fatalf("rebuild contas: %v", err)
-	}
+	// 2B-4, grupo 2: as contas de pessoa são gravadas direto nas tabelas (sem
+	// evento no ledger), então não há projeção a reconstruir. Mantido para os
+	// testes que o chamam.
 }
 
 func novoTelefone() string { return "9" + geraDigitosTurmaVinculo(8) }

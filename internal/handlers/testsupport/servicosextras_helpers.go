@@ -11,12 +11,13 @@ func SeedAcademiaParaCategoriaServico(t *testing.T, client *db.Client, codigo st
 	t.Helper()
 	id := uuid.New()
 	_, err := client.DB().Exec(`INSERT INTO projection_academias
-		(id,nivel,nome,nif,codigo_academia,provincia,endereco,nivel_escolar,status,cursos,anos_academicos,type,ano_letivo,created_at)
-		VALUES ($1,'escola','Academia categoria servico',$2,$3,'LUA','endereco','fundamental','ativo','[]'::jsonb,'["7_ano_fundamental"]'::jsonb,'private','2026_2027',CURRENT_TIMESTAMP)`,
+		(id,nivel,nome,nif,codigo_academia,provincia,endereco,nivel_escolar,status,cursos,anos_academicos,type,created_at)
+		VALUES ($1,'escola','Academia categoria servico',$2,$3,'LUA','endereco','fundamental','ativo','[]'::jsonb,'["7_ano_fundamental"]'::jsonb,'private',CURRENT_TIMESTAMP)`,
 		id, GeraDigitos(10), codigo)
 	if err != nil {
 		t.Fatal(err)
 	}
+	InserirAnoLetivoDaAcademiaParaTeste(t, client, id, codigo, "2026_2027", "escolar")
 	if _, err := client.DB().Exec(`INSERT INTO credenciais_conta (conta_tipo, conta_id, senha_hash) VALUES ('academia', $1, 'hash')`, id); err != nil {
 		t.Fatal(err)
 	}

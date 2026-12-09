@@ -185,8 +185,17 @@ func TestCredenciaisCicloEmailEDoisFatoresPeloRepositorio(t *testing.T) {
 	if a.EmailVerificado || a.DoisFatoresAtivo {
 		t.Fatalf("a troca de e-mail deveria derrubar a verificação: %+v", a)
 	}
-	if n := contarEventosDoAgregado(t, client, admin.ID); n != eventos+1 {
-		t.Fatalf("só AdminDadosAtualizados deveria ter entrado no ledger: %d -> %d", eventos, n)
+	// 2B-4: o Admin não grava evento no ledger; a troca de e-mail vira uma
+	// linha de auditoria (auditoria_crud), na mesma transação.
+	if n := contarEventosDoAgregado(t, client, admin.ID); n != eventos {
+		t.Fatalf("o Admin não pode gravar evento no ledger: %d -> %d", eventos, n)
+	}
+	var auditadas int
+	if err := client.DB().QueryRow(`SELECT COUNT(*) FROM auditoria_crud WHERE entidade_tipo = 'Admin' AND entidade_id = $1 AND acao = 'AdminDadosAtualizados'`, admin.ID.String()).Scan(&auditadas); err != nil {
+		t.Fatal(err)
+	}
+	if auditadas != 1 {
+		t.Fatalf("AdminDadosAtualizados deveria ter 1 linha em auditoria_crud, tem %d", auditadas)
 	}
 }
 
@@ -321,8 +330,8 @@ func TestMigration153CopiaCredenciaisForcaTrocaDoFPPERemoveColunas(t *testing.T)
 	exec(`DELETE FROM credenciais_conta`)
 	exec(`INSERT INTO projection_admins (id, nome, email, role, status, senha_hash, deve_alterar_senha, dois_fatores_ativo, email_verificado)
 		VALUES ($1,'FPP','fpp@t.test','fpp','ativo','hash-fpp',FALSE,TRUE,TRUE), ($2,'ADM','adm@t.test','adm','ativo','hash-adm',FALSE,FALSE,TRUE)`, fpp, adm)
-	exec(`INSERT INTO projection_academias (id, nivel, nome, nif, codigo_academia, provincia, endereco, nivel_escolar, status, cursos, anos_academicos, type, ano_letivo, created_at, senha_hash, deve_alterar_senha, email_verificado)
-		VALUES ($1,'escola','A','1234567890','MIG153','LUA','e','fundamental','ativo','[]'::jsonb,'["7_ano_fundamental"]'::jsonb,'private','2026_2027',now(),'hash-aca',TRUE,FALSE)`, aca)
+	exec(`INSERT INTO projection_academias (id, nivel, nome, nif, codigo_academia, provincia, endereco, nivel_escolar, status, cursos, anos_academicos, type, created_at, senha_hash, deve_alterar_senha, email_verificado)
+		VALUES ($1,'escola','A','1234567890','MIG153','LUA','e','fundamental','ativo','[]'::jsonb,'["7_ano_fundamental"]'::jsonb,'private',now(),'hash-aca',TRUE,FALSE)`, aca)
 	exec(`INSERT INTO projection_estudantes (id, nome, codigo_estudante, telefone, codigo_academia, status, senha_hash, deve_alterar_senha, email_verificado, created_at, updated_at)
 		VALUES ($1,'E','E153','900000153','MIG153','ativo','hash-est',FALSE,TRUE, now(), now())`, est)
 	exec(`INSERT INTO projection_contas_pessoa (id, tipo, codigo, nome, genero, data_nascimento, telefone, status, created_at, senha_hash, deve_alterar_senha)

@@ -110,6 +110,14 @@ type idSetter interface {
 // aggregate inexistente e a projeção nunca atualizar (UPDATE WHERE id = UUID
 // errado → 0 linhas afetadas, silencioso).
 func (r *AggregateRepository) Load(id uuid.UUID, aggregateType string) (aggregates.Aggregate, error) {
+	// 2B-4: tipos que saíram do ledger são lidos da tabela.
+	if st, ok := armazenamentosCRUD[aggregateType]; ok {
+		agg, err := r.carregarEmTabela(st, id, aggregateType)
+		if err != nil {
+			return nil, err
+		}
+		return agg, nil
+	}
 	dbEvents, err := r.eventStore.LoadEventStream(r.ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao carregar eventos: %w", err)
@@ -181,9 +189,21 @@ func (r *AggregateRepository) Save(aggregate aggregates.Aggregate) error {
 	}
 	defer tx.Rollback()
 
-	currentVersion, err := r.getAggregateVersionTx(r.ctx, tx, aggregate.GetID())
-	if err != nil {
-		return fmt.Errorf("erro ao obter versão: %w", err)
+	emTabela := false
+	if st, ok := armazenamentosCRUD[aggregate.GetType()]; ok {
+		emTabela = true
+		if err := r.gravarEmTabelaTx(r.ctx, tx, st, aggregate, AuditContext{}); err != nil {
+			return err
+		}
+		uncommittedEvents = nil
+	}
+
+	currentVersion := 0
+	if !emTabela {
+		currentVersion, err = r.getAggregateVersionTx(r.ctx, tx, aggregate.GetID())
+		if err != nil {
+			return fmt.Errorf("erro ao obter versão: %w", err)
+		}
 	}
 
 	for i, domainEvent := range uncommittedEvents {
@@ -194,6 +214,9 @@ func (r *AggregateRepository) Save(aggregate aggregates.Aggregate) error {
 
 		if err := r.eventStore.AppendTx(r.ctx, tx, dbEvent); err != nil {
 			return fmt.Errorf("erro ao salvar evento: %w", err)
+		}
+		if err := r.efeitosEmTabelaDoEventoTx(r.ctx, tx, AuditContext{}, domainEvent); err != nil {
+			return err
 		}
 	}
 
@@ -260,9 +283,24 @@ func (r *AggregateRepository) saveWithAuditOnce(aggregate aggregates.Aggregate, 
 	}
 	defer tx.Rollback()
 
-	currentVersion, err := r.getAggregateVersionTx(r.ctx, tx, aggregate.GetID())
-	if err != nil {
-		return fmt.Errorf("erro ao obter versão: %w", err)
+	emTabela := false
+	if st, ok := armazenamentosCRUD[aggregate.GetType()]; ok {
+		emTabela = true
+		if err := r.gravarEmTabelaTx(r.ctx, tx, st, aggregate, audit); err != nil {
+			return err
+		}
+	}
+
+	currentVersion := 0
+	if !emTabela {
+		currentVersion, err = r.getAggregateVersionTx(r.ctx, tx, aggregate.GetID())
+		if err != nil {
+			return fmt.Errorf("erro ao obter versão: %w", err)
+		}
+	}
+	if emTabela {
+		// 2B-4: nada vai para o ledger.
+		uncommittedEvents = nil
 	}
 
 	for i, domainEvent := range uncommittedEvents {
@@ -273,6 +311,9 @@ func (r *AggregateRepository) saveWithAuditOnce(aggregate aggregates.Aggregate, 
 
 		if err := r.eventStore.AppendTx(r.ctx, tx, dbEvent); err != nil {
 			return fmt.Errorf("erro ao salvar evento: %w", err)
+		}
+		if err := r.efeitosEmTabelaDoEventoTx(r.ctx, tx, audit, domainEvent); err != nil {
+			return err
 		}
 	}
 
@@ -328,17 +369,32 @@ func (r *AggregateRepository) saveManyWithAuditOnce(audit AuditContext, aggs []a
 	}
 	defer tx.Rollback()
 	for _, a := range pendentes {
-		currentVersion, err := r.getAggregateVersionTx(r.ctx, tx, a.GetID())
-		if err != nil {
-			return fmt.Errorf("erro ao obter versão: %w", err)
+		eventos := a.GetUncommittedEvents()
+		if st, ok := armazenamentosCRUD[a.GetType()]; ok {
+			// 2B-4: agregado gravado em tabela, na mesma transação dos demais.
+			if err := r.gravarEmTabelaTx(r.ctx, tx, st, a, audit); err != nil {
+				return err
+			}
+			eventos = nil
 		}
-		for i, domainEvent := range a.GetUncommittedEvents() {
+		currentVersion := 0
+		if len(eventos) > 0 {
+			var err error
+			currentVersion, err = r.getAggregateVersionTx(r.ctx, tx, a.GetID())
+			if err != nil {
+				return fmt.Errorf("erro ao obter versão: %w", err)
+			}
+		}
+		for i, domainEvent := range eventos {
 			dbEvent, err := r.dbEventWithAudit(domainEvent, a.GetType(), currentVersion+i+1, audit)
 			if err != nil {
 				return fmt.Errorf("erro ao converter evento: %w", err)
 			}
 			if err := r.eventStore.AppendTx(r.ctx, tx, dbEvent); err != nil {
 				return fmt.Errorf("erro ao salvar evento: %w", err)
+			}
+			if err := r.efeitosEmTabelaDoEventoTx(r.ctx, tx, audit, domainEvent); err != nil {
+				return err
 			}
 		}
 		if err := r.persistirCredenciaisTx(r.ctx, tx, a, audit); err != nil {
@@ -350,7 +406,7 @@ func (r *AggregateRepository) saveManyWithAuditOnce(audit AuditContext, aggs []a
 	}
 	houveEvento := false
 	for _, a := range pendentes {
-		if len(a.GetUncommittedEvents()) > 0 {
+		if len(a.GetUncommittedEvents()) > 0 && !AgregadoGravadoEmTabela(a.GetType()) {
 			houveEvento = true
 		}
 		a.ClearUncommittedEvents()

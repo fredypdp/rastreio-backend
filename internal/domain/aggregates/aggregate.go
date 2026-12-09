@@ -132,6 +132,8 @@ func (f *DefaultAggregateFactory) Create(aggregateType string) (Aggregate, error
 		return NewEstudante(), nil
 	case "Academia":
 		return NewAcademia(), nil
+	case AggregateAnoLetivoAcademia:
+		return NewAnoLetivoAcademia(), nil
 	case "Admin":
 		return NewAdmin(), nil
 	case AggregateSecretario:

@@ -22,7 +22,7 @@ import (
 // de integridade do ledger) não apaga nenhum dado das tabelas CRUD.
 //
 // Isto vai além de provar que o TRUNCATE não chega às tabelas: aqui
-// RebuildAllProjections e RebuildProjection("academias") rodam inteiros, sobre
+// RebuildAllProjections e RebuildProjection("anos_letivos_academia") rodam inteiros, sobre
 // um ledger com uma academia de verdade.
 func TestReconstrucaoRealPreservaTabelasCRUD(t *testing.T) {
 	if os.Getenv("SPURI_RUN_DB_INTEGRITY_TESTS") != "1" {
@@ -171,30 +171,31 @@ func TestReconstrucaoRealPreservaTabelasCRUD(t *testing.T) {
 		t.Fatalf("a reconstrução completa alterou dados CRUD:\n antes=%+v\ndepois=%+v", antes, depois)
 	}
 	if err := client.DB().Get(&existe, `SELECT count(*) FROM projection_academias WHERE codigo_academia = $1`, academia.CodigoAcademia); err != nil || existe != 1 {
-		t.Fatalf("a academia deveria ter sido reconstruída do ledger: %d %v", existe, err)
+		t.Fatalf("a academia (tabela de registro desde a 2B-4) deveria continuar intacta: %d %v", existe, err)
 	}
 
-	// 2) Reconstrução só das academias (o TRUNCATE ... CASCADE que apagaria
-	// cursos e matérias antes da Tarefa 133).
-	if err := pm.RebuildProjection("academias"); err != nil {
-		t.Fatalf("reconstrução das academias: %v", err)
+	// 2) Reconstrução só do ano letivo das academias (o TRUNCATE ... CASCADE que
+	// apagaria cursos e matérias antes da Tarefa 133; a própria academia deixou
+	// de ser projeção na 2B-4).
+	if err := pm.RebuildProjection("anos_letivos_academia"); err != nil {
+		t.Fatalf("reconstrução do ano letivo das academias: %v", err)
 	}
 	if depois := ler(); depois != antes {
-		t.Fatalf("reconstruir academias alterou dados CRUD:\n antes=%+v\ndepois=%+v", antes, depois)
+		t.Fatalf("reconstruir o ano letivo alterou dados CRUD:\n antes=%+v\ndepois=%+v", antes, depois)
 	}
 
 	// 3) A guarda recusa a reconstrução se uma migration futura der a uma
 	// tabela CRUD uma chave estrangeira para uma projeção reconstruível — e
 	// nada é apagado.
 	if _, err := client.DB().Exec(`ALTER TABLE projection_turmas
-		ADD CONSTRAINT zz_teste_fk_perigosa FOREIGN KEY (codigo_academia)
-		REFERENCES projection_academias(codigo_academia) ON DELETE CASCADE`); err != nil {
+		ADD CONSTRAINT zz_teste_fk_perigosa FOREIGN KEY (id)
+		REFERENCES projection_anos_letivos_academia(academia_id) ON DELETE CASCADE NOT VALID`); err != nil {
 		t.Fatalf("criar FK de teste: %v", err)
 	}
 	t.Cleanup(func() {
 		_, _ = client.DB().Exec(`ALTER TABLE projection_turmas DROP CONSTRAINT IF EXISTS zz_teste_fk_perigosa`)
 	})
-	err = pm.RebuildProjection("academias")
+	err = pm.RebuildProjection("anos_letivos_academia")
 	if err == nil || !strings.Contains(err.Error(), "reconstrução recusada") || !strings.Contains(err.Error(), "projection_turmas") {
 		t.Fatalf("a guarda deveria recusar a reconstrução, obteve: %v", err)
 	}
@@ -205,19 +206,19 @@ func TestReconstrucaoRealPreservaTabelasCRUD(t *testing.T) {
 		t.Fatalf("a reconstrução recusada não pode alterar nada:\n antes=%+v\ndepois=%+v", antes, depois)
 	}
 
-	// 4) Contraprova: sem a guarda (Rebuild() direto da projeção, que não passa
-	// pelo gestor), a mesma chave estrangeira faria o TRUNCATE ... CASCADE
-	// apagar a turma. Isto mostra que o teste acima detecta o perigo de
-	// verdade, e que é a guarda do gestor que o impede.
-	if err := projections.NewAcademiaProjection(client).Rebuild(); err != nil {
-		t.Fatalf("Rebuild direto da projeção de academias: %v", err)
+	// 4) Rebuild() direto da projeção (que não passa pelo gestor) também não
+	// pode apagar a turma: o TRUNCATE é sem CASCADE, então a FK perigosa faz a
+	// reconstrução FALHAR em vez de levar a turma junto (antes da 2B-4 o CASCADE
+	// apagava a turma e só a guarda do gestor impedia).
+	if err := projections.NewAnoLetivoAcademiaProjection(client).Rebuild(); err == nil {
+		t.Fatal("o Rebuild direto deveria falhar com a FK perigosa (TRUNCATE sem CASCADE)")
 	}
 	var restantes int
 	if err := client.DB().Get(&restantes, `SELECT count(*) FROM projection_turmas WHERE id = $1`, turma.ID); err != nil {
 		t.Fatal(err)
 	}
-	if restantes != 0 {
-		t.Fatalf("contraprova: com a FK perigosa a turma deveria ter sido apagada pelo CASCADE (restantes=%d)", restantes)
+	if restantes != 1 {
+		t.Fatalf("a turma não pode ser apagada por uma reconstrução (restantes=%d)", restantes)
 	}
 }
 

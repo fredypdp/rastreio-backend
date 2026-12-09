@@ -21,7 +21,6 @@ import (
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/handlers/testsupport"
-	"spuri/internal/projections"
 	"spuri/internal/services"
 )
 
@@ -41,39 +40,8 @@ import (
 // questão evita esse efeito colateral.
 func applyAdminEvents(t *testing.T, client *db.Client, aggregateID uuid.UUID) {
 	t.Helper()
-	projection := projections.NewAdminProjection(client)
-	rows, err := client.DB().Query(`
-		SELECT id, event_id, aggregate_id, aggregate_type, event_type,
-			event_version, payload, metadata, occurred_at, recorded_at,
-			ledger_hash, previous_hash
-		FROM spuri_ledger
-		WHERE aggregate_id = $1
-		ORDER BY id ASC
-	`, aggregateID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var event db.Event
-		var prevHash sql.NullString
-		if err := rows.Scan(
-			&event.ID, &event.EventID, &event.AggregateID, &event.AggregateType,
-			&event.EventType, &event.EventVersion, &event.Payload, &event.Metadata,
-			&event.OccurredAt, &event.RecordedAt, &event.LedgerHash, &prevHash,
-		); err != nil {
-			t.Fatal(err)
-		}
-		if prevHash.Valid {
-			event.PreviousHash = &prevHash.String
-		}
-		if err := projection.Handle(event); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatal(err)
-	}
+	// 2B-4: o Admin é gravado direto em projection_admins pelo repositório (sem
+	// evento no ledger), então não há projeção a aplicar.
 }
 
 var (

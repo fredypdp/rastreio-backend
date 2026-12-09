@@ -19,7 +19,6 @@ import (
 	"spuri/internal/finance"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/handlers/testsupport"
-	"spuri/internal/projections"
 )
 
 type handlerAppyPayMockTransport struct{}
@@ -76,16 +75,12 @@ func seedAcademiaParaMatriculaWebhook(t *testing.T, client *db.Client, codigo st
 	if err := agg.Criar("escola", "private", "Academia webhook", nif, codigo, "hash", "LUA", "endereco", nil, nil, nil, ptrString("fundamental"), nil, []string{"1_ano_fundamental"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := agg.DefinirAnoLetivo("2026_2027", "escolar", uuid.New()); err != nil {
-		t.Fatal(err)
-	}
 	repository := db.NewAggregateRepository(client)
 	if err := repository.SaveWithAudit(agg, db.AuditContext{UserID: "integration-test", UserType: "sistema", IP: "127.0.0.1"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := projections.NewAcademiaProjection(client).Rebuild(); err != nil {
-		t.Fatal(err)
-	}
+	// 2B-4: o ano letivo é um agregado próprio.
+	testsupport.DefinirAnoLetivoParaTeste(t, client, id, codigo, "2026_2027", "escolar", uuid.New())
 }
 
 func ptrString(s string) *string { return &s }

@@ -11,7 +11,6 @@ import (
 	"github.com/google/uuid"
 	"spuri/internal/db"
 	"spuri/internal/handlers/testsupport"
-	"spuri/internal/projections"
 )
 
 func setupNivelEscolarTestRouter(t *testing.T, client *db.Client, userID uuid.UUID) *gin.Engine {
@@ -87,9 +86,6 @@ func TestAtualizarNivelEscolarPermiteQuandoSemDependencias(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("esperava 200, recebeu %d: %s", rec.Code, rec.Body.String())
 	}
-	if err := projections.NewAcademiaProjection(client).Rebuild(); err != nil {
-		t.Fatalf("erro ao reconstruir projeção após o PUT: %v", err)
-	}
 
 	var nivelAtual string
 	var anosJSON []byte
@@ -127,9 +123,6 @@ func TestAtualizarNivelEscolarDeMedioParaFundamentalExigeAnos(t *testing.T) {
 	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("esperava 200, recebeu %d: %s", rec.Code, rec.Body.String())
-	}
-	if err := projections.NewAcademiaProjection(client).Rebuild(); err != nil {
-		t.Fatalf("erro ao reconstruir projeção após o PUT: %v", err)
 	}
 
 	var nivelAtual string

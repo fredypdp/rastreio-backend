@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"spuri/internal/handlers/testsupport"
 	"strings"
 	"testing"
 	"time"
@@ -64,17 +65,12 @@ func montarCenarioPortao(t *testing.T, client *db.Client, repo *db.AggregateRepo
 	acA := criarAcademiaCorrecao(t, repo, seq, "A")
 	acB := criarAcademiaCorrecao(t, repo, seq, "B")
 	audA := db.AuditContext{UserID: acA.ID.String(), UserType: "academia", IP: "127.0.0.1"}
-	if err := acA.DefinirAnoLetivo("2025_2026", "escolar", acA.ID); err != nil {
-		t.Fatal(err)
-	}
+	testsupport.DefinirAnoLetivoParaTeste(t, client, acA.ID, acA.CodigoAcademia, "2025_2026", "escolar", acA.ID)
 	if err := repo.SaveWithAudit(acA, audA); err != nil {
 		t.Fatal(err)
 	}
 
 	// As contas só aceitam uma academia que já está na projeção.
-	if err := projections.NewAcademiaProjection(client).Rebuild(); err != nil {
-		t.Fatalf("projetar academias: %v", err)
-	}
 
 	// Admin
 	admin := aggregates.NewAdmin()
@@ -311,8 +307,11 @@ func TestPortaoDa2B4ProjecoesRestantesNaoDependemDosEventosDeContaEAcademia(t *t
 		t.Fatalf("reconstrução completa em A: %v", err)
 	}
 
-	grupo := []string{"admins", "contas", "academias"}
-	tabelasDoGrupo := append([]string{"projection_academias"}, tabelasDeProjecoes(t, regsA, "admins", "contas")...)
+	// 2B-4, grupos 1 e 2: "admins" e "contas" já não são projeções (as tabelas
+	// são CRUD e vêm de db.TabelasCRUD). Resta a academia.
+	// 2B-4, grupo 3: a academia também. Não resta projeção do grupo.
+	grupo := []string{}
+	tabelasDoGrupo := []string{}
 	var outros []string
 	for nome := range regsA {
 		eGrupo := false
@@ -354,18 +353,25 @@ func TestPortaoDa2B4ProjecoesRestantesNaoDependemDosEventosDeContaEAcademia(t *t
 		bancoIsolado(t)
 		clientB := novoClienteEm(t, os.Getenv("DATABASE_URL"))
 		copiados, omitidos := copiaLedgerSemEventosDa2B4(t, clientA, clientB)
-		if omitidos == 0 || copiados == 0 {
-			t.Fatalf("ledger copiado=%d omitido=%d: o filtro da 2B-4 não fez nada", copiados, omitidos)
+		// 2B-4 concluída: o sistema não grava mais NENHUM evento de conta, de
+		// acesso ou de academia (o filtro não tem o que omitir). Se omitir, algum
+		// caminho voltou a gravar um tipo já convertido no ledger.
+		if copiados == 0 || omitidos != 0 {
+			t.Fatalf("ledger copiado=%d omitido=%d: o cenário não deveria gerar evento de tipo convertido", copiados, omitidos)
 		}
 		t.Logf("ledger de B: %d eventos copiados, %d da 2B-4 omitidos", copiados, omitidos)
-		tabelas := tabelasDoGrupo
-		if !copiarAcademias {
-			tabelas = tabelasDoGrupo[1:]
+		copiaLinhasDasTabelas(t, clientA, clientB, tabelasDoGrupo)
+		// As tabelas CRUD (academias, contas, cursos, matérias, turmas...) não vêm
+		// do ledger: ficam como estão, e as projeções restantes dependem delas
+		// (ex.: nota -> matéria). No controle negativo, as academias ficam de fora.
+		crud := make([]string, 0, len(db.TabelasCRUD))
+		for _, tb := range db.TabelasCRUD {
+			if !copiarAcademias && tb == db.TabelaAcademias {
+				continue
+			}
+			crud = append(crud, tb)
 		}
-		copiaLinhasDasTabelas(t, clientA, clientB, tabelas)
-		// As tabelas CRUD (cursos, matérias, turmas...) não vêm do ledger: ficam
-		// como estão, e as projeções restantes dependem delas (ex.: nota -> matéria).
-		copiaLinhasDasTabelas(t, clientA, clientB, db.TabelasCRUD)
+		copiaLinhasDasTabelas(t, clientA, clientB, crud)
 
 		pmB := projections.NewManager(clientB)
 		registrarProjecoes(pmB, clientB)

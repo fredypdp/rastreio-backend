@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"spuri/internal/handlers/testsupport"
 	"strings"
 	"testing"
 	"time"
@@ -80,21 +81,13 @@ func setupRegistrosCorrecaoIntegration(t *testing.T) *registrosCorrecaoFixture {
 	sequence := time.Now().UnixNano()
 	academia := criarAcademiaCorrecao(t, repository, sequence, "A")
 	outraAcademia := criarAcademiaCorrecao(t, repository, sequence, "B")
-	if err := academia.DefinirAnoLetivo("2025_2026", "escolar", academia.ID); err != nil {
-		t.Fatalf("definir ano letivo academia: %v", err)
-	}
+	testsupport.DefinirAnoLetivoParaTeste(t, client, academia.ID, academia.CodigoAcademia, "2025_2026", "escolar", academia.ID)
 	if err := repository.SaveWithAudit(academia, db.AuditContext{UserID: academia.ID.String(), UserType: "academia", IP: "127.0.0.1"}); err != nil {
 		t.Fatalf("salvar ano letivo academia: %v", err)
 	}
-	if err := outraAcademia.DefinirAnoLetivo("2025_2026", "escolar", outraAcademia.ID); err != nil {
-		t.Fatalf("definir ano letivo outra academia: %v", err)
-	}
+	testsupport.DefinirAnoLetivoParaTeste(t, client, outraAcademia.ID, outraAcademia.CodigoAcademia, "2025_2026", "escolar", outraAcademia.ID)
 	if err := repository.SaveWithAudit(outraAcademia, db.AuditContext{UserID: outraAcademia.ID.String(), UserType: "academia", IP: "127.0.0.1"}); err != nil {
 		t.Fatalf("salvar ano letivo outra academia: %v", err)
-	}
-	academiaProjection := projections.NewAcademiaProjection(client)
-	if err := academiaProjection.Rebuild(); err != nil {
-		t.Fatalf("rebuild academias: %v", err)
 	}
 
 	ano := "1_ano_fundamental"

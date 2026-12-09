@@ -278,3 +278,32 @@ func ValidarSequenciaAnosMedio(anos []string) error {
 	}
 	return nil
 }
+
+// CarregarAnoLetivoDaAcademia devolve o agregado do ano letivo da academia (2B-4:
+// event sourcing, ID derivado do ID da academia). Uma academia que ainda não
+// definiu ano letivo não tem eventos: recebe o agregado novo, já com o ID certo.
+func CarregarAnoLetivoDaAcademia(repo *db.AggregateRepository, academiaID uuid.UUID, codigoAcademia string) (*aggregates.AnoLetivoAcademia, error) {
+	id := aggregates.AnoLetivoAcademiaID(academiaID)
+	existe, err := repo.Exists(id)
+	if err != nil {
+		return nil, err
+	}
+	if !existe {
+		return aggregates.NovoAnoLetivoDaAcademia(academiaID, codigoAcademia), nil
+	}
+	agg, err := repo.Load(id, aggregates.AggregateAnoLetivoAcademia)
+	if err != nil {
+		return nil, err
+	}
+	a, ok := agg.(*aggregates.AnoLetivoAcademia)
+	if !ok {
+		return nil, fmt.Errorf("tipo de agregado inesperado para o ano letivo da academia")
+	}
+	if a.AcademiaID == uuid.Nil {
+		a.AcademiaID = academiaID
+	}
+	if a.CodigoAcademia == "" {
+		a.CodigoAcademia = codigoAcademia
+	}
+	return a, nil
+}

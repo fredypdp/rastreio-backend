@@ -28,7 +28,7 @@ type mensalidadeEscopoVinculo struct {
 // (estudante + turma + ano_letivo) que casam com os filtros opcionais
 // informados (turmaID, cursoID, anoAcademico, anoLetivo). É a versão
 // multi-estudante de vinculosMensalidade: o mesmo padrão de JOIN (turma
-// atual via projection_turmas.estudantes + projection_academias.ano_letivo,
+// atual via projection_turmas.estudantes + projection_anos_letivos_academia.ano_letivo,
 // e turmas históricas via historico_estudantes_ano_letivo), mas enumerando
 // TODOS os estudantes que casam, em vez de checar a presença de um só.
 //
@@ -76,13 +76,14 @@ func (s *Service) escopoMensalidadeEstudantes(ctx context.Context, academia stri
 		LEFT JOIN projection_cursos c ON c.id=t.curso_id JOIN projection_academias a ON a.codigo_academia=t.codigo_academia
 		WHERE a.type='private' AND t.codigo_academia=$1
 		UNION
-		SELECT t.id, t.codigo_academia, a.ano_letivo, t.nivel, t.curso_id,
+		SELECT t.id, t.codigo_academia, al.ano_letivo, t.nivel, t.curso_id,
 		       COALESCE(c.type, CASE WHEN t.nivel LIKE '%_ano_fundamental' THEN 'fundamental' END),
 		       est.value
 		FROM projection_turmas t
 		CROSS JOIN LATERAL jsonb_array_elements_text(t.estudantes) AS est(value)
 		LEFT JOIN projection_cursos c ON c.id=t.curso_id JOIN projection_academias a ON a.codigo_academia=t.codigo_academia
-		WHERE a.type='private' AND a.ano_letivo IS NOT NULL AND t.codigo_academia=$1
+		JOIN projection_anos_letivos_academia al ON al.academia_id=a.id
+		WHERE a.type='private' AND al.ano_letivo IS NOT NULL AND t.codigo_academia=$1
 	) SELECT DISTINCT turma_id, codigo_academia, ano_letivo, nivel, ano_academico, curso_id, codigo_estudante
 	  FROM vinculos WHERE nivel IS NOT NULL AND codigo_estudante <> ''` + filter
 	rows, err := s.client.DB().QueryContext(ctx, q, args...)

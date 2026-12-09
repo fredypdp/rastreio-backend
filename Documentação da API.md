@@ -1,8 +1,8 @@
 ---
-modificado: 06-12-2026 15:00
+modificado: 08-12-2026 18:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 7.0.1
+Versão atual: 7.0.2
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -114,6 +114,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **7.0.2** | 145 | Correção, sem alterar o contrato das rotas. (1) Parte 2B, entrega 2B-4: administradores, academias, secretários, professores e encarregados (com permissões e vínculos) passam a ser gravados direto nas tabelas, com a auditoria na mesma transação (`auditoria_crud`), em vez de passar pelo ledger; rotas, campos, permissões e respostas são os mesmos. O ano letivo da academia continua em event sourcing, agora no agregado próprio `AnoLetivoAcademia`, com tabela de projeção própria. Comportamentos que mudam: a leitura logo depois de gravar já devolve o dado novo; `GET /dominis/auditoria/delecoes` lê o ledger (deleções antigas e de estudante) e a `auditoria_crud` (deleções de administrador e de academia); as projeções `admins`, `academias` e `contas` deixam de existir, então `POST /dominis/projections/rebuild/:name` com esses nomes responde que a projeção não foi encontrada, e passa a existir a `anos_letivos_academia`; um e-mail ou vínculo em conflito, que a projeção antiga descartava em silêncio, agora é recusado com erro. (2) Parte 29-3: `GET /academia/modulos` devolve `"periodos": []` (e não `null`) para a academia sem períodos de módulo. |
 | **7.0.1** | 144 | Correção, sem alterar o contrato. Parte 2B, entrega 2B-2: hash de senha, senha temporária, invalidação de sessões, 2FA e e-mail verificado passam a ficar na tabela `credenciais_conta`, gravada na mesma transação do comando e auditada em `auditoria_crud` (sem o hash), em vez de eventos no ledger. Rotas, campos, permissões e respostas são os mesmos. Efeito operacional: o admin FPP existente é obrigado a trocar a senha no primeiro acesso depois do deploy. |
 | **7.0.0** | 143 | **Incompatível.** Parte 11 (pagamento manual). (1) `motivo` passa a ser **obrigatório** em `POST /financeiro/cobrancas/:id/pago-externamente` e `POST /financeiro/mensalidades/obrigacoes/pago-externamente`, e o campo `observacao` **deixa de existir** (o texto vai em `motivo`, até 300 caracteres). Campos novos opcionais: `forma_pagamento`, `data_pagamento` e `valor` (conferência). (2) Rota nova `POST /financeiro/servicos-extras/obrigacao/pago-externamente` (lançamento de serviço extra sem cobrança). (3) Rotas novas só do FPP, sempre com código por e-mail: `GET /admin/modulos/pagamentos-manuais/pedidos`, `POST /admin/modulos/pagamentos-manuais/solicitacoes` e `POST /admin/modulos/pagamentos-manuais/solicitacoes/:id/confirmar` (seção 29.11). (4) Código de erro novo `409 pedido_nao_marcavel` e finalidade nova `pagamento_manual` do código por e-mail. Os módulos ativados à mão têm `origem: "manual"` nos períodos. Detalhes na seção 19 (Pagamento fora da plataforma) e na seção 29.11. |
 | **6.1.0** | 142 | Parte 10 (contratação paga de módulos e excedente), **compatível**: só acrescenta. Rotas novas (seção 29.10), todas reservadas à academia e isentas do bloqueio por módulo: `GET /academia/modulos/pagamento`, `POST /academia/modulos/contratacoes`, `POST /academia/modulos/excedente`, `GET /academia/modulos/pedidos`, `GET /academia/modulos/pedidos/:id` e `POST /academia/modulos/pedidos/:id/cancelar`. A cobrança sai no provedor ativo do Spuri (contexto `spuri`) e o módulo (ou o limite do excedente) só é ativado quando o pagamento é confirmado. Códigos de erro novos, só nas rotas novas: `pedido_pendente`, `pedido_ja_pago`, `pagamento_indisponivel`, `metodo_indisponivel`. Nenhuma rota existente mudou. |
@@ -1379,6 +1380,8 @@ O evento de troca grava o motivo `reset_senha`: desliga `deve_alterar_senha` e i
 ---
 
 ## 6. Academias
+
+> **Desde a 2B-4 (Tarefa 145):** a academia (ciclo de vida, dados, NIF, cursos e documentos obrigatórios) é gravada direto em `projection_academias`, com a auditoria na mesma transação (`auditoria_crud`); não há mais evento de academia no ledger e a exclusão continua sempre lógica (`status = deletado`). O ano letivo é tratado na seção 7. Rotas, campos, permissões e respostas não mudaram; `total_estudantes` continua somando 1 a cada estudante criado com vínculo, agora na transação que grava o evento do estudante.
 
 ### Processos de Negócio — Cadastro de Academia
 
@@ -2794,6 +2797,8 @@ item apontando o campo exato que deve ser corrigido.
 ---
 
 ## 7. Ano Letivo
+
+> **Desde a 2B-4 (Tarefa 145):** o ano letivo da academia é o agregado `AnoLetivoAcademia` (event sourcing: prova que condiciona a validade das notas e das faltas), com ID derivado do ID da academia, e a projeção `anos_letivos_academia` o guarda em `projection_anos_letivos_academia` (ano ativo e histórico) e `projection_anos_letivos_academia_finalizacoes` (anos finalizados). `GET /academias/:codigo` e as demais leituras da academia juntam as duas tabelas; os campos `ano_letivo`, `tipo_ano_letivo`, `ano_letivo_ativado_em` e `anos_letivos_lista` continuam na resposta. Rotas, regras e respostas desta seção não mudaram.
 
 ### Processos de Negócio — Configuração do Ano Letivo
 
@@ -6675,6 +6680,8 @@ Retorna avaliações finais de um estudante específico.
 
 ## 16. Admins
 
+> **Desde a 2B-4 (Tarefa 145):** o administrador é gravado direto em `projection_admins`, com a auditoria na mesma transação (`auditoria_crud`); a ação administrativa (`AcaoAdminRegistrada`) vira ação de auditoria e incrementa `total_acoes_realizadas`. Os eventos antigos do admin FPP continuam legíveis no ledger.
+
 ### Processos de Negócio — Administração e Integridade
 
 O escopo administrativo é dividido em dois prefixos reais do backend:
@@ -6714,13 +6721,13 @@ Admins com role `fpp` podem reconstruir projeções a partir do ledger.
 
 **Ordem de rebuild recomendada** (respeita dependências):
 
-1. `admins`
-2. `academias`
-3. `cursos`, `materias`, `categorias_nota`
-4. `estudantes`, `turmas`
-5. `solicitacoes_edicao_dados_estudante`
-6. `notas`, `faltas`
-7. `avaliacao_final`
+1. `anos_letivos_academia` (desde a 2B-4; `admins`, `academias` e `contas` deixaram de ser projeções e são tabelas de registro, nunca reconstruídas)
+2. `estudantes`, `turmas`
+3. `solicitacoes_edicao_dados_estudante`
+4. `notas`, `faltas`
+5. `avaliacao_final`
+
+(`cursos`, `materias` e `categorias_nota` também são tabelas de registro desde a 2B-1.)
 
 A ordem acima reflete a lista explícita usada por `RebuildAllProjections`; novas projeções registradas devem ser incluídas nessa lista para evitar reconstrução apenas pelo fallback alfabético.
 
@@ -6732,7 +6739,7 @@ Reconstrói uma projeção do zero a partir do ledger.
 
 **Path Params:**
 
-- `name` — nome da projeção registrada no projection manager (ex.: `admins`, `academias`, `estudantes`, `notas`).
+- `name` — nome da projeção registrada no projection manager (ex.: `anos_letivos_academia`, `estudantes`, `notas`).
 
 **Request:** sem payload
 
@@ -7265,7 +7272,7 @@ Ferramenta administrativa de recuperação: reenvia para o Mega remoto real qual
 
 #### GET /dominis/auditoria/delecoes
 
-Lista deleções lógicas (Academia, Administrador, Estudante) diretamente do ledger de eventos, mais recentes primeiro. Este é o único endpoint pensado para consultar entidades deletadas — `GET /academias`, `GET /estudantes` e `GET /dominis/admin-lista` nunca retornam itens com `status = deletado` (ver notas nessas seções).
+Lista deleções lógicas (Academia, Administrador, Estudante), mais recentes primeiro. Desde a 2B-4 a lista junta **duas fontes**: o ledger de eventos (deleções antigas e as de estudante) e a `auditoria_crud` (deleções de administrador e de academia, gravadas direto na tabela). O formato da resposta não mudou; `event_id` é o id do evento ou o da linha de auditoria. Este é o único endpoint pensado para consultar entidades deletadas — `GET /academias`, `GET /estudantes` e `GET /dominis/admin-lista` nunca retornam itens com `status = deletado` (ver notas nessas seções).
 
 **Proteção**: autenticado + admin role `adm` ou `fpp` (mesma proteção de `GET /dominis/admin-lista`; `gerente` não tem acesso).
 
@@ -9607,6 +9614,8 @@ O sistema tenta primeiro o provedor padrão; se esse provedor não tiver remeten
 
 ## 26. Secretários
 
+> **Desde a 2B-4 (Tarefa 145):** a conta, as permissões e os vínculos desta seção são gravados direto em `projection_contas_pessoa`, `projection_professor_vinculos` e `projection_encarregado_educandos`, com a auditoria na mesma transação (`auditoria_crud`); não há mais evento no ledger. Excluir a conta de um estudante continua encerrando o vínculo dele com o encarregado (motivo `conta_do_estudante_excluida`). Rotas, campos e permissões não mudaram.
+
 Contas que trabalham **em nome da academia**, só com as permissões que a academia escolheu ao criá-los. O secretário tem as mesmas funções da academia, **exceto**: (1) lançar e corrigir notas e faltas; (2) o que é da própria conta da academia ou "retroativo" em relação a ele. **Todas as rotas desta seção são reservadas à academia** — o secretário recebe `403 ACAO_RESERVADA_A_ACADEMIA`, inclusive para editar as próprias permissões.
 
 **Sempre fora do alcance do secretário** (nenhuma permissão as concede): gerir secretários; `PUT /academia/dados`, `PUT /academia/nivel-escolar`, solicitações de NIF e documentos da academia (alvará); credenciais e escolha do provedor de pagamento (`PUT /financeiro/provedor`, `/financeiro/credenciais*`); lançar/corrigir notas e faltas; pagar cobranças.
@@ -9678,6 +9687,8 @@ Ativar, desativar (bloqueia o acesso na hora, sem apagar) e eliminar (lógico; o
 
 ## 27. Professores
 
+> **Desde a 2B-4 (Tarefa 145):** a conta, as permissões e os vínculos desta seção são gravados direto em `projection_contas_pessoa`, `projection_professor_vinculos` e `projection_encarregado_educandos`, com a auditoria na mesma transação (`auditoria_crud`); não há mais evento no ledger. Excluir a conta de um estudante continua encerrando o vínculo dele com o encarregado (motivo `conta_do_estudante_excluida`). Rotas, campos e permissões não mudaram.
+
 Pertencem a uma academia e estão **vinculados a pares turma + matéria**. Um par tem no máximo **um professor ativo**. Lançar e corrigir notas e faltas pelo professor é a Parte 11; hoje o professor **consulta**.
 
 ### 27.1 Gestão pela academia (ou secretário com `professores.gerir`)
@@ -9712,6 +9723,8 @@ Qualquer outra rota responde `403 ROTA_FORA_DO_PERFIL`.
 ---
 
 ## 28. Encarregados
+
+> **Desde a 2B-4 (Tarefa 145):** a conta, as permissões e os vínculos desta seção são gravados direto em `projection_contas_pessoa`, `projection_professor_vinculos` e `projection_encarregado_educandos`, com a auditoria na mesma transação (`auditoria_crud`); não há mais evento no ledger. Excluir a conta de um estudante continua encerrando o vínculo dele com o encarregado (motivo `conta_do_estudante_excluida`). Rotas, campos e permissões não mudaram.
 
 O encarregado é uma **conta de login** (`EN123456`) que responde pelos estudantes do **nível escolar** (educandos). Um encarregado pode ter vários educandos, inclusive de academias diferentes; um estudante tem **um** encarregado ativo. Não existe encarregado para estudantes só do ensino superior.
 

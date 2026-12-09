@@ -83,9 +83,16 @@ func TestValidadorLedgerNaoTemMaisLegadoDeTransicao(t *testing.T) {
 	if len(EventosComCredencialNoPayload) != 0 {
 		t.Fatalf("a lista de transição deveria estar vazia depois da 2B-2: %v", EventosComCredencialNoPayload)
 	}
-	for _, tipo := range []string{"AdminCriado", "AcademiaCriada", "ContaPessoaCriada", "EstudanteCriadoComVinculo", "NotasRegistradas"} {
+	for _, tipo := range []string{"EstudanteCriadoComVinculo", "NotasRegistradas"} {
 		if err := ValidarEventoParaLedger(tipo, payload, nil); !errors.Is(err, ErrLedgerCampoProibido) {
 			t.Fatalf("%s com hash deveria ser recusado, err = %v", tipo, err)
+		}
+	}
+	// 2B-4: os eventos de admin e de contas de pessoa saíram do ledger;
+	// qualquer tentativa de gravá-los é recusada.
+	for _, tipo := range []string{"AdminCriado", "ContaPessoaCriada", "AcademiaCriada"} {
+		if err := ValidarEventoParaLedger(tipo, payload, nil); !errors.Is(err, ErrLedgerTipoConvertido) {
+			t.Fatalf("%s deveria ser recusado como tipo convertido, err = %v", tipo, err)
 		}
 	}
 	// JSON inválido não passa em silêncio.

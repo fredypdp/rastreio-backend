@@ -3,7 +3,6 @@ package aggregates
 import (
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"spuri/internal/utils"
 	"strings"
 	"time"
@@ -56,14 +55,6 @@ type Academia struct {
 	// TotalEstudantes é mantido apenas pela projeção — não pelo aggregate.
 	TotalEstudantes int
 
-	// AnoLetivo define o ano letivo ativo desta academia.
-	// nil = sem ano letivo configurado; qualquer registro é bloqueado neste estado.
-	AnoLetivo           *string
-	TipoAnoLetivo       *string // "escolar" ou "superior"
-	AnoLetivoAtivadoEm  *time.Time
-	AnoLetivoAtivadoPor *uuid.UUID
-	AnosLetivoLista     []AnoLetivoHistoricoItem
-
 	DocumentosObrigatorios DocumentosObrigatorios
 }
 
@@ -78,7 +69,6 @@ func NewAcademia() *Academia {
 		AnosAcademicos:         []string{},
 		Cursos:                 []string{},
 		CategoriasNota:         []string{},
-		AnosLetivoLista:        []AnoLetivoHistoricoItem{},
 		EmailVerificado:        false,
 		DocumentosObrigatorios: DocumentosObrigatorios{Declaracao: []string{}, Certificado6AnoFundamental: []string{}, Certificado9AnoFundamental: []string{}, CertificadoEnsinoMedio: []string{}},
 	}
@@ -118,10 +108,10 @@ func (a *Academia) Apply(event DomainEvent) error {
 	case "CategoriaNotaRemovida":
 		// applyCategoriaNotaRemovida definido em academia_categorias_nota.go
 		return a.applyCategoriaNotaRemovida(event)
-	case "AnoLetivoAcademiaDefinido":
-		return a.applyAnoLetivoAcademiaDefinido(event)
-	case "AnoLetivoAcademiaFinalizado":
-		return a.applyAnoLetivoAcademiaFinalizado(event)
+	case "AnoLetivoAcademiaDefinido", "AnoLetivoAcademiaFinalizado":
+		// 2B-4: o ano letivo tem agregado próprio (AnoLetivoAcademia). Os eventos
+		// antigos, gravados dentro do fluxo da Academia, são ignorados aqui.
+		return nil
 	case "AcademiaDocumentosObrigatoriosAtualizados":
 		return a.applyDocumentosObrigatoriosAtualizados(event)
 	default:
@@ -478,82 +468,6 @@ func (a *Academia) AlterarSenha(novaSenhaHash string, alteradoPor uuid.UUID, mot
 	return nil
 }
 
-// reAnoLetivo valida o formato YYYY_YYYY (ex: 2025_2026).
-var reAnoLetivo = regexp.MustCompile(`^\d{4}_\d{4}$`)
-
-// DefinirAnoLetivo define ou atualiza o ano letivo ativo desta academia.
-// Bloqueia qualquer registro de nota, falta, avaliação e aprovação enquanto nil.
-func (a *Academia) DefinirAnoLetivo(anoLetivo string, tipo string, definidoPor uuid.UUID) error {
-	if !reAnoLetivo.MatchString(anoLetivo) {
-		return fmt.Errorf("formato inválido: use YYYY_YYYY (ex: 2025_2026)")
-	}
-	var anoInicio, anoFim int
-	fmt.Sscanf(anoLetivo[:4], "%d", &anoInicio)
-	fmt.Sscanf(anoLetivo[5:], "%d", &anoFim)
-	if anoFim != anoInicio+1 {
-		return fmt.Errorf("ano letivo deve ser de um ano para o seguinte (ex: 2025_2026)")
-	}
-	tipo = strings.TrimSpace(strings.ToLower(tipo))
-	if tipo != "escolar" && tipo != "superior" {
-		return fmt.Errorf("tipo deve ser 'escolar' ou 'superior'")
-	}
-
-	now := time.Now()
-
-	anosLetivosLista := make([]AnoLetivoHistoricoItem, len(a.AnosLetivoLista))
-	copy(anosLetivosLista, a.AnosLetivoLista)
-	if !containsAnoLetivoHistorico(anosLetivosLista, anoLetivo) {
-		anosLetivosLista = append(anosLetivosLista, AnoLetivoHistoricoItem{
-			AnoLetivo:   anoLetivo,
-			Tipo:        tipo,
-			DefinidoPor: definidoPor,
-			DefinidoEm:  now,
-		})
-	}
-
-	event := &AnoLetivoAcademiaDefinidoEvent{
-		BaseEvent:       BaseEvent{EventType: "AnoLetivoAcademiaDefinido", AggregateID: a.ID},
-		CodigoAcademia:  a.CodigoAcademia,
-		AnoLetivo:       anoLetivo,
-		Tipo:            tipo,
-		DefinidoPor:     definidoPor,
-		DefinidoEm:      now,
-		AnosLetivoLista: anosLetivosLista,
-	}
-	a.RaiseEvent(event)
-	return a.Apply(event)
-}
-
-// FinalizarAnoLetivo registra, de forma event-sourced e auditável, que a
-// academia declarou o encerramento de um ano letivo por tipo.
-func (a *Academia) FinalizarAnoLetivo(anoLetivo string, tipo string, finalizadoPor uuid.UUID, observacao string) error {
-	if !reAnoLetivo.MatchString(anoLetivo) {
-		return fmt.Errorf("formato inválido: use YYYY_YYYY (ex: 2025_2026)")
-	}
-	var anoInicio, anoFim int
-	fmt.Sscanf(anoLetivo[:4], "%d", &anoInicio)
-	fmt.Sscanf(anoLetivo[5:], "%d", &anoFim)
-	if anoFim != anoInicio+1 {
-		return fmt.Errorf("ano letivo deve ser de um ano para o seguinte (ex: 2025_2026)")
-	}
-	tipo = strings.TrimSpace(strings.ToLower(tipo))
-	if tipo != "escolar" && tipo != "superior" {
-		return fmt.Errorf("tipo deve ser 'escolar' ou 'superior'")
-	}
-
-	event := &AnoLetivoAcademiaFinalizadoEvent{
-		BaseEvent:      BaseEvent{EventType: "AnoLetivoAcademiaFinalizado", AggregateID: a.ID},
-		CodigoAcademia: a.CodigoAcademia,
-		AnoLetivo:      anoLetivo,
-		Tipo:           tipo,
-		FinalizadoPor:  finalizadoPor,
-		FinalizadoEm:   time.Now(),
-		Observacao:     strings.TrimSpace(observacao),
-	}
-	a.RaiseEvent(event)
-	return a.Apply(event)
-}
-
 // ============================================================================
 // Apply handlers
 // NOTA: applyCategoriaNotaAdicionada está em academia_categorias_nota.go
@@ -588,9 +502,6 @@ func (a *Academia) applyAcademiaCriada(event DomainEvent) error {
 	a.EmailVerificado = false
 	if a.CategoriasNota == nil {
 		a.CategoriasNota = []string{}
-	}
-	if a.AnosLetivoLista == nil {
-		a.AnosLetivoLista = []AnoLetivoHistoricoItem{}
 	}
 	return nil
 }
@@ -705,39 +616,6 @@ func (a *Academia) applyAcademiaDadosAtualizados(event DomainEvent) error {
 	}
 	if ev.Cursos != nil {
 		a.Cursos = ev.Cursos
-	}
-	return nil
-}
-
-func (a *Academia) applyAnoLetivoAcademiaDefinido(event DomainEvent) error {
-	data, err := json.Marshal(event.GetPayload())
-	if err != nil {
-		return fmt.Errorf("applyAnoLetivoAcademiaDefinido: marshal error: %w", err)
-	}
-	var ev AnoLetivoAcademiaDefinidoEvent
-	if err := json.Unmarshal(data, &ev); err != nil {
-		return fmt.Errorf("applyAnoLetivoAcademiaDefinido: unmarshal error: %w", err)
-	}
-	agora := ev.DefinidoEm
-	a.AnoLetivo = &ev.AnoLetivo
-	a.TipoAnoLetivo = &ev.Tipo
-	a.AnoLetivoAtivadoEm = &agora
-	a.AnoLetivoAtivadoPor = &ev.DefinidoPor
-	a.AnosLetivoLista = ev.AnosLetivoLista
-	return nil
-}
-
-func (a *Academia) applyAnoLetivoAcademiaFinalizado(event DomainEvent) error {
-	data, err := json.Marshal(event.GetPayload())
-	if err != nil {
-		return fmt.Errorf("applyAnoLetivoAcademiaFinalizado: marshal error: %w", err)
-	}
-	var ev AnoLetivoAcademiaFinalizadoEvent
-	if err := json.Unmarshal(data, &ev); err != nil {
-		return fmt.Errorf("applyAnoLetivoAcademiaFinalizado: unmarshal error: %w", err)
-	}
-	if ev.AnoLetivo == "" || ev.Tipo == "" {
-		return fmt.Errorf("applyAnoLetivoAcademiaFinalizado: AnoLetivo/Tipo ausentes no payload")
 	}
 	return nil
 }
@@ -943,36 +821,6 @@ type AcademiaNIFAlteradoPorSolicitacaoEvent struct {
 func (e *AcademiaNIFAlteradoPorSolicitacaoEvent) GetPayload() interface{} { return e }
 func (e *AcademiaNIFAlteradoPorSolicitacaoEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
 
-// AnoLetivoAcademiaDefinidoEvent registra a definição ou atualização do ano
-// letivo ativo de uma academia específica.
-type AnoLetivoAcademiaDefinidoEvent struct {
-	BaseEvent
-	CodigoAcademia  string
-	AnoLetivo       string // ex: "2025_2026"
-	Tipo            string // "escolar" ou "superior"
-	DefinidoPor     uuid.UUID
-	DefinidoEm      time.Time
-	AnosLetivoLista []AnoLetivoHistoricoItem
-}
-
-func (e *AnoLetivoAcademiaDefinidoEvent) GetPayload() interface{} { return e }
-func (e *AnoLetivoAcademiaDefinidoEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
-
-// AnoLetivoAcademiaFinalizadoEvent registra a declaração de encerramento de um
-// ano letivo feita pela própria academia.
-type AnoLetivoAcademiaFinalizadoEvent struct {
-	BaseEvent
-	CodigoAcademia string
-	AnoLetivo      string
-	Tipo           string
-	FinalizadoPor  uuid.UUID
-	FinalizadoEm   time.Time
-	Observacao     string
-}
-
-func (e *AnoLetivoAcademiaFinalizadoEvent) GetPayload() interface{} { return e }
-func (e *AnoLetivoAcademiaFinalizadoEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
-
 type DocumentosObrigatorios struct {
 	Declaracao                 []string `json:"declaracao"`
 	Certificado6AnoFundamental []string `json:"certificado_6_ano_fundamental"`
@@ -990,20 +838,4 @@ type AcademiaDocumentosObrigatoriosAtualizadosEvent struct {
 func (e *AcademiaDocumentosObrigatoriosAtualizadosEvent) GetPayload() interface{} { return e }
 func (e *AcademiaDocumentosObrigatoriosAtualizadosEvent) ToJSON() ([]byte, error) {
 	return json.Marshal(e)
-}
-
-type AnoLetivoHistoricoItem struct {
-	AnoLetivo   string    `json:"ano_letivo"`
-	Tipo        string    `json:"tipo"`
-	DefinidoPor uuid.UUID `json:"definido_por"`
-	DefinidoEm  time.Time `json:"definido_em"`
-}
-
-func containsAnoLetivoHistorico(lista []AnoLetivoHistoricoItem, anoLetivo string) bool {
-	for _, item := range lista {
-		if item.AnoLetivo == anoLetivo {
-			return true
-		}
-	}
-	return false
 }

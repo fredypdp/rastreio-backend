@@ -22,9 +22,6 @@ func TestSeguranca15IsolamentoEntreAcademiasAposTransferencia(t *testing.T) {
 	prepararSMS(t, fx, true)
 
 	terceira := criarAcademiaCorrecao(t, fx.repository, time.Now().UnixNano(), "Z")
-	if err := projections.NewAcademiaProjection(fx.client).Rebuild(); err != nil {
-		t.Fatal(err)
-	}
 	tokA := fx.token
 	tokB, _ := middleware.GenerateToken(fx.outraAcademia.ID, "academia")
 	tokC, _ := middleware.GenerateToken(terceira.ID, "academia")

@@ -73,9 +73,9 @@ const (
 var AgregadosEventSourcingAprovados = setDe(
 	"SolicitacaoServicoExtra",
 	"Estudante",
-	// Academia: aprovado só enquanto guarda o ano letivo (prova). Na 2B-4 o ano
-	// letivo vai para o agregado próprio e a academia sai do ledger.
-	"Academia",
+	// 2B-4: o ano letivo da academia (prova) tem agregado próprio; a Academia
+	// em si saiu do ledger.
+	"AnoLetivoAcademia",
 	"SolicitacaoEdicaoDadoEstudante",
 	"SolicitacaoAlteracaoNIFAcademia",
 	"Financeiro",
@@ -84,10 +84,6 @@ var AgregadosEventSourcingAprovados = setDe(
 
 // ConversaoPendenteAgregados são os aggregate types inteiros que vão para CRUD.
 var ConversaoPendenteAgregados = map[string]string{
-	"Admin":                EntregaConversao2B4,
-	"Secretario":           EntregaConversao2B4,
-	"Professor":            EntregaConversao2B4,
-	"Encarregado":          EntregaConversao2B4,
 	"RemetenteComunicacao": EntregaConversaoParte21,
 	"MensagemComunicacao":  EntregaConversaoParte21,
 }
@@ -166,33 +162,7 @@ var ConversaoPendenteEventos = map[string]string{
 	// ── 2B-1: concluída (Tarefa 139). Nada mais pendente aqui; a entrega fica
 	// declarada porque as tarefas seguintes (2B-2...) usam o mesmo mapa. ──
 
-	// ── 2B-4: contas e academia fora do ledger ──
-	"AcademiaCriada":                            EntregaConversao2B4,
-	"AcademiaAtivada":                           EntregaConversao2B4,
-	"AcademiaDesativada":                        EntregaConversao2B4,
-	"AcademiaDeletada":                          EntregaConversao2B4,
-	"AcademiaNIFAlteradoPorSolicitacao":         EntregaConversao2B4,
-	"AcademiaDadosAtualizados":                  EntregaConversao2B4,
-	"CursosAtualizados":                         EntregaConversao2B4,
-	"AcademiaDocumentosObrigatoriosAtualizados": EntregaConversao2B4,
-	"AdminCriado":                               EntregaConversao2B4,
-	"AdminAtivado":                              EntregaConversao2B4,
-	"AdminDesativado":                           EntregaConversao2B4,
-	"AdminDeletado":                             EntregaConversao2B4,
-	"AdminRoleAtualizado":                       EntregaConversao2B4,
-	"AdminDadosAtualizados":                     EntregaConversao2B4,
-	"AcaoAdminRegistrada":                       EntregaConversao2B4,
-	"ContaPessoaCriada":                         EntregaConversao2B4,
-	"ContaPessoaAtivada":                        EntregaConversao2B4,
-	"ContaPessoaDesativada":                     EntregaConversao2B4,
-	"ContaPessoaDeletada":                       EntregaConversao2B4,
-	"ContaPessoaDadosAtualizados":               EntregaConversao2B4,
-	"SecretarioPermissoesDefinidas":             EntregaConversao2B4,
-	"EncarregadoEducandoVinculado":              EntregaConversao2B4,
-	"EncarregadoEducandoDesvinculado":           EntregaConversao2B4,
-	"EncarregadoRelacaoAtualizada":              EntregaConversao2B4,
-	"ProfessorVinculoAtribuido":                 EntregaConversao2B4,
-	"ProfessorVinculoRemovido":                  EntregaConversao2B4,
+	// ── 2B-4: concluída (Tarefas 145 e 49). Nada mais pendente aqui. ──
 
 	// ── 2B-5: cadastro do estudante ──
 	"EstudanteDocumentosCompletados": EntregaConversao2B5,
@@ -246,8 +216,55 @@ var (
 		"DoisFatoresDesativados":   true,
 		"EmailVerificado":          true,
 		"EmailVerificadoEstudante": true,
+
+		// ── 2B-4, grupo 1: administradores ──
+		// O admin FPP é real e tem esses eventos no ledger de produção: continuam
+		// legíveis, mas nada novo é gravado (ValidarEventoParaLedger recusa). A
+		// tabela projection_admins é o registro oficial; a ação administrativa
+		// virou ação de auditoria (auditoria_crud).
+		"AdminCriado":           true,
+		"AdminAtivado":          true,
+		"AdminDesativado":       true,
+		"AdminDeletado":         true,
+		"AdminRoleAtualizado":   true,
+		"AdminDadosAtualizados": true,
+		"AcaoAdminRegistrada":   true,
+
+		// ── 2B-4, grupo 2: contas de pessoa ──
+		// Secretário, professor e encarregado: contas, permissões e vínculos
+		// saíram do ledger. Os eventos antigos seguem legíveis; nada novo é gravado.
+		"ContaPessoaCriada":               true,
+		"ContaPessoaAtivada":              true,
+		"ContaPessoaDesativada":           true,
+		"ContaPessoaDeletada":             true,
+		"ContaPessoaDadosAtualizados":     true,
+		"SecretarioPermissoesDefinidas":   true,
+		"EncarregadoEducandoVinculado":    true,
+		"EncarregadoEducandoDesvinculado": true,
+		"EncarregadoRelacaoAtualizada":    true,
+		"ProfessorVinculoAtribuido":       true,
+		"ProfessorVinculoRemovido":        true,
+
+		// ── 2B-4, grupo 3: academia ──
+		// Ciclo de vida, dados, NIF, cursos e documentos obrigatórios da academia
+		// saíram do ledger. O ano letivo ficou em event sourcing, no agregado
+		// próprio AnoLetivoAcademia.
+		"AcademiaCriada":                            true,
+		"AcademiaAtivada":                           true,
+		"AcademiaDesativada":                        true,
+		"AcademiaDeletada":                          true,
+		"AcademiaNIFAlteradoPorSolicitacao":         true,
+		"AcademiaDadosAtualizados":                  true,
+		"CursosAtualizados":                         true,
+		"AcademiaDocumentosObrigatoriosAtualizados": true,
 	}
-	AgregadosConvertidosHistoricos = map[string]bool{}
+	AgregadosConvertidosHistoricos = map[string]bool{
+		"Admin":       true,
+		"Secretario":  true,
+		"Professor":   true,
+		"Encarregado": true,
+		"Academia":    true,
+	}
 )
 
 // TabelasCRUD são as tabelas que já são CRUD (registro oficial, não
@@ -280,6 +297,14 @@ var TabelasCRUD = []string{
 	"modulos_pagamentos_manuais",
 	// 2B-2: hash de senha, 2FA, senha temporária e e-mail verificado das contas.
 	TabelaCredenciaisConta,
+	// 2B-4, grupo 1: administradores (registro oficial; o nome é histórico).
+	TabelaAdmins,
+	// 2B-4, grupo 2: contas de pessoa, vínculos de professor e educandos.
+	TabelaContasPessoa,
+	TabelaProfessorVinculos,
+	TabelaEncarregadoEducand,
+	// 2B-4, grupo 3: academias (registro oficial; o nome é histórico).
+	TabelaAcademias,
 }
 
 const (
@@ -294,6 +319,10 @@ const (
 	TabelaConfiguracaoSistema = "projection_configuracao_sistema"
 	// 2B-2: credenciais das contas (sem chave estrangeira para projeções).
 	TabelaCredenciaisConta = "credenciais_conta"
+	// 2B-4, grupo 1.
+	TabelaAdmins = "projection_admins"
+	// 2B-4, grupo 3.
+	TabelaAcademias = "projection_academias"
 )
 
 // FKCRUDPerigosa é uma chave estrangeira de uma tabela CRUD para uma tabela

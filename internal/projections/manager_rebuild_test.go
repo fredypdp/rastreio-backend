@@ -41,8 +41,7 @@ func TestRebuildProjectionUnknownNameReturnsControlledErrorAndReleasesLock(t *te
 
 func TestDefaultRebuildOrderCoversAllRegisteredProjections(t *testing.T) {
 	registeredInServer := []string{
-		"admins",
-		"academias",
+		"anos_letivos_academia",
 		"estudantes",
 		"turmas",
 		"notas",
@@ -69,6 +68,12 @@ func TestDefaultRebuildOrderCoversAllRegisteredProjections(t *testing.T) {
 // Cursos e matérias são CRUD desde a Tarefa 133 (Parte 2B): suas tabelas são o
 // registro oficial e não podem ser reconstruídas a partir do ledger.
 func TestCursosEMateriasNaoSaoReconstruiveis(t *testing.T) {
+	// 2B-4: administradores, contas de pessoa e academias também são CRUD.
+	for _, name := range defaultRebuildOrder {
+		if name == "admins" || name == "contas" || name == "academias" {
+			t.Fatalf("%q está em defaultRebuildOrder, mas deixou de ser projeção na 2B-4", name)
+		}
+	}
 	// Documentos extra, categorias de nota e configuração do sistema são CRUD
 	// desde a Tarefa 139 (2B-1): também ficam fora da reconstrução.
 	for _, name := range defaultRebuildOrder {
@@ -84,13 +89,13 @@ func TestOrderedRebuildProjectionNamesUsesDependencyOrderBeforeFallback(t *testi
 		"z_custom":                            nil,
 		"notas":                               nil,
 		"solicitacoes_edicao_dados_estudante": nil,
-		"academias":                           nil,
+		"anos_letivos_academia":               nil,
 		"a_custom":                            nil,
 	}
 
 	got := orderedRebuildProjectionNames(projections)
 	want := []string{
-		"academias",
+		"anos_letivos_academia",
 		"solicitacoes_edicao_dados_estudante",
 		"notas",
 		"a_custom",

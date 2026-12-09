@@ -165,9 +165,6 @@ func TestVarreduraDeRotasPorEstadoDaConta(t *testing.T) {
 	fx := setupTurmaVinculoIntegration(t)
 	estID, _, _ := criarEstudanteComSenhaTemporaria(t, fx, "Estudante Varredura Rotas")
 	terceira := criarAcademiaCorrecao(t, fx.repository, time.Now().UnixNano(), "V")
-	if err := projections.NewAcademiaProjection(fx.client).Rebuild(); err != nil {
-		t.Fatal(err)
-	}
 	sql := func(q string, a ...any) {
 		t.Helper()
 		if _, err := fx.client.DB().Exec(q, a...); err != nil {

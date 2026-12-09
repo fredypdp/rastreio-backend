@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/utils"
 )
@@ -61,23 +63,55 @@ func ListarAuditoriaDelecoes(c *gin.Context) {
 	}
 
 	repository := apoio.GetRepository(c)
-	events, err := repository.GetEventsByTypes(eventTypes, limit, offset)
+	// Mesmas ações, duas fontes (2B-4): o ledger guarda as deleções antigas e as
+	// de quem ainda é event sourcing (estudante); o que já saiu do ledger
+	// (administrador, depois academia) grava a deleção em auditoria_crud.
+	events, err := repository.GetEventsByTypes(eventTypes, limit+offset, 0)
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
+	doCRUD, err := delecoesDaAuditoriaCRUD(c, eventTypes, limit+offset)
 	if err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
 
-	academiaProj := apoio.GetAcademiaProjection(c)
-	adminProj := apoio.GetAdminProjection(c)
-	estudanteProj := apoio.GetEstudanteProjection(c)
-
-	resultado := make([]gin.H, 0, len(events))
+	var todas []delecaoRegistrada
 	for _, event := range events {
 		var payload deletionPayload
 		if err := json.Unmarshal(event.Payload, &payload); err != nil {
 			// Não deixa um evento malformado quebrar a listagem inteira.
 			continue
 		}
+		todas = append(todas, delecaoRegistrada{
+			EventID: event.EventID.String(), EntidadeID: event.AggregateID, Tipo: event.EventType,
+			Codigo: payload.CodigoAcademia, Motivo: payload.Motivo, DeletadoPor: payload.DeletadoPor, DeletadoEm: payload.DeletedAt,
+		})
+	}
+	todas = append(todas, doCRUD...)
+	sort.SliceStable(todas, func(i, j int) bool { return todas[i].DeletadoEm.After(todas[j].DeletadoEm) })
+	if offset >= len(todas) {
+		todas = nil
+	} else {
+		todas = todas[offset:]
+	}
+	if len(todas) > limit {
+		todas = todas[:limit]
+	}
+
+	academiaProj := apoio.GetAcademiaProjection(c)
+	adminProj := apoio.GetAdminProjection(c)
+	estudanteProj := apoio.GetEstudanteProjection(c)
+
+	resultado := make([]gin.H, 0, len(todas))
+	for _, d := range todas {
+		payload := deletionPayload{CodigoAcademia: d.Codigo, Motivo: d.Motivo, DeletadoPor: d.DeletadoPor, DeletedAt: d.DeletadoEm}
+		event := struct {
+			EventID     string
+			AggregateID uuid.UUID
+			EventType   string
+		}{d.EventID, d.EntidadeID, d.Tipo}
 
 		item := gin.H{
 			"event_id":     event.EventID,
@@ -140,4 +174,59 @@ func ListarAuditoriaDelecoes(c *gin.Context) {
 		"limit":    limit,
 		"offset":   offset,
 	})
+}
+
+// delecaoRegistrada é uma deleção lógica vinda de qualquer das duas fontes.
+type delecaoRegistrada struct {
+	EventID     string
+	EntidadeID  uuid.UUID
+	Tipo        string // nome do evento/ação: AcademiaDeletada, AdminDeletado, EstudanteDeletado
+	Codigo      string
+	Motivo      string
+	DeletadoPor uuid.UUID
+	DeletadoEm  time.Time
+}
+
+// delecoesDaAuditoriaCRUD lê, em auditoria_crud, as deleções dos agregados que
+// já saíram do ledger. O id da linha de auditoria faz o papel do event_id.
+func delecoesDaAuditoriaCRUD(c *gin.Context, acoes []string, limite int) ([]delecaoRegistrada, error) {
+	client := apoio.GetDBClient(c)
+	if client == nil {
+		return nil, nil
+	}
+	linhas, err := client.DB().QueryContext(c.Request.Context(), `
+		SELECT audit_id::text, entidade_id, acao, motivo, ocorrido_em,
+		       COALESCE(depois->'comando'->>'DeletadoPor', depois->>'deletado_por', ''),
+		       COALESCE(depois->'comando'->>'DeletedAt', ''),
+		       COALESCE(depois->'comando'->>'CodigoAcademia', depois->>'codigo_academia', '')
+		  FROM auditoria_crud
+		 WHERE acao = ANY($1)
+		 ORDER BY id DESC
+		 LIMIT $2`, pq.Array(acoes), limite)
+	if err != nil {
+		return nil, err
+	}
+	defer linhas.Close()
+
+	var out []delecaoRegistrada
+	for linhas.Next() {
+		var d delecaoRegistrada
+		var entidade, por, quando string
+		var ocorrido time.Time
+		if err := linhas.Scan(&d.EventID, &entidade, &d.Tipo, &d.Motivo, &ocorrido, &por, &quando, &d.Codigo); err != nil {
+			return nil, err
+		}
+		id, err := uuid.Parse(entidade)
+		if err != nil {
+			continue
+		}
+		d.EntidadeID = id
+		d.DeletadoPor, _ = uuid.Parse(por)
+		d.DeletadoEm = ocorrido
+		if t, err := time.Parse(time.RFC3339Nano, quando); err == nil {
+			d.DeletadoEm = t
+		}
+		out = append(out, d)
+	}
+	return out, linhas.Err()
 }

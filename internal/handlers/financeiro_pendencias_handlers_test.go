@@ -31,12 +31,14 @@ func seedAcademiaEscolarPrivadaComTurma(t *testing.T, client *db.Client, academi
 		nif = nif + strings.Repeat("0", 10-len(nif))
 	}
 	nif = nif[:10]
+	academiaID := uuid.New()
 	if _, err := client.DB().Exec(`INSERT INTO projection_academias
-		(id,nivel,nome,nif,codigo_academia,provincia,endereco,nivel_escolar,status,cursos,anos_academicos,type,ano_letivo,created_at)
-		VALUES ($1,'escola','Academia HTTP teste',$2,$3,'LUA','endereco','fundamental','ativo','[]'::jsonb,$4::jsonb,'private',$5,CURRENT_TIMESTAMP)`,
-		uuid.New(), nif, academia, `["`+anoAcademico+`"]`, anoLetivo); err != nil {
+		(id,nivel,nome,nif,codigo_academia,provincia,endereco,nivel_escolar,status,cursos,anos_academicos,type,created_at)
+		VALUES ($1,'escola','Academia HTTP teste',$2,$3,'LUA','endereco','fundamental','ativo','[]'::jsonb,$4::jsonb,'private',CURRENT_TIMESTAMP)`,
+		academiaID, nif, academia, `["`+anoAcademico+`"]`); err != nil {
 		t.Fatal(err)
 	}
+	testsupport.InserirAnoLetivoDaAcademiaParaTeste(t, client, academiaID, academia, anoLetivo, "escolar")
 	historico := `{"` + anoLetivo + `":["` + estudante + `"]}`
 	if _, err := client.DB().Exec(`INSERT INTO projection_turmas
 		(id,codigo_turma,codigo_academia,nivel,curso_id,turno,estudantes,historico_estudantes_ano_letivo,status,created_at)

@@ -142,12 +142,15 @@ func aplicarEventosEstudante(t *testing.T, fx *turmaVinculoFixture, id string, d
 
 func aplicarEventosAcademia(t *testing.T, fx *turmaVinculoFixture, id string, depoisDe int64) int64 {
 	t.Helper()
-	return aplicarEventos(t, fx, id, depoisDe, projections.NewAcademiaProjection(fx.client).Handle)
+	// 2B-4: a academia é gravada direto na tabela (sem evento no ledger).
+	return depoisDe
 }
 
 func aplicarEventosAdmin(t *testing.T, fx *turmaVinculoFixture, id string, depoisDe int64) int64 {
 	t.Helper()
-	return aplicarEventos(t, fx, id, depoisDe, projections.NewAdminProjection(fx.client).Handle)
+	// 2B-4: o Admin é gravado direto na tabela (sem evento no ledger), então
+	// não há o que levar à projeção. Mantido para os testes que o chamam.
+	return depoisDe
 }
 
 func totalMensagensRegistadas(t *testing.T, fx *turmaVinculoFixture) int {

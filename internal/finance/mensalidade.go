@@ -710,9 +710,10 @@ func (s *Service) vinculosMensalidade(ctx context.Context, estudante string, som
 		FROM projection_turmas t CROSS JOIN LATERAL jsonb_each(t.historico_estudantes_ano_letivo) h LEFT JOIN projection_cursos c ON c.id=t.curso_id JOIN projection_academias a ON a.codigo_academia=t.codigo_academia
 		WHERE h.value ? $1 AND a.type='private'
 		UNION
-		SELECT t.codigo_academia, a.ano_letivo, t.nivel, t.curso_id, COALESCE(c.type, CASE WHEN t.nivel LIKE '%_ano_fundamental' THEN 'fundamental' END)
+		SELECT t.codigo_academia, al.ano_letivo, t.nivel, t.curso_id, COALESCE(c.type, CASE WHEN t.nivel LIKE '%_ano_fundamental' THEN 'fundamental' END)
 		FROM projection_turmas t LEFT JOIN projection_cursos c ON c.id=t.curso_id JOIN projection_academias a ON a.codigo_academia=t.codigo_academia
-		WHERE t.estudantes ? $1 AND a.type='private' AND a.ano_letivo IS NOT NULL
+		JOIN projection_anos_letivos_academia al ON al.academia_id=a.id
+		WHERE t.estudantes ? $1 AND a.type='private' AND al.ano_letivo IS NOT NULL
 	) SELECT codigo_academia,ano_letivo,nivel,ano_academico,curso_id FROM vinculos WHERE nivel IS NOT NULL` + filter
 	rows, err := s.client.DB().QueryContext(ctx, q, args...)
 	if err != nil {

@@ -17,13 +17,15 @@ import (
 
 func seedAcademiaParaRemocaoHandlers(t *testing.T, client *db.Client, codigo string) {
 	t.Helper()
+	id := uuid.New()
 	_, err := client.DB().Exec(`INSERT INTO projection_academias
-		(id,nivel,nome,nif,codigo_academia,provincia,endereco,nivel_escolar,status,cursos,anos_academicos,type,ano_letivo,created_at)
-		VALUES ($1,'escola','Academia remoção',$2,$3,'LUA','endereco','fundamental','ativo','[]'::jsonb,'["7_ano_fundamental"]'::jsonb,'private','2026_2027',CURRENT_TIMESTAMP)`,
-		uuid.New(), testsupport.GeraDigitos(10), codigo)
+		(id,nivel,nome,nif,codigo_academia,provincia,endereco,nivel_escolar,status,cursos,anos_academicos,type,created_at)
+		VALUES ($1,'escola','Academia remoção',$2,$3,'LUA','endereco','fundamental','ativo','[]'::jsonb,'["7_ano_fundamental"]'::jsonb,'private',CURRENT_TIMESTAMP)`,
+		id, testsupport.GeraDigitos(10), codigo)
 	if err != nil {
 		t.Fatal(err)
 	}
+	testsupport.InserirAnoLetivoDaAcademiaParaTeste(t, client, id, codigo, "2026_2027", "escolar")
 }
 
 func newDeleteJSONContext(method, path string, body any) (*gin.Context, *httptest.ResponseRecorder) {

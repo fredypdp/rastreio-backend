@@ -1164,19 +1164,15 @@ func DefinirAnoLetivoAcademia(c *gin.Context) {
 		return
 	}
 
+	// 2B-4: o ano letivo tem agregado próprio (AnoLetivoAcademia), em event sourcing.
 	repository := apoio.GetRepository(c)
-	agg, err := repository.Load(academiaDTO.ID, "Academia")
+	academia, err := apoio.CarregarAnoLetivoDaAcademia(repository, academiaDTO.ID, academiaDTO.CodigoAcademia)
 	if err != nil {
-		utils.RespondWithNotFoundError(c, "academia")
-		return
-	}
-	academia, ok := agg.(*aggregates.Academia)
-	if !ok {
-		utils.RespondWithInternalError(c, fmt.Errorf("tipo de aggregate inesperado"))
+		utils.RespondWithInternalError(c, err)
 		return
 	}
 
-	if err := academia.DefinirAnoLetivo(anoLetivoSolicitado, tipo, userID); err != nil {
+	if err := academia.Definir(anoLetivoSolicitado, tipo, userID); err != nil {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
@@ -1460,22 +1456,18 @@ func FinalizarAnoLetivoAcademia(c *gin.Context) {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
+	// 2B-4: o ano letivo tem agregado próprio (AnoLetivoAcademia), em event sourcing.
 	repository := apoio.GetRepository(c)
-	agg, err := repository.Load(academiaDTO.ID, "Academia")
+	academia, err := apoio.CarregarAnoLetivoDaAcademia(repository, academiaDTO.ID, academiaDTO.CodigoAcademia)
 	if err != nil {
-		utils.RespondWithNotFoundError(c, "academia")
+		utils.RespondWithInternalError(c, err)
 		return
 	}
-	academia, ok := agg.(*aggregates.Academia)
-	if !ok {
-		utils.RespondWithInternalError(c, fmt.Errorf("tipo de aggregate inesperado"))
-		return
-	}
-	if err := academia.FinalizarAnoLetivo(ano, tipo, userID, req.Observacao); err != nil {
+	if err := academia.Finalizar(ano, tipo, userID, req.Observacao); err != nil {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
-	if err := academia.DefinirAnoLetivo(seguinte, tipo, userID); err != nil {
+	if err := academia.Definir(seguinte, tipo, userID); err != nil {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
@@ -1497,7 +1489,7 @@ func sincronizarAnoLetivoGlobalSeAcademiasAlinhadas(c *gin.Context, tipo string,
 		return false, fmt.Errorf("cliente de banco indisponível")
 	}
 	var total, alinhadas int
-	if err := client.DB().QueryRow(`SELECT COUNT(*), COUNT(*) FILTER (WHERE ano_letivo=$1) FROM projection_academias WHERE status='ativo' AND nivel=$2`, anoLetivo, apoio.NivelAcademiaPorTipoAnoLetivo(tipo)).Scan(&total, &alinhadas); err != nil {
+	if err := client.DB().QueryRow(`SELECT COUNT(*), COUNT(*) FILTER (WHERE al.ano_letivo=$1) FROM projection_academias a LEFT JOIN projection_anos_letivos_academia al ON al.academia_id=a.id WHERE a.status='ativo' AND a.nivel=$2`, anoLetivo, apoio.NivelAcademiaPorTipoAnoLetivo(tipo)).Scan(&total, &alinhadas); err != nil {
 		return false, err
 	}
 	if total == 0 || total != alinhadas {

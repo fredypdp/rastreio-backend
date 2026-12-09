@@ -354,9 +354,8 @@ func (m *Manager) commitCheckpoint(projection Projection, eventID int64) error {
 // projeções registradas caiam silenciosamente no fallback alfabético do rebuild
 // geral, onde poderiam executar antes das projeções das quais dependem.
 var defaultRebuildOrder = []string{
-	"admins",
-	"academias",
-	"contas",
+	// 2B-4: admins, academias e contas deixaram de ser projeções (tabelas CRUD).
+	"anos_letivos_academia",
 	"estudantes",
 	"estudante_vinculos",
 	"turmas",

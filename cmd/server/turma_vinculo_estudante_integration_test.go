@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/textproto"
 	"os"
+	"spuri/internal/handlers/testsupport"
 	"strings"
 	"sync"
 	"testing"
@@ -63,27 +64,20 @@ func setupTurmaVinculoIntegration(t *testing.T) *turmaVinculoFixture {
 	dbClient = client
 	repository = db.NewAggregateRepository(client)
 	projManager = projections.NewManager(client)
-	projManager.RegisterProjection("academias", projections.NewAcademiaProjection(client))
+	projManager.RegisterProjection("anos_letivos_academia", projections.NewAnoLetivoAcademiaProjection(client))
 	projManager.RegisterProjection("estudantes", projections.NewEstudanteProjection(client))
 	projManager.RegisterProjection("turmas", projections.NewTurmasProjection(client))
 	t.Cleanup(func() { dbClient, repository, projManager = oldDB, oldRepo, oldPM })
 	seq := time.Now().UnixNano()
 	academia := criarAcademiaCorrecao(t, repository, seq, "V")
 	outra := criarAcademiaCorrecao(t, repository, seq, "W")
-	if err := academia.DefinirAnoLetivo("2025_2026", "escolar", academia.ID); err != nil {
-		t.Fatalf("definir ano letivo academia: %v", err)
-	}
+	testsupport.DefinirAnoLetivoParaTeste(t, client, academia.ID, academia.CodigoAcademia, "2025_2026", "escolar", academia.ID)
 	if err := repository.SaveWithAudit(academia, db.AuditContext{UserID: academia.ID.String(), UserType: "academia", IP: "127.0.0.1"}); err != nil {
 		t.Fatalf("salvar ano letivo academia: %v", err)
 	}
-	if err := outra.DefinirAnoLetivo("2025_2026", "escolar", outra.ID); err != nil {
-		t.Fatalf("definir ano letivo outra academia: %v", err)
-	}
+	testsupport.DefinirAnoLetivoParaTeste(t, client, outra.ID, outra.CodigoAcademia, "2025_2026", "escolar", outra.ID)
 	if err := repository.SaveWithAudit(outra, db.AuditContext{UserID: outra.ID.String(), UserType: "academia", IP: "127.0.0.1"}); err != nil {
 		t.Fatalf("salvar ano letivo outra academia: %v", err)
-	}
-	if err := projections.NewAcademiaProjection(client).Rebuild(); err != nil {
-		t.Fatalf("rebuild academias: %v", err)
 	}
 	makeTurma := func(cod string, acad *aggregates.Academia, inactive bool) *cadastros.Turma {
 		tr, err := cadastros.NovaTurma(cod, acad.CodigoAcademia, "1_ano_fundamental", nil, "manha", nil)
@@ -376,9 +370,6 @@ func TestTurmaVinculo09FalhaPosCriacaoGeraTurmaAvisoSemAbortarCadastro(t *testin
 	// falha depois de o estudante já ter sido persistido (resolverAnoLetivoAcademia
 	// erro), gerando turma_vinculada=false + turma_aviso sem abortar o cadastro.
 	academiaSemAnoLetivo := criarAcademiaCorrecao(t, fx.repository, time.Now().UnixNano(), "Z")
-	if err := projections.NewAcademiaProjection(fx.client).Rebuild(); err != nil {
-		t.Fatalf("rebuild academias: %v", err)
-	}
 	turma, err := cadastros.NovaTurma("9A", academiaSemAnoLetivo.CodigoAcademia, "1_ano_fundamental", nil, "manha", nil)
 	if err != nil {
 		t.Fatalf("montar turma sem ano letivo: %v", err)

@@ -76,7 +76,23 @@ func cadastrarEscolar(t *testing.T, fx *turmaVinculoFixture, nome, telEnc string
 func totalAgregados(t *testing.T, fx *turmaVinculoFixture, tipo string) int {
 	t.Helper()
 	var n int
-	if err := fx.client.DB().QueryRow(`SELECT count(DISTINCT aggregate_id) FROM spuri_ledger WHERE aggregate_type = $1`, tipo).Scan(&n); err != nil {
+	// 2B-4: as contas de pessoa são linhas de projection_contas_pessoa (sem
+	// evento no ledger); o estudante segue em event sourcing.
+	consulta := `SELECT count(DISTINCT aggregate_id) FROM spuri_ledger WHERE aggregate_type = $1`
+	var arg any = tipo
+	switch tipo {
+	case "Encarregado", "Professor", "Secretario":
+		consulta = `SELECT count(*) FROM projection_contas_pessoa WHERE tipo = $1`
+		arg = map[string]string{"Encarregado": "encarregado", "Professor": "professor", "Secretario": "secretario"}[tipo]
+		var noLedger int
+		if err := fx.client.DB().QueryRow(`SELECT count(*) FROM spuri_ledger WHERE aggregate_type = $1`, tipo).Scan(&noLedger); err != nil {
+			t.Fatal(err)
+		}
+		if noLedger != 0 {
+			t.Fatalf("%s não pode gravar evento no ledger (2B-4): %d", tipo, noLedger)
+		}
+	}
+	if err := fx.client.DB().QueryRow(consulta, arg).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n
@@ -113,7 +129,7 @@ func TestEncarregado01CadastroEscolarCriaContaEEnviaCredenciaisSoAoTelefoneDele(
 		}
 	}
 	if totalAgregados(t, fx, "Encarregado") < 1 {
-		t.Fatal("a conta do encarregado deveria estar no ledger")
+		t.Fatal("a conta do encarregado deveria estar em projection_contas_pessoa")
 	}
 
 	// Irmão: mesmo telefone → o encarregado é REUTILIZADO, sem novas credenciais.
