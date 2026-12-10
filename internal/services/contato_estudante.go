@@ -134,12 +134,14 @@ func ResolverContatoDoEstudante(conn LinhaUnica, estudanteID uuid.UUID) (Contato
 		statusFund, statusMedio   string
 	)
 	err := conn.QueryRow(`
-		SELECT e.nome, e.telefone, e.email,
+		SELECT e.nome, cad.telefone, cad.email,
 		       COALESCE((SELECT cr.email_verificado FROM credenciais_conta cr
 		                  WHERE cr.conta_tipo = 'estudante' AND cr.conta_id = e.id), FALSE),
 		       e.ano_escolar_fundamental, e.ano_escolar_medio, e.ano_superior,
 		       COALESCE(e.status_escolar_fundamental,''), COALESCE(e.status_escolar_medio,'')
-		  FROM projection_estudantes e WHERE e.id = $1`, estudanteID).
+		  FROM projection_estudantes e
+		  LEFT JOIN estudante_cadastro cad ON cad.estudante_id = e.id
+		 WHERE e.id = $1`, estudanteID).
 		Scan(&nome, &telefone, &email, &emailVerificado, &anoFund, &anoMedio, &anoSup, &statusFund, &statusMedio)
 	if err != nil {
 		if err == sql.ErrNoRows {

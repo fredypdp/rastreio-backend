@@ -120,6 +120,11 @@ var EventosEventSourcingAprovados = setDe(
 	// ── Estudante: identidade, vínculo e trajetória ──
 	"EstudanteCriadoComVinculo", "EstudanteDeletado",
 	"EstudanteDesvinculadoDaAcademia", "EstudanteReintegrado", "CursoAlterado",
+	// 2B-5 (decisão): EstudanteDocumentosCompletados muda o status (pendente de
+	// documentos → ativo) e acrescenta os documentos de identidade, que são prova
+	// da matrícula; DadosAcademicosAtualizados muda ano e curso, que são
+	// trajetória. Os dois ficam em event sourcing.
+	"EstudanteDocumentosCompletados", "DadosAcademicosAtualizados",
 	"FundamentalRetomado", "FundamentalInterrompido", "EquivalenciaFundamentalReconhecida",
 	"MedioRetomado", "MedioInterrompido", "EquivalenciaMedioReconhecida",
 	"MatriculaSuperiorReativada", "IngressoSuperiorPorEquivalenciaRegistrado",
@@ -145,12 +150,10 @@ var EventosEventSourcingAprovados = setDe(
 //
 // Decisões de classificação (cada tarefa de conversão as confirma ao converter
 // e as registra no seu documento):
-//   - DadosPessoaisAtualizados e DadosAcademicosAtualizados do estudante: o que
-//     é crítico (nome, BI, data de nascimento) tem evento próprio e fica em
-//     event sourcing; o restante é cadastral → 2B-5 (tabela própria).
-//   - TelefoneEncarregadoAlterado: telefone não é dado crítico → 2B-5.
-//   - EstudanteDocumentosCompletados: muda o status do estudante; a 2B-5 decide
-//     no levantamento se continua em event sourcing → 2B-5.
+//   - 2B-5 (concluída na Tarefa 146): DadosPessoaisAtualizados e
+//     TelefoneEncarregadoAlterado (só contato) viraram EventosConvertidosHistoricos;
+//     EstudanteDocumentosCompletados e DadosAcademicosAtualizados ficam em event
+//     sourcing (ver a lista aprovada).
 //   - ProfessorVinculoAtribuido/Removido e EncarregadoEducandoVinculado/
 //     Desvinculado: vínculos (com início e fim) das contas → 2B-4, junto das
 //     contas (a Tarefa 138 moveu os de professor, antes na 2B-1).
@@ -164,11 +167,7 @@ var ConversaoPendenteEventos = map[string]string{
 
 	// ── 2B-4: concluída (Tarefas 145 e 49). Nada mais pendente aqui. ──
 
-	// ── 2B-5: cadastro do estudante ──
-	"EstudanteDocumentosCompletados": EntregaConversao2B5,
-	"DadosPessoaisAtualizados":       EntregaConversao2B5,
-	"DadosAcademicosAtualizados":     EntregaConversao2B5,
-	"TelefoneEncarregadoAlterado":    EntregaConversao2B5,
+	// ── 2B-5: concluída (Tarefa 146). Nada mais pendente aqui. ──
 
 	// ── Parte 21: comunicação ──
 	"RemetenteComunicacaoConfigurado": EntregaConversaoParte21,
@@ -216,6 +215,13 @@ var (
 		"DoisFatoresDesativados":   true,
 		"EmailVerificado":          true,
 		"EmailVerificadoEstudante": true,
+
+		// ── 2B-5: contato do estudante ──
+		// O contato (e-mail, telefone, telefone do encarregado) vive em
+		// estudante_cadastro. Os eventos antigos seguem legíveis (o replay ignora
+		// o contato); nada novo é gravado com eles.
+		"DadosPessoaisAtualizados":    true,
+		"TelefoneEncarregadoAlterado": true,
 
 		// ── 2B-4, grupo 1: administradores ──
 		// O admin FPP é real e tem esses eventos no ledger de produção: continuam
@@ -305,6 +311,8 @@ var TabelasCRUD = []string{
 	TabelaEncarregadoEducand,
 	// 2B-4, grupo 3: academias (registro oficial; o nome é histórico).
 	TabelaAcademias,
+	// 2B-5: contato do estudante.
+	TabelaEstudanteCadastro,
 }
 
 const (

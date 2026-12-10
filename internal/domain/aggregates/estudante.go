@@ -18,13 +18,15 @@ import (
 type Estudante struct {
 	BaseAggregate
 
-	Nome                          string
-	CodigoEstudante               string
-	Email                         *string
-	Telefone                      *string
-	TelefoneVerificado            bool
-	TelefoneEncarregado           *string
-	TelefoneEncarregadoVerificado bool
+	Nome            string
+	CodigoEstudante string
+	// Contato (2B-5): lido de estudante_cadastro no Load, nunca vem de evento
+	// nem entra em snapshot. Os eventos antigos que ainda o levam são ignorados.
+	Email                         *string `json:"-"`
+	Telefone                      *string `json:"-"`
+	TelefoneVerificado            bool    `json:"-"`
+	TelefoneEncarregado           *string `json:"-"`
+	TelefoneEncarregadoVerificado bool    `json:"-"`
 	BilheteIdentidade             *string
 	BilheteIdentidadeResp         *string
 	Genero                        string    // obrigatório
@@ -144,34 +146,32 @@ func (e *Estudante) Apply(event DomainEvent) error {
 // ============================================================================
 
 // EstudanteCriadoComVinculoEvent — genero e data_nascimento são obrigatórios
-// e gravados como valores não-nulos no ledger.
+// e gravados como valores não-nulos no ledger. Desde a 2B-5 o evento leva só a
+// identidade e o vínculo: o contato (e-mail, telefones) vai para
+// estudante_cadastro, na mesma transação. Eventos antigos que ainda trazem
+// esses campos continuam legíveis (o JSON extra é ignorado).
 type EstudanteCriadoComVinculoEvent struct {
 	BaseEvent
-	Nome                          string
-	CodigoEstudante               string
-	Email                         *string
-	Telefone                      *string
-	TelefoneVerificado            bool
-	TelefoneEncarregado           *string
-	TelefoneEncarregadoVerificado bool
-	BilheteIdentidade             *string
-	BilheteIdentidadeResp         *string
-	Genero                        string    // obrigatório
-	DataNascimento                time.Time // obrigatório
-	AnoEscolar                    *string
-	AnoEscolarMedio               *string
-	AnoSuperior                   *string
-	SemestreAtual                 *int
-	CursoMedioID                  *uuid.UUID
-	CursoSuperiorID               *uuid.UUID
-	StatusEscolarFundamental      string
-	StatusEscolarMedio            string
-	StatusSuperior                string
-	CodigoAcademia                string
-	AcademiaID                    *uuid.UUID
-	CreatedAt                     time.Time
-	Documentos                    map[string]DocumentoMatricula
-	StatusGeral                   string
+	Nome                     string
+	CodigoEstudante          string
+	BilheteIdentidade        *string
+	BilheteIdentidadeResp    *string
+	Genero                   string    // obrigatório
+	DataNascimento           time.Time // obrigatório
+	AnoEscolar               *string
+	AnoEscolarMedio          *string
+	AnoSuperior              *string
+	SemestreAtual            *int
+	CursoMedioID             *uuid.UUID
+	CursoSuperiorID          *uuid.UUID
+	StatusEscolarFundamental string
+	StatusEscolarMedio       string
+	StatusSuperior           string
+	CodigoAcademia           string
+	AcademiaID               *uuid.UUID
+	CreatedAt                time.Time
+	Documentos               map[string]DocumentoMatricula
+	StatusGeral              string
 }
 
 func (e *EstudanteCriadoComVinculoEvent) GetPayload() interface{} { return e }
@@ -538,9 +538,6 @@ func (e *Estudante) criarComVinculoComStatus(
 		BaseEvent:                BaseEvent{EventType: "EstudanteCriadoComVinculo", AggregateID: e.ID},
 		Nome:                     nome,
 		CodigoEstudante:          codigoEstudante,
-		Email:                    email,
-		Telefone:                 telefone,
-		TelefoneEncarregado:      telefoneEncarregado,
 		BilheteIdentidade:        bilhete,
 		BilheteIdentidadeResp:    bilheteResp,
 		Genero:                   genero,
@@ -564,6 +561,10 @@ func (e *Estudante) criarComVinculoComStatus(
 	// transação da criação.
 	e.levantarCredencial(CredencialOp{Tipo: CredOpCriar, SenhaHash: senhaHash})
 	e.SenhaHash = senhaHash
+	// 2B-5: o contato não entra no evento; vai para estudante_cadastro na mesma
+	// transação da criação.
+	e.levantarCadastro(CadastroOp{Tipo: CadOpCriar, Email: email, Telefone: telefone, TelefoneEncarregado: telefoneEncarregado})
+	e.Email, e.Telefone, e.TelefoneEncarregado = email, telefone, telefoneEncarregado
 	e.RaiseEvent(event)
 	return e.Apply(event)
 }
@@ -605,6 +606,15 @@ func (e *Estudante) CarregarCredenciais(c EstadoCredenciais) {
 	e.SenhaHash = c.SenhaHash
 	e.EmailVerificado = c.EmailVerificado
 	e.DoisFatoresAtivo = c.DoisFatoresAtivo
+}
+
+// CarregarCadastro — ver CadastroEstudanteCarregavel.
+func (e *Estudante) CarregarCadastro(c EstadoCadastroEstudante) {
+	e.Email = c.Email
+	e.Telefone = c.Telefone
+	e.TelefoneVerificado = c.TelefoneVerificado
+	e.TelefoneEncarregado = c.TelefoneEncarregado
+	e.TelefoneEncarregadoVerificado = c.TelefoneEncarregadoVerificado
 }
 
 // AlterarSenha troca a senha pelo próprio titular (motivo alteracao_usuario).
@@ -706,26 +716,39 @@ func (e *Estudante) AtualizarDadosPessoais(
 	}
 	telefoneAlterado := telefone != nil && (e.Telefone == nil || *e.Telefone != *telefone)
 	telefoneEncAlterado := telefoneEncarregado != nil && (e.TelefoneEncarregado == nil || *e.TelefoneEncarregado != *telefoneEncarregado)
-	event := &DadosPessoaisAtualizadosEvent{
-		BaseEvent:             BaseEvent{EventType: "DadosPessoaisAtualizados", AggregateID: e.ID},
-		Nome:                  nome,
-		Email:                 email,
-		Telefone:              telefone,
-		TelefoneEncarregado:   telefoneEncarregado,
-		BilheteIdentidade:     bilheteIdentidade,
-		BilheteIdentidadeResp: bilheteIdentidadeResp,
-		DataNascimento:        dataNascimento,
-		EmailAlterado:         emailAlterado,
-		TelefoneAlterado:      telefoneAlterado,
-		TelefoneEncAlterado:   telefoneEncAlterado,
-		UpdatedAt:             time.Now(),
-	}
 	if emailAlterado {
 		// Novo e-mail: a verificação anterior não vale (credenciais_conta).
 		e.levantarCredencial(CredencialOp{Tipo: CredOpEmailInvalidado})
+		e.EmailVerificado = false
 	}
-	e.RaiseEvent(event)
-	return e.Apply(event)
+	// 2B-5: o contato não é prova de nada, então não gera evento: vira operação
+	// de cadastro (estudante_cadastro), gravada com a auditoria.
+	e.levantarCadastro(CadastroOp{
+		Tipo: CadOpContato, Email: email, Telefone: telefone, TelefoneEncarregado: telefoneEncarregado,
+		TelefoneAlterado: telefoneAlterado, TelefoneEncAlterado: telefoneEncAlterado,
+	})
+	e.aplicarContato(email, telefone, telefoneEncarregado, telefoneAlterado, telefoneEncAlterado)
+	return nil
+}
+
+// aplicarContato reflete no estado transitório do agregado a mudança de contato
+// (a gravação é feita pelo repositório a partir da CadastroOp).
+func (e *Estudante) aplicarContato(email, telefone, telefoneEncarregado *string, telefoneAlterado, telefoneEncAlterado bool) {
+	if email != nil {
+		e.Email = email
+	}
+	if telefone != nil {
+		e.Telefone = telefone
+		if telefoneAlterado {
+			e.TelefoneVerificado = false
+		}
+	}
+	if telefoneEncarregado != nil {
+		e.TelefoneEncarregado = telefoneEncarregado
+		if telefoneEncAlterado {
+			e.TelefoneEncarregadoVerificado = false
+		}
+	}
 }
 
 func (e *Estudante) AtualizarDadosAcademicos(
@@ -1068,9 +1091,6 @@ func (e *Estudante) applyEstudanteCriadoComVinculo(event DomainEvent) error {
 	}
 	e.Nome = ev.Nome
 	e.CodigoEstudante = ev.CodigoEstudante
-	e.Email = ev.Email
-	e.Telefone = ev.Telefone
-	e.TelefoneEncarregado = ev.TelefoneEncarregado
 	e.BilheteIdentidade = ev.BilheteIdentidade
 	e.BilheteIdentidadeResp = ev.BilheteIdentidadeResp
 	e.Genero = ev.Genero
@@ -1283,24 +1303,10 @@ func (e *Estudante) applyDadosPessoaisAtualizados(event DomainEvent) error {
 	if ev.Nome != nil {
 		e.Nome = *ev.Nome
 	}
-	if ev.Email != nil {
-		e.Email = ev.Email
-		if ev.EmailAlterado {
-			e.EmailVerificado = false
-		}
-	}
-	if ev.Telefone != nil {
-		e.Telefone = ev.Telefone
-		if ev.TelefoneAlterado {
-			e.TelefoneVerificado = false
-		}
-	}
-	if ev.TelefoneEncarregado != nil {
-		e.TelefoneEncarregado = ev.TelefoneEncarregado
-		if ev.TelefoneEncAlterado {
-			e.TelefoneEncarregadoVerificado = false
-		}
-	}
+	// 2B-5: o contato (e-mail, telefones) deixou de ser estado do ledger: os
+	// eventos antigos que o levam (DadosPessoaisAtualizados e
+	// TelefoneEncarregadoAlterado, convertidos) são lidos, mas esses campos são
+	// ignorados; o valor vigente vem de estudante_cadastro.
 	if ev.BilheteIdentidade != nil {
 		e.BilheteIdentidade = ev.BilheteIdentidade
 	}
@@ -1466,9 +1472,10 @@ func (e *Estudante) AlterarTelefoneEncarregado(telefone string) error {
 		return err
 	}
 	alterado := e.TelefoneEncarregado == nil || *e.TelefoneEncarregado != v
-	ev := &TelefoneEncarregadoAlteradoEvent{BaseEvent: BaseEvent{EventType: "TelefoneEncarregadoAlterado", AggregateID: e.ID}, TelefoneEncarregado: &v, TelefoneEncAlterado: alterado, UpdatedAt: time.Now()}
-	e.RaiseEvent(ev)
-	return e.Apply(ev)
+	// 2B-5: telefone não é dado crítico; vai para estudante_cadastro, sem evento.
+	e.levantarCadastro(CadastroOp{Tipo: CadOpContato, TelefoneEncarregado: &v, TelefoneEncAlterado: alterado})
+	e.aplicarContato(nil, nil, &v, false, alterado)
+	return nil
 }
 
 type NomeEstudanteAlteradoPorSolicitacaoEvent struct {

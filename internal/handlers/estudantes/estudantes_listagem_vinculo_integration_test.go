@@ -37,9 +37,11 @@ func TestIntegrationListarEstudantesVinculoEFiltros(t *testing.T) {
 	novo := func(nome, academia, status string) uuid.UUID {
 		id := uuid.New()
 		cod := "E" + testsupport.GeraDigitos(6)
-		exec(`INSERT INTO projection_estudantes (id,nome,codigo_estudante,telefone,email,bilhete_identidade,codigo_academia,status,genero,created_at,updated_at)
-		      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'feminino',now(),now())`,
-			id, nome+" "+marca, cod, "9"+testsupport.GeraDigitos(8), cod+"@example.com", testsupport.GeraDigitos(9)+"LA042", academia, status)
+		exec(`INSERT INTO projection_estudantes (id,nome,codigo_estudante,bilhete_identidade,codigo_academia,status,genero,created_at,updated_at)
+		      VALUES ($1,$2,$3,$4,$5,$6,'feminino',now(),now())`,
+			id, nome+" "+marca, cod, testsupport.GeraDigitos(9)+"LA042", academia, status)
+		exec(`INSERT INTO estudante_cadastro (estudante_id, telefone, email) VALUES ($1,$2,$3)`,
+			id, "9"+testsupport.GeraDigitos(8), cod+"@example.com")
 		return id
 	}
 	vinculo := func(id uuid.UUID, academia string, desvinculado bool) {

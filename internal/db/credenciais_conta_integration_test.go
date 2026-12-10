@@ -319,6 +319,17 @@ func TestMigration153CopiaCredenciaisForcaTrocaDoFPPERemoveColunas(t *testing.T)
 			t.Fatalf("reconstituir colunas em %s: %v", tabela, err)
 		}
 	}
+	// 2B-5: a migration 155 removeu o contato de projection_estudantes; a 153
+	// (e as views que ela recria) ainda o referenciam, então o estado anterior
+	// inclui essas colunas.
+	if _, err := db.Exec(`ALTER TABLE projection_estudantes
+		ADD COLUMN IF NOT EXISTS email VARCHAR(255),
+		ADD COLUMN IF NOT EXISTS telefone VARCHAR(20),
+		ADD COLUMN IF NOT EXISTS telefone_verificado BOOLEAN NOT NULL DEFAULT FALSE,
+		ADD COLUMN IF NOT EXISTS telefone_encarregado VARCHAR(20),
+		ADD COLUMN IF NOT EXISTS telefone_encarregado_verificado BOOLEAN NOT NULL DEFAULT FALSE`); err != nil {
+		t.Fatalf("reconstituir o contato em projection_estudantes: %v", err)
+	}
 	// a cópia precisa de linhas com hash: as quatro tabelas
 	fpp, adm, aca, est, sec := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	exec := func(q string, args ...any) {

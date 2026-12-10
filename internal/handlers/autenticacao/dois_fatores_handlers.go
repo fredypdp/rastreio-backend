@@ -96,8 +96,8 @@ func carregarIdentidadeAuth(ctx context.Context, conn *sqlx.DB, tipo string, id 
 		}
 	case "estudante":
 		row = conn.QueryRowContext(ctx,
-			`SELECT nome, codigo_estudante, email, status, COALESCE(senha_hash, ''), COALESCE(email_verificado, FALSE), COALESCE(dois_fatores_ativo, FALSE)
-			   FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+` WHERE id = $1 AND status <> 'deletado'`, id)
+			`SELECT nome, codigo_estudante, cad.email, status, COALESCE(senha_hash, ''), COALESCE(email_verificado, FALSE), COALESCE(dois_fatores_ativo, FALSE)
+			   FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+db.JoinCadastroEstudante("projection_estudantes.id")+` WHERE id = $1 AND status <> 'deletado'`, id)
 		if err := row.Scan(&ident.Nome, &ident.Identificador, &email, &ident.Status, &ident.SenhaHash, &ident.EmailVerificado, &ident.DoisFatoresAtivo); err != nil {
 			return nil, naoEncontradoOuErro(err)
 		}

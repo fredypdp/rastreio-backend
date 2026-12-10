@@ -199,7 +199,7 @@ func SolicitarVerificacaoEmail(c *gin.Context) {
 	switch userType {
 	case "estudante":
 		if err := client.DB().QueryRow(
-			`SELECT COALESCE(email,''), nome FROM projection_estudantes WHERE id = $1`,
+			`SELECT COALESCE((SELECT c.email FROM estudante_cadastro c WHERE c.estudante_id = projection_estudantes.id),''), nome FROM projection_estudantes WHERE id = $1`,
 			userID,
 		).Scan(&email, &nome); err != nil || email == "" {
 			utils.RespondWithValidationError(c, fmt.Errorf("estudante não possui email cadastrado"))
@@ -314,9 +314,9 @@ func SolicitarRecuperacaoSenha(c *gin.Context) {
 		switch tipo {
 		case "estudante":
 			errBusca = client.DB().QueryRow(
-				`SELECT id, COALESCE(email,''), nome, COALESCE(email_verificado, FALSE)
-				 FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+`
-				 WHERE codigo_estudante = $1 OR email = $1`,
+				`SELECT id, COALESCE(cad.email,''), nome, COALESCE(email_verificado, FALSE)
+				 FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+db.JoinCadastroEstudante("projection_estudantes.id")+`
+				 WHERE codigo_estudante = $1 OR projection_estudantes.id IN (SELECT estudante_id FROM estudante_cadastro WHERE email = $1)`,
 				req.Identificador,
 			).Scan(&idStr, &e, &n, &verificado)
 		case "academia":

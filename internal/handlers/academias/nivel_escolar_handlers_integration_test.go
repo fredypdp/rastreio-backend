@@ -46,12 +46,16 @@ func TestAtualizarNivelEscolarBloqueiaComDependenciasAtivas(t *testing.T) {
 	codigo := "IT" + uuid.New().String()[:8]
 	academiaID := testsupport.CriarAcademiaEscolarParaTeste(t, client, codigo, "fundamental", []string{"1_ano_fundamental"})
 
+	estudanteID := uuid.New()
 	_, err := client.DB().Exec(`
-		INSERT INTO projection_estudantes (id, nome, telefone, codigo_academia, status, status_escolar_fundamental, ano_escolar_fundamental, status_escolar_medio, created_at, updated_at)
-		VALUES ($1, 'Estudante IT Ativo', '900000099', $2, 'ativo', 'em_andamento', '1_ano_fundamental', 'inativo', now(), now())
-	`, uuid.New(), codigo)
+		INSERT INTO projection_estudantes (id, nome, codigo_academia, status, status_escolar_fundamental, ano_escolar_fundamental, status_escolar_medio, created_at, updated_at)
+		VALUES ($1, 'Estudante IT Ativo', $2, 'ativo', 'em_andamento', '1_ano_fundamental', 'inativo', now(), now())
+	`, estudanteID, codigo)
 	if err != nil {
 		t.Fatalf("erro ao inserir estudante de teste: %v", err)
+	}
+	if _, err := client.DB().Exec(`INSERT INTO estudante_cadastro (estudante_id, telefone) VALUES ($1, '900000099')`, estudanteID); err != nil {
+		t.Fatalf("erro ao inserir o cadastro do estudante de teste: %v", err)
 	}
 
 	router := setupNivelEscolarTestRouter(t, client, academiaID)
@@ -146,12 +150,16 @@ func TestAtualizarNivelEscolarParaMistoNaoExigeValidacao(t *testing.T) {
 	codigo := "IT" + uuid.New().String()[:8]
 	academiaID := testsupport.CriarAcademiaEscolarParaTeste(t, client, codigo, "fundamental", []string{"1_ano_fundamental"})
 
+	estudanteID := uuid.New()
 	_, err := client.DB().Exec(`
-		INSERT INTO projection_estudantes (id, nome, telefone, codigo_academia, status, status_escolar_fundamental, ano_escolar_fundamental, status_escolar_medio, created_at, updated_at)
-		VALUES ($1, 'Estudante IT Ativo Misto', '900000098', $2, 'ativo', 'em_andamento', '1_ano_fundamental', 'inativo', now(), now())
-	`, uuid.New(), codigo)
+		INSERT INTO projection_estudantes (id, nome, codigo_academia, status, status_escolar_fundamental, ano_escolar_fundamental, status_escolar_medio, created_at, updated_at)
+		VALUES ($1, 'Estudante IT Ativo Misto', $2, 'ativo', 'em_andamento', '1_ano_fundamental', 'inativo', now(), now())
+	`, estudanteID, codigo)
 	if err != nil {
 		t.Fatalf("erro ao inserir estudante de teste: %v", err)
+	}
+	if _, err := client.DB().Exec(`INSERT INTO estudante_cadastro (estudante_id, telefone) VALUES ($1, '900000098')`, estudanteID); err != nil {
+		t.Fatalf("erro ao inserir o cadastro do estudante de teste: %v", err)
 	}
 
 	router := setupNivelEscolarTestRouter(t, client, academiaID)

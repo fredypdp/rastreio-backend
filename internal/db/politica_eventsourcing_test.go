@@ -226,11 +226,21 @@ func TestPoliticaAdminSaiuDoLedgerNa2B4(t *testing.T) {
 // O cadastro do estudante vai para tabela própria na 2B-5; a comunicação, na
 // Parte 21. Identidade e trajetória do estudante nunca aparecem como pendentes.
 func TestPoliticaDestinosDeEstudanteEComunicacao(t *testing.T) {
-	for _, e := range []string{"DadosPessoaisAtualizados", "DadosAcademicosAtualizados",
-		"TelefoneEncarregadoAlterado", "EstudanteDocumentosCompletados"} {
-		if EntregaDeConversaoDoEvento(e) != EntregaConversao2B5 {
-			t.Errorf("evento %s deveria ser da 2B-5", e)
+	// 2B-5 concluída (Tarefa 146): o contato saiu do ledger. Os dois eventos de
+	// contato viraram históricos; os outros dois ficaram em event sourcing
+	// (mudam status/documentos de identidade e ano/curso, que são trajetória).
+	for _, e := range []string{"DadosPessoaisAtualizados", "TelefoneEncarregadoAlterado"} {
+		if ClassificarEventType(e) != ESConvertidoHistorico {
+			t.Errorf("evento %s deveria ser convertido histórico (2B-5)", e)
 		}
+	}
+	for _, e := range []string{"DadosAcademicosAtualizados", "EstudanteDocumentosCompletados"} {
+		if ClassificarEventType(e) != ESAprovado {
+			t.Errorf("evento %s deveria continuar em event sourcing (2B-5)", e)
+		}
+	}
+	if len(EventosPendentesDeConversao(EntregaConversao2B5)) != 0 {
+		t.Errorf("a 2B-5 está concluída: não pode haver evento pendente dela")
 	}
 	for _, e := range []string{"RemetenteComunicacaoConfigurado", "MensagemComunicacaoRegistrada"} {
 		if EntregaDeConversaoDoEvento(e) != EntregaConversaoParte21 {

@@ -1,8 +1,8 @@
 ---
-modificado: 08-12-2026 18:00
+modificado: 09-12-2026 18:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 7.0.2
+Versão atual: 7.0.3
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -114,6 +114,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **7.0.3** | 146 | Correção, sem alterar o contrato das rotas. Parte 2B, entrega 2B-5: o contato do estudante (e-mail, telefone, telefone do encarregado e a verificação dos telefones) passa a ser gravado direto na tabela `estudante_cadastro`, na mesma transação do restante, com a auditoria em `auditoria_crud` (só com os nomes dos campos, sem os valores), em vez de eventos no ledger; o evento de criação do estudante leva só a identidade e o vínculo. Rotas, campos, permissões e respostas são os mesmos. Comportamento que muda: alterar só o contato já não incrementa `version` nem muda `updated_at` do estudante, porque não há mais evento. |
 | **7.0.2** | 145 | Correção, sem alterar o contrato das rotas. (1) Parte 2B, entrega 2B-4: administradores, academias, secretários, professores e encarregados (com permissões e vínculos) passam a ser gravados direto nas tabelas, com a auditoria na mesma transação (`auditoria_crud`), em vez de passar pelo ledger; rotas, campos, permissões e respostas são os mesmos. O ano letivo da academia continua em event sourcing, agora no agregado próprio `AnoLetivoAcademia`, com tabela de projeção própria. Comportamentos que mudam: a leitura logo depois de gravar já devolve o dado novo; `GET /dominis/auditoria/delecoes` lê o ledger (deleções antigas e de estudante) e a `auditoria_crud` (deleções de administrador e de academia); as projeções `admins`, `academias` e `contas` deixam de existir, então `POST /dominis/projections/rebuild/:name` com esses nomes responde que a projeção não foi encontrada, e passa a existir a `anos_letivos_academia`; um e-mail ou vínculo em conflito, que a projeção antiga descartava em silêncio, agora é recusado com erro. (2) Parte 29-3: `GET /academia/modulos` devolve `"periodos": []` (e não `null`) para a academia sem períodos de módulo. |
 | **7.0.1** | 144 | Correção, sem alterar o contrato. Parte 2B, entrega 2B-2: hash de senha, senha temporária, invalidação de sessões, 2FA e e-mail verificado passam a ficar na tabela `credenciais_conta`, gravada na mesma transação do comando e auditada em `auditoria_crud` (sem o hash), em vez de eventos no ledger. Rotas, campos, permissões e respostas são os mesmos. Efeito operacional: o admin FPP existente é obrigado a trocar a senha no primeiro acesso depois do deploy. |
 | **7.0.0** | 143 | **Incompatível.** Parte 11 (pagamento manual). (1) `motivo` passa a ser **obrigatório** em `POST /financeiro/cobrancas/:id/pago-externamente` e `POST /financeiro/mensalidades/obrigacoes/pago-externamente`, e o campo `observacao` **deixa de existir** (o texto vai em `motivo`, até 300 caracteres). Campos novos opcionais: `forma_pagamento`, `data_pagamento` e `valor` (conferência). (2) Rota nova `POST /financeiro/servicos-extras/obrigacao/pago-externamente` (lançamento de serviço extra sem cobrança). (3) Rotas novas só do FPP, sempre com código por e-mail: `GET /admin/modulos/pagamentos-manuais/pedidos`, `POST /admin/modulos/pagamentos-manuais/solicitacoes` e `POST /admin/modulos/pagamentos-manuais/solicitacoes/:id/confirmar` (seção 29.11). (4) Código de erro novo `409 pedido_nao_marcavel` e finalidade nova `pagamento_manual` do código por e-mail. Os módulos ativados à mão têm `origem: "manual"` nos períodos. Detalhes na seção 19 (Pagamento fora da plataforma) e na seção 29.11. |
@@ -3265,6 +3266,8 @@ Para implementar o cliente de forma segura:
 ---
 
 ## 8. Estudantes
+
+> **Desde a 2B-5 (Tarefa 146):** o contato do estudante (e-mail, telefone, telefone do encarregado e a verificação dos telefones) é gravado direto em `estudante_cadastro`, com a auditoria na mesma transação (`auditoria_crud`, só com os nomes dos campos); o evento de criação do estudante leva só a identidade e o vínculo, e `DadosPessoaisAtualizados` e `TelefoneEncarregadoAlterado` deixaram de ser gravados (os eventos antigos seguem legíveis). Rotas, campos e respostas não mudaram.
 
 ### Processos de Negócio — Cadastro de Estudante
 
@@ -6722,6 +6725,9 @@ Admins com role `fpp` podem reconstruir projeções a partir do ledger.
 **Ordem de rebuild recomendada** (respeita dependências):
 
 1. `anos_letivos_academia` (desde a 2B-4; `admins`, `academias` e `contas` deixaram de ser projeções e são tabelas de registro, nunca reconstruídas)
+
+(O contato do estudante vive em `estudante_cadastro`, tabela de registro desde a 2B-5: reconstruir `estudantes` não o apaga.)
+
 2. `estudantes`, `turmas`
 3. `solicitacoes_edicao_dados_estudante`
 4. `notas`, `faltas`

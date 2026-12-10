@@ -66,9 +66,12 @@ func novoEstudante(t *testing.T, c *db.Client, codigoAcademia, statusNivel strin
 	t.Helper()
 	id := uuid.New()
 	cod := strings.ToUpper(strings.ReplaceAll(id.String(), "-", ""))[:7]
-	_, err := c.DB().Exec(`INSERT INTO projection_estudantes (id, nome, codigo_estudante, telefone, codigo_academia, status, status_escolar_medio, created_at)
-		VALUES ($1, 'Estudante Teste', $2, '900000001', $3, 'ativo', $4, now())`, id, cod, codigoAcademia, statusNivel)
+	_, err := c.DB().Exec(`INSERT INTO projection_estudantes (id, nome, codigo_estudante, codigo_academia, status, status_escolar_medio, created_at)
+		VALUES ($1, 'Estudante Teste', $2, $3, 'ativo', $4, now())`, id, cod, codigoAcademia, statusNivel)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.DB().Exec(`INSERT INTO estudante_cadastro (estudante_id, telefone) VALUES ($1, '900000001')`, id); err != nil {
 		t.Fatal(err)
 	}
 	return id

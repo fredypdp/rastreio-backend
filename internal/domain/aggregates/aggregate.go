@@ -37,6 +37,10 @@ type BaseAggregate struct {
 	// e nunca vão para o ledger; o repositório as grava em credenciais_conta,
 	// na mesma transação dos eventos. Ver credenciais.go.
 	credOps []CredencialOp
+	// cadOps são as operações de cadastro do estudante pendentes (2B-5): também
+	// não são eventos; o repositório as grava em estudante_cadastro na mesma
+	// transação. Ver cadastro_estudante.go.
+	cadOps []CadastroOp
 }
 
 func (a *BaseAggregate) GetID() uuid.UUID {

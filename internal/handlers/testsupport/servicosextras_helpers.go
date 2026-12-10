@@ -28,10 +28,13 @@ func SeedEstudanteComAnoEscolar(t *testing.T, client *db.Client, codigoAcademia,
 	t.Helper()
 	id := uuid.New()
 	_, err := client.DB().Exec(`
-		INSERT INTO projection_estudantes (id, nome, codigo_estudante, telefone, codigo_academia, status, genero, data_nascimento, ano_escolar_fundamental, created_at, updated_at)
-		VALUES ($1, 'Estudante Catálogo', $2, $3, $4, 'ativo', 'feminino', '2012-05-10', $5, now(), now())
-	`, id, "E"+GeraDigitos(6), "9"+GeraDigitos(8), codigoAcademia, anoEscolarFundamental)
+		INSERT INTO projection_estudantes (id, nome, codigo_estudante, codigo_academia, status, genero, data_nascimento, ano_escolar_fundamental, created_at, updated_at)
+		VALUES ($1, 'Estudante Catálogo', $2, $3, 'ativo', 'feminino', '2012-05-10', $4, now(), now())
+	`, id, "E"+GeraDigitos(6), codigoAcademia, anoEscolarFundamental)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.DB().Exec(`INSERT INTO estudante_cadastro (estudante_id, telefone) VALUES ($1, $2)`, id, "9"+GeraDigitos(8)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := client.DB().Exec(`INSERT INTO credenciais_conta (conta_tipo, conta_id, senha_hash) VALUES ('estudante', $1, 'hash')`, id); err != nil {

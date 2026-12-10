@@ -15,11 +15,15 @@ import (
 
 func seedEstudanteParaBusca(t *testing.T, client *db.Client, codigoAcademia, codigoEstudante, nome, bilhete, telefone, email string) {
 	t.Helper()
+	id := uuid.New()
 	_, err := client.DB().Exec(`
-		INSERT INTO projection_estudantes (id, nome, codigo_estudante, telefone, email, bilhete_identidade, codigo_academia, status, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, 'ativo', now(), now())
-	`, uuid.New(), nome, codigoEstudante, telefone, email, bilhete, codigoAcademia)
+		INSERT INTO projection_estudantes (id, nome, codigo_estudante, bilhete_identidade, codigo_academia, status, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, 'ativo', now(), now())
+	`, id, nome, codigoEstudante, bilhete, codigoAcademia)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.DB().Exec(`INSERT INTO estudante_cadastro (estudante_id, telefone, email) VALUES ($1, $2, $3)`, id, telefone, email); err != nil {
 		t.Fatal(err)
 	}
 }

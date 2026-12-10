@@ -485,7 +485,7 @@ func ListarEstudantes(c *gin.Context) {
 
 	// data_nascimento é NOT NULL após a migration — scan direto como time.Time.
 	const selectCols = `
-		SELECT e.id, e.nome, e.codigo_estudante, e.email, e.telefone,
+		SELECT e.id, e.nome, e.codigo_estudante, cad.email, cad.telefone,
 			COALESCE((SELECT cr.email_verificado FROM credenciais_conta cr
 			           WHERE cr.conta_tipo = 'estudante' AND cr.conta_id = e.id), FALSE),
 			e.bilhete_identidade, e.bilhete_identidade_encarregado, e.codigo_academia,
@@ -612,7 +612,7 @@ func ListarEstudantes(c *gin.Context) {
 		args = append(args, termo)
 		idx := len(args)
 		conditions = append(conditions, fmt.Sprintf(
-			"(e.nome ILIKE $%d OR e.codigo_estudante ILIKE $%d OR e.bilhete_identidade ILIKE $%d OR e.telefone ILIKE $%d OR e.email ILIKE $%d)",
+			"(e.nome ILIKE $%d OR e.codigo_estudante ILIKE $%d OR e.bilhete_identidade ILIKE $%d OR cad.telefone ILIKE $%d OR cad.email ILIKE $%d)",
 			idx, idx, idx, idx, idx,
 		))
 	}
@@ -678,7 +678,11 @@ func ListarEstudantes(c *gin.Context) {
 	soDaAcademia := userType == "academia" && filtrosDoUtilizador
 	conditions = append(conditions, condicoesVinculoListagem(vinculoEfetivo, idxAcademias, soDaAcademia)...)
 
+	// 2B-5: o contato (e-mail, telefone) vem de estudante_cadastro; o join é 1:1
+	// e fica junto do das turmas porque as duas consultas (contagem e página)
+	// usam o mesmo trecho.
 	joinTurmas := fmt.Sprintf(`
+		LEFT JOIN estudante_cadastro cad ON cad.estudante_id = e.id
 		LEFT JOIN projection_turmas t
 		  ON t.codigo_academia = %s
 		 AND EXISTS (

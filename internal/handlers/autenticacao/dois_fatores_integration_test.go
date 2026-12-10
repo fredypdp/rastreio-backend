@@ -163,11 +163,16 @@ func seedEstudanteDoisFatores(t *testing.T, client *db.Client, senha, status str
 	codigo = "E" + testsupport.GeraDigitos(6)
 	email = "estudante-" + uuid.NewString() + "@example.test"
 	_, err := client.DB().Exec(`
-		INSERT INTO projection_estudantes (id, nome, codigo_estudante, telefone, codigo_academia, status, genero, data_nascimento,
-		                                   ano_escolar_fundamental, email, created_at, updated_at)
-		VALUES ($1, 'Estudante 2FA', $2, $3, $4, $5, 'feminino', '2012-05-10', '7_ano_fundamental', $6, now(), now())`,
-		id, codigo, "9"+testsupport.GeraDigitos(8), academia, status, email)
+		INSERT INTO projection_estudantes (id, nome, codigo_estudante, codigo_academia, status, genero, data_nascimento,
+		                                   ano_escolar_fundamental, created_at, updated_at)
+		VALUES ($1, 'Estudante 2FA', $2, $3, $4, 'feminino', '2012-05-10', '7_ano_fundamental', now(), now())`,
+		id, codigo, academia, status)
 	if err != nil {
+		t.Fatal(err)
+	}
+	// contato em estudante_cadastro (2B-5)
+	if _, err := client.DB().Exec(`INSERT INTO estudante_cadastro (estudante_id, telefone, email) VALUES ($1, $2, $3)`,
+		id, "9"+testsupport.GeraDigitos(8), email); err != nil {
 		t.Fatal(err)
 	}
 	// credenciais vivem em credenciais_conta (2B-2)
