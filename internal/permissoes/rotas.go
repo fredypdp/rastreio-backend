@@ -221,6 +221,20 @@ func init() {
 		"DELETE /financeiro/credenciais", "GET /financeiro/credenciais/:id/webhook-secret",
 		"POST /financeiro/credenciais/:id/webhook-secret/rotacionar",
 	)
+	// Facturação (Parte 12). Consultar documentos e recibos é do financeiro; emitir
+	// factura e reemitir é gerir o financeiro; credenciais, regras fiscais e nota
+	// de crédito (que rectifica ou anula um documento fiscal, sem volta) só da
+	// conta da academia.
+	exige(FinanceiroVer,
+		"GET /facturacao/configuracao", "GET /facturacao/documentos", "GET /facturacao/documentos/:id",
+		"GET /facturacao/documentos/:id/pdf",
+		"GET /facturacao/recibos", "GET /facturacao/recibos/cobranca/:cobranca_id", "GET /facturacao/recibos/cobranca/:cobranca_id/pdf",
+	)
+	exige(FinanceiroGerir, "POST /facturacao/facturas", "POST /facturacao/documentos/:id/emitir")
+	reservada(
+		"PUT /facturacao/configuracao", "PUT /facturacao/credenciais", "DELETE /facturacao/credenciais",
+		"POST /facturacao/documentos/:id/notas-credito",
+	)
 	// Pagar é do estudante (e do encarregado): a academia e o secretário não pagam.
 	negada(
 		"POST /financeiro/mensalidades/pagamento",

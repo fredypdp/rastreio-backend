@@ -32,6 +32,7 @@
 14. **Atualização de 2026-12-06:** (a) a **entrega 2B-2 (credenciais) foi implementada** (Tarefa 144 no back-end; sem mudança no front-end), com a API em **7.0.1** (PATCH, sem mudar o contrato); (b) nova **Parte 29** (documentação de trabalho para o Claude, em `CLAUDE.md`, e correção do erro da página de assinatura), com as entregas 29-1 a 29-3; (c) o plano passa a dizer que a próxima tarefa de front-end é a **48** (o texto ainda dizia 44, mas a 47 já está feita). Interpretações 79 a 83.
 15. **Atualização de 2026-12-08:** (a) a **entrega 2B-4 foi implementada** inteira (administradores, contas de pessoa e academia fora do ledger, mais o agregado próprio `AnoLetivoAcademia`; Tarefa 145 no back-end; sem mudança no front-end), com a API em **7.0.2** (PATCH); (b) a **Parte 29 foi implementada** (`CLAUDE.md` dos dois repositórios e a correção do erro da página de assinatura; Tarefa 145 no back-end e 49 no front-end). A Parte 28 deixa de depender da 2B-4.
 16. **Atualização de 2026-12-09:** (a) a **entrega 2B-5 foi implementada** (cadastro do estudante fora do ledger: `estudante_cadastro`; Tarefa 146 no back-end), com a API em **7.0.3** (PATCH, sem mudar o contrato). Com ela, a 2B está feita **exceto a 2B-3 (condicional)**; (b) no front-end (Tarefa 50): módulo **Auditoria** na landing (incluído em todas as instituições, sem custo), seção "Porquê o Spuri" passou a pergunta do FAQ, Instagram `@spuri.ao`, **textos sem nenhum detalhe da tecnologia de proteção** (regra 12 do `CLAUDE.md` do front-end) e **cadastro público de instituição desabilitado no front-end** (a rota pública do back-end continua aberta, por decisão).
+17. **Atualização de 2026-12-12:** (a) a **Parte 12 (Facturação com Ulemo) foi implementada** (Tarefa 147 no back-end; 51 no front-end), com a API em **7.1.0** (MINOR: só rotas novas) e a migration 156. O comprovativo do pagamento é a **FR** (factura/recibo), que não depende de nenhum outro documento; só com uma factura já emitida por ação do emissor sai um **RC** ligado a ela; (b) por pedido, a escolha do que fazer **quando faltam credenciais** passou a ser uma **configuração de cada emissor** (manual por omissão, ou emitir sozinho ao configurar); (c) as dúvidas fiscais e de contrato com o Ulemo estão na seção "Parte 12 — perguntas para o suporte do Ulemo e para o contabilista", com um exemplo simples para cada uma.
 
 ---
 
@@ -84,7 +85,7 @@ Este documento é a fonte do que falta fazer. **Sempre que uma atualização ou 
 | 10 ✅ | Contratação paga de módulos e de excedente de estudantes | 8, 9 | Implementada | 142 (back) · 46 (front) |
 | 11 ✅ | Pagamento manual (fora do sistema) | 4, 8, 10 | Implementada para estudantes e para módulos e excedente; falta só ligar os pacotes de SMS (Parte 23) e o recibo (Parte 12) ao mesmo gancho | 143 (back) · 47 (front) |
 | **Fase 5 — Facturação** | | | | |
-| 12 | Facturação com Ulemo | 8, 9, 10, 11 | Pendente | |
+| 12 | Facturação com Ulemo | 8, 9, 10, 11 | Implementada (FR/RC automático, factura, nota de crédito, e-mail e cópia no Mega); falta ligar os pacotes de SMS (Parte 23) e **validar a primeira emissão real com o Ulemo** (ver as perguntas) | 147 (back) · 51 (front) |
 | **Fase 6 — Gestão acadêmica** (movida para o `Plano de Atualizações 2.md`: Partes 2 a 9 de lá; as Partes 13 a 20 não existem mais aqui) | | | | |
 | **Fase 7 — Comunicação e notificações** | | | | |
 | 21 | Núcleo de notificações (e-mail e SMS) | 3, 5 | Parcial | |
@@ -812,9 +813,9 @@ Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no si
 
 # Fase 5 — Facturação
 
-### Parte 12 — Facturação com Ulemo
+### Parte 12 — Facturação com Ulemo ✅
 
-**Estado:** Pendente · **Depende de:** 8, 9, 10, 11
+**Estado:** Implementada (Tarefa 147 no back-end; 51 no front-end). Os pacotes de SMS (Parte 23) geram recibo do Spuri quando a cobrança deles levar `academia_pagadora`, como a dos módulos. A **primeira emissão real deve ser acompanhada** e as perguntas da seção "Parte 12 — perguntas para o suporte do Ulemo e para o contabilista" respondidas · **Depende de:** 8, 9, 10, 11
 
 **Posição (2026-11-21):** subiu para logo depois das Partes 8 a 11, de que depende (estava no fim do plano). A Parte 11 entra porque o recibo também vale para pagamento manual.
 
@@ -835,16 +836,29 @@ Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no si
 - Com o módulo Facturação inativo a academia não emite (consultar e baixar o que já foi emitido continua); pagamentos seguem registrados e **não** se emitem recibos retroativos ao reativar (a confirmar). A emissão do Spuri não depende de módulo.
 
 **Entregas**
-- [ ] Credenciais Ulemo por contexto no cofre
-- [ ] Recibo automático após pagamento confirmado, com reemissão segura
-- [ ] Factura e nota de crédito
-- [ ] Página `/facturacao` e visualização/baixa no pagamento
-- [ ] Recibo também para pagamento marcado como manual (Parte 11)
-- [ ] Envio do recibo por e-mail ao e-mail verificado, idempotente
-- [ ] Cópia de segurança dos documentos no Mega, em segundo plano (tarefa com repetição, hash e estado)
-- [ ] Documentação da API atualizada
+- [x] Credenciais Ulemo por contexto no cofre
+- [x] Recibo automático após pagamento confirmado, com reemissão segura
+- [x] Factura e nota de crédito
+- [x] Página `/facturacao` e visualização/baixa no pagamento
+- [x] Recibo também para pagamento marcado como manual (Parte 11)
+- [x] Envio do recibo por e-mail ao e-mail verificado, idempotente
+- [x] Cópia de segurança dos documentos no Mega, em segundo plano (tarefa com repetição, hash e estado)
+- [x] Documentação da API atualizada
 
 **Decisões (2026-11-22):** o Ulemo **não tem ambiente de testes**: a construção usa um **cliente simulado do contrato** documentado, e toda emissão real em produção é fiscal (a primeira deve ser acompanhada). **Regras fiscais** (NIF, séries, IVA ou isenção por tipo de serviço): a tarefa lê a documentação do Ulemo para ver o que ele já resolve (por exemplo, séries e numeração) e devolve a lista do que sobrar para você decidir.
+
+**Implementação e decisões (2026-12-12):**
+- **Que documento sai no pagamento:** a **FR (factura/recibo)**, um só documento, no momento em que o pagamento é confirmado. Não depende de nenhum outro documento. O recibo **RC** só existe quando a cobrança já tem uma **factura FT** emitida por ação do emissor (botão "Emitir factura" no detalhe da cobrança em aberto); então o pagamento gera o RC ligado a ela, para não facturar duas vezes. A FR/RC saem do mesmo gancho de efeitos de pagamento da Parte 8 (webhook, consulta, reconciliação) e da Parte 11 (pagamento manual).
+- **Um por cobrança:** índice único no banco; pagamento em duplicidade, com valor divergente, sem valor, ou cobrança não paga **não geram** documento. O pagamento nunca falha por causa do documento.
+- **Credenciais:** uma linha por emissor (`facturacao_emissores`), cifradas e amarradas ao emissor e ao campo; só valem no **ambiente** em que foram guardadas (chaves de teste nunca emitem em produção). São verificadas no Ulemo antes de guardadas. O Spuri configura as dele em `/admin/facturacao` (FPP); cada academia, em `/facturacao`.
+- **Quando faltam credenciais (configurável, pedido de 2026-12-12):** cada emissor escolhe **manual** (padrão: o documento fica `sem_credenciais` e o emissor emite quando quiser) ou **automático** (emite sozinho ao guardar as credenciais). Exemplo: hoje a mãe paga e a escola ainda não configurou o Ulemo; no manual o recibo espera pelo botão «Emitir», no automático sai sozinho quando a escola guardar as chaves (com a data de então).
+- **Falha na emissão:** recusa do conteúdo → `falhou` (não repete sozinho); chaves ou licença erradas → espera 1 hora ou mais; falha **depois** de enviar (500, corte, tempo esgotado) → `incerto`: o sistema **nunca reenvia às cegas**, consulta a listagem do Ulemo e só adota o documento se houver exatamente um igual (tipo, valor, NIF e dia).
+- **Imutável:** trigger no banco; corrigir = nota de crédito (só sobre FT ou FR emitida; soma ≤ original, mesmo em paralelo). A nota de crédito, as credenciais e as regras fiscais são **reservadas à conta da academia** (o secretário consulta com `financeiro.ver` e emite factura e reemite com `financeiro.gerir`).
+- **Módulo:** a academia sem o módulo Facturação não gera recibo e **não há retroativo** ao reativar; o Spuri emite sem depender de módulo (o código fica no pacote `internal/facturacao`).
+- **Cliente:** sem NIF de estudante ou de encarregado no sistema, o cliente é **consumidor final** (NIF `999999999`) com o nome do pagador (o encarregado, no nível escolar) e o estudante na descrição do artigo. Nos módulos do Spuri, o cliente é a academia com o NIF dela.
+- **Regras fiscais iniciais (a confirmar):** academia isenta (`ISE`, motivo `M11`, grupo `SE`); Spuri com imposto normal (`NOR` 14 %, grupo `SG`). Cada emissor pode mudá-las em `/facturacao` > Configuração.
+- **Entrega do PDF:** e-mail ao endereço **verificado** (um por documento), cópia única no Mega (`/Facturacao/{spuri|código da academia}/{ano}/{tipo}/{id}.pdf`, com hash) e download só pela API autenticada. Falha de e-mail ou de cópia repete com recuo e nunca afeta o documento. Sem fila por polling (NeonDB): tarefas em memória que dormem até a próxima data.
+- **Não coberto (ficou por fazer):** alertar os administradores por notificação quando a cópia no Mega falha (hoje: `[ALERTA]` no log e filtro `backup_estado=falhou` do FPP); reconstruir recibos de pagamentos feitos antes desta entrega ou com o processo caído no instante da confirmação; seguir o estado fiscal na AGT depois de `SUBMETIDO`.
 
 ---
 
@@ -1275,6 +1289,16 @@ Onde a lista original ou o arquivo de notificações deixava dúvida, usei o pad
 | 86 | **2B-4: `AnoLetivoAcademia` sem migração de eventos antigos** | Como não há academias, os eventos antigos de ano letivo ficam congelados no fluxo da `Academia` (a projeção os entende) e o agregado novo começa vazio; a migration 154 copia o ano letivo das colunas antigas para a tabela nova | 2B-4 |
 | 87 | **API 7.0.2 (PATCH)** | Conversões a CRUD sem mudar rotas, campos nem permissões (precedente: 4.0.1, 4.0.2, 5.0.1) e `periodos: []` em vez de `null`. Muda para quem usava: reconstruir `admins`, `academias` ou `contas` (agora \"projeção não encontrada\") | 2B-4, 29 |
 | 88 | **`Apply`/replay dos agregados convertidos fica por limpar** | O admin FPP real tem eventos no ledger, então o replay segue válido; testes de agregado que \"recarregam do ledger\" exercitam um caminho que não é mais o de produção. Limpeza candidata depois da 2B-5 | 2B-4 |
+| 89 | **Que documento sai no pagamento** | FR (factura/recibo), sem depender de outro documento; RC só se a cobrança já tem uma FT emitida por ação do emissor (assim não se factura duas vezes). Ver as perguntas 1 e 2 | 12 |
+| 90 | **Sem credenciais Ulemo no momento do pagamento** | Configuração de cada emissor: `manual` (padrão, o emissor emite por ação própria) ou `automatico` (emite ao guardar as credenciais). Pedido do usuário em 2026-12-12 | 12 |
+| 91 | **Quem emite a nota de crédito** | Só a conta da academia (e o FPP no Spuri); o secretário não, por ser um documento fiscal que não se desfaz | 12 |
+| 92 | **Cliente de uma cobrança da academia** | Consumidor final (`999999999`), com o nome do pagador e o estudante na descrição (não há NIF de estudante nem de encarregado no sistema). Ver a pergunta 3 | 12 |
+| 93 | **Regras fiscais iniciais** | Academia: `ISE`/`M11`/grupo `SE`. Spuri: `NOR` 14 %/grupo `SG`, tratando o valor pago como total com imposto. Editáveis por emissor. Ver as perguntas 4 e 5 | 12 |
+| 94 | **Pacotes de SMS** | Geram recibo do Spuri só quando a cobrança deles levar `academia_pagadora` (como a dos módulos); isso é da Parte 23 | 12, 23 |
+| 95 | **Pagamento em duplicidade ou com valor divergente** | Não geram documento (a cobrança não está "comprovadamente concluída" para aquele valor) | 12 |
+| 96 | **Data do documento** | É a da emissão no Ulemo, não a do pagamento (na emissão automática depois das credenciais, é a data em que forem guardadas). Ver a pergunta 11 | 12 |
+| 97 | **Falha depois de enviar ao Ulemo** | `incerto`: consulta a listagem e adota um documento igual único; se não há, reenvia só passados 3 minutos; se há vários, uma pessoa decide. Ver a pergunta 7 | 12 |
+| 98 | **Pagamentos feitos antes desta entrega** | Sem recibo retroativo (como nos módulos inativos); só valem os pagamentos confirmados depois | 12 |
 
 
 ## O que ainda preciso receber
@@ -1296,6 +1320,73 @@ Onde a lista original ou o arquivo de notificações deixava dúvida, usei o pad
 - Módulo concedido sem cobrança (cortesia), que o pedido não descreve.
 - Pagamento manual parcial e "desfazer" pagamento manual.
 - Converter para CRUD o financeiro principal (cobranças e pagamentos), notas, faltas, avaliações, ano letivo e a identidade e trajetória do estudante: ficam em event sourcing (Parte 2B). Contas e permissões passam a CRUD na 2B-4, por decisão de 2026-11-26.
+
+## Parte 12 — perguntas para o suporte do Ulemo e para o contabilista
+
+Cada pergunta traz **um exemplo simples**, **como o sistema está agora** e **o que muda conforme a resposta**. As que dizem "contabilista" são fiscais; as outras são do contrato técnico do Ulemo. Enquanto não houver resposta, o Ulemo **não tem ambiente de testes**: a primeira emissão real em produção é fiscal e deve ser acompanhada.
+
+**1. A FR pode ser emitida sozinha, sem factura antes? (Ulemo)**
+- *Exemplo:* a mãe da Maria paga a propina de março, 15 000 Kz, por referência. O sistema quer emitir **um** documento, "Factura/Recibo", no instante em que o pagamento chega.
+- *Agora:* envia a FR em `POST /documento/emitir` com `tipoDoc: "FR"`, os mesmos campos da factura (sem `dataVencimento`) e `valorEntregueDinheiro` e `valorEntregueBanco`. A documentação só detalha FT e RC; **a FR foi montada por dedução**.
+- *Perguntar:* a FR é aceite por esse endpoint? Que campos ela exige? Os valores entregues são obrigatórios nela?
+- *Se não:* muda só a montagem do pedido (`internal/facturacao/pedido.go`).
+
+**2. Quando basta a FR e quando é preciso factura e recibo? (contabilista)**
+- *Exemplo:* a escola cria a cobrança da propina no dia 1; a mãe paga no dia 20. Basta uma FR no dia 20? Ou a escola devia ter emitido a factura no dia 1 e o recibo no dia 20?
+- *Agora:* sai uma FR no dia 20. Se a escola emitiu a factura antes (botão "Emitir factura" no detalhe da cobrança em aberto), sai um RC ligado a ela.
+- *Se a lei exigir os dois sempre:* o sistema passa a emitir a FT quando a cobrança é criada e o RC no pagamento; é uma mudança de regra, não de estrutura.
+
+**3. Que NIF e nome usar para consumidor final? (Ulemo e contabilista)**
+- *Exemplo:* a mãe não dá NIF. O sistema envia NIF `999999999` e o nome da mãe. O Ulemo "cria ou reutiliza clientes pelo NIF".
+- *Perguntar:* `999999999` é o NIF aceite? O Ulemo guarda o primeiro nome e ignora os seguintes (todos os consumidores finais ficam com o mesmo cliente)? O nome pode ser outro, ou tem de ser "Consumidor Final"?
+- *Mesmo caso no ensino superior:* o estudante é maior de idade; o documento sai com o nome dele. Está certo?
+
+**4. Qual a isenção de IVA do ensino? (contabilista)**
+- *Exemplo:* propina de 15 000 Kz. O sistema envia `codigoImposto: ISE`, `codigoMotivoIsencao: M11`, grupo `SE`.
+- *Perguntar:* `M11` é o motivo correto para serviços de educação? O grupo `SE` serve? Uma instituição de ensino superior privada também é isenta? E os serviços extras (transporte, atividades)?
+- *Como mudar:* cada academia altera em Facturação > Configuração > Regras fiscais; o padrão do código está em `FiscalPadrao`.
+
+**5. O preço dos módulos do Spuri já inclui o IVA? (contabilista e Ulemo)**
+- *Exemplo:* a academia paga 11 400 Kz pelo módulo. O sistema trata 11 400 como o **total com IVA de 14 %**: envia preço unitário 10 000 e o imposto 1 400.
+- *Perguntar:* o preço de venda dos módulos é com IVA ou sem? Se for sem, o total pago teria de ser 11 400 e não 10 000. O Ulemo recalcula o total? Pode haver diferença de cêntimos entre o total que enviamos e o que ele calcula?
+
+**6. Como testar a emissão? (Ulemo)**
+- *Exemplo:* a documentação diz que recibos e notas de crédito só funcionam em `Production`.
+- *Perguntar:* existe um comerciante de teste (ou um modo de teste) para FR, FT, RC e NC? Os documentos de teste são fiscais? Pode-se anular a primeira emissão real se sair errada?
+
+**7. Como evitar um documento duplicado quando a resposta se perde? (Ulemo)**
+- *Exemplo:* o Ulemo emite a FR, mas a resposta não chega ao Spuri (a rede caiu). Se o Spuri reenviar, a mãe fica com dois recibos.
+- *Agora:* o sistema consulta a listagem do posto (`list-by-estabeleciment-and-group`, página 0) e procura um documento igual (tipo, valor, NIF e dia). Se há exatamente um, adota-o; se não há, só reenvia passados 3 minutos; se há vários, uma pessoa decide.
+- *Perguntar:* a listagem devolve a `referenciaInterna`? O Ulemo recusa uma `referenciaInterna` repetida? Existe consulta por `referenciaInterna`? A listagem mostra o documento logo após a emissão? (Se sim a qualquer das três primeiras, a verificação fica exata.)
+
+**8. O link do PDF é permanente e seguro? (Ulemo)**
+- *Exemplo:* o sistema baixa o PDF de `link_pdf_A4` logo após a emissão, para guardar no Mega e anexar ao e-mail.
+- *Perguntar:* o link expira? Precisa de autenticação? O domínio é sempre `*.ulemo.ao`? (Por segurança o sistema só baixa de `ulemo.ao`.)
+
+**9. Limites e validações dos campos (Ulemo)**
+- *Exemplo:* o NIF de uma academia tem 10 dígitos (`5000123456`); a documentação fala em 9 ou 14.
+- *Perguntar:* o NIF de 10 dígitos é aceite como NIF de cliente? Limites do nome do cliente (enviamos até 120), do nome do artigo (150), da observação (60) e do número de pedidos por minuto?
+
+**10. Séries e numeração (Ulemo)**
+- *Exemplo:* o Ulemo devolve `FR/00123`.
+- *Perguntar:* a numeração é por estabelecimento e por tipo? Reinicia todo ano? Duas séries (uma por escola, no caso do Spuri) são necessárias? O sistema só guarda o número que o Ulemo devolve.
+
+**11. Pode-se informar a data do documento? (Ulemo e contabilista)**
+- *Exemplo:* a mãe paga no dia 5, mas a escola só configura o Ulemo no dia 9 (modo automático). O recibo sai com a data 9.
+- *Perguntar:* o Ulemo aceita a data do pagamento? Ou a lei exige que o recibo tenha a data da emissão? Se for esta, o modo automático "emitir depois" fica como está (com aviso); se for a do pagamento, o sistema passa a enviá-la.
+
+**12. Quem é o distribuidor? (Ulemo)**
+- *Exemplo:* cada escola contrata o Ulemo diretamente e recebe duas chaves: a do **distribuidor** e a do **comerciante**; hoje a escola digita as duas.
+- *Perguntar:* o Spuri pode ser o **distribuidor** de todas as escolas? Se sim, o Spuri guardaria uma chave de distribuidor e cada escola só digitaria a do comerciante.
+
+**13. Como emitir uma nota de crédito parcial? (Ulemo e contabilista)**
+- *Exemplo:* a FR é de 15 000 Kz e a escola concede 5 000 Kz de desconto depois.
+- *Agora:* a nota de crédito leva **um artigo** "Crédito: <descrição>" de 5 000 Kz. A documentação diz que as quantidades devolvidas não podem passar das do original.
+- *Perguntar:* um artigo novo, com outro nome, é aceite? Ou a nota tem de repetir os artigos do original, com quantidade e preço?
+
+**14. O que acontece com o documento depois de SUBMETIDO? (Ulemo)**
+- *Exemplo:* o Ulemo devolve `estado_fe_Agt: SUBMETIDO`. Mais tarde a AGT pode aceitar ou rejeitar.
+- *Perguntar:* há consulta ou aviso (webhook) quando muda? Se a AGT rejeitar, o que acontece ao número do documento? Hoje o sistema só guarda o estado que o Ulemo devolve na emissão.
 
 ---
 
@@ -1331,4 +1422,5 @@ Preencher a cada entrega (ver "Como acompanhar o andamento").
 | 2026-12-06 | Parte 2B, entrega 2B-2 (credenciais fora do ledger: `credenciais_conta`, gancho de transação no repositório, eventos de criação sem hash, 9 tipos de evento convertidos, leituras migradas, troca forçada da senha do FPP); nova Parte 29 | 144 (back) | ver o texto do commit da Tarefa 144 | Migration 153. API 7.0.1 (PATCH). Sem mudança no front-end. `main` @ `19f6b9c`. Falta da 2B: 2B-4 e 2B-5 (e a comunicação, na Parte 21). Validado com Go 1.22.2 e PostgreSQL 16.15; o CI confirma com Go 1.24.12 |
 | 2026-12-08 | Parte 2B, entrega 2B-4 (administradores, secretários, professores, encarregados e academias fora do ledger; agregado próprio `AnoLetivoAcademia` e projeção `anos_letivos_academia`; deleções lendo as duas fontes); Parte 29 (`CLAUDE.md` do back-end e do front-end; erro `null.length` da página de assinatura) | 145 (back) · 49 (front) | ver o texto do commit da Tarefa 145 | Migration 154. **API 7.0.2 (PATCH)**. Provadas com revert: gravação em tabela sem evento no ledger, auditoria na mesma transação, atomicidade, efeitos entre ledger e tabelas, migration sobre dados reais. O portão da 2B-0 passa a exigir `omitido = 0`. |
 | 2026-12-09 | Parte 2B, entrega 2B-5 (cadastro do estudante fora do ledger: `estudante_cadastro`, evento de criação só com identidade e vínculo, `DadosPessoaisAtualizados` e `TelefoneEncarregadoAlterado` convertidos, leituras migradas); front-end: módulo Auditoria na landing, seção "Porquê o Spuri" no FAQ, Instagram, textos sem detalhe da tecnologia, cadastro público de instituição desabilitado | 146 (back) · 50 (front) | ver o texto do commit da Tarefa 146 | Migration 155. **API 7.0.3 (PATCH)**. Provadas com revert: criação sem contato no ledger, atomicidade evento + cadastro, contato sem evento, `Rebuild` preservando o contato, migration sobre dados reais, replay de evento antigo. A rota pública de cadastro de academia segue aberta no back-end (decisão). A 2B fica feita, exceto a 2B-3 (condicional). |
+| 2026-12-12 | Parte 12 (Facturação com Ulemo: credenciais cifradas por emissor, FR/RC automático no pagamento confirmado, factura, nota de crédito, reemissão segura com verificação de falha incerta, e-mail ao endereço verificado, cópia no Mega, fila sem polling); front-end: página `/facturacao`, recibo e factura no detalhe do pagamento | 147 (back) · 51 (front) | ver o texto do commit da Tarefa 147 | Migration 156. **API 7.1.0 (MINOR)**. Ulemo simulado do contrato (`ulemosim`): o Ulemo não tem ambiente de testes. Provadas com revert: comprovativo único em simultâneo, nunca reenviar às cegas, nota de crédito sem passar do original, módulo inativo sem recibo, isolamento entre emissores, imutabilidade, gancho do pagamento. **Pendente:** responder às 14 perguntas (FR sem factura, NIF de consumidor final, isenção do ensino, IVA dos módulos) e acompanhar a primeira emissão real |
 | | | | | |

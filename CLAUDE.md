@@ -25,6 +25,7 @@ Se o código faz algo que o plano não diz: vai para a seção 6. Se o código c
 | `internal/projections/` | projeções reconstruíveis a partir do ledger e consultas (DTOs) |
 | `internal/handlers/<modulo>/` | HTTP por módulo; `apoio/` tem helpers compartilhados; `testsupport/` tem semeadores de teste |
 | `internal/finance/`, `internal/modulos/`, `internal/cadastros/` | financeiro e provedores, módulos e assinaturas, cadastros em CRUD (cursos, matérias, turmas, sumários, serviços…) |
+| `internal/facturacao/` | Facturação com o Ulemo (Parte 12): cliente HTTP, pedidos, serviço, fila em memória sem polling, cópia no Mega, e-mail; `ulemosim/` é o Ulemo **simulado** dos testes. HTTP em `internal/handlers/facturacao/` |
 | `internal/services/` | e-mail (Brevo), SMS (Ziett/GoSMS), 2FA, senha temporária, contato do estudante |
 | `internal/permissoes/`, `internal/middleware/`, `internal/sysconfig/` | catálogo de permissões do secretário, autenticação e sessão, configurações editáveis do sistema |
 | `migrations/` | SQL numerado; **rodam do zero** em banco vazio |
@@ -193,6 +194,27 @@ Formato: **regra** · quem pode · estados e transições · invariantes · **pr
 | Armazenamento | Mega obrigatório (sem queda para disco local em produção); credenciais do Mega nunca aparecem em erro | `NewStorageProviderRequiresMegaCredentials`, `SanitizeMegaErrorRedigeCredenciaisDoBanco`, `InitStorageDoesNotFallbackToLocalWhenMegaConfigurationFails` |
 
 ---
+
+### 5.11 Facturação com Ulemo (API §30)
+
+O Ulemo emite **facturas e recibos** (não é provedor de pagamento). O Spuri (para as academias) e cada academia (para estudante ou encarregado) têm **credenciais próprias**, cifradas (`sysconfig.Cifrar`, amarradas ao emissor e ao campo) e **só válidas no ambiente em que foram guardadas**. Tabelas CRUD `facturacao_emissores`, `facturacao_documentos` (trigger: emitido é imutável e nada se apaga) e `facturacao_envios_email`; o dinheiro segue em event sourcing.
+
+| Regra | O que garante | Testes (`internal/facturacao`, `internal/handlers`, `cmd/server`) |
+| --- | --- | --- |
+| Um comprovativo por cobrança | O gancho `aplicarEfeitosPagamento` regista **uma** FR (RC se há factura) e a reivindicação `pendente → emitindo` é atómica: webhook, consulta e reconciliação juntos não duplicam | `RegistrarEEmitirDuasVezesNuncaDuplica`, `IntegrationPagamentoConfirmadoRegistraOReciboUmaSoVez` |
+| O pagamento nunca falha por causa do documento | O gancho só regista o erro; sem serviço, módulo inativo ou erro, o pagamento passa | `IntegrationFalhaOuModuloInativoDaFacturacaoNaoDesfazOPagamento`, `IntegrationSemServicoDeFacturacaoOPagamentoSegue` |
+| Nunca reenviar às cegas | Falha **depois** de enviar (500, corte, tempo esgotado) = `incerto`: consulta a listagem do Ulemo e só adota um candidato único; sem candidato, só reenvia passados 3 min; vários = decisão humana | `FalhaDepoisDeProcessarAdotaODocumentoSemReenviar`, `RecusaDoUlemoAntesDeProcessar...`, `VariosCandidatosIguaisNoUlemoFicamParaDecisaoHumana`, `ProcessoQueParouDuranteAEmissaoDeixaDocumentoIncerto` |
+| Recusa definitiva não repete | 400 de conteúdo = `falhou`; erro de chaves ou licença espera 1 h; só o emissor reemite | `RecusaDefinitivaNaoRepeteSozinha...`, `ErroDeConfiguracaoEsperaUmaHora...` |
+| Emitido é imutável | Trigger no banco; índices únicos por cobrança e por número | `DocumentoEmitidoEImutavelENuncaEApagado` |
+| Nota de crédito | Só FT ou FR emitida; soma ≤ original, mesmo em paralelo (isolamento serializável **e** `FOR UPDATE`) | `NotaDeCreditoNuncaPassaDoValorDoOriginalNemEmParalelo` |
+| Módulo | Academia sem módulo não gera recibo e **não há retroativo**; o Spuri não depende de módulo | `AcademiaSemModuloNaoCriaRecibo...` |
+| Sem credenciais | `manual` (padrão): fica `sem_credenciais` até o emissor emitir; `automatico`: emite ao configurar | `SemCredenciaisModoManual...`, `SemCredenciaisModoAutomatico...`, `CredenciaisDeOutroAmbienteNaoValem...` |
+| Isolamento | A academia vê o que é dela; o Spuri o que emitiu; quem paga só o seu recibo; outros recebem `404` | `EscoposSoVeemEOperamOQueELesPertence`, `ReciboDoPagamentoSoParaQuemPagou`, `FacturacaoHTTP*` |
+| E-mail e Mega | E-mail só ao endereço **verificado**, um por documento; PDF no Mega, uma cópia, com hash; falhas repetem e nunca afetam o documento | `SemEmailVerificado...`, `FalhaDeEmailRepete...`, `BackupFalhaRepete...` |
+
+**Fila sem polling** (`fila.go`): tarefas em memória, carregadas por uma consulta no arranque, que dormem até a data da próxima. Quem muda o estado agenda a seguinte. Uma instância ativa, como a reconciliação.
+
+**O Ulemo não tem ambiente de testes e a emissão real é fiscal.** Os testes usam `ulemosim`, que segue o contrato documentado e sabe falhar. As regras fiscais iniciais (isenção `M11`, grupo `SE`/`SG`, FR sem factura, preço sem imposto) e as dúvidas para o suporte do Ulemo estão no Plano de Atualizações 1, Parte 12: **não as tratar como confirmadas**.
 
 ## 6. A confirmar (o código faz, o plano não diz — não foi inventado)
 

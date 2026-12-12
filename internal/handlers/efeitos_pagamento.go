@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"spuri/internal/db"
+	"spuri/internal/facturacao"
 	"spuri/internal/finance"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/modulos"
@@ -27,6 +28,32 @@ import (
 // identificador é o id interno, o id do provedor ou o id do comerciante da
 // cobrança.
 func aplicarEfeitosPagamento(c *gin.Context, identificador, actorID, actorType, ip string) error {
+	if err := aplicarEfeitosDeNegocio(c, identificador, actorID, actorType, ip); err != nil {
+		return err
+	}
+	// Parte 12: com os efeitos aplicados, regista o comprovativo (FR) da cobrança.
+	// Nunca faz o pagamento falhar: o documento tem fila e nova tentativa própria.
+	registrarComprovativo(c.Request.Context(), identificador)
+	return nil
+}
+
+// registrarComprovativo cria o registro do recibo da cobrança paga (idempotente).
+func registrarComprovativo(ctx context.Context, identificador string) {
+	s := facturacao.Padrao
+	if s == nil {
+		return
+	}
+	id, err := apoio.FinanceiroService.CobrancaIDDe(ctx, identificador)
+	if err != nil {
+		log.Printf("facturação: cobrança %q não resolvida: %v", identificador, err)
+		return
+	}
+	if err := s.RegistrarPagamento(ctx, id); err != nil && !errors.Is(err, facturacao.ErrModuloInativo) {
+		log.Printf("facturação: documento da cobrança %s não registrado: %v", id, err)
+	}
+}
+
+func aplicarEfeitosDeNegocio(c *gin.Context, identificador, actorID, actorType, ip string) error {
 	ctx := c.Request.Context()
 	if cobrancaID, ok := apoio.FinanceiroService.CobrancaEhDeModulo(ctx, identificador); ok {
 		return aplicarEfeitoDeModulo(c, cobrancaID, ip)

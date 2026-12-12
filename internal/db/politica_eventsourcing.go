@@ -313,6 +313,8 @@ var TabelasCRUD = []string{
 	TabelaAcademias,
 	// 2B-5: contato do estudante.
 	TabelaEstudanteCadastro,
+	// Parte 12: facturação (emissores e credenciais Ulemo, documentos fiscais, envios de e-mail).
+	"facturacao_emissores", "facturacao_documentos", "facturacao_envios_email",
 }
 
 const (

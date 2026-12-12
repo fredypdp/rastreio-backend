@@ -214,6 +214,21 @@ var rotasFinancas = []string{
 	"PUT /financeiro/provedor",
 }
 
+// Facturação (Parte 12): credenciais Ulemo, documentos, factura, nota de crédito e reemissão.
+// Consultar e baixar o que já foi emitido continua com o módulo inativo (são GET).
+var rotasFacturacao = []string{
+	"DELETE /facturacao/credenciais",
+	"GET /facturacao/configuracao",
+	"GET /facturacao/documentos",
+	"GET /facturacao/documentos/:id",
+	"GET /facturacao/documentos/:id/pdf",
+	"POST /facturacao/documentos/:id/emitir",
+	"POST /facturacao/documentos/:id/notas-credito",
+	"POST /facturacao/facturas",
+	"PUT /facturacao/configuracao",
+	"PUT /facturacao/credenciais",
+}
+
 // Serviços: Transporte e Atividade extracurricular (Parte 7).
 var rotasServicos = []string{
 	"DELETE /academia/servicos-extras/atividades/:id",
@@ -267,6 +282,22 @@ var rotasComunicacao = []string{
 // Isentas: autenticação, conta, "Minha assinatura / Módulos", pagamento de módulos, webhooks,
 // consulta de pagamento, rotas de admin (/admin, /dominis) e rotas do sistema.
 var rotasIsentas = []string{
+	// Facturação (Parte 12): o recibo de cada pagamento é de quem pagou (estudante,
+	// encarregado, academia ou FPP), não depende do módulo da academia; e a
+	// facturação do Spuri (FPP) não depende de módulo nenhum.
+	"GET /facturacao/recibos",
+	"GET /facturacao/recibos/cobranca/:cobranca_id",
+	"GET /facturacao/recibos/cobranca/:cobranca_id/pdf",
+	"DELETE /admin/facturacao/credenciais",
+	"GET /admin/facturacao/configuracao",
+	"GET /admin/facturacao/documentos",
+	"GET /admin/facturacao/documentos/:id",
+	"GET /admin/facturacao/documentos/:id/pdf",
+	"POST /admin/facturacao/documentos/:id/emitir",
+	"POST /admin/facturacao/documentos/:id/notas-credito",
+	"POST /admin/facturacao/facturas",
+	"PUT /admin/facturacao/configuracao",
+	"PUT /admin/facturacao/credenciais",
 	"GET /admin/modulos/precos",
 	"GET /admin/modulos/precos/:chave/versoes",
 	"POST /admin/modulos/precos/alteracoes",
@@ -413,6 +444,7 @@ func construirTabela() map[string]Regra {
 	}
 	add(rotasGestaoAcademica, GestaoAcademica, false)
 	add(rotasFinancas, Financas, false)
+	add(rotasFacturacao, Facturacao, false)
 	add(rotasServicos, Servicos, false)
 	add(rotasComunicacao, Comunicacao, false)
 	add(rotasIsentas, "", true)

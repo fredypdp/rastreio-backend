@@ -2,7 +2,7 @@
 modificado: 09-12-2026 18:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 7.0.3
+Versão atual: 7.1.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -46,6 +46,7 @@ Versão atual: 7.0.3
 27. [Professores](#27-professores)
 28. [Encarregados](#28-encarregados)
 29. [Módulos e assinatura](#29-módulos-e-assinatura-partes-9-e-10)
+30. [Facturação (Ulemo)](#30-facturação-ulemo-parte-12)
 22. [Sumários](#22-sumários)
 23. [Serviços (catálogo fixo)](#23-serviços-catálogo-fixo-transporte-e-atividade-extracurricular)
 24. [Documentos Extras](#24-documentos-extras)
@@ -114,6 +115,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **7.1.0** | 147 | Parte 12: **Facturação com Ulemo** (seção 30). Rotas novas, sem mudar nenhuma existente: `GET/PUT /facturacao/configuracao`, `PUT/DELETE /facturacao/credenciais`, `GET /facturacao/documentos` (+ `/:id` e `/:id/pdf`), `POST /facturacao/facturas`, `POST /facturacao/documentos/:id/emitir`, `POST /facturacao/documentos/:id/notas-credito`, `GET /facturacao/recibos` e `GET /facturacao/recibos/cobranca/:cobranca_id` (+ `/pdf`), e o equivalente do Spuri em `/admin/facturacao/*` (só FPP). O pagamento confirmado passa a gerar sozinho um comprovativo (FR, ou RC se houver factura) emitido pelo Ulemo, guardado no Mega e enviado ao e-mail verificado de quem pagou. Tabelas CRUD novas (migration 156): `facturacao_emissores`, `facturacao_documentos`, `facturacao_envios_email`. |
 | **7.0.3** | 146 | Correção, sem alterar o contrato das rotas. Parte 2B, entrega 2B-5: o contato do estudante (e-mail, telefone, telefone do encarregado e a verificação dos telefones) passa a ser gravado direto na tabela `estudante_cadastro`, na mesma transação do restante, com a auditoria em `auditoria_crud` (só com os nomes dos campos, sem os valores), em vez de eventos no ledger; o evento de criação do estudante leva só a identidade e o vínculo. Rotas, campos, permissões e respostas são os mesmos. Comportamento que muda: alterar só o contato já não incrementa `version` nem muda `updated_at` do estudante, porque não há mais evento. |
 | **7.0.2** | 145 | Correção, sem alterar o contrato das rotas. (1) Parte 2B, entrega 2B-4: administradores, academias, secretários, professores e encarregados (com permissões e vínculos) passam a ser gravados direto nas tabelas, com a auditoria na mesma transação (`auditoria_crud`), em vez de passar pelo ledger; rotas, campos, permissões e respostas são os mesmos. O ano letivo da academia continua em event sourcing, agora no agregado próprio `AnoLetivoAcademia`, com tabela de projeção própria. Comportamentos que mudam: a leitura logo depois de gravar já devolve o dado novo; `GET /dominis/auditoria/delecoes` lê o ledger (deleções antigas e de estudante) e a `auditoria_crud` (deleções de administrador e de academia); as projeções `admins`, `academias` e `contas` deixam de existir, então `POST /dominis/projections/rebuild/:name` com esses nomes responde que a projeção não foi encontrada, e passa a existir a `anos_letivos_academia`; um e-mail ou vínculo em conflito, que a projeção antiga descartava em silêncio, agora é recusado com erro. (2) Parte 29-3: `GET /academia/modulos` devolve `"periodos": []` (e não `null`) para a academia sem períodos de módulo. |
 | **7.0.1** | 144 | Correção, sem alterar o contrato. Parte 2B, entrega 2B-2: hash de senha, senha temporária, invalidação de sessões, 2FA e e-mail verificado passam a ficar na tabela `credenciais_conta`, gravada na mesma transação do comando e auditada em `auditoria_crud` (sem o hash), em vez de eventos no ledger. Rotas, campos, permissões e respostas são os mesmos. Efeito operacional: o admin FPP existente é obrigado a trocar a senha no primeiro acesso depois do deploy. |
@@ -9963,3 +9965,125 @@ Só o **FPP**. O FPP marca como paga, fora do sistema, a cobrança de um pedido 
 **Auditoria:** `auditoria_crud`, entidade `ModuloPagamentoManual` (`PagamentoManualSolicitado` e `PagamentoManualConfirmado`, com o motivo) e `ModuloPedido` (`ModuloPedidoCriadoManualmente`). Tabela CRUD `modulos_pagamentos_manuais` (migration 152). O pedido ganha `inicio_manual` e o método `MANUAL`.
 
 **Erros:** `400` motivo, forma, datas ou valor inválidos, código errado ou expirado, `data_inicio` inválida; `403` quem não é FPP e e-mail não verificado; `404` pedido, academia, módulo, plano ou solicitação desconhecidos (ou de outro administrador); `409` `pedido_nao_marcavel`, `pedido_aberto_do_modulo`, `periodo_pago_em_curso`, `pagamento_existente`; `503` `pagamento_indisponivel`.
+
+
+## 30. Facturação (Ulemo) (Parte 12)
+
+O **Ulemo** é o provedor de **facturas e recibos** (não de pagamento: o dinheiro continua no provedor de pagamento e no ledger). Documentos: **FR** (factura/recibo), **FT** (factura), **RC** (recibo de uma factura) e **NC** (nota de crédito). O sistema guarda número, estado, valor e cliente, guarda o PDF no Mega e envia o comprovativo por e-mail. Documento emitido **nunca é editado nem apagado**: corrigir é emitir uma nota de crédito.
+
+### 30.1 Quem emite e para quem
+
+| Emissor | Emite para | Quando | Credenciais Ulemo |
+| --- | --- | --- | --- |
+| **Spuri** (`emissor_tipo: "spuri"`) | a academia que pagou (cliente com o NIF da academia) | pagamento confirmado de uma cobrança do Spuri (módulos, excedente) | configuradas pelo FPP em `/admin/facturacao/credenciais` |
+| **Academia** (`emissor_tipo: "academia"`) | o estudante, ou o encarregado no nível escolar | pagamento confirmado de uma cobrança da academia (propina, serviço extra, avulsa), inclusive **marcado como pago fora da plataforma** | configuradas pela academia em `/facturacao/credenciais` |
+
+A emissão do Spuri **não depende** de módulo. A da academia exige o módulo **Facturação** ativo (seção 29); consultar e baixar o que já foi emitido continua com o módulo inativo.
+
+### 30.2 O comprovativo automático do pagamento
+
+Quando um pagamento passa a **confirmado** (webhook, consulta, reconciliação ou marcado como pago manualmente, seção 19), os mesmos efeitos de pagamento registam **um** documento:
+
+- **FR (factura/recibo)**, por omissão: comprovativo do pagamento imediato, emitido sem depender de nenhum outro documento;
+- **RC (recibo)**, só se a cobrança já tem uma **FT** emitida por ação do emissor (assim não se factura duas vezes);
+- **nada**, se a cobrança não está paga, foi **paga em duplicidade** ou com **valor divergente**, não tem valor, ou (academia) o módulo está inativo. Pagamentos feitos com o módulo inativo **nunca** geram recibo depois, ao reativar.
+
+Garantias: **um comprovativo por cobrança** (índice único; webhook, consulta e reconciliação em simultâneo não duplicam) e **o pagamento nunca falha por causa do documento**.
+
+Dados do documento: o valor é o pago; o artigo descreve a cobrança (propina do mês, serviço extra, módulo). Sem NIF de estudante ou encarregado no sistema, o cliente é **consumidor final** (NIF `999999999`), com o nome do pagador (o encarregado, no nível escolar) e o estudante na descrição do artigo. Pagamento manual em dinheiro vai como valor entregue em dinheiro; os restantes, como valor entregue por banco. As regras fiscais (imposto, motivo de isenção, grupo do artigo) são configuráveis por emissor (30.4); o padrão da academia é isento (`ISE`, `M11`, grupo `SE`) e o do Spuri é imposto normal (`NOR` 14 %, grupo `SG`). **Valores iniciais a confirmar com o contabilista e o suporte do Ulemo** (ver o Plano de Atualizações 1, Parte 12).
+
+### 30.3 Estados do documento
+
+| Estado | Significado | Sai dele |
+| --- | --- | --- |
+| `pendente` | será emitido; o servidor tenta com recuo (1 min, 5 min, 15 min, 1 h, 3 h, 6 h; erro de chaves ou licença espera pelo menos 1 h; desiste ao fim de 12 tentativas) | emitido, falhou, incerto |
+| `emitindo` | pedido em curso no Ulemo | emitido, pendente, falhou, incerto |
+| `emitido` | emitido (tem `numero`); **imutável** | nunca |
+| `falhou` | o Ulemo recusou o conteúdo, ou desistiu-se das tentativas; **não repete sozinho** | `POST .../emitir` depois de corrigir |
+| `incerto` | o pedido pode ter sido processado (tempo esgotado, ligação cortada, erro 500): **nunca se reenvia às cegas**; o servidor consulta a listagem do Ulemo, e se há **exatamente um** documento igual (tipo, valor, NIF, dia) ainda não ligado a outro documento nosso, adota-o; se não há nenhum passados 3 minutos, volta a `pendente`; se há vários, fica `incerto` para decisão humana | emitido, pendente |
+| `sem_credenciais` | o emissor não tem credenciais válidas **para o ambiente atual** (chaves de teste nunca valem em produção) | ver 30.4 |
+
+Cópia de segurança (`backup_estado`): `na`, `pendente`, `guardado`, `falhou`. E-mail (`email_estado`): `pendente`, `enviado`, `falhou`, `sem_email_verificado`.
+
+### 30.4 Configuração do emissor
+
+**`GET /facturacao/configuracao`** (academia; `financeiro.ver`) · **`GET /admin/facturacao/configuracao`** (FPP, emissor Spuri) → `{ "emissor": { ... } }`:
+
+```json
+{
+  "emissor": {
+    "contexto_tipo": "academia",
+    "codigo_academia": "ABC12345",
+    "modo_sem_credenciais": "manual",
+    "imposto_codigo": "ISE",
+    "motivo_isencao": "M11",
+    "grupo_artigo": "SE",
+    "credenciais_configuradas": true,
+    "credenciais_validas": true,
+    "ambiente": "production",
+    "chave_distribuidor": "****a1b2",
+    "chave_comerciante": "****c3d4",
+    "numero_estabelecimento": "SEDE",
+    "id_utilizador": 0,
+    "atualizado_em": "2026-12-10T10:00:00Z"
+  }
+}
+```
+
+As chaves **nunca** são devolvidas, só a ponta mascarada. `credenciais_validas` é `false` quando foram guardadas noutro ambiente (por exemplo, de teste, com o servidor em produção).
+
+**`PUT /facturacao/configuracao`** · **`PUT /admin/facturacao/configuracao`** — reservadas à conta da academia (o secretário não altera) e ao FPP:
+
+| Campo | Regra |
+| --- | --- |
+| `modo_sem_credenciais` | `manual` (padrão) ou `automatico`. **Manual:** sem credenciais, o documento do pagamento fica `sem_credenciais` e o emissor o emite por ação própria (`POST .../emitir`). **Automático:** o documento fica à espera e é emitido sozinho quando as credenciais forem configuradas. |
+| `imposto_codigo` | `ISE`, `NOR`, `INT` ou `RED` |
+| `motivo_isencao` | obrigatório com `ISE` (código da lista do Ulemo, ex.: `M11`); proibido nos outros |
+| `grupo_artigo` | sigla do Ulemo (`SE`, `SG`, `SS`, ...) |
+
+**`PUT /facturacao/credenciais`** · **`PUT /admin/facturacao/credenciais`** — corpo `{ "chave_distribuidor", "chave_comerciante", "numero_estabelecimento" (padrão "SEDE"), "id_utilizador" (padrão 0) }`. As chaves são **validadas no próprio Ulemo** (uma consulta de leitura) antes de guardadas, e guardadas **cifradas**, amarradas ao emissor e ao campo; `422` se o Ulemo as recusa, `503` se o Ulemo não responde (nada é guardado). **`DELETE .../credenciais`** apaga as chaves (o histórico de documentos fica). A auditoria (`FacturacaoCredenciaisConfiguradas`, `...Substituidas`, `...Removidas`, `FacturacaoConfiguracaoAlterada`) guarda só a ponta das chaves.
+
+### 30.5 Documentos
+
+**`GET /facturacao/documentos`** (academia; `financeiro.ver`) · **`GET /admin/facturacao/documentos`** (FPP). Filtros: `tipo` (`FT`, `FR`, `RC`, `NC`), `estado`, `cobranca_id`, `backup_estado`, `codigo_academia` (**só FPP**), `limite` (1 a 100, padrão 25), `deslocamento`. Resposta `{ "documentos": [...], "total": n }`. A academia vê o que é **dela** (emitido por ela ou pelo Spuri para ela); o FPP vê o que o Spuri emitiu.
+
+Cada documento: `id`, `emissor_tipo`, `codigo_academia`, `tipo`, `origem` (`pagamento` ou `acao`), `cobranca_id`, `documento_origem_id`, `estado`, `referencia_interna`, `valor`, `cliente_nome`, `cliente_nif`, `descricao`, `motivo_nc`, `causa_nc`, `numero`, `estado_fiscal`, `ambiente`, `emitido_em`, `tentativas`, `proxima_tentativa`, `ultimo_erro`, `backup_estado`, `email_estado`, `email_destinatario` (mascarado), `criado_em`, `total_creditado` (soma das notas de crédito não falhadas).
+
+**`GET /facturacao/documentos/:id`** → `{ "documento": {...} }`. **`GET /facturacao/documentos/:id/pdf`** → o PDF (`application/pdf`, `Content-Disposition: attachment`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`); vem da cópia no Mega (com o hash conferido) ou, se ainda não existir, do Ulemo. **Não há link público.** Documento de outro emissor ou academia: `404`.
+
+**`POST /facturacao/facturas`** (`financeiro.gerir`) — `{ "cobranca_id", "data_vencimento"? (AAAA-MM-DD, padrão hoje + 30 dias, não pode estar no passado) }`. Emite uma **FT** de uma cobrança **em aberto** do emissor. `201` com o documento no estado em que ficou. `409` se a cobrança já tem factura ou faltam credenciais; `400` se está paga ou fechada; `404` se não é dele.
+
+**`POST /facturacao/documentos/:id/emitir`** (`financeiro.gerir`) — emite agora um documento `sem_credenciais`, `falhou` ou `pendente` (depois de configurar ou corrigir). Documento `incerto`: primeiro verifica no Ulemo; se não consegue confirmar, `409` (confira no painel do Ulemo).
+
+**`POST /facturacao/documentos/:id/notas-credito`** (**reservada à conta da academia**, FPP no Spuri) — `{ "valor", "motivo": "ANL"|"RTF", "causa" (máx. 60 caracteres) }`. Só sobre **FT ou FR emitida**; a soma das notas nunca passa do valor do original, nem em pedidos simultâneos (`400` `a soma das notas de crédito não pode passar do valor do documento original`). `201` com a nota.
+
+### 30.6 O recibo de cada pagamento (quem pagou)
+
+| Rota | Quem | Resposta |
+| --- | --- | --- |
+| `GET /facturacao/recibos/cobranca/:cobranca_id` | estudante, encarregado (como o educando), academia (dona da cobrança, ou que pagou o Spuri), secretário (`financeiro.ver`), FPP | `{ "recibo": { "disponivel", "id", "tipo", "numero", "estado", "emitido_em", "emissor" } }` |
+| `GET /facturacao/recibos?cobranca_ids=a,b,c` (até 50) | os mesmos | `{ "recibos": { "<cobranca_id>": {...} } }`; cobrança que não é do leitor fica de fora |
+| `GET /facturacao/recibos/cobranca/:cobranca_id/pdf` | os mesmos | o PDF (`404` enquanto não está emitido) |
+
+`estado` para quem paga: `emitido`, `em_processamento` (a emitir, a repetir ou a verificar) ou `indisponivel`; **nunca** mostra erros internos. Cobrança de outra pessoa: `404`.
+
+### 30.7 Facturação do Spuri (FPP)
+
+`/admin/facturacao/configuracao` (GET e PUT), `/admin/facturacao/credenciais` (PUT e DELETE), `/admin/facturacao/documentos` (GET, `/:id`, `/:id/pdf`, `POST /:id/emitir`, `POST /:id/notas-credito`) e `POST /admin/facturacao/facturas`. Exigem o papel **FPP**; os outros administradores e as academias recebem `403`. O FPP filtra `backup_estado=falhou` para ver as cópias de segurança que não deram certo.
+
+### 30.8 Entrega por e-mail e cópia de segurança
+
+- **E-mail:** emitido o FR ou RC, o PDF segue em anexo para o e-mail **verificado** do pagador (regra única de contato, seção 28.7: estudante do nível escolar → encarregado; academia que paga o Spuri → a academia). Sem e-mail verificado, **não envia** e fica registado (`sem_email_verificado`). Um envio por documento e destinatário; falha repete com recuo e não afeta o documento.
+- **Mega:** em segundo plano, o PDF vai para `/Facturacao/{spuri|código da academia}/{ano}/{tipo}/{id do documento}.pdf`, **uma cópia por documento**, com hash SHA-256 e estado. Falha repete com recuo e nunca atrasa a emissão; passadas 12 tentativas fica `falhou` e é registado um `[ALERTA]` no log.
+
+### 30.9 Permissões do secretário
+
+`financeiro.ver`: consultar configuração, documentos e recibos. `financeiro.gerir`: emitir factura e emitir/reemitir documentos. **Reservadas à conta da academia** (não delegáveis): credenciais, configuração fiscal e notas de crédito.
+
+### 30.10 Erros
+
+`400` dados inválidos; `403` módulo Facturação inativo (`MODULO_INATIVO`, `modulo: "facturacao"`), secretário sem permissão ou ação reservada; `404` documento ou cobrança que não é do leitor; `409` credenciais Ulemo em falta, estado que não permite a ação; `422` o Ulemo recusou as credenciais; `503` Ulemo ou banco indisponíveis.
+
+### 30.11 Tabelas, auditoria e variáveis
+
+Tabelas CRUD (migration 156): `facturacao_emissores` (configuração e credenciais cifradas), `facturacao_documentos` (trigger: depois de `emitido` os campos fiscais não mudam e nenhuma linha é apagada; índices únicos por cobrança e por número do emissor) e `facturacao_envios_email`. Auditoria em `auditoria_crud`, entidades `FacturacaoEmissor` e `FacturacaoDocumento`. Variável opcional `ULEMO_BASE_URL` (padrão `https://iba.ulemo.ao/api/integration/v1`). Recibos e notas de crédito só funcionam no ambiente `Production` do Ulemo, que **não tem ambiente de testes**: a primeira emissão real deve ser acompanhada.

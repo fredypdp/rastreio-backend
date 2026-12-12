@@ -17,6 +17,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"spuri/internal/db"
+	"spuri/internal/facturacao"
 	"spuri/internal/finance"
 	"spuri/internal/handlers"
 	"spuri/internal/handlers/academias"
@@ -30,6 +31,7 @@ import (
 	"spuri/internal/handlers/cursos"
 	"spuri/internal/handlers/documentos"
 	"spuri/internal/handlers/estudantes"
+	facturacaohttp "spuri/internal/handlers/facturacao"
 	"spuri/internal/handlers/faltas"
 	"spuri/internal/handlers/lotes"
 	"spuri/internal/handlers/materias"
@@ -94,6 +96,7 @@ func main() {
 	defer ctxCancel()
 	initJobs(ctx)
 	initReconciliacao(ctx)
+	initFacturacao(ctx)
 
 	if env == "production" {
 		gin.SetMode(gin.ReleaseMode)
@@ -292,6 +295,24 @@ func initReconciliacao(ctx context.Context) {
 		return
 	}
 	log.Println("[INFO] Reconciliação de cobranças iniciada")
+}
+
+// initFacturacao inicia o serviço de facturação (Ulemo) e a fila em segundo
+// plano (emissão com nova tentativa, cópia no Mega e e-mail). Uma falha aqui
+// não impede a API de subir: os pagamentos continuam e os documentos ficam
+// registrados para serem emitidos depois.
+func initFacturacao(ctx context.Context) {
+	s := facturacao.NovoServico(dbClient, nil)
+	s.Armazenamento = func() storage.StorageProvider { return storageProvider }
+	s.EnviarEmail = facturacao.EmailPadrao()
+	s.EmailConfigurado = func() bool { _, ok := services.LoadBrevoConfigForAsync(); return ok }
+	facturacao.Padrao = s
+	if err := s.PrepararFila(ctx); err != nil {
+		log.Printf("[ERROR] Facturação: fila não preparada: %v", err)
+		return
+	}
+	go s.Executar(ctx)
+	log.Println("[INFO] Facturação (Ulemo) iniciada")
 }
 
 func setupRouter() *gin.Engine {
@@ -496,6 +517,26 @@ func setupRouter() *gin.Engine {
 		// Idem para o histórico de cobranças do estudante (mensalidade, matrícula
 		// e avulsas, em qualquer estado) — ver tarefa 48.
 		protected.GET("/financeiro/cobrancas/estudante/:codigo", handlers.ConsultarCobrancasEstudante)
+
+		// Parte 12 — Facturação (Ulemo). O recibo de cada pagamento é de quem
+		// pagou (estudante, encarregado, academia, FPP); o resto é só da academia.
+		protected.GET("/facturacao/recibos", facturacaohttp.RecibosEmLote)
+		protected.GET("/facturacao/recibos/cobranca/:cobranca_id", facturacaohttp.ReciboDaCobranca)
+		protected.GET("/facturacao/recibos/cobranca/:cobranca_id/pdf", facturacaohttp.PDFDoRecibo)
+		fact := facturacaohttp.NovoGrupoAcademia()
+		facturacaoAcademia := protected.Group("/facturacao", middleware.RequireAcademia())
+		{
+			facturacaoAcademia.GET("/configuracao", fact.ObterConfiguracao)
+			facturacaoAcademia.PUT("/configuracao", fact.SalvarConfiguracao)
+			facturacaoAcademia.PUT("/credenciais", fact.SalvarCredenciais)
+			facturacaoAcademia.DELETE("/credenciais", fact.RemoverCredenciais)
+			facturacaoAcademia.GET("/documentos", fact.ListarDocumentos)
+			facturacaoAcademia.GET("/documentos/:id", fact.ObterDocumento)
+			facturacaoAcademia.GET("/documentos/:id/pdf", fact.PDFDoDocumento)
+			facturacaoAcademia.POST("/facturas", fact.EmitirFactura)
+			facturacaoAcademia.POST("/documentos/:id/emitir", fact.ReemitirDocumento)
+			facturacaoAcademia.POST("/documentos/:id/notas-credito", fact.EmitirNotaCredito)
+		}
 
 		financeiro := protected.Group("/financeiro")
 		financeiro.Use(middleware.RequireAcademiaOuAdmin())
@@ -840,6 +881,18 @@ func setupRouter() *gin.Engine {
 	{
 		adminSistema.POST("/definir-ano-letivo-geral", middleware.RequireFPP(), administradores.DefinirAnoLetivoGlobalSistema)
 		// Parte 9 — preços dos módulos (só FPP) e assinatura de qualquer academia.
+		// Parte 12 — facturação do Spuri (emite às academias; não depende de módulo).
+		factAdmin := facturacaohttp.NovoGrupoAdmin()
+		adminSistema.GET("/facturacao/configuracao", middleware.RequireFPP(), factAdmin.ObterConfiguracao)
+		adminSistema.PUT("/facturacao/configuracao", middleware.RequireFPP(), factAdmin.SalvarConfiguracao)
+		adminSistema.PUT("/facturacao/credenciais", middleware.RequireFPP(), factAdmin.SalvarCredenciais)
+		adminSistema.DELETE("/facturacao/credenciais", middleware.RequireFPP(), factAdmin.RemoverCredenciais)
+		adminSistema.GET("/facturacao/documentos", middleware.RequireFPP(), factAdmin.ListarDocumentos)
+		adminSistema.GET("/facturacao/documentos/:id", middleware.RequireFPP(), factAdmin.ObterDocumento)
+		adminSistema.GET("/facturacao/documentos/:id/pdf", middleware.RequireFPP(), factAdmin.PDFDoDocumento)
+		adminSistema.POST("/facturacao/facturas", middleware.RequireFPP(), factAdmin.EmitirFactura)
+		adminSistema.POST("/facturacao/documentos/:id/emitir", middleware.RequireFPP(), factAdmin.ReemitirDocumento)
+		adminSistema.POST("/facturacao/documentos/:id/notas-credito", middleware.RequireFPP(), factAdmin.EmitirNotaCredito)
 		adminSistema.GET("/modulos/precos", middleware.RequireFPP(), assinaturas.ListarPrecos)
 		adminSistema.GET("/modulos/precos/:chave/versoes", middleware.RequireFPP(), assinaturas.ListarVersoesPreco)
 		adminSistema.POST("/modulos/precos/alteracoes", middleware.RequireFPP(), assinaturas.SolicitarAlteracaoPreco)
