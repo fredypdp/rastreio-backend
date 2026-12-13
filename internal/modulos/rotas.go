@@ -50,6 +50,9 @@ var rotasGestaoAcademica = []string{
 	"GET /academia/anos-letivos-lista",
 	"GET /academia/anos-letivos/finalizacoes",
 	"GET /academia/avaliacao-final/regras",
+	"GET /academia/avaliacao-final/guia",
+	"GET /academia/avaliacao-final/guia/download",
+	"GET /academia/credenciais-pendentes",
 	"GET /academia/categorias-nota",
 	"GET /academia/configuracao-status",
 	"GET /academia/curso/:id",
@@ -104,6 +107,8 @@ var rotasGestaoAcademica = []string{
 	"POST /academia/anos-academicos",
 	"POST /academia/anos-letivos/finalizar",
 	"POST /academia/avaliacao-final/regras",
+	"POST /academia/avaliacao-final/guia",
+	"POST /academia/credenciais-pendentes/enviar",
 	"POST /academia/categorias-nota",
 	"POST /academia/categorias-nota/async",
 	"POST /academia/curso",
@@ -344,6 +349,8 @@ var rotasIsentas = []string{
 	"GET /dominis/consultar-admin/:email",
 	"GET /dominis/metrics",
 	"GET /dominis/solicitacoes-nif-academia",
+	"GET /dominis/avaliacao-final/guias",
+	"GET /dominis/avaliacao-final/guias/:codigo_academia/download",
 	"GET /dominis/storage/quota",
 	"GET /encarregado/educandos",
 	"GET /health",
@@ -413,14 +420,13 @@ var rotasIsentas = []string{
 // rotasPostConsulta são rotas POST que só consultam (uma busca): passam como consulta.
 var rotasPostConsulta = []string{}
 
-// recursosDasRotas liga a rota ao recurso que um plano pode excluir. Como o
-// cadastro de estudantes e de encarregado emitem SMS por conta do Spuri, a
-// demonstração os deixa de fora.
+// recursosDasRotas liga a rota ao recurso que um plano pode excluir. O envio de
+// credenciais de estudantes e encarregados emite SMS por conta do Spuri; a
+// demonstração o deixa de fora (o cadastro em si é permitido e as credenciais
+// ficam pendentes: Tarefa 148).
 var recursosDasRotas = map[string]string{
-	"POST /academia/estudante/register":             RecursoCadastroEstudantes,
-	"POST /academia/estudante/register/async":       RecursoCadastroEstudantes,
-	"POST /estudantes/:codigo/credenciais/reenviar": RecursoCadastroEstudantes,
-	"PUT /academia/estudante/:codigo/encarregado":   RecursoCadastroEncarregado,
+	"POST /estudantes/:codigo/credenciais/reenviar": RecursoEnvioCredenciais,
+	"POST /academia/credenciais-pendentes/enviar":   RecursoEnvioCredenciais,
 }
 
 var tabelaRotas = construirTabela()

@@ -303,6 +303,8 @@ var TabelasCRUD = []string{
 	"modulos_pagamentos_manuais",
 	// 2B-2: hash de senha, 2FA, senha temporária e e-mail verificado das contas.
 	TabelaCredenciaisConta,
+	// Tarefa 148: credenciais pendentes (demonstração) e guias de avaliação final.
+	"credenciais_envio_pendente", "guias_avaliacao_final",
 	// 2B-4, grupo 1: administradores (registro oficial; o nome é histórico).
 	TabelaAdmins,
 	// 2B-4, grupo 2: contas de pessoa, vínculos de professor e educandos.

@@ -170,6 +170,11 @@ func estadoDe(m string, periodos []Periodo, agora time.Time) EstadoModulo {
 		i, f, id := p.Inicio, p.Fim, p.ID
 		e.Ativo, e.Plano, e.Origem, e.Inicio, e.Fim, e.PeriodoID = true, p.Plano, p.Origem, &i, &f, &id
 		e.Limite, e.LimiteContratado = p.Limite, p.LimiteContratado
+		// A demonstração de Gestão não tem limite contratado: usa o teto fixo,
+		// para o cadastro de estudantes funcionar durante a demonstração.
+		if m == GestaoAcademica && p.Origem == OrigemDemonstracao && e.Limite == 0 {
+			e.Limite = LimiteEstudantesDemonstracao
+		}
 		if pl, ok := mod.BuscarPlano(p.Plano); ok && pl.RecursosExcluidos != nil {
 			e.RecursosExcluidos = pl.RecursosExcluidos
 		}

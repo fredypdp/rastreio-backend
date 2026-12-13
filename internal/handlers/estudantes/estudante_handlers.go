@@ -438,11 +438,30 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 	atorCredenciais := apoio.AtorComunicacao{ID: academiaID, Tipo: "academia", CodigoAcademia: academia.CodigoAcademia}
 	// Parte 5: as credenciais do encarregado NOVO vão primeiro, e as do estudante por último,
 	// ambas para o mesmo telefone (o do encarregado). Encarregado já existente não recebe nada.
+	//
+	// Tarefa 148: na demonstração gratuita o cadastro é permitido, mas nada é enviado
+	// (o Spuri não emite SMS por conta própria): as credenciais ficam pendentes e a
+	// academia as envia depois, quando a Gestão Académica estiver paga.
 	var credenciaisEncarregado *apoio.ResultadoCredenciais
-	if plano != nil {
-		credenciaisEncarregado = plano.EnviarCredenciais(c, atorCredenciais, audit)
+	var credenciais apoio.ResultadoCredenciais
+	if apoio.CredenciaisBloqueadasPelaDemonstracao(c.Request.Context(), client, academia.CodigoAcademia) {
+		pendente := apoio.ResultadoCredenciais{Canal: "sms", Motivo: apoio.MotivoDemonstracaoCredenciaisPendentes}
+		if plano != nil && plano.ContaNova() {
+			if err := apoio.RegistrarCredencialPendente(c.Request.Context(), client, audit, academia.ID, academia.CodigoAcademia, apoio.PendenteTipoEncarregado, plano.ID(), plano.Codigo(), plano.Nome()); err != nil {
+				log.Printf("[WARN] credencial pendente do encarregado %s não registrada: %v", plano.Codigo(), err)
+			}
+			credenciaisEncarregado = &pendente
+		}
+		if err := apoio.RegistrarCredencialPendente(c.Request.Context(), client, audit, academia.ID, academia.CodigoAcademia, apoio.PendenteTipoEstudante, estudante.ID, codigoEstudante, req.Nome); err != nil {
+			log.Printf("[WARN] credencial pendente do estudante %s não registrada: %v", codigoEstudante, err)
+		}
+		credenciais = pendente
+	} else {
+		if plano != nil {
+			credenciaisEncarregado = plano.EnviarCredenciais(c, atorCredenciais, audit)
+		}
+		credenciais = apoio.EnviarCredenciaisSMS(c.Request.Context(), c, atorCredenciais, audit, telefoneDestinoCredenciais, req.Nome, codigoEstudante, senhaTemporaria, false)
 	}
-	credenciais := apoio.EnviarCredenciaisSMS(c.Request.Context(), c, atorCredenciais, audit, telefoneDestinoCredenciais, req.Nome, codigoEstudante, senhaTemporaria, false)
 
 	data := gin.H{"id": estudante.ID, "codigo_estudante": codigoEstudante, "codigo_academia": academia.CodigoAcademia, "documentos": documentos, "status": estudante.Status, "credenciais": credenciais}
 	if plano != nil {

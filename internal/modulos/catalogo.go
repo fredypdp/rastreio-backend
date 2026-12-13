@@ -32,7 +32,17 @@ const (
 const (
 	RecursoCadastroEstudantes  = "cadastro_estudantes"
 	RecursoCadastroEncarregado = "cadastro_encarregado"
+	// RecursoEnvioCredenciais é o envio (e o reenvio) das credenciais de estudantes
+	// e encarregados por SMS. Emite SMS por conta do Spuri, por isso a
+	// demonstração o deixa de fora (Tarefa 148): o cadastro é permitido e as
+	// credenciais ficam pendentes até o módulo ser pago.
+	RecursoEnvioCredenciais = "envio_credenciais_estudantes"
 )
+
+// LimiteEstudantesDemonstracao é o limite de estudantes ativos durante a
+// demonstração gratuita de Gestão Académica (a demonstração não tem limite
+// contratado; sem este teto o cadastro seria sempre recusado). (a confirmar)
+const LimiteEstudantesDemonstracao = 500
 
 // Origem do período de assinatura.
 const (
@@ -120,7 +130,7 @@ func planosPrazo(meses ...int) []Plano {
 
 func demonstracao() Plano {
 	return Plano{ID: PlanoDemonstracao, Nome: "Demonstração gratuita", Dias: DiasDemonstracao, Gratuito: true,
-		RecursosExcluidos: []string{RecursoCadastroEstudantes, RecursoCadastroEncarregado}}
+		RecursosExcluidos: []string{RecursoEnvioCredenciais}}
 }
 
 func facturacaoPlanos() []Plano {

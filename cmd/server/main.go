@@ -670,6 +670,10 @@ func setupRouter() *gin.Engine {
 		academiaRead.GET("/anos-academicos", academias.ListarAnosAcademicos)
 		academiaRead.GET("/anos-letivos/finalizacoes", academias.ListarFinalizacoesAnoLetivoAcademia)
 		academiaRead.GET("/avaliacao-final/regras", avaliacoes.ListarRegrasAvaliacaoFinal)
+		// Tarefa 148: guia de avaliação final (PDF, só leitura) e credenciais pendentes da demonstração.
+		academiaRead.GET("/avaliacao-final/guia", avaliacoes.ObterGuiaAvaliacaoFinal)
+		academiaRead.GET("/avaliacao-final/guia/download", avaliacoes.BaixarGuiaAvaliacaoFinalAcademia)
+		academiaRead.GET("/credenciais-pendentes", estudantes.ListarCredenciaisPendentes)
 		academiaRead.GET("/configuracao-status", academias.GetConfiguracaoStatusAcademia)
 		academiaRead.GET("/solicitacoes", academias.ListarSolicitacoesStatusAcademicoHandler)
 		academiaRead.GET("/solicitacoes-edicao-estudante", estudantes.ListarSolicitacoesEdicaoAcademia)
@@ -771,6 +775,8 @@ func setupRouter() *gin.Engine {
 		academia.PATCH("/faltas-aluno/:id", faltas.CorrigirFalta)
 		// Avaliação final é acionada automaticamente pelo registro de notas
 		academia.POST("/avaliacao-final/regras", avaliacoes.CriarRegraAvaliacaoFinal)
+		academia.POST("/avaliacao-final/guia", avaliacoes.EnviarGuiaAvaliacaoFinal)
+		academia.POST("/credenciais-pendentes/enviar", estudantes.EnviarCredenciaisPendentes)
 		academia.PUT("/avaliacao-final/regras/:id", avaliacoes.EditarRegraAvaliacaoFinal)
 		academia.DELETE("/avaliacao-final/regras/:id", avaliacoes.DeletarRegraAvaliacaoFinal)
 		academia.POST("/categorias-nota", notas.CriarCategoriaNota)
@@ -850,6 +856,9 @@ func setupRouter() *gin.Engine {
 		admin.PUT("/academia/:codigo/desativar", middleware.RequireAdm(), academias.DesativarAcademia)
 		admin.DELETE("/academia/:codigo", middleware.RequireFPP(), academias.DeletarAcademia)
 		admin.GET("/solicitacoes-nif-academia", academias.ListarSolicitacoesNIFAdmin)
+		// Tarefa 148: guias de avaliação final do ensino superior (qualquer administrador baixa).
+		admin.GET("/avaliacao-final/guias", avaliacoes.ListarGuiasAvaliacaoFinalAdmin)
+		admin.GET("/avaliacao-final/guias/:codigo_academia/download", avaliacoes.BaixarGuiaAvaliacaoFinalAdmin)
 		admin.PUT("/solicitacoes-nif-academia/:codigo/aprovar", middleware.RequireAdm(), academias.DecidirSolicitacaoAlteracaoNIFAcademiaHandler(true))
 		admin.PUT("/solicitacoes-nif-academia/:codigo/reprovar", middleware.RequireAdm(), academias.DecidirSolicitacaoAlteracaoNIFAcademiaHandler(false))
 		admin.PUT("/admin/:id/ativar", middleware.RequireAdm(), administradores.AtivarAdmin)

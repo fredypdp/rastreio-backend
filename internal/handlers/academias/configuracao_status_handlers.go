@@ -33,6 +33,9 @@ import (
 //   - estudantes com status='deletado' nunca contam, igual ao que
 //     GET /estudantes já faz hoje.
 //
+// Tarefa 148: para o ensino superior o passo "guia-avaliacao-final" substitui, no
+// guia do front, os passos de categorias e regras de avaliação final.
+//
 // O passo "email-verificacao" do guia NÃO é incluído aqui de propósito: ele já
 // é derivado, no front end, de dados que o usuário logado já tem em memória
 // (user.academia.email / email_verificado, vindos do contexto de sessão), sem
@@ -286,6 +289,16 @@ func GetConfiguracaoStatusAcademia(c *gin.Context) {
 			return
 		}
 
+		// Tarefa 148: o passo do guia agora é o "guia-avaliacao-final" (PDF de leitura).
+		// "categorias-superiores" e "regras-superiores" continuam na resposta até a
+		// remoção da configuração (Partes 2 e 3 do Plano 2), mas o front deixou de usá-los.
+		var versaoGuia int
+		if err := apoio.GetDbClient(c).DB().QueryRow(`
+			SELECT COALESCE(MAX(versao), 0) FROM guias_avaliacao_final WHERE codigo_academia = $1`, academiaDTO.CodigoAcademia).Scan(&versaoGuia); err != nil {
+			utils.RespondWithInternalError(c, err)
+			return
+		}
+		steps["guia-avaliacao-final"] = gin.H{"completed": versaoGuia > 0, "versao": versaoGuia}
 		steps["categorias-superiores"] = gin.H{"completed": categoriasCompleto}
 		steps["regras-superiores"] = gin.H{
 			"completed":    totalRegrasAtivas > 0,

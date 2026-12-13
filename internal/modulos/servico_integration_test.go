@@ -245,8 +245,9 @@ func TestDemonstracaoUmaVezSoDoisModulosQuinzeDiasESubstituidaPorPago(t *testing
 	if emDemo, _ := s.EmDemonstracao(ctx, cod); !emDemo {
 		t.Fatal("deve estar em demonstração")
 	}
-	if v, _ := s.Vagas(ctx, cod); v.Limite != 0 || v.Restam != 0 {
-		t.Fatalf("a demonstração não tem estudantes (limite 0): %+v", v)
+	// Tarefa 148: a demonstração permite cadastrar estudantes, até o teto fixo.
+	if v, _ := s.Vagas(ctx, cod); v.Limite != LimiteEstudantesDemonstracao || v.Restam != LimiteEstudantesDemonstracao {
+		t.Fatalf("a demonstração tem o teto de %d estudantes: %+v", LimiteEstudantesDemonstracao, v)
 	}
 	// Plano pago substitui a demonstração daquele módulo e começa já.
 	r, err := s.Ativar(ctx, entrada(cod, GestaoAcademica, PlanoMensal, uuid.NewString(), cotGestao(t, s, PlanoMensal, 50)))

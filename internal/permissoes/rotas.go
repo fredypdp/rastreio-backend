@@ -122,6 +122,9 @@ func init() {
 	)
 	exige(EstudantesExcluir, "DELETE /academia/estudante/:codigo/conta")
 	exige(EstudantesCredenciais, "POST /estudantes/:codigo/credenciais/reenviar")
+	// Tarefa 148: credenciais pendentes da demonstração (listar e enviar).
+	exige(EstudantesVer, "GET /academia/credenciais-pendentes")
+	exige(EstudantesCredenciais, "POST /academia/credenciais-pendentes/enviar")
 
 	// ── Turmas, cursos, matérias, sumários ──────────────────────────────────
 	exige(TurmasVer, "GET /academia/turmas", "GET /academia/turma/:codigo")
@@ -156,8 +159,10 @@ func init() {
 	exige(AvaliacoesVer,
 		"GET /avaliacoes", "GET /aprovacoes", "GET /reprovacoes", "GET /avaliacoes-estudante/:codigo",
 		"GET /academia/avaliacao-final/regras",
+		"GET /academia/avaliacao-final/guia", "GET /academia/avaliacao-final/guia/download",
 	)
 	exige(AvaliacoesConfigurar,
+		"POST /academia/avaliacao-final/guia",
 		"POST /academia/avaliacao-final/regras", "PUT /academia/avaliacao-final/regras/:id",
 		"DELETE /academia/avaliacao-final/regras/:id",
 		"POST /academia/categorias-nota", "DELETE /academia/categorias-nota/:codigo",

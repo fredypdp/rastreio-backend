@@ -263,11 +263,11 @@ func TestCatalogoDemonstracaoSoGestaoEFinancas(t *testing.T) {
 	}
 	m, _ := BuscarModulo(GestaoAcademica)
 	d, _ := m.BuscarPlano(PlanoDemonstracao)
-	if d.Dias != 15 || !d.Gratuito || !d.Exclui(RecursoCadastroEstudantes) || !d.Exclui(RecursoCadastroEncarregado) {
+	if d.Dias != 15 || !d.Gratuito || !d.Exclui(RecursoEnvioCredenciais) || d.Exclui(RecursoCadastroEstudantes) || d.Exclui(RecursoCadastroEncarregado) {
 		t.Fatalf("demonstração: %+v", d)
 	}
 	a, _ := m.BuscarPlano(PlanoAnual)
-	if a.Dias != 360 || a.Exclui(RecursoCadastroEstudantes) {
+	if a.Dias != 360 || a.Exclui(RecursoEnvioCredenciais) {
 		t.Fatalf("anual: %+v", a)
 	}
 }

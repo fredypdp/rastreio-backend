@@ -1,8 +1,8 @@
 ---
-modificado: 09-12-2026 18:00
+modificado: 12-12-2026 18:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 7.1.0
+Versão atual: 7.2.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -47,6 +47,8 @@ Versão atual: 7.1.0
 28. [Encarregados](#28-encarregados)
 29. [Módulos e assinatura](#29-módulos-e-assinatura-partes-9-e-10)
 30. [Facturação (Ulemo)](#30-facturação-ulemo-parte-12)
+31. [Guia de avaliação final (ensino superior)](#31-guia-de-avaliação-final-ensino-superior)
+32. [Credenciais pendentes da demonstração](#32-credenciais-pendentes-da-demonstração)
 22. [Sumários](#22-sumários)
 23. [Serviços (catálogo fixo)](#23-serviços-catálogo-fixo-transporte-e-atividade-extracurricular)
 24. [Documentos Extras](#24-documentos-extras)
@@ -115,6 +117,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **7.2.0** | 148 | Demonstração com cadastro, credenciais pendentes e guia de avaliação final do ensino superior. **Muda comportamento** (sem remover campo): (1) durante a demonstração o cadastro de estudantes e de encarregado **passa a funcionar** (limite `500` estudantes) mas as credenciais **não são enviadas**: `credenciais.enviada = false`, `credenciais.motivo = "demonstracao_credenciais_pendentes"`, e ficam pendentes (seção 32); o recurso excluído da demonstração passa a ser `envio_credenciais_estudantes` (em vez de `cadastro_estudantes` e `cadastro_encarregado`), que também barra `POST /estudantes/:codigo/credenciais/reenviar`. (2) Rotas novas, só acrescentadas: `GET/POST /academia/avaliacao-final/guia`, `GET /academia/avaliacao-final/guia/download`, `GET /dominis/avaliacao-final/guias`, `GET /dominis/avaliacao-final/guias/:codigo_academia/download` (seção 31); `GET /academia/credenciais-pendentes`, `POST /academia/credenciais-pendentes/enviar` (seção 32). (3) `GET /academia/configuracao-status` ganha o passo `guia-avaliacao-final` para o superior (`categorias-superiores` e `regras-superiores` continuam na resposta até a Parte 3 do Plano 2). Migration 157. |
 | **7.1.0** | 147 | Parte 12: **Facturação com Ulemo** (seção 30). Rotas novas, sem mudar nenhuma existente: `GET/PUT /facturacao/configuracao`, `PUT/DELETE /facturacao/credenciais`, `GET /facturacao/documentos` (+ `/:id` e `/:id/pdf`), `POST /facturacao/facturas`, `POST /facturacao/documentos/:id/emitir`, `POST /facturacao/documentos/:id/notas-credito`, `GET /facturacao/recibos` e `GET /facturacao/recibos/cobranca/:cobranca_id` (+ `/pdf`), e o equivalente do Spuri em `/admin/facturacao/*` (só FPP). O pagamento confirmado passa a gerar sozinho um comprovativo (FR, ou RC se houver factura) emitido pelo Ulemo, guardado no Mega e enviado ao e-mail verificado de quem pagou. Tabelas CRUD novas (migration 156): `facturacao_emissores`, `facturacao_documentos`, `facturacao_envios_email`. |
 | **7.0.3** | 146 | Correção, sem alterar o contrato das rotas. Parte 2B, entrega 2B-5: o contato do estudante (e-mail, telefone, telefone do encarregado e a verificação dos telefones) passa a ser gravado direto na tabela `estudante_cadastro`, na mesma transação do restante, com a auditoria em `auditoria_crud` (só com os nomes dos campos, sem os valores), em vez de eventos no ledger; o evento de criação do estudante leva só a identidade e o vínculo. Rotas, campos, permissões e respostas são os mesmos. Comportamento que muda: alterar só o contato já não incrementa `version` nem muda `updated_at` do estudante, porque não há mais evento. |
 | **7.0.2** | 145 | Correção, sem alterar o contrato das rotas. (1) Parte 2B, entrega 2B-4: administradores, academias, secretários, professores e encarregados (com permissões e vínculos) passam a ser gravados direto nas tabelas, com a auditoria na mesma transação (`auditoria_crud`), em vez de passar pelo ledger; rotas, campos, permissões e respostas são os mesmos. O ano letivo da academia continua em event sourcing, agora no agregado próprio `AnoLetivoAcademia`, com tabela de projeção própria. Comportamentos que mudam: a leitura logo depois de gravar já devolve o dado novo; `GET /dominis/auditoria/delecoes` lê o ledger (deleções antigas e de estudante) e a `auditoria_crud` (deleções de administrador e de academia); as projeções `admins`, `academias` e `contas` deixam de existir, então `POST /dominis/projections/rebuild/:name` com esses nomes responde que a projeção não foi encontrada, e passa a existir a `anos_letivos_academia`; um e-mail ou vínculo em conflito, que a projeção antiga descartava em silêncio, agora é recusado com erro. (2) Parte 29-3: `GET /academia/modulos` devolve `"periodos": []` (e não `null`) para a academia sem períodos de módulo. |
@@ -9825,9 +9828,9 @@ interface EstadoModulo {
   origem?: 'plataforma' | 'manual' | 'demonstracao';
   inicio?: string; fim?: string;  // do período em curso (ISO 8601)
   fim_contratado?: string;        // fim do último período já comprado (renovação antecipada)
-  limite: number;                 // contratado + excedentes pagos; 0 na demonstração
+  limite: number;                 // contratado + excedentes pagos; na demonstração, 500 (teto fixo)
   limite_contratado: number;
-  recursos_excluidos: string[];   // ex.: ['cadastro_estudantes', 'cadastro_encarregado'] na demonstração
+  recursos_excluidos: string[];   // ex.: ['envio_credenciais_estudantes'] na demonstração
   periodo_id?: string;
 }
 ```
@@ -9845,7 +9848,7 @@ Cada rota declara o seu módulo (ou a isenção) em `internal/modulos/rotas.go`;
 ```
 
   `pode_contratar` é `true` só para a conta da academia (não para secretário, professor, estudante ou encarregado); o front mostra o botão de contratar só nesse caso.
-- **Recurso excluído** pelo plano ativo (cadastro de estudantes e cadastro de encarregado na demonstração, porque emitem SMS por conta do Spuri): `403` com `code: "recurso_indisponivel"` e os campos `modulo`, `recurso` (`cadastro_estudantes` ou `cadastro_encarregado`) e `plano`.
+- **Recurso excluído** pelo plano ativo (o envio e o reenvio de credenciais de estudantes e encarregados na demonstração, porque emitem SMS por conta do Spuri): `403` com `code: "recurso_indisponivel"` e os campos `modulo`, `recurso` (`envio_credenciais_estudantes`) e `plano`.
 - Ação numa rota **sem declaração** é recusada (`code: "rota_sem_modulo"`).
 - **Isentos:** autenticação e conta, "Minha assinatura / Módulos", pagamento de módulos, webhooks, consulta de pagamento, rotas de admin (`/admin`, `/dominis`) e rotas do sistema. Os administradores não são bloqueados.
 - Módulo por rota: Gestão Académica = processos acadêmicos (estudantes, turmas, notas, faltas, avaliações, aprovações, anos letivos, professores, solicitações); Finanças = tudo de `/financeiro/*` exceto serviços extras; Serviços = `/academia/servicos-extras`, `/academia/servico/*`, `/financeiro/servicos-extras/*` e `/estudante/servicos-extras/*`; Comunicação = `/comunicacao/mensagens`.
@@ -9866,7 +9869,7 @@ O cadastro de estudantes só passa enquanto os **estudantes ativos + reservas em
 
 - `POST /academia/estudante/register/async` (JSON e multipart): um lote que ultrapassa as vagas é **recusado inteiro** (`409`, mesmo `code`, com `pedidos` e `vagas_restantes`).
 - O limite **não** barra reativar ou revincular um estudante já cadastrado (só o cadastro novo).
-- Sem Gestão Académica ativa o gate recusa antes (`modulo_inativo`); na demonstração o limite é 0 e o recurso `cadastro_estudantes` está excluído.
+- Sem Gestão Académica ativa o gate recusa antes (`modulo_inativo`); na demonstração o limite é 500 e o recurso `envio_credenciais_estudantes` está excluído (o cadastro funciona; as credenciais ficam pendentes: seção 32).
 - Um limite novo (na contratação, seção 29.10) não pode ser menor que o número de estudantes ativos já cadastrados.
 
 ### 29.5 `GET /modulos/ativos`
@@ -10087,3 +10090,47 @@ Cada documento: `id`, `emissor_tipo`, `codigo_academia`, `tipo`, `origem` (`paga
 ### 30.11 Tabelas, auditoria e variáveis
 
 Tabelas CRUD (migration 156): `facturacao_emissores` (configuração e credenciais cifradas), `facturacao_documentos` (trigger: depois de `emitido` os campos fiscais não mudam e nenhuma linha é apagada; índices únicos por cobrança e por número do emissor) e `facturacao_envios_email`. Auditoria em `auditoria_crud`, entidades `FacturacaoEmissor` e `FacturacaoDocumento`. Variável opcional `ULEMO_BASE_URL` (padrão `https://iba.ulemo.ao/api/integration/v1`). Recibos e notas de crédito só funcionam no ambiente `Production` do Ulemo, que **não tem ambiente de testes**: a primeira emissão real deve ser acompanhada.
+
+## 31. Guia de avaliação final (ensino superior)
+
+Tarefa 148. Cada instituição de ensino superior anexa um **PDF** que explica como faz a avaliação final (provas parcelares, exame final, recurso, funcionamento das cadeiras). O documento é **só para leitura**: o conteúdo nunca afeta o cálculo. Qualquer administrador do Spuri pode baixá-lo. Cada envio é uma **versão nova** (`versao` 1, 2, …); a de maior número vale e as anteriores ficam guardadas (o histórico nunca se apaga). O PDF fica no armazenamento (Mega) em `<código da academia>/Documentação formal/guia_avaliacao_final_v<N>_<código>.pdf`; o caminho do storage nunca sai na API.
+
+### 31.1 Academia (e secretário)
+
+| Rota | Quem | O que faz |
+| --- | --- | --- |
+| `POST /academia/avaliacao-final/guia` | academia; secretário com `avaliacoes.configurar` | `multipart/form-data`, campo `guia` (PDF válido). `201` com `data` (a versão criada). `400` se a academia não é do ensino superior ou o arquivo não é PDF; `409` se o arquivo é idêntico à versão atual (`sha256` igual: repetir não cria versão). Exige a Gestão Académica ativa |
+| `GET /academia/avaliacao-final/guia` | academia; secretário com `avaliacoes.ver` | `data`: `aplicavel` (`false` para escola), `atual` (ou `null`) e `versoes` (da mais nova para a mais antiga) |
+| `GET /academia/avaliacao-final/guia/download[?versao=N]` | idem | O PDF (a versão atual sem `versao`). `404` se não existe |
+
+Versão: `{ id, codigo_academia, versao, nome_arquivo, tamanho_bytes, sha256, enviado_por_id, enviado_por_tipo, enviado_em }`.
+
+### 31.2 Administradores (qualquer papel)
+
+| Rota | O que faz |
+| --- | --- |
+| `GET /dominis/avaliacao-final/guias[?codigo_academia=]` | `data`: a **versão atual** de cada academia, com `nome_academia` e `total_versoes`, por ordem de nome. `total` |
+| `GET /dominis/avaliacao-final/guias/:codigo_academia/download[?versao=N]` | O PDF. `404` se não existe |
+
+### 31.3 Guia de configuração
+
+`GET /academia/configuracao-status` devolve, para o superior, `steps["guia-avaliacao-final"] = { completed, versao }` (`completed` com ao menos uma versão enviada). `categorias-superiores` e `regras-superiores` continuam na resposta até a Parte 3 do Plano de Atualizações 2 remover a configuração.
+
+### 31.4 Tabela
+
+`guias_avaliacao_final` (migration 157, tabela CRUD com auditoria na mesma transação; `UNIQUE (codigo_academia, versao)`). A versão nova é calculada sob trava por academia (`pg_advisory_xact_lock`), por isso dois envios simultâneos nunca repetem número.
+
+## 32. Credenciais pendentes da demonstração
+
+Tarefa 148. Na demonstração gratuita da Gestão Académica o cadastro de **estudantes** e de **encarregados** funciona (até **500** estudantes), mas o Spuri não emite SMS por conta própria. A resposta do cadastro traz `credenciais: { canal: "sms", enviada: false, motivo: "demonstracao_credenciais_pendentes" }` (e o mesmo em `encarregado.credenciais`, quando a conta do encarregado é nova) e cada conta fica com uma **pendência** em `credenciais_envio_pendente` (sem senha nem código de acesso: regra 19). Depois de **pagar a Gestão Académica**, a academia envia as credenciais:
+
+| Rota | Quem | O que faz |
+| --- | --- | --- |
+| `GET /academia/credenciais-pendentes` | academia; secretário com `estudantes.ver` | **Com ou sem o módulo pago.** `data`: `total`, `itens` (`id`, `tipo` `estudante`\|`encarregado`, `conta_id`, `codigo`, `nome`, `criado_em`), `em_demonstracao`, `demonstracao_fim`, `gestao_ativa`, `modulo_gestao_pago`, `pode_enviar`, `envio_bloqueado`, `limite_demonstracao`, `mensagem_demonstracao` |
+| `POST /academia/credenciais-pendentes/enviar` | academia; secretário com `estudantes.credenciais` | Corpo opcional `{ "ids": [...] }` (sem ele, todas). Na demonstração: `403` `recurso_indisponivel` (`recurso: envio_credenciais_estudantes`). `200` com `data`: `enviadas`, `falhas`, `itens` (`resultado`: `enviada`, `falha` ou `conta_indisponivel`) |
+
+- **Senha nova:** a senha do cadastro nunca foi entregue, então cada conta recebe uma senha temporária **nova** (a regra de troca no primeiro acesso continua). O SMS vai para o telefone certo pela regra única de contato: no nível escolar, o do **encarregado** (a conta do encarregado primeiro, depois a de cada estudante, em mensagens separadas).
+- **Falha de envio:** a pendência continua aberta e um novo envio tenta de novo. Conta ainda fora da projeção (assíncrona) também continua pendente. Conta excluída ou de outra academia fecha a pendência com `conta_indisponivel`.
+- **Sem duplicar:** cada pendência é reservada de forma atómica antes do envio; dois envios ao mesmo tempo, ou repetir, nunca mandam o SMS duas vezes. Uma reserva presa há mais de 10 minutos (processo que caiu) volta a ser elegível.
+- `PUT /academia/estudante/:codigo/encarregado` também deixa a credencial do encarregado **novo** pendente na demonstração.
+

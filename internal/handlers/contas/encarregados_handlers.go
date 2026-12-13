@@ -2,6 +2,7 @@ package contas
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 
@@ -146,7 +147,15 @@ func TrocarEncarregado(c *gin.Context) {
 	}
 	sucesso = true
 	resp := gin.H{"encarregado_id": plano.ID(), "codigo": plano.Codigo(), "conta_nova": plano.ContaNova()}
-	if cred := plano.EnviarCredenciais(c, apoio.AtorComunicacao{ID: ac.ID, Tipo: "academia", CodigoAcademia: ac.Codigo}, audit); cred != nil {
+	if apoio.CredenciaisBloqueadasPelaDemonstracao(c.Request.Context(), apoio.GetDbClient(c), ac.Codigo) {
+		// Tarefa 148: demonstração — a conta nova fica com a credencial pendente.
+		if plano.ContaNova() {
+			if err := apoio.RegistrarCredencialPendente(c.Request.Context(), apoio.GetDbClient(c), audit, ac.ID, ac.Codigo, apoio.PendenteTipoEncarregado, plano.ID(), plano.Codigo(), plano.Nome()); err != nil {
+				log.Printf("[WARN] credencial pendente do encarregado %s não registrada: %v", plano.Codigo(), err)
+			}
+			resp["credenciais"] = apoio.ResultadoCredenciais{Canal: "sms", Motivo: apoio.MotivoDemonstracaoCredenciaisPendentes}
+		}
+	} else if cred := plano.EnviarCredenciais(c, apoio.AtorComunicacao{ID: ac.ID, Tipo: "academia", CodigoAcademia: ac.Codigo}, audit); cred != nil {
 		resp["credenciais"] = cred
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "encarregado atualizado com sucesso", "data": resp})

@@ -139,7 +139,7 @@ func TestModulosSecretarioHerdaOModuloDaAcademiaSemPoderContratar(t *testing.T) 
 	}
 }
 
-func TestModulosDemonstracaoUmaVezSoEExcluiCadastroDeEstudanteEEncarregado(t *testing.T) {
+func TestModulosDemonstracaoUmaVezSoEPermiteCadastroMasNaoEnviaCredenciais(t *testing.T) {
 	comAssinaturasReais(t)
 	fx := setupTurmaVinculoIntegration(t)
 	code, resp := statusDe(t, fx, http.MethodPost, "/academia/modulos/demonstracao", fx.token, nil)
@@ -149,26 +149,26 @@ func TestModulosDemonstracaoUmaVezSoEExcluiCadastroDeEstudanteEEncarregado(t *te
 	if code, resp := statusDe(t, fx, http.MethodPost, "/academia/modulos/demonstracao", fx.token, nil); code != http.StatusConflict || codigoDeErro(resp) != "demonstracao_ja_usada" {
 		t.Fatalf("só uma vez: %d %v", code, resp)
 	}
-	// Ações comuns passam; cadastro de estudante e de encarregado ficam de fora.
+	// Ações comuns passam; o cadastro de estudante e de encarregado também (Tarefa 148).
 	code, resp = statusDe(t, fx, http.MethodPost, "/academia/turma", fx.token, map[string]any{})
 	if code == http.StatusForbidden && codigoDeErro(resp) != "" {
 		t.Fatalf("a demonstração libera o resto da Gestão: %d %v", code, resp)
 	}
 	rec := postCadastro(t, fx, camposCadastro("Aluno Demo"))
-	resp = decodeMap(t, rec.Body.Bytes())
-	if rec.Code != http.StatusForbidden || codigoDeErro(resp) != modulos.CodigoRecursoIndisp || dadosDoErro(resp)["recurso"] != modulos.RecursoCadastroEstudantes {
-		t.Fatalf("cadastro de estudante na demonstração: %d %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("cadastro de estudante na demonstração deve passar: %d %s", rec.Code, rec.Body.String())
 	}
-	code, resp = statusDe(t, fx, http.MethodPut, "/academia/estudante/XX0000000/encarregado", fx.token, map[string]any{})
-	if code != http.StatusForbidden || dadosDoErro(resp)["recurso"] != modulos.RecursoCadastroEncarregado {
-		t.Fatalf("encarregado na demonstração: %d %v", code, resp)
+	// O que a demonstração exclui é o ENVIO (e o reenvio) das credenciais.
+	code, resp = statusDe(t, fx, http.MethodPost, "/estudantes/XX0000000/credenciais/reenviar", fx.token, map[string]any{})
+	if code != http.StatusForbidden || dadosDoErro(resp)["recurso"] != modulos.RecursoEnvioCredenciais {
+		t.Fatalf("reenvio na demonstração: %d %v", code, resp)
 	}
 	code, resp = statusDe(t, fx, http.MethodGet, "/modulos/ativos", fx.token, nil)
 	d := dadosDoErro(resp)
 	if code != http.StatusOK || d["em_demonstracao"] != true {
 		t.Fatalf("módulos ativos: %d %v", code, resp)
 	}
-	// Plano pago de Gestão substitui a demonstração e libera o cadastro.
+	// Plano pago de Gestão substitui a demonstração e libera o envio.
 	ativarParaTeste(t, fx, modulos.GestaoAcademica, modulos.PlanoMensal, 5)
 	rec = postCadastro(t, fx, camposCadastro("Aluno Pago"))
 	if rec.Code != http.StatusCreated {
