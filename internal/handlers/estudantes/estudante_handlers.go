@@ -235,6 +235,13 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 		if !okPlano {
 			return
 		}
+		// Tarefa 149: o encarregado é sempre mais velho do que o educando.
+		if err := plano.ValidarMaisVelhoQue(req.DataNascimento); err != nil {
+			plano.Concluir(false)
+			plano = nil
+			utils.RespondWithValidationError(c, err)
+			return
+		}
 		contatoEncarregado = &services.ContatoPessoa{Nome: plano.Nome(), Telefone: plano.Telefone()}
 	}
 	planoConcluido := false

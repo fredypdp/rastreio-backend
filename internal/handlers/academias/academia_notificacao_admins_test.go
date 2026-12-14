@@ -7,8 +7,8 @@ import (
 	"spuri/internal/handlers/testsupport"
 )
 
-// TestRegisterAcademiaPublicaNotificaAdminsRegistroAcademia garante que:
-//   - o autocadastro público (RegisterAcademiaPublica, POST /academia/cadastro)
+// TestSolicitarCadastroAcademiaNotificaAdminsRegistroAcademia garante que:
+//   - o autocadastro público (SolicitarCadastroAcademia, POST /academia/cadastro)
 //     chama notificarAdminsSobreNovaAcademiaPendente logo após persistir a
 //     academia com sucesso;
 //   - o cadastro feito por um admin fpp (RegisterAcademia,
@@ -16,16 +16,17 @@ import (
 //     para o autocadastro público; quem cadastrou pela rota admin já é, ele
 //     mesmo, um admin com permissão de ativação e já sabe da academia que
 //     acabou de criar.
-func TestRegisterAcademiaPublicaNotificaAdminsRegistroAcademia(t *testing.T) {
+func TestSolicitarCadastroAcademiaNotificaAdminsRegistroAcademia(t *testing.T) {
 	source := testsupport.ReadHandlerSource(t, "internal/handlers/academias/academia_handlers.go")
 
 	testsupport.MustContain(t, source, "func notificarAdminsSobreNovaAcademiaPendente(")
 	testsupport.MustContain(t, source, "GetAdminsParaNotificarNovaAcademia()")
 	testsupport.MustContain(t, source, "SendBrevoEmailWithBCC(")
 
-	publicaBody := extractFuncBody(t, source, "func RegisterAcademiaPublica(")
+	solicSource := testsupport.ReadHandlerSource(t, "internal/handlers/academias/solicitacao_cadastro_handlers.go")
+	publicaBody := extractFuncBody(t, solicSource, "func SolicitarCadastroAcademia(")
 	if !strings.Contains(publicaBody, "notificarAdminsSobreNovaAcademiaPendente(") {
-		t.Fatal("RegisterAcademiaPublica deveria chamar notificarAdminsSobreNovaAcademiaPendente após o cadastro")
+		t.Fatal("SolicitarCadastroAcademia deveria chamar notificarAdminsSobreNovaAcademiaPendente após o cadastro")
 	}
 
 	adminBody := extractFuncBody(t, source, "func RegisterAcademia(")

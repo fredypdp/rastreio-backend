@@ -267,7 +267,16 @@ func aplicarEdicaoAprovada(c *gin.Context, sol *projections.SolicitacaoEdicaoDad
 		err = agg.AlterarBilheteIdentidadeEncarregadoPorSolicitacao(sol.ValorSolicitado, sol.CodigoSolicitacao, decididoPor, documentoBIEncarregado)
 	case aggregates.CampoEdicaoDataNascimento:
 		dt, _ := time.Parse("2006-01-02", sol.ValorSolicitado)
-		err = agg.AlterarDataNascimentoPorSolicitacao(dt, sol.CodigoSolicitacao, decididoPor)
+		// Tarefa 149: a nova data não pode deixar o estudante mais velho (ou da mesma idade)
+		// que o encarregado.
+		if enc, errEnc := apoio.GetContasProjection(c).EncarregadoDoEstudante(agg.ID); errEnc == nil && enc != nil {
+			if nasc, errNasc := apoio.ParseDataNascimento(strings.TrimSpace(enc.DataNascimento)[:min(10, len(strings.TrimSpace(enc.DataNascimento)))]); errNasc == nil {
+				err = apoio.ValidarEncarregadoMaisVelho(nasc, dt)
+			}
+		}
+		if err == nil {
+			err = agg.AlterarDataNascimentoPorSolicitacao(dt, sol.CodigoSolicitacao, decididoPor)
+		}
 	}
 	if err != nil {
 		limparDocumentoBIOrfao(c, documentoBI, sol.CodigoSolicitacao, "erro de validação")

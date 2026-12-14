@@ -29,12 +29,15 @@ import (
 // Cada instituição de ensino superior envia um PDF que explica como faz a
 // avaliação final (provas parcelares, exame final, recurso, funcionamento das
 // cadeiras…). O documento é SÓ PARA LEITURA: o conteúdo nunca afeta o cálculo.
-// Qualquer administrador do Spuri pode baixá-lo. Cada envio é uma VERSÃO nova
-// (a de maior número vale; as anteriores ficam guardadas: regra 7). Tabela CRUD
+// Qualquer administrador do Spuri pode baixá-lo.
+//
+// Tarefa 149: é UM arquivo por academia — um envio novo SUBSTITUI o anterior (na Tarefa
+// 148 guardavam-se versões; o dono do produto simplificou). `versao` é só o contador de
+// envios; cada envio fica na auditoria (antes/depois, sha256). Tabela CRUD
 // guias_avaliacao_final, com auditoria na mesma transação (regra 17).
 //
 //	POST /academia/avaliacao-final/guia                      (multipart, campo "guia")
-//	GET  /academia/avaliacao-final/guia                      metadados e versões
+//	GET  /academia/avaliacao-final/guia                      metadados do guia atual
 //	GET  /academia/avaliacao-final/guia/download[?versao=N]
 //	GET  /dominis/avaliacao-final/guias                      lista (qualquer admin)
 //	GET  /dominis/avaliacao-final/guias/:codigo_academia/download[?versao=N]
@@ -57,8 +60,10 @@ type GuiaAvaliacaoFinal struct {
 
 const colunasGuia = `id, codigo_academia, versao, nome_arquivo, caminho_storage, tamanho_bytes, sha256, enviado_por_id, enviado_por_tipo, enviado_em`
 
-func caminhoGuia(codigoAcademia string, versao int) string {
-	return fmt.Sprintf("%s/Documentação formal/guia_avaliacao_final_v%d_%s.pdf", codigoAcademia, versao, codigoAcademia)
+// caminhoGuia leva o início do hash no nome: o arquivo novo nunca colide com o que vai
+// ser substituído, e só este é apagado depois da troca.
+func caminhoGuia(codigoAcademia, sha256 string) string {
+	return fmt.Sprintf("%s/Documentação formal/guia_avaliacao_final_%s_%s.pdf", codigoAcademia, codigoAcademia, sha256[:10])
 }
 
 func nomeArquivoSeguro(nome string) string {
@@ -90,12 +95,12 @@ func guiaPorVersao(c *gin.Context, codigo string, versaoTxt string) (*GuiaAvalia
 	if err != nil || v < 1 {
 		return nil, fmt.Errorf("versao inválida")
 	}
-	var g GuiaAvaliacaoFinal
-	err = apoio.GetDbClient(c).DB().Get(&g, `SELECT `+colunasGuia+` FROM guias_avaliacao_final WHERE codigo_academia = $1 AND versao = $2`, codigo, v)
-	if err == sql.ErrNoRows {
-		return nil, nil
+	// Só existe o guia atual: um número de envio antigo já não tem arquivo.
+	g, err := guiaAtual(c, codigo)
+	if err != nil || g == nil || g.Versao != v {
+		return nil, err
 	}
-	return &g, err
+	return g, nil
 }
 
 func streamGuia(c *gin.Context, g *GuiaAvaliacaoFinal) {
@@ -161,17 +166,27 @@ func EnviarGuiaAvaliacaoFinal(c *gin.Context) {
 	}
 
 	var criada GuiaAvaliacaoFinal
-	var caminhoEnviado string
+	var caminhoEnviado, caminhoAntigo string
+	substituiu := false
 	err = client.ComAuditoriaComAtor(c.Request.Context(), audit, ator, func(tx *sqlx.Tx, aud *db.Auditor) error {
-		// Uma versão por vez por academia.
+		// Um envio por vez por academia.
 		if _, err := tx.ExecContext(c.Request.Context(), `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "guia_af:"+academia.CodigoAcademia); err != nil {
 			return err
 		}
-		var versao int
-		if err := tx.GetContext(c.Request.Context(), &versao, `SELECT COALESCE(MAX(versao),0)+1 FROM guias_avaliacao_final WHERE codigo_academia = $1`, academia.CodigoAcademia); err != nil {
-			return err
+		var anterior GuiaAvaliacaoFinal
+		temAnterior := true
+		if err := tx.GetContext(c.Request.Context(), &anterior, `SELECT `+colunasGuia+` FROM guias_avaliacao_final WHERE codigo_academia = $1`, academia.CodigoAcademia); err != nil {
+			if err != sql.ErrNoRows {
+				return err
+			}
+			temAnterior = false
 		}
-		caminho := caminhoGuia(academia.CodigoAcademia, versao)
+		envio := 1
+		if temAnterior {
+			envio = anterior.Versao + 1
+			caminhoAntigo = anterior.CaminhoStorage
+		}
+		caminho := caminhoGuia(academia.CodigoAcademia, hash)
 		dir := fmt.Sprintf("%s/Documentação formal", academia.CodigoAcademia)
 		if err := provider.EnsureDir(dir); err != nil {
 			return err
@@ -181,11 +196,24 @@ func EnviarGuiaAvaliacaoFinal(c *gin.Context) {
 		}
 		caminhoEnviado = caminho
 		criada = GuiaAvaliacaoFinal{
-			ID: uuid.New(), CodigoAcademia: academia.CodigoAcademia, Versao: versao,
+			ID: uuid.New(), CodigoAcademia: academia.CodigoAcademia, Versao: envio,
 			NomeArquivo: nomeArquivoSeguro(fh.Filename), CaminhoStorage: caminho, TamanhoBytes: pdf.Size, SHA256: hash,
 			EnviadoPorID: enviadoPorID, EnviadoPorTipo: enviadoPorTipo,
 		}
-		if err := tx.GetContext(c.Request.Context(), &criada.EnviadoEm, `
+		acao := "GuiaAvaliacaoFinalEnviado"
+		var antes map[string]any
+		if temAnterior {
+			criada.ID = anterior.ID
+			acao, substituiu = "GuiaAvaliacaoFinalSubstituido", true
+			antes = map[string]any{"envio": anterior.Versao, "tamanho_bytes": anterior.TamanhoBytes, "sha256": anterior.SHA256, "nome_arquivo": anterior.NomeArquivo}
+			if err := tx.GetContext(c.Request.Context(), &criada.EnviadoEm, `
+				UPDATE guias_avaliacao_final SET versao = $2, nome_arquivo = $3, caminho_storage = $4, tamanho_bytes = $5, sha256 = $6,
+				       enviado_por_id = $7, enviado_por_tipo = $8, enviado_em = now()
+				 WHERE id = $1 RETURNING enviado_em`,
+				criada.ID, criada.Versao, criada.NomeArquivo, criada.CaminhoStorage, criada.TamanhoBytes, criada.SHA256, criada.EnviadoPorID, criada.EnviadoPorTipo); err != nil {
+				return err
+			}
+		} else if err := tx.GetContext(c.Request.Context(), &criada.EnviadoEm, `
 			INSERT INTO guias_avaliacao_final (id, codigo_academia, versao, nome_arquivo, caminho_storage, tamanho_bytes, sha256, enviado_por_id, enviado_por_tipo)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING enviado_em`,
 			criada.ID, criada.CodigoAcademia, criada.Versao, criada.NomeArquivo, criada.CaminhoStorage, criada.TamanhoBytes, criada.SHA256, criada.EnviadoPorID, criada.EnviadoPorTipo); err != nil {
@@ -193,8 +221,9 @@ func EnviarGuiaAvaliacaoFinal(c *gin.Context) {
 		}
 		return aud.Registrar(c.Request.Context(), db.EntradaAuditoria{
 			EntidadeTipo: entidadeGuiaAvaliacaoFinal, EntidadeID: criada.ID.String(), AcademiaID: academia.ID.String(),
-			Acao:   "GuiaAvaliacaoFinalEnviado",
-			Depois: map[string]any{"versao": criada.Versao, "tamanho_bytes": criada.TamanhoBytes, "sha256": criada.SHA256},
+			Acao:   acao,
+			Antes:  antes,
+			Depois: map[string]any{"envio": criada.Versao, "tamanho_bytes": criada.TamanhoBytes, "sha256": criada.SHA256, "nome_arquivo": criada.NomeArquivo},
 		})
 	})
 	if err != nil {
@@ -206,7 +235,18 @@ func EnviarGuiaAvaliacaoFinal(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{"message": "guia de avaliação final enviado com sucesso", "data": criada})
+	// O arquivo substituído sai do storage só depois de a troca estar gravada.
+	if substituiu && caminhoAntigo != "" && caminhoAntigo != caminhoEnviado {
+		if errDel := provider.Delete(caminhoAntigo); errDel != nil {
+			log.Printf("[WARN] guia antigo não removido do storage (%s): %v", caminhoAntigo, errDel)
+		}
+	}
+	mensagem := "guia de avaliação final enviado com sucesso"
+	status := http.StatusCreated
+	if substituiu {
+		mensagem, status = "guia de avaliação final substituído com sucesso", http.StatusOK
+	}
+	c.JSON(status, gin.H{"message": mensagem, "data": criada})
 }
 
 // ObterGuiaAvaliacaoFinal — GET /academia/avaliacao-final/guia
@@ -217,14 +257,16 @@ func ObterGuiaAvaliacaoFinal(c *gin.Context) {
 		utils.RespondWithNotFoundError(c, "academia")
 		return
 	}
-	versoes := []GuiaAvaliacaoFinal{}
-	if err := apoio.GetDbClient(c).DB().Select(&versoes, `SELECT `+colunasGuia+` FROM guias_avaliacao_final WHERE codigo_academia = $1 ORDER BY versao DESC`, academia.CodigoAcademia); err != nil {
+	atual, err := guiaAtual(c, academia.CodigoAcademia)
+	if err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	var atual *GuiaAvaliacaoFinal
-	if len(versoes) > 0 {
-		atual = &versoes[0]
+	// `versoes` fica na resposta só por compatibilidade com o front da Tarefa 52: agora tem
+	// no máximo o guia atual (um arquivo por academia).
+	versoes := []GuiaAvaliacaoFinal{}
+	if atual != nil {
+		versoes = append(versoes, *atual)
 	}
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{
 		"aplicavel": academia.Nivel == "superior",
@@ -273,7 +315,7 @@ func ListarGuiasAvaliacaoFinalAdmin(c *gin.Context) {
 		SELECT g.id, g.codigo_academia, g.versao, g.nome_arquivo, g.caminho_storage, g.tamanho_bytes, g.sha256,
 		       g.enviado_por_id, g.enviado_por_tipo, g.enviado_em,
 		       COALESCE(a.nome, '') AS nome_academia,
-		       (SELECT COUNT(*) FROM guias_avaliacao_final x WHERE x.codigo_academia = g.codigo_academia) AS total_versoes
+		       1 AS total_versoes
 		  FROM guias_avaliacao_final g
 		  LEFT JOIN projection_academias a ON a.codigo_academia = g.codigo_academia
 		 WHERE g.versao = (SELECT MAX(versao) FROM guias_avaliacao_final m WHERE m.codigo_academia = g.codigo_academia)`+filtro+`

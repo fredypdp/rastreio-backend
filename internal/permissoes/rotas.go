@@ -258,13 +258,15 @@ func init() {
 	)
 
 	// ── Professores (a academia e o secretário criam) ───────────────────────
-	exige(ProfessoresVer, "GET /academia/professores", "GET /academia/professores/:id")
+	exige(ProfessoresVer, "GET /academia/professores", "GET /academia/professores/:id", "GET /academia/turma/:codigo/professores")
 	exige(ProfessoresGerir,
 		"POST /academia/professores", "PUT /academia/professores/:id",
 		"PUT /academia/professores/:id/ativar", "PUT /academia/professores/:id/desativar",
 		"DELETE /academia/professores/:id",
-		"POST /academia/professores/:id/vinculos", "DELETE /academia/professores/:id/vinculos/:vinculo_id",
-		"PUT /academia/vinculos-professor/:vinculo_id/reatribuir",
+		"DELETE /academia/professores/:id/vinculos/:vinculo_id",
+		// Tarefa 149: disciplinas do professor e professor da turma (gestão de turma).
+		"POST /academia/professores/:id/disciplinas", "DELETE /academia/professores/:id/disciplinas/:disciplina_id",
+		"PUT /academia/turma/:codigo/professores/:materia_id",
 	)
 
 	// ── Conta da academia e gestão de secretários: só a academia ────────────

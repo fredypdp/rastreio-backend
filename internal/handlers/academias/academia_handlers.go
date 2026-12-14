@@ -76,78 +76,33 @@ func RegisterAcademia(c *gin.Context) {
 		return
 	}
 
-	if req.Nivel != "escola" && req.Nivel != "superior" {
-		utils.RespondWithValidationError(c, fmt.Errorf("nivel deve ser 'escola' ou 'superior'"))
-		return
-	}
-	req.Type = strings.TrimSpace(strings.ToLower(req.Type))
-	if req.Type != "public" && req.Type != "private" {
-		utils.RespondWithValidationError(c, fmt.Errorf("type deve ser 'public' ou 'private'"))
-		return
-	}
-
-	if err := utils.ValidateNome(req.Nome); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-
-	if err := utils.ValidateEndereco(req.Endereco); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-	if err := utils.ValidateNIF(req.NIF); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-	// SEC-04: o telefone é obrigatório — é para ele que as credenciais temporárias
-	// da academia seguem por SMS. Valida-se antes de criar a conta.
-	telefoneDestinoCredenciais, err := apoio.TelefoneDestinoCredenciaisAcademia(req.Telefone)
+	codigoProvincia, err := validarCadastroAcademia(&req)
 	if err != nil {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
-	req.Telefone = &telefoneDestinoCredenciais
-	// alvara é opcional no cadastro: pode ser enviado agora ou depois, via
-	// POST /documentos/academias/{codigo_academia}/alvara/upload.
+	// Tarefa 149: sem senha no pedido — o sistema gera a senha temporária e a envia por E-MAIL
+	// (o e-mail é obrigatório). O telefone é opcional.
+	emailDestino, err := emailObrigatorioDaAcademia(req.Email)
+	if err != nil {
+		utils.RespondWithValidationError(c, err)
+		return
+	}
+	req.Email = &emailDestino
+	if req.Telefone, err = telefoneOpcionalDaAcademia(req.Telefone); err != nil {
+		utils.RespondWithValidationError(c, err)
+		return
+	}
+	// O PDF do NIF (alvará) é opcional no cadastro: pode ser enviado agora ou depois, via
+	// POST /documentos/academias/{codigo_academia}/alvara/upload. Sem ele a academia fica
+	// com a "anexação do documento NIF pendente".
 	var alvaraPDF apoio.UploadedPDF
 	temAlvara := alvara != nil
 	if temAlvara {
-		var err error
 		alvaraPDF, err = apoio.ReadAndValidatePDF("alvara", alvara)
 		if err != nil {
 			utils.RespondWithValidationError(c, err)
 			return
-		}
-	}
-
-	// validarProvincia converte nome completo → código 3 letras (ex: "Luanda" → "LDA").
-	codigoProvincia, err := validarProvincia(req.Provincia)
-	if err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-
-	if req.NivelEscolar != nil {
-		nivel := *req.NivelEscolar
-		if nivel == "medio" && len(req.AnosAcademicos) > 0 {
-			utils.RespondWithValidationError(c, fmt.Errorf(
-				"escolas de nivel_escolar 'medio' não devem definir anos_academicos",
-			))
-			return
-		}
-		if nivel == "fundamental" || nivel == "misto" {
-			if len(req.AnosAcademicos) == 0 {
-				utils.RespondWithValidationError(c, fmt.Errorf(
-					"escolas de nivel_escolar '%s' devem definir anos_academicos "+
-						"(ex: 1_ano_fundamental, 2_ano_fundamental, ...)",
-					nivel,
-				))
-				return
-			}
-			if err := utils.ValidateAnosFundamental(req.AnosAcademicos); err != nil {
-				utils.RespondWithValidationError(c, err)
-				return
-			}
 		}
 	}
 
@@ -240,9 +195,15 @@ func RegisterAcademia(c *gin.Context) {
 
 	log.Printf("Academia registada: %s (%s) por admin %s", req.Nome, codigoAcademia, userID)
 
-	// SEC-04: credenciais por SMS depois do commit, em nome do admin que cadastrou.
-	// Falha de envio nunca desfaz o cadastro; a conta fica elegível a reenvio.
-	credenciais := apoio.EnviarCredenciaisSMS(c.Request.Context(), c, apoio.AtorComunicacao{ID: userID, Tipo: "admin"}, audit, telefoneDestinoCredenciais, req.Nome, codigoAcademia, senhaTemporaria, false)
+	// Tarefa 149: credenciais temporárias por E-MAIL depois do commit. Falha de envio nunca
+	// desfaz o cadastro; a conta fica elegível a reenvio.
+	credenciais := apoio.EnviarCredenciaisEmail(c, emailDestino, req.Nome, codigoAcademia, senhaTemporaria)
+	if temAlvara {
+		if err := apoio.RegistrarDocumentoNIFAnexado(c.Request.Context(), client, audit, academia.ID, codigoAcademia, "admin:"+userID.String()); err != nil {
+			log.Printf("[WARN] documento NIF de %s enviado mas não registado como anexado: %v", codigoAcademia, err)
+		}
+	}
+	statusNIF := apoio.DocumentoNIFStatus(c.Request.Context(), client, codigoAcademia, req.NIF)
 
 	response := gin.H{
 		"message":         "academia registada com sucesso",
@@ -256,226 +217,16 @@ func RegisterAcademia(c *gin.Context) {
 			"provincia":       codigoProvincia,
 			"codigo_academia": codigoAcademia,
 		},
+		"documento_nif_status": statusNIF,
 	}
-	if !temAlvara {
+	if statusNIF == apoio.DocumentoNIFPendente {
+		response["documento_nif_rotulo"] = apoio.RotuloDocumentoNIFPendente
 		response["aviso"] = fmt.Sprintf(
-			"alvará não enviado no cadastro. envie depois em POST /documentos/academias/%s/alvara/upload.",
+			"documento NIF não enviado no cadastro. envie depois em POST /documentos/academias/%s/alvara/upload.",
 			codigoAcademia,
 		)
 	}
 	c.JSON(http.StatusCreated, response)
-}
-
-// ============================================================================
-// POST /academia/cadastro
-// ============================================================================
-//
-// RegisterAcademiaPublica permite que uma academia se autocadastre na
-// plataforma sem autenticação prévia. É uma variação pública do fluxo
-// administrativo (RegisterAcademia) — usa exatamente as mesmas validações
-// e o mesmo agregado, mas SEM exigir um admin executor autenticado.
-//
-// Diferença deliberada em relação a RegisterAcademia: como não há um admin
-// para enviar as credenciais temporárias à academia, o cadastro público exige
-// o campo "senha" (multipart/form-data) definido pela própria academia.
-// RegisterAcademia (fluxo admin) gera uma senha temporária aleatória, de troca
-// obrigatória, enviada por SMS, e não aceita senha customizada.
-//
-// Segurança:
-//   - academia.Criar() sempre inicia o status como "inativo" (ver
-//     applyAcademiaCriada em internal/domain/aggregates/academia.go) —
-//     este comportamento já é automático e não pode ser sobrescrito pelo
-//     cliente, pois RegisterAcademiaRequest não possui campo de status.
-//   - Apenas um admin com role "adm" ou "fpp" pode ativar a conta, através
-//     das rotas já existentes PUT /dominis/academia/:codigo/ativar
-//     (middleware.RequireAdm()) — nenhuma mudança necessária nessas rotas.
-//   - Login com conta "inativo" já é bloqueado pelo handler Login
-//     (internal/handlers/autenticacao/auth_handlers.go) — nenhuma mudança necessária.
-func RegisterAcademiaPublica(c *gin.Context) {
-	req, alvara, ok := bindRegisterAcademiaRequest(c)
-	if !ok {
-		return
-	}
-
-	if req.Nivel != "escola" && req.Nivel != "superior" {
-		utils.RespondWithValidationError(c, fmt.Errorf("nivel deve ser 'escola' ou 'superior'"))
-		return
-	}
-	req.Type = strings.TrimSpace(strings.ToLower(req.Type))
-	if req.Type != "public" && req.Type != "private" {
-		utils.RespondWithValidationError(c, fmt.Errorf("type deve ser 'public' ou 'private'"))
-		return
-	}
-
-	if err := utils.ValidateNome(req.Nome); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-
-	if err := utils.ValidateEndereco(req.Endereco); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-	if err := utils.ValidateNIF(req.NIF); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-	// alvara é opcional no cadastro: pode ser enviado agora ou depois, via
-	// POST /documentos/academias/{codigo_academia}/alvara/upload.
-	var alvaraPDF apoio.UploadedPDF
-	temAlvara := alvara != nil
-	if temAlvara {
-		var err error
-		alvaraPDF, err = apoio.ReadAndValidatePDF("alvara", alvara)
-		if err != nil {
-			utils.RespondWithValidationError(c, err)
-			return
-		}
-	}
-
-	// Senha obrigatória — exclusiva do cadastro público. Lida diretamente do
-	// multipart/form-data já parseado por bindRegisterAcademiaRequest (c.PostForm
-	// não reprocessa o body).
-	senha := strings.TrimSpace(c.PostForm("senha"))
-	if senha == "" {
-		utils.RespondWithValidationError(c, fmt.Errorf("senha é obrigatória"))
-		return
-	}
-	if err := utils.ValidateSenha(senha); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-
-	codigoProvincia, err := validarProvincia(req.Provincia)
-	if err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-
-	if req.NivelEscolar != nil {
-		nivel := *req.NivelEscolar
-		if nivel == "medio" && len(req.AnosAcademicos) > 0 {
-			utils.RespondWithValidationError(c, fmt.Errorf(
-				"escolas de nivel_escolar 'medio' não devem definir anos_academicos",
-			))
-			return
-		}
-		if nivel == "fundamental" || nivel == "misto" {
-			if len(req.AnosAcademicos) == 0 {
-				utils.RespondWithValidationError(c, fmt.Errorf(
-					"escolas de nivel_escolar '%s' devem definir anos_academicos "+
-						"(ex: 1_ano_fundamental, 2_ano_fundamental, ...)",
-					nivel,
-				))
-				return
-			}
-			if err := utils.ValidateAnosFundamental(req.AnosAcademicos); err != nil {
-				utils.RespondWithValidationError(c, err)
-				return
-			}
-		}
-	}
-
-	// Tarefa 81: nif deixou de ser único entre academias — mesma entidade
-	// fiscal pode estar associada a mais de uma academia na plataforma.
-	// Alteração de nif após o cadastro exige aprovação via
-	// POST /academia/solicitacoes-nif.
-	client := apoio.GetDbClient(c)
-	codigoAcademia, err := generateCodigoAcademia(codigoProvincia, client.DB())
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(senha), bcrypt.DefaultCost)
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-
-	academia := aggregates.NewAcademia()
-	if err := academia.Criar(
-		req.Nivel,
-		req.Type,
-		req.Nome,
-		req.NIF,
-		codigoAcademia,
-		string(hashedPassword),
-		codigoProvincia,
-		req.Endereco,
-		req.Telefone,
-		req.Email,
-		req.Website,
-		req.NivelEscolar,
-		req.Cursos,
-		req.AnosAcademicos,
-		nil,
-	); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-
-	repository := apoio.GetRepository(c)
-	audit := db.AuditContext{
-		UserID:   "publico",
-		UserType: "publico",
-		IP:       c.ClientIP(),
-	}
-	provider := apoio.GetStorageProvider(c)
-	if provider == nil {
-		p, err := storage.NewStorageProvider()
-		if err != nil {
-			utils.RespondWithError(c, http.StatusServiceUnavailable, err.Error(), err)
-			return
-		}
-		provider = p
-	}
-	dir := fmt.Sprintf("%s/Documentação formal", codigoAcademia)
-	if provider == nil {
-		utils.RespondWithInternalError(c, fmt.Errorf("storage indisponível"))
-		return
-	}
-	if temAlvara {
-		if err := provider.EnsureDir(dir); err != nil {
-			utils.RespondWithInternalError(c, err)
-			return
-		}
-		if _, err := provider.Upload(fmt.Sprintf("%s/alvara_%s.pdf", dir, codigoAcademia), bytes.NewReader(alvaraPDF.Data), alvaraPDF.Size); err != nil {
-			_ = provider.Delete(dir)
-			utils.RespondWithInternalError(c, fmt.Errorf("falha no upload do alvara: %w", err))
-			return
-		}
-	}
-
-	if err := repository.SaveWithAudit(academia, audit); err != nil {
-		_ = provider.Delete(dir)
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-
-	log.Printf("Academia auto-registada (cadastro público, pendente de ativação): %s (%s)", req.Nome, codigoAcademia)
-
-	notificarAdminsSobreNovaAcademiaPendente(c, req, codigoAcademia, codigoProvincia)
-
-	aviso := "guarde o código da academia: ele é o seu identificador de login. você definiu sua própria senha no cadastro."
-	if !temAlvara {
-		aviso += " alvará não enviado no cadastro. você poderá enviá-lo mais tarde, pelo painel, após a ativação da conta."
-	}
-
-	c.JSON(http.StatusCreated, gin.H{
-		"message":         "cadastro recebido com sucesso. a conta fica inativa até que um administrador (role adm ou fpp) a ative.",
-		"codigo_academia": codigoAcademia,
-		"data": gin.H{
-			"id":              academia.ID,
-			"nome":            req.Nome,
-			"nif":             req.NIF,
-			"type":            req.Type,
-			"provincia":       codigoProvincia,
-			"codigo_academia": codigoAcademia,
-			"status":          "inativo",
-		},
-		"aviso": aviso,
-	})
 }
 
 // notificarAdminsSobreNovaAcademiaPendente avisa por email todos os
@@ -1031,6 +782,9 @@ func ListarTodasAcademias(c *gin.Context) {
 			acadMap["created_at"] = aca.CreatedAt
 			acadMap["updated_at"] = aca.UpdatedAt
 			acadMap["documentos"] = apoio.DocumentosComDownloadAcademia(aca.CodigoAcademia)
+			statusNIF := apoio.DocumentoNIFStatusDaAcademia(c.Request.Context(), apoio.GetDbClient(c), aca.CodigoAcademia)
+			acadMap["documento_nif_status"] = statusNIF
+			acadMap["documento_nif_rotulo"] = apoio.RotuloDocumentoNIF(statusNIF)
 		}
 
 		if userType == "admin" {
@@ -1109,6 +863,9 @@ func GetAcademiaPorCodigo(c *gin.Context) {
 		resp["tipo_ano_letivo"] = academia.TipoAnoLetivo
 		resp["anos_letivos_lista"] = academia.AnosLetivosLista
 		resp["documentos"] = apoio.DocumentosComDownloadAcademia(academia.CodigoAcademia)
+		statusNIF := apoio.DocumentoNIFStatus(c.Request.Context(), apoio.GetDbClient(c), academia.CodigoAcademia, academia.NIF)
+		resp["documento_nif_status"] = statusNIF
+		resp["documento_nif_rotulo"] = apoio.RotuloDocumentoNIF(statusNIF)
 	}
 
 	if userType == "admin" {

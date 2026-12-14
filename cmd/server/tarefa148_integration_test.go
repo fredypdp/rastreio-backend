@@ -215,7 +215,7 @@ func getBytes(fx *turmaVinculoFixture, path, token string) *httptest.ResponseRec
 var pdfV1 = []byte("%PDF-1.4\n% guia versao 1\n%%EOF")
 var pdfV2 = []byte("%PDF-1.4\n% guia versao 2 (revista)\n%%EOF")
 
-func TestGuiaAvaliacaoFinalSuperiorVersoesDownloadEAdmin(t *testing.T) {
+func TestGuiaAvaliacaoFinalSuperiorSubstituiDownloadEAdmin(t *testing.T) {
 	fx := setupTurmaVinculoIntegration(t)
 
 	// Escola não tem guia.
@@ -246,14 +246,23 @@ func TestGuiaAvaliacaoFinalSuperiorVersoesDownloadEAdmin(t *testing.T) {
 
 	rec := postGuia(t, fx, fx.token, "Guia ISP.pdf", "application/pdf", pdfV1)
 	if rec.Code != http.StatusCreated || numero(dataMap(decodeMap(t, rec.Body.Bytes()))["versao"]) != 1 {
-		t.Fatalf("v1: %d %s", rec.Code, rec.Body.String())
+		t.Fatalf("primeiro envio: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := postGuia(t, fx, fx.token, "igual.pdf", "application/pdf", pdfV1); rec.Code != http.StatusConflict {
 		t.Fatalf("o mesmo arquivo não vira versão nova: %d %s", rec.Code, rec.Body.String())
 	}
+	// Tarefa 149: um envio novo SUBSTITUI o arquivo (200, contador de envios 2) e fica só um.
 	rec = postGuia(t, fx, fx.token, "Guia ISP revisto.pdf", "application/pdf", pdfV2)
-	if rec.Code != http.StatusCreated || numero(dataMap(decodeMap(t, rec.Body.Bytes()))["versao"]) != 2 {
-		t.Fatalf("v2: %d %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusOK || numero(dataMap(decodeMap(t, rec.Body.Bytes()))["versao"]) != 2 {
+		t.Fatalf("substituição: %d %s", rec.Code, rec.Body.String())
+	}
+	var linhas int
+	if err := fx.client.DB().QueryRow(`SELECT COUNT(*) FROM guias_avaliacao_final WHERE codigo_academia = $1`, fx.academia.CodigoAcademia).Scan(&linhas); err != nil || linhas != 1 {
+		t.Fatalf("a academia deve ter um guia só: %d (%v)", linhas, err)
+	}
+	var enviadosNaAuditoria int
+	if err := fx.client.DB().QueryRow(`SELECT COUNT(*) FROM auditoria_crud WHERE entidade_tipo = 'GuiaAvaliacaoFinal' AND acao IN ('GuiaAvaliacaoFinalEnviado','GuiaAvaliacaoFinalSubstituido') AND academia_id = $1`, fx.academia.ID).Scan(&enviadosNaAuditoria); err != nil || enviadosNaAuditoria != 2 {
+		t.Fatalf("cada envio fica na auditoria: %d (%v)", enviadosNaAuditoria, err)
 	}
 	_, st = statusDe(t, fx, http.MethodGet, "/academia/configuracao-status", fx.token, nil)
 	if passo()["completed"] != true || numero(passo()["versao"]) != 2 {
@@ -263,19 +272,19 @@ func TestGuiaAvaliacaoFinalSuperiorVersoesDownloadEAdmin(t *testing.T) {
 	_, info := statusDe(t, fx, http.MethodGet, "/academia/avaliacao-final/guia", fx.token, nil)
 	di := dataMap(info)
 	atual, _ := di["atual"].(map[string]any)
-	if di["aplicavel"] != true || numero(atual["versao"]) != 2 || len(di["versoes"].([]any)) != 2 {
+	if di["aplicavel"] != true || numero(atual["versao"]) != 2 || len(di["versoes"].([]any)) != 1 {
 		t.Fatalf("metadados: %v", info)
 	}
 	if _, vazou := atual["caminho_storage"]; vazou {
 		t.Fatal("o caminho do storage não pode sair na API")
 	}
 
-	// Download: a atual e a versão antiga (histórico preservado).
+	// Download: só existe o guia atual; o envio antigo foi substituído.
 	if d := getBytes(fx, "/academia/avaliacao-final/guia/download", fx.token); d.Code != http.StatusOK || !bytes.Equal(d.Body.Bytes(), pdfV2) {
 		t.Fatalf("download atual: %d", d.Code)
 	}
-	if d := getBytes(fx, "/academia/avaliacao-final/guia/download?versao=1", fx.token); d.Code != http.StatusOK || !bytes.Equal(d.Body.Bytes(), pdfV1) {
-		t.Fatalf("download v1: %d", d.Code)
+	if d := getBytes(fx, "/academia/avaliacao-final/guia/download?versao=1", fx.token); d.Code != http.StatusNotFound {
+		t.Fatalf("o envio antigo foi substituído e não pode ser baixado: %d", d.Code)
 	}
 
 	// Qualquer administrador baixa, e a lista identifica a academia.
@@ -288,7 +297,7 @@ func TestGuiaAvaliacaoFinalSuperiorVersoesDownloadEAdmin(t *testing.T) {
 		t.Fatalf("lista do admin: %v", lista)
 	}
 	linha := itens[0].(map[string]any)
-	if linha["codigo_academia"] != fx.academia.CodigoAcademia || linha["nome_academia"] == "" || numero(linha["versao"]) != 2 || numero(linha["total_versoes"]) != 2 {
+	if linha["codigo_academia"] != fx.academia.CodigoAcademia || linha["nome_academia"] == "" || numero(linha["versao"]) != 2 || numero(linha["total_versoes"]) != 1 {
 		t.Fatalf("linha identifica a academia e a versão: %v", linha)
 	}
 	if d := getBytes(fx, "/dominis/avaliacao-final/guias/"+fx.academia.CodigoAcademia+"/download", tokenAdm); d.Code != http.StatusOK || !bytes.Equal(d.Body.Bytes(), pdfV2) {

@@ -24,15 +24,18 @@ import (
 const (
 	tabelaContasPessoa     = "projection_contas_pessoa"
 	tabelaProfVinculos     = "projection_professor_vinculos"
+	tabelaProfDisciplinas  = "projection_professor_disciplinas"
 	tabelaEncarEducandos   = "projection_encarregado_educandos"
 	motivoVinculoContaFora = "conta_eliminada"
 )
 
 // Tabelas do grupo 2 (db.TabelasCRUD).
 const (
-	TabelaContasPessoa       = tabelaContasPessoa
-	TabelaProfessorVinculos  = tabelaProfVinculos
-	TabelaEncarregadoEducand = tabelaEncarEducandos
+	TabelaContasPessoa      = tabelaContasPessoa
+	TabelaProfessorVinculos = tabelaProfVinculos
+	// Tarefa 149: disciplinas (matéria + ano acadêmico) que o professor pode lecionar.
+	TabelaProfessorDisciplinas = tabelaProfDisciplinas
+	TabelaEncarregadoEducand   = tabelaEncarEducandos
 )
 
 var (
@@ -149,6 +152,17 @@ func (s armazenamentoConta) Carregar(ctx context.Context, q sqlx.QueryerContext,
 		}
 		for _, v := range vs {
 			a.Vinculos[v.ID] = aggregates.VinculoProfessor{VinculoID: v.ID, CodigoTurma: v.CodigoTurma, MateriaID: v.MateriaID}
+		}
+		var ds []struct {
+			ID           uuid.UUID `db:"id"`
+			MateriaID    uuid.UUID `db:"materia_id"`
+			AnoAcademico string    `db:"ano_academico"`
+		}
+		if err := sqlx.SelectContext(ctx, q, &ds, `SELECT id, materia_id, ano_academico FROM `+tabelaProfDisciplinas+` WHERE professor_id = $1 AND removido_em IS NULL`, id); err != nil {
+			return nil, err
+		}
+		for _, d := range ds {
+			a.Disciplinas[d.ID] = aggregates.DisciplinaProfessor{DisciplinaID: d.ID, MateriaID: d.MateriaID, AnoAcademico: d.AnoAcademico}
 		}
 	case *aggregates.Encarregado:
 		var es []struct {
@@ -295,6 +309,10 @@ func (s armazenamentoConta) Efeito(ctx context.Context, tx *sqlx.Tx, agg aggrega
 			WHERE professor_id = $3 AND removido_em IS NULL`, e.DeletedAt, motivoVinculoContaFora, id); err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(ctx, `UPDATE `+tabelaProfDisciplinas+` SET removido_em = $1, motivo_remocao = $2
+			WHERE professor_id = $3 AND removido_em IS NULL`, e.DeletedAt, motivoVinculoContaFora, id); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `UPDATE `+tabelaEncarEducandos+` SET desvinculado_em = $1, motivo_desvinculo = $2
 			WHERE encarregado_id = $3 AND desvinculado_em IS NULL`, e.DeletedAt, motivoVinculoContaFora, id)
 		return err
@@ -320,6 +338,21 @@ func (s armazenamentoConta) Efeito(ctx context.Context, tx *sqlx.Tx, agg aggrega
 	case *aggregates.ProfessorVinculoRemovidoEvent:
 		return exigeLinha(tx.ExecContext(ctx, `UPDATE `+tabelaProfVinculos+` SET removido_em = $1, removido_por = $2, motivo_remocao = $3
 			WHERE id = $4 AND professor_id = $5 AND removido_em IS NULL`, e.RemovidoEm, ptrUUIDParaSQL(e.RemovidoPor), e.Motivo, e.VinculoID, id))
+
+	case *aggregates.ProfessorDisciplinaAtribuidaEvent:
+		var codAcademia sql.NullString
+		if err := tx.GetContext(ctx, &codAcademia, `SELECT codigo_academia FROM `+tabelaContasPessoa+` WHERE id = $1`, id); err != nil {
+			return fmt.Errorf("professor %s não encontrado: %w", id, err)
+		}
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO `+tabelaProfDisciplinas+` (id, professor_id, codigo_academia, materia_id, ano_academico, atribuido_por, atribuido_em)
+			VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+			e.DisciplinaID, id, codAcademia.String, e.MateriaID, e.AnoAcademico, ptrUUIDParaSQL(e.AtribuidoPor), e.AtribuidoEm)
+		return err
+
+	case *aggregates.ProfessorDisciplinaRemovidaEvent:
+		return exigeLinha(tx.ExecContext(ctx, `UPDATE `+tabelaProfDisciplinas+` SET removido_em = $1, removido_por = $2, motivo_remocao = $3
+			WHERE id = $4 AND professor_id = $5 AND removido_em IS NULL`, e.RemovidoEm, ptrUUIDParaSQL(e.RemovidoPor), e.Motivo, e.DisciplinaID, id))
 
 	case *aggregates.EncarregadoEducandoVinculadoEvent:
 		_, err := tx.ExecContext(ctx, `

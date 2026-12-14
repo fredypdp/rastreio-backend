@@ -106,6 +106,11 @@ func TrocarEncarregado(c *gin.Context) {
 	}
 	sucesso := false
 	defer func() { plano.Concluir(sucesso) }()
+	// Tarefa 149: o encarregado novo também tem de ser mais velho do que o estudante.
+	if err := plano.ValidarMaisVelhoQue(est.DataNascimento); err != nil {
+		utils.RespondWithValidationError(c, err)
+		return
+	}
 	proj := apoio.GetContasProjection(c)
 	atual, err := proj.EncarregadoDoEstudante(est.ID)
 	if err != nil {

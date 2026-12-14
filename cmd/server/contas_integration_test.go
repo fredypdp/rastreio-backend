@@ -300,30 +300,64 @@ func TestContas06ProfessorTemVinculosEVeSoAsSuasTurmas(t *testing.T) {
 	fx := setupTurmaVinculoIntegration(t)
 	sms := prepararSMS(t, fx, true)
 	materia := criarMateriaTeste(t, fx, "Matemática")
+	disc := []map[string]any{{"materia_id": materia, "ano_academico": "1_ano_fundamental"}}
 
+	// Tarefa 149: o cadastro leva DISCIPLINAS (matéria + ano), nunca turmas.
 	profA, codA, senhaA := criarContaViaAPI(t, fx, sms, "/academia/professores", map[string]any{
 		"nome": "Professor Alfa", "genero": "masculino", "data_nascimento": "1985-02-03", "telefone": novoTelefone(),
-		"vinculos": []map[string]any{{"codigo_turma": fx.turmaAtiva.CodigoTurma, "materia_id": materia}},
+		"disciplinas": disc,
 	})
 	reconstruirContas(t, fx)
-
-	// O par (turma, matéria) só tem um professor: o segundo é recusado.
 	code, resp := statusDe(t, fx, http.MethodPost, "/academia/professores", fx.token, map[string]any{
 		"nome": "Professor Beta", "genero": "feminino", "data_nascimento": "1986-02-03", "telefone": novoTelefone(),
 		"vinculos": []map[string]any{{"codigo_turma": fx.turmaAtiva.CodigoTurma, "materia_id": materia}},
 	})
-	if code != http.StatusConflict {
-		t.Fatalf("par já atribuído deveria dar 409, recebi %d %v", code, resp)
+	if code != http.StatusBadRequest && code != http.StatusUnprocessableEntity {
+		t.Fatalf("vínculo de turma no cadastro deve ser recusado, recebi %d %v", code, resp)
 	}
-	// Turma inativa e turma de outra academia não aceitam vínculo.
-	for _, turma := range []string{fx.turmaInativa.CodigoTurma, fx.turmaOutra.CodigoTurma} {
+	for nome, d := range map[string][]map[string]any{
+		"ano que a matéria não oferece": {{"materia_id": materia, "ano_academico": "2_ano_fundamental"}},
+		"matéria inexistente":           {{"materia_id": uuid.NewString(), "ano_academico": "1_ano_fundamental"}},
+		"disciplina repetida":           {{"materia_id": materia, "ano_academico": "1_ano_fundamental"}, {"materia_id": materia, "ano_academico": "1_ano_fundamental"}},
+	} {
 		code, _ := statusDe(t, fx, http.MethodPost, "/academia/professores", fx.token, map[string]any{
-			"nome": "Professor Gama", "genero": "feminino", "data_nascimento": "1986-02-03", "telefone": novoTelefone(),
-			"vinculos": []map[string]any{{"codigo_turma": turma, "materia_id": materia}},
+			"nome": "Professor Gama", "genero": "feminino", "data_nascimento": "1986-02-03", "telefone": novoTelefone(), "disciplinas": d,
 		})
 		if code != http.StatusBadRequest && code != http.StatusUnprocessableEntity {
-			t.Errorf("turma %s não deveria aceitar vínculo: recebi %d", turma, code)
+			t.Errorf("%s deveria ser recusado: recebi %d", nome, code)
 		}
+	}
+
+	// Gestão de turma: só quem tem a disciplina pode ser o professor da turma.
+	profB, _, _ := criarContaViaAPI(t, fx, sms, "/academia/professores", map[string]any{
+		"nome": "Professor Beta", "genero": "feminino", "data_nascimento": "1986-02-03", "telefone": novoTelefone(),
+	})
+	reconstruirContas(t, fx)
+	rotaTurma := "/academia/turma/" + fx.turmaAtiva.CodigoTurma + "/professores/" + materia
+	if code, resp := statusDe(t, fx, http.MethodPut, rotaTurma, fx.token, map[string]any{"professor_id": profB}); code != http.StatusBadRequest && code != http.StatusUnprocessableEntity {
+		t.Fatalf("professor sem a disciplina não pode ser da turma: %d %v", code, resp)
+	}
+	if code, resp := statusDe(t, fx, http.MethodPut, "/academia/turma/"+fx.turmaInativa.CodigoTurma+"/professores/"+materia, fx.token, map[string]any{"professor_id": profA}); code == http.StatusCreated || code == http.StatusOK {
+		t.Fatalf("turma inativa não aceita professor: %d %v", code, resp)
+	}
+	if code, _ := statusDe(t, fx, http.MethodPut, "/academia/turma/"+fx.turmaOutra.CodigoTurma+"/professores/"+materia, fx.token, map[string]any{"professor_id": profA}); code != http.StatusNotFound {
+		t.Fatalf("turma de outra academia deve dar 404, recebi %d", code)
+	}
+	if code, resp := statusDe(t, fx, http.MethodPut, rotaTurma, fx.token, map[string]any{"professor_id": profA}); code != http.StatusCreated {
+		t.Fatalf("atribuir o professor com a disciplina: %d %v", code, resp)
+	}
+	reconstruirContas(t, fx)
+	_, lista := statusDe(t, fx, http.MethodGet, "/academia/turma/"+fx.turmaAtiva.CodigoTurma+"/professores", fx.token, nil)
+	mats, _ := dataMap(lista)["materias"].([]any)
+	if len(mats) != 1 {
+		t.Fatalf("a turma deveria listar 1 matéria: %v", lista)
+	}
+	m0 := mats[0].(map[string]any)
+	if p, _ := m0["professor"].(map[string]any); p == nil || p["id"] != profA {
+		t.Fatalf("professor atual da matéria: %v", m0)
+	}
+	if cands, _ := m0["candidatos"].([]any); len(cands) != 1 {
+		t.Fatalf("só o professor com a disciplina é candidato: %v", m0)
 	}
 
 	tokenA := entrarTrocandoSenha(t, fx, codA, senhaA)
@@ -350,19 +384,43 @@ func TestContas06ProfessorTemVinculosEVeSoAsSuasTurmas(t *testing.T) {
 		t.Fatalf("professor não lança nota pela rota da academia: %d", code)
 	}
 
-	// Reatribuir: o par passa para o professor Beta e o Alfa perde o acesso à turma.
-	profB, _, _ := criarContaViaAPI(t, fx, sms, "/academia/professores", map[string]any{
-		"nome": "Professor Beta", "genero": "feminino", "data_nascimento": "1986-02-03", "telefone": novoTelefone(),
-	})
+	// Trocar o professor da turma: dá a disciplina ao Beta e o Alfa perde o acesso.
+	if code, resp := statusDe(t, fx, http.MethodPost, "/academia/professores/"+profB+"/disciplinas", fx.token, map[string]any{"materia_id": materia, "ano_academico": "1_ano_fundamental"}); code != http.StatusCreated {
+		t.Fatalf("atribuir disciplina ao Beta: %d %v", code, resp)
+	}
+	if code, _ := statusDe(t, fx, http.MethodPost, "/academia/professores/"+profB+"/disciplinas", fx.token, map[string]any{"materia_id": materia, "ano_academico": "1_ano_fundamental"}); code != http.StatusConflict {
+		t.Fatalf("disciplina repetida deveria dar 409, recebi %d", code)
+	}
 	reconstruirContas(t, fx)
-	vinculoID := primeiroVinculo(t, fx, profA)
-	if code, resp := statusDe(t, fx, http.MethodPut, "/academia/vinculos-professor/"+vinculoID+"/reatribuir", fx.token, map[string]any{"professor_id": profB}); code != http.StatusOK {
-		t.Fatalf("reatribuir: %d %v", code, resp)
+	if code, resp := statusDe(t, fx, http.MethodPut, rotaTurma, fx.token, map[string]any{"professor_id": profB}); code != http.StatusOK {
+		t.Fatalf("trocar o professor da turma: %d %v", code, resp)
 	}
 	reconstruirContas(t, fx)
 	if code, _ := statusDe(t, fx, http.MethodGet, "/professor/turmas/"+fx.turmaAtiva.CodigoTurma+"/estudantes", tokenA, nil); code != http.StatusNotFound {
-		t.Fatalf("depois de reatribuir o professor antigo perde o acesso: %d", code)
+		t.Fatalf("depois da troca o professor antigo perde o acesso: %d", code)
 	}
+
+	// Não se retira a disciplina de quem ainda leciona a matéria na turma.
+	discB := primeiraDisciplina(t, fx, profB)
+	if code, resp := statusDe(t, fx, http.MethodDelete, "/academia/professores/"+profB+"/disciplinas/"+discB, fx.token, nil); code != http.StatusConflict {
+		t.Fatalf("disciplina em uso deveria dar 409, recebi %d %v", code, resp)
+	}
+	if code, resp := statusDe(t, fx, http.MethodPut, rotaTurma, fx.token, map[string]any{"professor_id": nil}); code != http.StatusOK {
+		t.Fatalf("tirar o professor da turma: %d %v", code, resp)
+	}
+	reconstruirContas(t, fx)
+	if code, resp := statusDe(t, fx, http.MethodDelete, "/academia/professores/"+profB+"/disciplinas/"+discB, fx.token, nil); code != http.StatusOK {
+		t.Fatalf("sem turma a disciplina sai: %d %v", code, resp)
+	}
+}
+
+func primeiraDisciplina(t *testing.T, fx *turmaVinculoFixture, professorID string) string {
+	t.Helper()
+	var id string
+	if err := fx.client.DB().QueryRow(`SELECT id::text FROM projection_professor_disciplinas WHERE professor_id = $1 AND removido_em IS NULL`, professorID).Scan(&id); err != nil {
+		t.Fatalf("disciplina do professor %s: %v", professorID, err)
+	}
+	return id
 }
 
 func primeiroVinculo(t *testing.T, fx *turmaVinculoFixture, professorID string) string {

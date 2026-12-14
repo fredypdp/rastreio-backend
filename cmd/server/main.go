@@ -368,7 +368,7 @@ func setupRouter() *gin.Engine {
 	// SEC-08 (Tarefa 127): cada cadastro público dispara um e-mail aos admins; o
 	// limite por IP (rajada de 10, reposição de 1 a cada 3 min) trava o envio em
 	// massa sem afetar o uso normal (cadastros de academias são raros).
-	router.POST("/academia/cadastro", middleware.RateLimitMiddleware(middleware.NewRateLimiter(rate.Every(3*time.Minute), 10, time.Hour)), academias.RegisterAcademiaPublica)
+	router.POST("/academia/cadastro", middleware.RateLimitMiddleware(middleware.NewRateLimiter(rate.Every(3*time.Minute), 10, time.Hour)), academias.SolicitarCadastroAcademia)
 	// Webhooks são públicos por necessidade do gateway, mas autenticados pelo
 	// próprio módulo antes de qualquer evento ser aceite.
 	// As rotas de cada provedor vêm do próprio provedor (RotasWebhook), no
@@ -667,6 +667,7 @@ func setupRouter() *gin.Engine {
 		academiaRead.GET("/materia/:id", materias.GetMateria)
 		academiaRead.GET("/turmas", turmas.ListarTurmasAcademia)
 		academiaRead.GET("/turma/:codigo", turmas.GetTurma)
+		academiaRead.GET("/turma/:codigo/professores", contas.ListarProfessoresDaTurma)
 		academiaRead.GET("/anos-academicos", academias.ListarAnosAcademicos)
 		academiaRead.GET("/anos-letivos/finalizacoes", academias.ListarFinalizacoesAnoLetivoAcademia)
 		academiaRead.GET("/avaliacao-final/regras", avaliacoes.ListarRegrasAvaliacaoFinal)
@@ -720,9 +721,11 @@ func setupRouter() *gin.Engine {
 		academia.PUT("/professores/:id/ativar", contas.AtivarProfessor)
 		academia.PUT("/professores/:id/desativar", contas.DesativarProfessor)
 		academia.DELETE("/professores/:id", contas.EliminarProfessor)
-		academia.POST("/professores/:id/vinculos", contas.AtribuirVinculoProfessor)
+		// Tarefa 149: o vínculo com a turma saiu do cadastro e das rotas do professor; é feito na gestão de turma.
 		academia.DELETE("/professores/:id/vinculos/:vinculo_id", contas.RemoverVinculoProfessor)
-		academia.PUT("/vinculos-professor/:vinculo_id/reatribuir", contas.ReatribuirVinculo)
+		academia.POST("/professores/:id/disciplinas", contas.AtribuirDisciplinaProfessor)
+		academia.DELETE("/professores/:id/disciplinas/:disciplina_id", contas.RemoverDisciplinaProfessor)
+		academia.PUT("/turma/:codigo/professores/:materia_id", contas.DefinirProfessorDaTurma)
 		academia.GET("/encarregados/buscar", contas.BuscarEncarregado)
 		academia.PUT("/estudante/:codigo/encarregado", contas.TrocarEncarregado)
 		academia.POST("/documentos-extra", documentos.CriarDocumentoExtra)
@@ -856,6 +859,11 @@ func setupRouter() *gin.Engine {
 		admin.PUT("/academia/:codigo/desativar", middleware.RequireAdm(), academias.DesativarAcademia)
 		admin.DELETE("/academia/:codigo", middleware.RequireFPP(), academias.DeletarAcademia)
 		admin.GET("/solicitacoes-nif-academia", academias.ListarSolicitacoesNIFAdmin)
+		// Tarefa 149: cadastro de academia por solicitação -> aprovação/reprovação (somente fpp).
+		admin.GET("/solicitacoes-cadastro-academia", middleware.RequireFPP(), academias.ListarSolicitacoesCadastroAcademia)
+		admin.GET("/solicitacoes-cadastro-academia/:id/alvara", middleware.RequireFPP(), academias.BaixarAlvaraSolicitacaoCadastro)
+		admin.PUT("/solicitacoes-cadastro-academia/:id/aprovar", middleware.RequireFPP(), academias.AprovarSolicitacaoCadastroAcademia)
+		admin.PUT("/solicitacoes-cadastro-academia/:id/reprovar", middleware.RequireFPP(), academias.ReprovarSolicitacaoCadastroAcademia)
 		// Tarefa 148: guias de avaliação final do ensino superior (qualquer administrador baixa).
 		admin.GET("/avaliacao-final/guias", avaliacoes.ListarGuiasAvaliacaoFinalAdmin)
 		admin.GET("/avaliacao-final/guias/:codigo_academia/download", avaliacoes.BaixarGuiaAvaliacaoFinalAdmin)

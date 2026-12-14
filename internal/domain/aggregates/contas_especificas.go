@@ -110,15 +110,26 @@ type VinculoProfessor struct {
 	MateriaID   uuid.UUID
 }
 
+// DisciplinaProfessor é o que o professor pode lecionar: uma matéria num ano acadêmico.
+// O curso vem da própria matéria. O vínculo com a turma só existe se o professor tem a
+// disciplina (matéria + ano da turma): Tarefa 149.
+type DisciplinaProfessor struct {
+	DisciplinaID uuid.UUID
+	MateriaID    uuid.UUID
+	AnoAcademico string
+}
+
 type Professor struct {
 	ContaPessoa
-	Vinculos map[uuid.UUID]VinculoProfessor
+	Vinculos    map[uuid.UUID]VinculoProfessor
+	Disciplinas map[uuid.UUID]DisciplinaProfessor
 }
 
 func NewProfessor() *Professor {
 	return &Professor{
 		ContaPessoa: ContaPessoa{BaseAggregate: novaBase(), Tipo: TipoContaProfessor},
 		Vinculos:    map[uuid.UUID]VinculoProfessor{},
+		Disciplinas: map[uuid.UUID]DisciplinaProfessor{},
 	}
 }
 
@@ -147,6 +158,29 @@ type ProfessorVinculoRemovidoEvent struct {
 func (e *ProfessorVinculoRemovidoEvent) GetPayload() interface{} { return e }
 func (e *ProfessorVinculoRemovidoEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
 
+type ProfessorDisciplinaAtribuidaEvent struct {
+	BaseEvent
+	DisciplinaID uuid.UUID
+	MateriaID    uuid.UUID
+	AnoAcademico string
+	AtribuidoPor *uuid.UUID
+	AtribuidoEm  time.Time
+}
+
+func (e *ProfessorDisciplinaAtribuidaEvent) GetPayload() interface{} { return e }
+func (e *ProfessorDisciplinaAtribuidaEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
+
+type ProfessorDisciplinaRemovidaEvent struct {
+	BaseEvent
+	DisciplinaID uuid.UUID
+	Motivo       string
+	RemovidoPor  *uuid.UUID
+	RemovidoEm   time.Time
+}
+
+func (e *ProfessorDisciplinaRemovidaEvent) GetPayload() interface{} { return e }
+func (e *ProfessorDisciplinaRemovidaEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
+
 func (p *Professor) Apply(event DomainEvent) error {
 	if tratado, err := p.aplicarComum(event); tratado || err != nil {
 		return err
@@ -165,6 +199,20 @@ func (p *Professor) Apply(event DomainEvent) error {
 			return err
 		}
 		delete(p.Vinculos, ev.VinculoID)
+		return nil
+	case "ProfessorDisciplinaAtribuida":
+		var ev ProfessorDisciplinaAtribuidaEvent
+		if err := decodificar(event, &ev); err != nil {
+			return err
+		}
+		p.Disciplinas[ev.DisciplinaID] = DisciplinaProfessor{DisciplinaID: ev.DisciplinaID, MateriaID: ev.MateriaID, AnoAcademico: ev.AnoAcademico}
+		return nil
+	case "ProfessorDisciplinaRemovida":
+		var ev ProfessorDisciplinaRemovidaEvent
+		if err := decodificar(event, &ev); err != nil {
+			return err
+		}
+		delete(p.Disciplinas, ev.DisciplinaID)
 		return nil
 	}
 	return fmt.Errorf("tipo de evento desconhecido: %s", event.GetEventType())
@@ -205,6 +253,51 @@ func (p *Professor) AtribuirVinculo(codigoTurma string, materiaID uuid.UUID, por
 	}
 	p.RaiseEvent(ev)
 	return id, p.Apply(ev)
+}
+
+// TemDisciplina diz se o professor já tem a matéria naquele ano acadêmico.
+func (p *Professor) TemDisciplina(materiaID uuid.UUID, anoAcademico string) bool {
+	for _, d := range p.Disciplinas {
+		if d.MateriaID == materiaID && d.AnoAcademico == anoAcademico {
+			return true
+		}
+	}
+	return false
+}
+
+// AtribuirDisciplina habilita o professor a lecionar a matéria naquele ano acadêmico. Que a
+// matéria existe, é da academia e oferece o ano é verificado pelo handler (outra projeção).
+func (p *Professor) AtribuirDisciplina(materiaID uuid.UUID, anoAcademico string, por *uuid.UUID) (uuid.UUID, error) {
+	if p.Status != StatusContaAtivo {
+		return uuid.Nil, fmt.Errorf("só é possível atribuir disciplinas a um professor ativo")
+	}
+	anoAcademico = strings.TrimSpace(anoAcademico)
+	if materiaID == uuid.Nil || anoAcademico == "" {
+		return uuid.Nil, fmt.Errorf("matéria e ano acadêmico são obrigatórios")
+	}
+	if p.TemDisciplina(materiaID, anoAcademico) {
+		return uuid.Nil, fmt.Errorf("o professor já tem esta matéria neste ano acadêmico")
+	}
+	id := uuid.New()
+	ev := &ProfessorDisciplinaAtribuidaEvent{
+		BaseEvent:    BaseEvent{EventType: "ProfessorDisciplinaAtribuida", AggregateID: p.ID},
+		DisciplinaID: id, MateriaID: materiaID, AnoAcademico: anoAcademico, AtribuidoPor: por, AtribuidoEm: time.Now(),
+	}
+	p.RaiseEvent(ev)
+	return id, p.Apply(ev)
+}
+
+// RemoverDisciplina retira uma disciplina do professor.
+func (p *Professor) RemoverDisciplina(disciplinaID uuid.UUID, por *uuid.UUID, motivo string) error {
+	if _, ok := p.Disciplinas[disciplinaID]; !ok {
+		return fmt.Errorf("disciplina não encontrada para este professor")
+	}
+	ev := &ProfessorDisciplinaRemovidaEvent{
+		BaseEvent:    BaseEvent{EventType: "ProfessorDisciplinaRemovida", AggregateID: p.ID},
+		DisciplinaID: disciplinaID, Motivo: strings.TrimSpace(motivo), RemovidoPor: por, RemovidoEm: time.Now(),
+	}
+	p.RaiseEvent(ev)
+	return p.Apply(ev)
 }
 
 // RemoverVinculo desfaz um vínculo do professor.

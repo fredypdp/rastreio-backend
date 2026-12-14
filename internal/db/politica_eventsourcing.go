@@ -250,6 +250,8 @@ var (
 		"EncarregadoRelacaoAtualizada":    true,
 		"ProfessorVinculoAtribuido":       true,
 		"ProfessorVinculoRemovido":        true,
+		"ProfessorDisciplinaAtribuida":    true,
+		"ProfessorDisciplinaRemovida":     true,
 
 		// ── 2B-4, grupo 3: academia ──
 		// Ciclo de vida, dados, NIF, cursos e documentos obrigatórios da academia
@@ -305,11 +307,14 @@ var TabelasCRUD = []string{
 	TabelaCredenciaisConta,
 	// Tarefa 148: credenciais pendentes (demonstração) e guias de avaliação final.
 	"credenciais_envio_pendente", "guias_avaliacao_final",
+	// Tarefa 149: solicitações de cadastro de academia e documento NIF anexado.
+	"solicitacoes_cadastro_academia", "academia_documento_nif",
 	// 2B-4, grupo 1: administradores (registro oficial; o nome é histórico).
 	TabelaAdmins,
 	// 2B-4, grupo 2: contas de pessoa, vínculos de professor e educandos.
 	TabelaContasPessoa,
 	TabelaProfessorVinculos,
+	TabelaProfessorDisciplinas,
 	TabelaEncarregadoEducand,
 	// 2B-4, grupo 3: academias (registro oficial; o nome é histórico).
 	TabelaAcademias,

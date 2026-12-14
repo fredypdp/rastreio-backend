@@ -78,6 +78,8 @@ var validEventTypes = map[string]bool{
 	"SecretarioPermissoesDefinidas":   true,
 	"ProfessorVinculoAtribuido":       true,
 	"ProfessorVinculoRemovido":        true,
+	"ProfessorDisciplinaAtribuida":    true,
+	"ProfessorDisciplinaRemovida":     true,
 	"EncarregadoEducandoVinculado":    true,
 	"EncarregadoEducandoDesvinculado": true,
 	"EncarregadoRelacaoAtualizada":    true,

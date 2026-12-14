@@ -105,10 +105,12 @@ func TestSegurancaPontosDeCriacaoUsamSenhaTemporaria(t *testing.T) {
 		// Parte 5: o destino das credenciais do estudante vem da regra única de contato.
 		"internal/handlers/estudantes/estudante_handlers.go": {"GenerateTempPassword()", "DefinirSenhaTemporaria()", "ResolverContato("},
 		// Parte 4: secretário, professor e encarregado também nascem com senha temporária.
-		"internal/handlers/apoio/conta_pessoa_plano.go":       {"GenerateTempPassword()", "DefinirSenhaTemporaria()"},
-		"internal/handlers/contas/contas_handlers.go":         {"DefinirSenhaTemporaria()"},
-		"internal/handlers/academias/academia_handlers.go":    {"GenerateTempPassword()", "DefinirSenhaTemporaria()", "TelefoneDestinoCredenciaisAcademia("},
-		"internal/handlers/administradores/admin_handlers.go": {"GenerateTempPassword()", "DefinirSenhaTemporaria()"},
+		"internal/handlers/apoio/conta_pessoa_plano.go":    {"GenerateTempPassword()", "DefinirSenhaTemporaria()"},
+		"internal/handlers/contas/contas_handlers.go":      {"DefinirSenhaTemporaria()"},
+		"internal/handlers/academias/academia_handlers.go": {"GenerateTempPassword()", "DefinirSenhaTemporaria()", "EnviarCredenciaisEmail("},
+		// Tarefa 149: a aprovação da solicitação cria a academia com senha temporária gerada.
+		"internal/handlers/academias/solicitacao_cadastro_handlers.go": {"GenerateTempPassword()", "DefinirSenhaTemporaria()", "EnviarCredenciaisEmail("},
+		"internal/handlers/administradores/admin_handlers.go":          {"GenerateTempPassword()", "DefinirSenhaTemporaria()"},
 	}
 	for sufixo, termos := range exigem {
 		src := fonte(t, arquivos, sufixo)
@@ -118,9 +120,12 @@ func TestSegurancaPontosDeCriacaoUsamSenhaTemporaria(t *testing.T) {
 			}
 		}
 	}
-	// RegisterAcademiaPublica: a senha é a escolhida pela própria academia.
-	academia := fonte(t, arquivos, "internal/handlers/academias/academia_handlers.go")
-	if fn := testsupport.ExtractFunctionSource(t, academia, "func RegisterAcademiaPublica("); strings.Contains(fn, "GenerateTempPassword") {
-		t.Error("RegisterAcademiaPublica não deve gerar senha temporária")
+	// SolicitarCadastroAcademia só grava o pedido: não gera senha nem cria conta (Tarefa 149).
+	solic := fonte(t, arquivos, "internal/handlers/academias/solicitacao_cadastro_handlers.go")
+	fn := testsupport.ExtractFunctionSource(t, solic, "func SolicitarCadastroAcademia(")
+	for _, proibido := range []string{"GenerateTempPassword", "DefinirSenhaTemporaria", "SaveWithAudit", "bcrypt", `PostForm("senha")`} {
+		if strings.Contains(fn, proibido) {
+			t.Errorf("SolicitarCadastroAcademia não deve conter %q: o pedido não cria conta nem guarda senha", proibido)
+		}
 	}
 }

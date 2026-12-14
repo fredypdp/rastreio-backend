@@ -1,8 +1,8 @@
 ---
-modificado: 12-12-2026 18:00
+modificado: 14-12-2026 18:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 7.2.0
+Versão atual: 7.3.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -49,6 +49,7 @@ Versão atual: 7.2.0
 30. [Facturação (Ulemo)](#30-facturação-ulemo-parte-12)
 31. [Guia de avaliação final (ensino superior)](#31-guia-de-avaliação-final-ensino-superior)
 32. [Credenciais pendentes da demonstração](#32-credenciais-pendentes-da-demonstração)
+33. [Professores por disciplina e gestão de turma](#33-professores-por-disciplina-e-gestão-de-turma)
 22. [Sumários](#22-sumários)
 23. [Serviços (catálogo fixo)](#23-serviços-catálogo-fixo-transporte-e-atividade-extracurricular)
 24. [Documentos Extras](#24-documentos-extras)
@@ -117,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **7.3.0** | 149 | Professor por disciplina, cadastro de academia por solicitação, documento NIF opcional, encarregado mais velho e guia de avaliação final em arquivo único. **Rotas removidas:** `POST /academia/professores/:id/vinculos` e `PUT /academia/vinculos-professor/:vinculo_id/reatribuir` (o vínculo com a turma passa à gestão de turma). **Mudanças de contrato:** `POST /academia/professores` troca `vinculos` por `disciplinas` (`vinculos` preenchido dá `400`); `POST /academia/cadastro` deixa de criar conta e de aceitar `senha`: grava uma **solicitação** (`201 { id, status: "pendente" }`); `POST /dominis/academia/cadastro` exige `email` (telefone opcional) e envia as credenciais por **e-mail**; o reenvio de credenciais da academia também vai por e-mail; `GET /academia/avaliacao-final/guia`: `versoes` tem no máximo o guia atual e `POST` num guia existente devolve `200` (substitui). **Rotas novas:** `POST/DELETE /academia/professores/:id/disciplinas`, `GET /academia/turma/:codigo/professores`, `PUT /academia/turma/:codigo/professores/:materia_id`, `GET /dominis/solicitacoes-cadastro-academia`, `GET …/:id/alvara`, `PUT …/:id/aprovar`, `PUT …/:id/reprovar`. **Campos novos:** `documento_nif_status` e `documento_nif_rotulo` na ficha (`GET /consultar-academia/:codigo`) e na lista (`GET /academias`) de academias, só para autenticados. **Regra nova:** o encarregado é sempre mais velho do que o estudante. Migration 158. |
 | **7.2.0** | 148 | Demonstração com cadastro, credenciais pendentes e guia de avaliação final do ensino superior. **Muda comportamento** (sem remover campo): (1) durante a demonstração o cadastro de estudantes e de encarregado **passa a funcionar** (limite `500` estudantes) mas as credenciais **não são enviadas**: `credenciais.enviada = false`, `credenciais.motivo = "demonstracao_credenciais_pendentes"`, e ficam pendentes (seção 32); o recurso excluído da demonstração passa a ser `envio_credenciais_estudantes` (em vez de `cadastro_estudantes` e `cadastro_encarregado`), que também barra `POST /estudantes/:codigo/credenciais/reenviar`. (2) Rotas novas, só acrescentadas: `GET/POST /academia/avaliacao-final/guia`, `GET /academia/avaliacao-final/guia/download`, `GET /dominis/avaliacao-final/guias`, `GET /dominis/avaliacao-final/guias/:codigo_academia/download` (seção 31); `GET /academia/credenciais-pendentes`, `POST /academia/credenciais-pendentes/enviar` (seção 32). (3) `GET /academia/configuracao-status` ganha o passo `guia-avaliacao-final` para o superior (`categorias-superiores` e `regras-superiores` continuam na resposta até a Parte 3 do Plano 2). Migration 157. |
 | **7.1.0** | 147 | Parte 12: **Facturação com Ulemo** (seção 30). Rotas novas, sem mudar nenhuma existente: `GET/PUT /facturacao/configuracao`, `PUT/DELETE /facturacao/credenciais`, `GET /facturacao/documentos` (+ `/:id` e `/:id/pdf`), `POST /facturacao/facturas`, `POST /facturacao/documentos/:id/emitir`, `POST /facturacao/documentos/:id/notas-credito`, `GET /facturacao/recibos` e `GET /facturacao/recibos/cobranca/:cobranca_id` (+ `/pdf`), e o equivalente do Spuri em `/admin/facturacao/*` (só FPP). O pagamento confirmado passa a gerar sozinho um comprovativo (FR, ou RC se houver factura) emitido pelo Ulemo, guardado no Mega e enviado ao e-mail verificado de quem pagou. Tabelas CRUD novas (migration 156): `facturacao_emissores`, `facturacao_documentos`, `facturacao_envios_email`. |
 | **7.0.3** | 146 | Correção, sem alterar o contrato das rotas. Parte 2B, entrega 2B-5: o contato do estudante (e-mail, telefone, telefone do encarregado e a verificação dos telefones) passa a ser gravado direto na tabela `estudante_cadastro`, na mesma transação do restante, com a auditoria em `auditoria_crud` (só com os nomes dos campos, sem os valores), em vez de eventos no ledger; o evento de criação do estudante leva só a identidade e o vínculo. Rotas, campos, permissões e respostas são os mesmos. Comportamento que muda: alterar só o contato já não incrementa `version` nem muda `updated_at` do estudante, porque não há mais evento. |
@@ -1455,7 +1457,9 @@ Registra uma nova academia via `multipart/form-data`. Criada com status `inativo
 
 **Proteção**: autenticado + admin com role `fpp`
 
-**Credenciais temporárias:** `telefone` é **obrigatório** (móvel angolano de 9 dígitos iniciado por 9, aceita `+244` e espaços; é normalizado para `9XXXXXXXX`) porque é para ele que a senha temporária segue por SMS. A validação ocorre antes de criar a conta. O SMS sai depois do commit, em nome do admin que cadastrou; falha de envio nunca desfaz o cadastro.
+**Credenciais temporárias (Tarefa 149):** ninguém define senha. O sistema gera a senha temporária (troca obrigatória no primeiro acesso) e a envia por **e-mail**, por isso `email` é **obrigatório**. `telefone` é opcional (se vier, móvel angolano de 9 dígitos iniciado por 9, aceita `+244` e espaços; é normalizado para `9XXXXXXXX`). O e-mail sai depois do commit; falha de envio nunca desfaz o cadastro. Um campo `senha` no pedido é ignorado.
+
+**Documento NIF (PDF):** continua opcional (campo `alvara`). Sem ele, a academia fica com **"anexação do documento NIF pendente"**: a resposta traz `documento_nif_status: "pendente"` e `documento_nif_rotulo`. Não é um status da conta (a academia usa tudo normalmente); passa a `anexado` quando a própria academia envia o PDF (`POST /documentos/academias/{codigo_academia}/alvara/upload`). Aparece também, **só para usuários autenticados**, em `GET /consultar-academia/:codigo` e em `GET /academias` (valores: `anexado`, `pendente`; academias que já existiam antes da Tarefa 149 contam como `anexado`, porque o estado não era guardado).
 
 **Request — Escola:**
 
@@ -1511,7 +1515,9 @@ Quando o `alvara` não é enviado, a resposta também inclui `aviso` com a URL d
     "provincia": "LDA",
     "codigo_academia": "LDA20261"
   },
-  "credenciais": { "canal": "sms", "enviada": true }
+  "credenciais": { "canal": "email", "enviada": true },
+  "documento_nif_status": "pendente",
+  "documento_nif_rotulo": "anexação do documento NIF pendente"
 }
 ```
 
@@ -1519,67 +1525,44 @@ Quando o `alvara` não é enviado, a resposta também inclui `aviso` com a URL d
 
 **Erros:**
 
-- `422` — `telefone` ausente ou inválido (precisa ser móvel de 9 dígitos iniciado por 9)
+- `400` — `email` ausente ou inválido; `telefone` preenchido e inválido (precisa ser móvel de 9 dígitos iniciado por 9)
 - `400` — `nivel` inválido, `type` inválido (`public`/`private`) ou ausente, `nif` ausente/inválido, `alvara` não PDF/acima de 10MB quando enviado, campos obrigatórios ausentes ou anos_academicos inválidos
 
 ---
 
 ### POST /academia/cadastro
 
-Permite que uma academia se autocadastre na plataforma **sem autenticação prévia**, via `multipart/form-data`. Usa exatamente as mesmas regras de validação de `POST /dominis/academia/cadastro`: `nif` é obrigatório e tem 10 dígitos (não é único — ver nota acima); `alvara` é opcional e, quando enviado, deve ser PDF válido de até 10MB, armazenado em `{codigo_academia}/Documentação formal/`. Caso não seja enviado no cadastro, use posteriormente `POST /documentos/academias/{codigo_academia}/alvara/upload`. A academia é sempre criada com status `inativo` — apenas um admin com role `adm` ou `fpp` pode ativá-la, via `PUT /dominis/academia/:codigo/ativar`. Login antes da ativação retorna erro de "academia inativa".
+**Solicitação de cadastro de academia (Tarefa 149).** O cadastro independente **não cria conta nem pede senha**: grava uma **solicitação** que um administrador `fpp` aprova ou reprova. A rota continua **oculta** (não é exposta na plataforma; o link é enviado diretamente). `multipart/form-data` ou JSON, com as mesmas regras de dados de `POST /dominis/academia/cadastro` (`nif` de 10 dígitos, não único; `alvara` PDF opcional de até 10 MB). `email` é **obrigatório**; `telefone`, opcional. Um campo `senha` é ignorado.
 
-**Proteção**: nenhuma autenticação (rota pública) | limite de taxa por IP
-
-**Diferença em relação ao cadastro por admin**: exige o campo `senha` (string, 8–128 caracteres). Essa senha é definida como a senha de acesso da academia. Diferentemente do fluxo administrativo (senha temporária aleatória por SMS, de troca obrigatória), aqui a senha é a escolhida pela própria academia e não há senha temporária.
-
-**Request:**
-
-O campo `alvara` abaixo é opcional e pode ser omitido.
-
-```json
-{
-  "nivel": "escola",
-  "type": "public",
-  "nome": "Escola Primária Ngola Kiluanje",
-  "nif": "0012345678",
-  "alvara": "@./alvara.pdf;type=application/pdf",
-  "provincia": "luanda",
-  "endereco": "Rua Direita, 123",
-  "telefone": "+244923000000",
-  "email": "escola@exemplo.ao",
-  "website": "https://escola.ao",
-  "nivel_escolar": "fundamental",
-  "anos_academicos": ["1_ano_fundamental", "2_ano_fundamental", "9_ano_fundamental"],
-  "cursos": [],
-  "senha": "minhaSenhaSegura123"
-}
-```
+**Proteção**: nenhuma autenticação (rota pública) | limite de taxa por IP (rajada de 10, reposição de 1 a cada 3 minutos).
 
 **Response 201:**
 
-Quando o `alvara` não é enviado, o campo `aviso` também informa a URL de upload posterior.
-
 ```json
 {
-  "message": "cadastro recebido com sucesso. a conta fica inativa até que um administrador (role adm ou fpp) a ative.",
-  "codigo_academia": "LDA20261",
-  "data": {
-    "id": "uuid",
-    "nome": "string",
-    "nif": "0012345678",
-    "type": "public",
-    "provincia": "LDA",
-    "codigo_academia": "LDA20261",
-    "status": "inativo"
-  },
-  "aviso": "guarde o código da academia: ele é o seu identificador de login. você definiu sua própria senha no cadastro."
+  "message": "solicitação de cadastro recebida; você será avisado por e-mail quando for analisada",
+  "data": { "id": "uuid", "status": "pendente" }
 }
 ```
 
+Os administradores com permissão de ativação são avisados por e-mail. O PDF do NIF, se enviado, fica guardado à parte até a decisão.
+
 **Erros:**
 
-- `400` — `nivel` inválido, `type` inválido, `nif` ausente/inválido, `alvara` não PDF/acima de 10MB quando enviado, campos obrigatórios ausentes, `anos_academicos` inválidos, `senha` ausente/vazia ou fora do intervalo de 8–128 caracteres
-- `429` — limite de taxa por IP (rajada de 10 cadastros, reposição de 1 a cada 3 minutos) para impedir o envio em massa de avisos aos administradores
+- `400` — dados inválidos (mesmas regras do cadastro por admin) ou `email` ausente/inválido
+- `409` — já existe uma solicitação **pendente** para este e-mail (`lower(email)`); depois de aprovada ou reprovada, o e-mail pode pedir de novo
+- `429` — limite de taxa por IP
+
+### Solicitações de cadastro de academia (administrador `fpp`)
+
+| Rota | O que faz |
+| --- | --- |
+| `GET /dominis/solicitacoes-cadastro-academia[?status=pendente\|aprovada\|reprovada]` | Lista (as mais recentes primeiro, até 500). Cada item traz os dados do pedido, `status`, `documento_nif_anexado`, `analisada_por`, `analisada_em`, `motivo_reprovacao`, `codigo_academia` e `academia_id` (depois de aprovada) |
+| `GET /dominis/solicitacoes-cadastro-academia/:id/alvara` | PDF do NIF enviado no pedido (`404` se não enviou) |
+| `PUT /dominis/solicitacoes-cadastro-academia/:id/aprovar` | Cria a academia **já ativa**, com senha temporária **gerada pelo sistema** e enviada por e-mail (`credenciais`), move o PDF do NIF (se houver) para a academia e avisa a instituição. `200` com `codigo_academia`, `credenciais`, `documento_nif_status`. `409` se a solicitação já foi decidida |
+| `PUT /dominis/solicitacoes-cadastro-academia/:id/reprovar` | Corpo `{ "motivo": "..." }` (5 a 500 caracteres, obrigatório). Reprova, apaga o PDF guardado e avisa a instituição com o motivo. `409` se já foi decidida |
+
+Duas decisões ao mesmo tempo nunca passam: a solicitação é lida com trava. Cada decisão fica na auditoria (`SolicitacaoCadastroAcademiaAprovada` / `Reprovada`). Tabela `solicitacoes_cadastro_academia` (migration 158); nunca guarda senha.
 
 ---
 
@@ -9706,14 +9689,14 @@ Pertencem a uma academia e estão **vinculados a pares turma + matéria**. Um pa
 
 | Rota | Permissão do secretário | Descrição |
 | --- | --- | --- |
-| `POST /academia/professores` | `professores.gerir` | Cria o professor (mesmos campos do secretário, sem `permissoes`) e, opcionalmente, `vinculos: [{ "codigo_turma": "1A", "materia_id": "uuid" }]`. Gera `PFnnnnnn` e senha temporária por SMS. |
-| `GET /academia/professores` | `professores.ver` | Lista professores com os vínculos ativos. |
+| `POST /academia/professores` | `professores.gerir` | Cria o professor (mesmos campos do secretário, sem `permissoes`) e, opcionalmente, `disciplinas: [{ "materia_id": "uuid", "ano_academico": "1_ano_fundamental" }]` (ver seção 33). **O vínculo com turmas não se faz aqui**: `vinculos` preenchido dá `400`. Gera `PFnnnnnn` e senha temporária (SMS; por e-mail na demonstração). |
+| `GET /academia/professores` | `professores.ver` | Lista professores com os vínculos de turma e as `disciplinas` ativas. |
 | `GET /academia/professores/:id` | `professores.ver` | Um professor e os vínculos. |
 | `PUT /academia/professores/:id` | `professores.gerir` | Dados pessoais. |
 | `PUT /academia/professores/:id/ativar` · `/desativar` · `DELETE /academia/professores/:id` | `professores.gerir` | Ciclo de vida. Eliminar encerra os vínculos. |
-| `POST /academia/professores/:id/vinculos` | `professores.gerir` | `{ "codigo_turma", "materia_id" }`. `201` com o `id` do vínculo. |
+| `POST /academia/professores/:id/disciplinas` · `DELETE /academia/professores/:id/disciplinas/:disciplina_id` | `professores.gerir` | Disciplinas do professor (seção 33). |
 | `DELETE /academia/professores/:id/vinculos/:vinculo_id` | `professores.gerir` | Remove o vínculo. |
-| `PUT /academia/vinculos-professor/:vinculo_id/reatribuir` | `professores.gerir` | `{ "professor_id": "uuid" }`: passa o par para outro professor ativo. |
+| `GET /academia/turma/:codigo/professores` · `PUT /academia/turma/:codigo/professores/:materia_id` | `professores.ver` · `professores.gerir` | Gestão de turma: escolhe o professor de cada matéria (seção 33). |
 
 **Validação do vínculo:** a turma existe na academia e está ativa; a matéria existe na academia e está ativa; turma e matéria são do mesmo nível e, quando ambas têm curso, do mesmo curso. Erros: `400/422` (validação), `409` (par já atribuído a um professor: use a reatribuição), `404`.
 
@@ -9750,7 +9733,7 @@ JSON (itens do lote): `"encarregado": { nome, genero, data_nascimento, telefone,
 | Campo | Regras |
 | --- | --- |
 | `telefone` | Obrigatório. Móvel nacional de 9 dígitos. **É o identificador do encarregado** e o destino das credenciais. |
-| `nome`, `genero`, `data_nascimento` | Obrigatórios quando o encarregado ainda **não** tem conta. Pelo menos 18 anos. |
+| `nome`, `genero`, `data_nascimento` | Obrigatórios quando o encarregado ainda **não** tem conta. Pelo menos 18 anos **e sempre mais velho do que o estudante** (nascido antes dele; data igual é recusada com `400`). Vale também para o encarregado que já existe. |
 | `email` | Opcional; único entre todas as contas. |
 | `relacao` | Opcional: `pai`, `mae`, `irmao`, `irma`, `outro`. Se `outro`, `relacao_outro` (até 60 caracteres) é obrigatório. |
 
@@ -9760,7 +9743,7 @@ JSON (itens do lote): `"encarregado": { nome, genero, data_nascimento, telefone,
 
 ### 28.3 `PUT /academia/estudante/:codigo/encarregado`
 
-Troca o encarregado de um estudante do nível escolar (vínculo antigo encerrado e novo criado, na mesma transação). Corpo: `{ "encarregado": { ...bloco 28.2 } }`. Só enquanto o estudante **não** concluiu o nível escolar.
+Troca o encarregado de um estudante do nível escolar (vínculo antigo encerrado e novo criado, na mesma transação). O encarregado novo tem de ser mais velho do que o estudante. A mesma regra vale quando uma solicitação de nova data de nascimento do estudante é aprovada: a data nova não pode igualar nem passar a do encarregado (`400`). Corpo: `{ "encarregado": { ...bloco 28.2 } }`. Só enquanto o estudante **não** concluiu o nível escolar.
 
 **Proteção**: academia, ou secretário com `estudantes.dados`. **Response 200:** `{ "message", "data": { encarregado_id, codigo, conta_nova, credenciais? } }`. **Erros:** `400/422`, `404`, `409` (mesmo encarregado; estudante sem nível escolar ou que já o concluiu).
 
@@ -10093,32 +10076,32 @@ Tabelas CRUD (migration 156): `facturacao_emissores` (configuração e credencia
 
 ## 31. Guia de avaliação final (ensino superior)
 
-Tarefa 148. Cada instituição de ensino superior anexa um **PDF** que explica como faz a avaliação final (provas parcelares, exame final, recurso, funcionamento das cadeiras). O documento é **só para leitura**: o conteúdo nunca afeta o cálculo. Qualquer administrador do Spuri pode baixá-lo. Cada envio é uma **versão nova** (`versao` 1, 2, …); a de maior número vale e as anteriores ficam guardadas (o histórico nunca se apaga). O PDF fica no armazenamento (Mega) em `<código da academia>/Documentação formal/guia_avaliacao_final_v<N>_<código>.pdf`; o caminho do storage nunca sai na API.
+Tarefa 148, simplificada na Tarefa 149. Cada instituição de ensino superior anexa um **PDF** que explica como faz a avaliação final (provas parcelares, exame final, recurso, funcionamento das cadeiras). O documento é **só para leitura**: o conteúdo nunca afeta o cálculo. Qualquer administrador do Spuri pode baixá-lo. **É um arquivo por academia: um envio novo substitui o anterior** (o arquivo antigo sai do armazenamento depois da troca). `versao` é só o **contador de envios**; cada envio fica na auditoria (`GuiaAvaliacaoFinalEnviado` / `GuiaAvaliacaoFinalSubstituido`, com `antes` e `depois`). O PDF fica em `<código da academia>/Documentação formal/guia_avaliacao_final_<código>_<início do sha256>.pdf`; o caminho do storage nunca sai na API.
 
 ### 31.1 Academia (e secretário)
 
 | Rota | Quem | O que faz |
 | --- | --- | --- |
-| `POST /academia/avaliacao-final/guia` | academia; secretário com `avaliacoes.configurar` | `multipart/form-data`, campo `guia` (PDF válido). `201` com `data` (a versão criada). `400` se a academia não é do ensino superior ou o arquivo não é PDF; `409` se o arquivo é idêntico à versão atual (`sha256` igual: repetir não cria versão). Exige a Gestão Académica ativa |
-| `GET /academia/avaliacao-final/guia` | academia; secretário com `avaliacoes.ver` | `data`: `aplicavel` (`false` para escola), `atual` (ou `null`) e `versoes` (da mais nova para a mais antiga) |
-| `GET /academia/avaliacao-final/guia/download[?versao=N]` | idem | O PDF (a versão atual sem `versao`). `404` se não existe |
+| `POST /academia/avaliacao-final/guia` | academia; secretário com `avaliacoes.configurar` | `multipart/form-data`, campo `guia` (PDF válido). `201` no primeiro envio e `200` quando substitui, com `data` (o guia atual). `400` se a academia não é do ensino superior ou o arquivo não é PDF; `409` se o arquivo é idêntico ao atual (`sha256` igual: repetir não substitui). Exige a Gestão Académica ativa |
+| `GET /academia/avaliacao-final/guia` | academia; secretário com `avaliacoes.ver` | `data`: `aplicavel` (`false` para escola), `atual` (ou `null`) e `versoes` (só por compatibilidade: no máximo o guia atual) |
+| `GET /academia/avaliacao-final/guia/download[?versao=N]` | idem | O PDF atual. `?versao=N` só aceita o número do envio atual; envios antigos já não existem (`404`) |
 
-Versão: `{ id, codigo_academia, versao, nome_arquivo, tamanho_bytes, sha256, enviado_por_id, enviado_por_tipo, enviado_em }`.
+Guia: `{ id, codigo_academia, versao, nome_arquivo, tamanho_bytes, sha256, enviado_por_id, enviado_por_tipo, enviado_em }`.
 
 ### 31.2 Administradores (qualquer papel)
 
 | Rota | O que faz |
 | --- | --- |
-| `GET /dominis/avaliacao-final/guias[?codigo_academia=]` | `data`: a **versão atual** de cada academia, com `nome_academia` e `total_versoes`, por ordem de nome. `total` |
-| `GET /dominis/avaliacao-final/guias/:codigo_academia/download[?versao=N]` | O PDF. `404` se não existe |
+| `GET /dominis/avaliacao-final/guias[?codigo_academia=]` | `data`: o guia de cada academia, com `nome_academia` (`total_versoes` é sempre `1`), por ordem de nome. `total` |
+| `GET /dominis/avaliacao-final/guias/:codigo_academia/download` | O PDF. `404` se não existe |
 
 ### 31.3 Guia de configuração
 
-`GET /academia/configuracao-status` devolve, para o superior, `steps["guia-avaliacao-final"] = { completed, versao }` (`completed` com ao menos uma versão enviada). `categorias-superiores` e `regras-superiores` continuam na resposta até a Parte 3 do Plano de Atualizações 2 remover a configuração.
+`GET /academia/configuracao-status` devolve, para o superior, `steps["guia-avaliacao-final"] = { completed, versao }` (`completed` com um guia enviado). `categorias-superiores` e `regras-superiores` continuam na resposta até a Parte 3 do Plano de Atualizações 2 remover a configuração.
 
 ### 31.4 Tabela
 
-`guias_avaliacao_final` (migration 157, tabela CRUD com auditoria na mesma transação; `UNIQUE (codigo_academia, versao)`). A versão nova é calculada sob trava por academia (`pg_advisory_xact_lock`), por isso dois envios simultâneos nunca repetem número.
+`guias_avaliacao_final` (migration 157; a 158 passou a `UNIQUE (codigo_academia)`, tabela CRUD com auditoria na mesma transação). O envio acontece sob trava por academia (`pg_advisory_xact_lock`): dois envios simultâneos nunca geram duas linhas.
 
 ## 32. Credenciais pendentes da demonstração
 
@@ -10133,4 +10116,28 @@ Tarefa 148. Na demonstração gratuita da Gestão Académica o cadastro de **est
 - **Falha de envio:** a pendência continua aberta e um novo envio tenta de novo. Conta ainda fora da projeção (assíncrona) também continua pendente. Conta excluída ou de outra academia fecha a pendência com `conta_indisponivel`.
 - **Sem duplicar:** cada pendência é reservada de forma atómica antes do envio; dois envios ao mesmo tempo, ou repetir, nunca mandam o SMS duas vezes. Uma reserva presa há mais de 10 minutos (processo que caiu) volta a ser elegível.
 - `PUT /academia/estudante/:codigo/encarregado` também deixa a credencial do encarregado **novo** pendente na demonstração.
+
+## 33. Professores por disciplina e gestão de turma
+
+Tarefa 149. O que o professor **pode** lecionar é a **disciplina**: uma **matéria** num **ano acadêmico**. O curso vem da própria matéria (no médio e no superior a matéria pertence a um curso e tem um ano só; no fundamental a matéria tem vários anos e o professor escolhe em quais leciona). O vínculo com a **turma** é outra coisa e é feito na **gestão de turma** (e, no futuro, junto da gestão de horários): só pode ser escolhido o professor que tem a disciplina (a matéria no ano acadêmico da turma).
+
+### 33.1 Disciplinas
+
+`disciplinas: [{ "materia_id": "uuid", "ano_academico": "1_ano_fundamental" }]` no `POST /academia/professores` (opcional; sem repetidas) ou depois:
+
+| Rota | Permissão | O que faz |
+| --- | --- | --- |
+| `POST /academia/professores/:id/disciplinas` | `professores.gerir` | `{ materia_id, ano_academico }`. `201` com o `id`. `400` matéria inexistente, de outra academia, inativa ou que não oferece o ano; `409` professor já tem esta disciplina |
+| `DELETE /academia/professores/:id/disciplinas/:disciplina_id` | `professores.gerir` | Retira a disciplina (histórico preservado: `removido_em`). `409` enquanto o professor ainda leciona a matéria naquele ano em alguma turma (a mensagem lista as turmas): troque antes o professor da turma |
+
+`GET /academia/professores` e `GET /academia/professores/:id` trazem `disciplinas`. Eliminar o professor encerra as suas disciplinas e vínculos.
+
+### 33.2 Professor da turma
+
+| Rota | Permissão | O que faz |
+| --- | --- | --- |
+| `GET /academia/turma/:codigo/professores` | `professores.ver` | `data.turma` e `data.materias`: cada matéria **da turma** (mesmo nível, oferecida no ano da turma e do mesmo curso, ativa) com o `professor` atual (ou `null`) e os `candidatos` (professores ativos que têm a disciplina). Grupos do 4º ano médio: `400` |
+| `PUT /academia/turma/:codigo/professores/:materia_id` | `professores.gerir` | `{ "professor_id": "uuid" }` escolhe ou **troca** o professor (`201` na primeira escolha, `200` na troca); `{ "professor_id": null }` tira o professor (`200`). `400` professor sem a disciplina, turma inativa ou matéria que não é da turma; `404` turma de outra academia ou professor inativo/de outra academia |
+
+Um professor por turma + matéria. A troca retira o vínculo do professor antigo e cria o do novo (se a segunda gravação falha, o vínculo volta ao antigo). O professor antigo perde o acesso à turma. As rotas `POST /academia/professores/:id/vinculos` e `PUT /academia/vinculos-professor/:vinculo_id/reatribuir` **foram removidas**; `DELETE /academia/professores/:id/vinculos/:vinculo_id` continua.
 

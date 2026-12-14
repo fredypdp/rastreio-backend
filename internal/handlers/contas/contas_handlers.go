@@ -346,28 +346,30 @@ type pedidoVinculo struct {
 	MateriaID   uuid.UUID `json:"materia_id"`
 }
 
+// pedidoDisciplina é o que o professor pode lecionar: uma matéria num ano acadêmico (o curso
+// vem da matéria). Tarefa 149.
+type pedidoDisciplina struct {
+	MateriaID    uuid.UUID `json:"materia_id"`
+	AnoAcademico string    `json:"ano_academico"`
+}
+
 type pedidoProfessor struct {
 	apoio.PedidoConta
+	// Disciplinas: matéria + ano acadêmico em que o professor pode lecionar. O vínculo com
+	// turmas NÃO é feito no cadastro: é feito na gestão de turma (Tarefa 149).
+	Disciplinas []pedidoDisciplina `json:"disciplinas"`
+	// Vinculos foi retirado do cadastro; se vier preenchido a resposta é um erro claro (em vez
+	// de ignorar em silêncio um pedido que não será cumprido).
 	Vinculos []pedidoVinculo `json:"vinculos"`
 }
 
-// validarParTurmaMateria garante que turma e matéria existem na academia, estão
-// ativas e são compatíveis (mesmo nível e, quando ambas têm, mesmo curso).
-func validarParTurmaMateria(c *gin.Context, ac *academiaCtx, v pedidoVinculo) error {
-	if strings.TrimSpace(v.CodigoTurma) == "" || v.MateriaID == uuid.Nil {
-		return fmt.Errorf("cada vínculo precisa de codigo_turma e materia_id")
+// validarDisciplina garante que a matéria existe na academia, está ativa e oferece o ano
+// acadêmico pedido (matéria do fundamental tem vários anos; médio e superior, um só).
+func validarDisciplina(c *gin.Context, ac *academiaCtx, d pedidoDisciplina) error {
+	if d.MateriaID == uuid.Nil || strings.TrimSpace(d.AnoAcademico) == "" {
+		return fmt.Errorf("cada disciplina precisa de materia_id e ano_academico")
 	}
-	turma, err := apoio.GetTurmasProjection(c).GetByCodigoTurma(v.CodigoTurma, ac.Codigo)
-	if err != nil {
-		return err
-	}
-	if turma == nil {
-		return fmt.Errorf("turma '%s' não encontrada nesta academia", v.CodigoTurma)
-	}
-	if turma.Status != "ativo" {
-		return fmt.Errorf("turma '%s' está %s", v.CodigoTurma, turma.Status)
-	}
-	materia, err := apoio.GetMateriasProjection(c).GetByID(v.MateriaID)
+	materia, err := apoio.GetMateriasProjection(c).GetByID(d.MateriaID)
 	if err != nil {
 		return err
 	}
@@ -377,23 +379,14 @@ func validarParTurmaMateria(c *gin.Context, ac *academiaCtx, v pedidoVinculo) er
 	if materia.Status != "ativo" {
 		return fmt.Errorf("a matéria '%s' está %s", materia.Nome, materia.Status)
 	}
-	if (materia.Type == "superior") != (turma.Nivel == "superior") {
-		return fmt.Errorf("a matéria '%s' não é do mesmo nível da turma '%s'", materia.Nome, v.CodigoTurma)
+	oferece := false
+	for _, ano := range materia.AnosAcademicos {
+		if ano == strings.TrimSpace(d.AnoAcademico) {
+			oferece = true
+		}
 	}
-	if materia.CursoID != nil && turma.CursoID != nil && *materia.CursoID != *turma.CursoID {
-		return fmt.Errorf("a matéria '%s' pertence a outro curso que não o da turma '%s'", materia.Nome, v.CodigoTurma)
-	}
-	return nil
-}
-
-// parLivre garante que ninguém mais (ativo) tem o par turma+matéria.
-func parLivre(c *gin.Context, ac *academiaCtx, v pedidoVinculo, ignorarProfessor uuid.UUID) error {
-	atual, err := apoio.GetContasProjection(c).ProfessorDoPar(ac.Codigo, v.CodigoTurma, v.MateriaID)
-	if err != nil {
-		return err
-	}
-	if atual != uuid.Nil && atual != ignorarProfessor {
-		return fmt.Errorf("esta turma e matéria já têm um professor atribuído: use a reatribuição")
+	if !oferece {
+		return fmt.Errorf("a matéria '%s' não é oferecida no ano acadêmico '%s'", materia.Nome, d.AnoAcademico)
 	}
 	return nil
 }
@@ -409,20 +402,20 @@ func CriarProfessor(c *gin.Context) {
 		utils.RespondWithValidationError(c, fmt.Errorf("body inválido"))
 		return
 	}
+	if len(req.Vinculos) > 0 {
+		utils.RespondWithValidationError(c, fmt.Errorf("o vínculo com turmas não é feito no cadastro do professor: use a gestão de turma (PUT /academia/turma/:codigo/professores/:materia_id)"))
+		return
+	}
 	vistos := map[string]bool{}
-	for _, v := range req.Vinculos {
-		chave := v.CodigoTurma + "|" + v.MateriaID.String()
+	for _, d := range req.Disciplinas {
+		chave := d.MateriaID.String() + "|" + strings.TrimSpace(d.AnoAcademico)
 		if vistos[chave] {
-			utils.RespondWithValidationError(c, fmt.Errorf("vínculo repetido: turma '%s' e matéria %s", v.CodigoTurma, v.MateriaID))
+			utils.RespondWithValidationError(c, fmt.Errorf("disciplina repetida: matéria %s no ano '%s'", d.MateriaID, d.AnoAcademico))
 			return
 		}
 		vistos[chave] = true
-		if err := validarParTurmaMateria(c, ac, v); err != nil {
+		if err := validarDisciplina(c, ac, d); err != nil {
 			utils.RespondWithValidationError(c, err)
-			return
-		}
-		if err := parLivre(c, ac, v, uuid.Nil); err != nil {
-			utils.RespondWithConflictError(c, err.Error())
 			return
 		}
 	}
@@ -443,14 +436,14 @@ func CriarProfessor(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	vinculosCriados := []gin.H{}
-	for _, v := range req.Vinculos {
-		id, err := prof.AtribuirVinculo(v.CodigoTurma, v.MateriaID, &criador)
+	disciplinasCriadas := []gin.H{}
+	for _, d := range req.Disciplinas {
+		id, err := prof.AtribuirDisciplina(d.MateriaID, d.AnoAcademico, &criador)
 		if err != nil {
 			utils.RespondWithValidationError(c, err)
 			return
 		}
-		vinculosCriados = append(vinculosCriados, gin.H{"id": id, "codigo_turma": v.CodigoTurma, "materia_id": v.MateriaID})
+		disciplinasCriadas = append(disciplinasCriadas, gin.H{"id": id, "materia_id": d.MateriaID, "ano_academico": strings.TrimSpace(d.AnoAcademico)})
 	}
 	audit := apoio.AuditoriaDaRequisicao(c, ac.ID, "academia")
 	if err := apoio.GetRepository(c).SaveWithAudit(prof, audit); err != nil {
@@ -459,7 +452,8 @@ func CriarProfessor(c *gin.Context) {
 	}
 	cred := enviarCredenciais(c, ac, audit, prep)
 	h := dtoDaConta(&prof.ContaPessoa)
-	h["vinculos"] = vinculosCriados
+	h["disciplinas"] = disciplinasCriadas
+	h["vinculos"] = []gin.H{}
 	h["credenciais"] = cred
 	c.JSON(http.StatusCreated, gin.H{"message": "professor criado com sucesso", "data": h})
 }
@@ -483,7 +477,12 @@ func ListarProfessores(c *gin.Context) {
 			utils.RespondWithInternalError(c, err)
 			return
 		}
-		saida = append(saida, gin.H{"professor": p, "vinculos": vs})
+		ds, err := proj.DisciplinasDoProfessor(p.ID)
+		if err != nil {
+			utils.RespondWithInternalError(c, err)
+			return
+		}
+		saida = append(saida, gin.H{"professor": p, "vinculos": vs, "disciplinas": ds})
 	}
 	c.JSON(http.StatusOK, gin.H{"data": saida, "total": len(saida)})
 }
@@ -503,7 +502,12 @@ func ObterProfessor(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"data": gin.H{"professor": conta, "vinculos": vs}})
+	ds, err := apoio.GetContasProjection(c).DisciplinasDoProfessor(conta.ID)
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"professor": conta, "vinculos": vs, "disciplinas": ds}})
 }
 
 func carregarProfessor(c *gin.Context, id uuid.UUID) (*aggregates.Professor, bool) {
@@ -566,46 +570,6 @@ func EliminarProfessor(c *gin.Context) {
 	mudarEstado(c, aggregates.TipoContaProfessor, aggregates.AggregateProfessor, "eliminar")
 }
 
-// AtribuirVinculoProfessor — POST /academia/professores/:id/vinculos
-func AtribuirVinculoProfessor(c *gin.Context) {
-	ac, ok := academiaDaRequisicao(c)
-	if !ok {
-		return
-	}
-	dto, ok := contaDaAcademia(c, ac, aggregates.TipoContaProfessor)
-	if !ok {
-		return
-	}
-	var req pedidoVinculo
-	if err := c.ShouldBindJSON(&req); err != nil {
-		utils.RespondWithValidationError(c, fmt.Errorf("body inválido"))
-		return
-	}
-	if err := validarParTurmaMateria(c, ac, req); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-	if err := parLivre(c, ac, req, dto.ID); err != nil {
-		utils.RespondWithConflictError(c, err.Error())
-		return
-	}
-	prof, ok := carregarProfessor(c, dto.ID)
-	if !ok {
-		return
-	}
-	por := atorProfessores(c, ac)
-	id, err := prof.AtribuirVinculo(req.CodigoTurma, req.MateriaID, &por)
-	if err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-	if err := apoio.GetRepository(c).SaveWithAudit(prof, apoio.AuditoriaDaRequisicao(c, ac.ID, "academia")); err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, gin.H{"message": "vínculo atribuído com sucesso", "data": gin.H{"id": id, "professor_id": dto.ID, "codigo_turma": req.CodigoTurma, "materia_id": req.MateriaID}})
-}
-
 // RemoverVinculoProfessor — DELETE /academia/professores/:id/vinculos/:vinculo_id
 func RemoverVinculoProfessor(c *gin.Context) {
 	ac, ok := academiaDaRequisicao(c)
@@ -635,88 +599,6 @@ func RemoverVinculoProfessor(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "vínculo removido com sucesso"})
-}
-
-// ReatribuirVinculo — PUT /academia/vinculos-professor/:vinculo_id/reatribuir
-// Passa o par turma+matéria para outro professor. São dois agregados: o
-// vínculo sai do professor atual e entra no novo, nessa ordem (o ledger é
-// processado em ordem, logo a projeção nunca vê dois professores no mesmo par).
-// Se a segunda gravação falhar, o vínculo é devolvido ao professor de origem.
-func ReatribuirVinculo(c *gin.Context) {
-	ac, ok := academiaDaRequisicao(c)
-	if !ok {
-		return
-	}
-	vid, err := uuid.Parse(c.Param("vinculo_id"))
-	if err != nil {
-		utils.RespondWithValidationError(c, fmt.Errorf("vinculo_id inválido"))
-		return
-	}
-	var req struct {
-		ProfessorID uuid.UUID `json:"professor_id"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil || req.ProfessorID == uuid.Nil {
-		utils.RespondWithValidationError(c, fmt.Errorf("professor_id é obrigatório"))
-		return
-	}
-	proj := apoio.GetContasProjection(c)
-	vinculo, err := proj.VinculoPorID(vid)
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-	if vinculo == nil || vinculo.CodigoAcademia != ac.Codigo {
-		utils.RespondWithNotFoundError(c, "vínculo")
-		return
-	}
-	if vinculo.ProfessorID == req.ProfessorID {
-		utils.RespondWithValidationError(c, fmt.Errorf("o vínculo já pertence a este professor"))
-		return
-	}
-	destino, err := proj.GetByID(req.ProfessorID, aggregates.TipoContaProfessor)
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-	if destino == nil || destino.Status != aggregates.StatusContaAtivo || destino.CodigoAcademia == nil || *destino.CodigoAcademia != ac.Codigo {
-		utils.RespondWithNotFoundError(c, "professor de destino ativo")
-		return
-	}
-	origem, ok := carregarProfessor(c, vinculo.ProfessorID)
-	if !ok {
-		return
-	}
-	novo, ok := carregarProfessor(c, destino.ID)
-	if !ok {
-		return
-	}
-	por := atorProfessores(c, ac)
-	if err := origem.RemoverVinculo(vid, &por, "reatribuido"); err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-	novoID, err := novo.AtribuirVinculo(vinculo.CodigoTurma, vinculo.MateriaID, &por)
-	if err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-	repo := apoio.GetRepository(c)
-	audit := apoio.AuditoriaDaRequisicao(c, ac.ID, "academia")
-	if err := repo.SaveWithAudit(origem, audit); err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-	if err := repo.SaveWithAudit(novo, audit); err != nil {
-		// Devolve o vínculo ao professor de origem.
-		if volta, ok := recarregarSilencioso(c, vinculo.ProfessorID); ok {
-			if _, e := volta.AtribuirVinculo(vinculo.CodigoTurma, vinculo.MateriaID, &por); e == nil {
-				_ = repo.SaveWithAudit(volta, audit)
-			}
-		}
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"message": "vínculo reatribuído com sucesso", "data": gin.H{"id": novoID, "professor_id": destino.ID, "codigo_turma": vinculo.CodigoTurma, "materia_id": vinculo.MateriaID}})
 }
 
 func recarregarSilencioso(c *gin.Context, id uuid.UUID) (*aggregates.Professor, bool) {

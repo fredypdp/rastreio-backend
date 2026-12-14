@@ -9,66 +9,33 @@ import (
 	"spuri/internal/handlers/testsupport"
 )
 
-func TestRegisterAcademiaPublicaPassesContactFieldsToAggregate(t *testing.T) {
-	source, err := os.ReadFile("academia_handlers.go")
+// Tarefa 149: o cadastro independente virou SOLICITAÇÃO (aprovada ou reprovada por um FPP).
+// Estes testes guardam o formato do código; o comportamento está em
+// cmd/server/tarefa149_integration_test.go.
+func corpoSolicitar(t *testing.T) string {
+	t.Helper()
+	source, err := os.ReadFile("solicitacao_cadastro_handlers.go")
 	if err != nil {
-		t.Fatalf("read academia handler source: %v", err)
+		t.Fatalf("read solicitacao handler source: %v", err)
 	}
-	fn := testsupport.ExtractFunctionSource(t, string(source), "func RegisterAcademiaPublica(")
-
-	const expectedCall = "\t\treq.Endereco,\n\t\treq.Telefone,\n\t\treq.Email,\n\t\treq.Website,"
-	if !strings.Contains(fn, expectedCall) {
-		t.Fatal("RegisterAcademiaPublica deve repassar req.Telefone e req.Email para Academia.Criar, igual ao RegisterAcademia")
-	}
+	return testsupport.ExtractFunctionSource(t, string(source), "func SolicitarCadastroAcademia(")
 }
 
-func TestRegisterAcademiaPublicaDoesNotRequireAdminAuth(t *testing.T) {
-	source, err := os.ReadFile("academia_handlers.go")
-	if err != nil {
-		t.Fatalf("read academia handler source: %v", err)
-	}
-	fn := testsupport.ExtractFunctionSource(t, string(source), "func RegisterAcademiaPublica(")
-
-	forbidden := []string{"getAdminProjection(", "middleware.GetUserID(", "executorAdmin"}
-	for _, term := range forbidden {
+func TestSolicitarCadastroAcademiaNaoDependeDeAutenticacaoNemCriaConta(t *testing.T) {
+	fn := corpoSolicitar(t)
+	for _, term := range []string{"GetAdminProjection(", "middleware.GetUserID(", "executorAdmin", "SaveWithAudit(", "GenerateTempPassword", "DefinirSenhaTemporaria", `PostForm("senha")`} {
 		if strings.Contains(fn, term) {
-			t.Fatalf("RegisterAcademiaPublica não deve depender de autenticação/admin — encontrado %q", term)
+			t.Fatalf("SolicitarCadastroAcademia não deve conter %q: o pedido é público e não cria conta nem guarda senha", term)
 		}
 	}
 }
 
-func TestRegisterAcademiaPublicaForcesNilCriadoPor(t *testing.T) {
-	source, err := os.ReadFile("academia_handlers.go")
-	if err != nil {
-		t.Fatalf("read academia handler source: %v", err)
-	}
-	fn := testsupport.ExtractFunctionSource(t, string(source), "func RegisterAcademiaPublica(")
-
-	if !strings.Contains(fn, "\t\treq.AnosAcademicos,\n\t\tnil,") {
-		t.Fatal("RegisterAcademiaPublica deve chamar academia.Criar com criadoPor=nil (cadastro público sem admin executor)")
-	}
-}
-
-func TestRegisterAcademiaPublicaRequiresCustomPassword(t *testing.T) {
-	source, err := os.ReadFile("academia_handlers.go")
-	if err != nil {
-		t.Fatalf("read academia handler source: %v", err)
-	}
-	fn := testsupport.ExtractFunctionSource(t, string(source), "func RegisterAcademiaPublica(")
-
-	mustContain := []string{
-		`c.PostForm("senha")`,
-		`fmt.Errorf("senha é obrigatória")`,
-		"utils.ValidateSenha(senha)",
-	}
-	for _, term := range mustContain {
+func TestSolicitarCadastroAcademiaExigeEmailEValidaOsMesmosDadosDoFPP(t *testing.T) {
+	fn := corpoSolicitar(t)
+	for _, term := range []string{"validarCadastroAcademia(&req)", "emailObrigatorioDaAcademia(req.Email)"} {
 		if !strings.Contains(fn, term) {
-			t.Fatalf("RegisterAcademiaPublica deve exigir senha customizada — não encontrado: %q", term)
+			t.Fatalf("SolicitarCadastroAcademia deve usar %q (mesmas regras do cadastro pelo FPP)", term)
 		}
-	}
-	// Tarefa 123: não existe mais senha padrão; a pública usa a senha do formulário.
-	if strings.Contains(fn, "GenerateTempPassword") || strings.Contains(fn, "DefinirSenhaTemporaria") {
-		t.Fatal("RegisterAcademiaPublica não deve gerar senha temporária; a senha é a escolhida pela academia")
 	}
 }
 
@@ -80,7 +47,10 @@ func TestRegisterAcademiaDoesNotAcceptCustomPassword(t *testing.T) {
 	fn := testsupport.ExtractFunctionSource(t, string(source), "func RegisterAcademia(")
 
 	if strings.Contains(fn, `c.PostForm("senha")`) {
-		t.Fatal("RegisterAcademia (fluxo admin) não deve aceitar senha customizada — comportamento deve continuar exclusivo do cadastro público")
+		t.Fatal("RegisterAcademia (fluxo admin) não deve aceitar senha: a senha temporária é gerada pelo sistema")
+	}
+	if strings.Contains(fn, "EnviarCredenciaisSMS(") || !strings.Contains(fn, "EnviarCredenciaisEmail(") {
+		t.Fatal("RegisterAcademia deve enviar as credenciais temporárias por e-mail (Tarefa 149), não por SMS")
 	}
 }
 

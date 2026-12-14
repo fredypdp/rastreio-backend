@@ -201,13 +201,14 @@ func ReenviarCredenciaisAcademia(c *gin.Context) {
 	var (
 		idStr, nome string
 		telefone    sql.NullString
+		email       sql.NullString
 		desde       sql.NullTime
 		pendente    bool
 	)
 	err := apoio.GetDbClient(c).DB().QueryRow(`
-		SELECT id::text, nome, telefone, sessoes_validas_desde, COALESCE(deve_alterar_senha, FALSE)
+		SELECT id::text, nome, telefone, email, sessoes_validas_desde, COALESCE(deve_alterar_senha, FALSE)
 		  FROM projection_academias`+db.JoinCredenciaisAcademia("projection_academias.id")+` WHERE codigo_academia = $1`, codigo,
-	).Scan(&idStr, &nome, &telefone, &desde, &pendente)
+	).Scan(&idStr, &nome, &telefone, &email, &desde, &pendente)
 	if err == sql.ErrNoRows {
 		utils.RespondWithNotFoundError(c, "academia")
 		return
@@ -220,15 +221,21 @@ func ReenviarCredenciaisAcademia(c *gin.Context) {
 		responderIntervaloReenvio(c, restante)
 		return
 	}
-	var telPtr *string
-	if telefone.Valid {
-		v := telefone.String
-		telPtr = &v
-	}
-	destino, err := apoio.TelefoneDestinoCredenciaisAcademia(telPtr)
-	if err != nil {
-		utils.RespondWithValidationError(c, fmt.Errorf("%v — atualize o telefone da academia antes de reenviar", err))
-		return
+	// Tarefa 149: as credenciais temporárias da academia seguem por E-MAIL. Só uma academia
+	// antiga, sem e-mail, ainda recebe por SMS (e então precisa de telefone válido).
+	emailDestino := strings.TrimSpace(email.String)
+	var destino string
+	if emailDestino == "" {
+		var telPtr *string
+		if telefone.Valid {
+			v := telefone.String
+			telPtr = &v
+		}
+		destino, err = apoio.TelefoneDestinoCredenciaisAcademia(telPtr)
+		if err != nil {
+			utils.RespondWithValidationError(c, fmt.Errorf("%v — a academia não tem e-mail: atualize o e-mail (ou o telefone) antes de reenviar", err))
+			return
+		}
 	}
 
 	uid, err := uuid.Parse(idStr)
@@ -263,6 +270,11 @@ func ReenviarCredenciaisAcademia(c *gin.Context) {
 	}
 
 	log.Printf("[credenciais] reenvio solicitado por admin para academia %s", codigo)
+	if emailDestino != "" {
+		credenciais := apoio.EnviarCredenciaisEmail(c, emailDestino, nome, codigo, senha)
+		c.JSON(http.StatusOK, gin.H{"message": "credenciais redefinidas", "credenciais": credenciais})
+		return
+	}
 	credenciais := apoio.EnviarCredenciaisSMS(c.Request.Context(), c, apoio.AtorComunicacao{ID: userID, Tipo: "admin"}, audit, destino, nome, codigo, senha, true)
 	c.JSON(http.StatusOK, gin.H{"message": "credenciais redefinidas", "credenciais": credenciais})
 }

@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
+	"spuri/internal/db"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -327,11 +329,19 @@ func UploadDocumentoAcademia(c *gin.Context) {
 		utils.RespondWithInternalError(c, fmt.Errorf("falha no upload do alvara: %w", err))
 		return
 	}
+	// Tarefa 149: com o PDF anexado, a "anexação do documento NIF pendente" deixa de valer.
+	// Falha ao registrar não desfaz o upload (o arquivo já está guardado); só é registada.
+	userID, _ := middleware.GetUserID(c)
+	userType, _ := middleware.GetUserType(c)
+	if err := apoio.RegistrarDocumentoNIFAnexado(c.Request.Context(), apoio.GetDbClient(c), db.AuditContext{UserID: userID.String(), UserType: userType, IP: c.ClientIP()}, academia.ID, academia.CodigoAcademia, userType+":"+userID.String()); err != nil {
+		log.Printf("[WARN] documento NIF de %s enviado mas não registado como anexado: %v", academia.CodigoAcademia, err)
+	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"message":         "alvará enviado com sucesso",
-		"codigo_academia": academia.CodigoAcademia,
-		"download_url":    apoio.AcademiaDocumentoDownloadURL(academia.CodigoAcademia, "alvara"),
+		"message":              "alvará enviado com sucesso",
+		"documento_nif_status": apoio.DocumentoNIFAnexado,
+		"codigo_academia":      academia.CodigoAcademia,
+		"download_url":         apoio.AcademiaDocumentoDownloadURL(academia.CodigoAcademia, "alvara"),
 	})
 }
 
