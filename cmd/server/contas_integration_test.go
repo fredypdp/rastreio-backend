@@ -329,8 +329,17 @@ func TestContas06ProfessorTemVinculosEVeSoAsSuasTurmas(t *testing.T) {
 	}
 
 	// Gestão de turma: só quem tem a disciplina pode ser o professor da turma.
+	// Tarefa 150: o professor precisa de ao menos uma disciplina (aqui, outra matéria; a que
+	// habilita para a turma é dada depois).
+	outraMateria := criarMateriaTeste(t, fx, "Física")
+	if code, resp := statusDe(t, fx, http.MethodPost, "/academia/professores", fx.token, map[string]any{
+		"nome": "Professor Sem Disciplina", "genero": "feminino", "data_nascimento": "1986-02-03", "telefone": novoTelefone(),
+	}); code != http.StatusBadRequest && code != http.StatusUnprocessableEntity {
+		t.Fatalf("professor sem disciplina deve ser recusado: %d %v", code, resp)
+	}
 	profB, _, _ := criarContaViaAPI(t, fx, sms, "/academia/professores", map[string]any{
 		"nome": "Professor Beta", "genero": "feminino", "data_nascimento": "1986-02-03", "telefone": novoTelefone(),
+		"disciplinas": []map[string]any{{"materia_id": outraMateria, "ano_academico": "1_ano_fundamental"}},
 	})
 	reconstruirContas(t, fx)
 	rotaTurma := "/academia/turma/" + fx.turmaAtiva.CodigoTurma + "/professores/" + materia
@@ -349,10 +358,18 @@ func TestContas06ProfessorTemVinculosEVeSoAsSuasTurmas(t *testing.T) {
 	reconstruirContas(t, fx)
 	_, lista := statusDe(t, fx, http.MethodGet, "/academia/turma/"+fx.turmaAtiva.CodigoTurma+"/professores", fx.token, nil)
 	mats, _ := dataMap(lista)["materias"].([]any)
-	if len(mats) != 1 {
-		t.Fatalf("a turma deveria listar 1 matéria: %v", lista)
+	if len(mats) != 2 {
+		t.Fatalf("a turma deveria listar as 2 matérias (Matemática e Física): %v", lista)
 	}
-	m0 := mats[0].(map[string]any)
+	var m0 map[string]any
+	for _, m := range mats {
+		if mm := m.(map[string]any); mm["materia_id"] == materia {
+			m0 = mm
+		}
+	}
+	if m0 == nil {
+		t.Fatalf("Matemática deveria estar na lista: %v", lista)
+	}
 	if p, _ := m0["professor"].(map[string]any); p == nil || p["id"] != profA {
 		t.Fatalf("professor atual da matéria: %v", m0)
 	}
@@ -401,7 +418,7 @@ func TestContas06ProfessorTemVinculosEVeSoAsSuasTurmas(t *testing.T) {
 	}
 
 	// Não se retira a disciplina de quem ainda leciona a matéria na turma.
-	discB := primeiraDisciplina(t, fx, profB)
+	discB := disciplinaDaMateria(t, fx, profB, materia)
 	if code, resp := statusDe(t, fx, http.MethodDelete, "/academia/professores/"+profB+"/disciplinas/"+discB, fx.token, nil); code != http.StatusConflict {
 		t.Fatalf("disciplina em uso deveria dar 409, recebi %d %v", code, resp)
 	}
@@ -414,10 +431,10 @@ func TestContas06ProfessorTemVinculosEVeSoAsSuasTurmas(t *testing.T) {
 	}
 }
 
-func primeiraDisciplina(t *testing.T, fx *turmaVinculoFixture, professorID string) string {
+func disciplinaDaMateria(t *testing.T, fx *turmaVinculoFixture, professorID, materiaID string) string {
 	t.Helper()
 	var id string
-	if err := fx.client.DB().QueryRow(`SELECT id::text FROM projection_professor_disciplinas WHERE professor_id = $1 AND removido_em IS NULL`, professorID).Scan(&id); err != nil {
+	if err := fx.client.DB().QueryRow(`SELECT id::text FROM projection_professor_disciplinas WHERE professor_id = $1 AND materia_id::text = $2 AND removido_em IS NULL`, professorID, materiaID).Scan(&id); err != nil {
 		t.Fatalf("disciplina do professor %s: %v", professorID, err)
 	}
 	return id

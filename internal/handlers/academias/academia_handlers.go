@@ -55,6 +55,10 @@ type RegisterAcademiaRequest struct {
 	// AnosAcademicos — obrigatório para tipo="escola" com nivel_escolar "fundamental" ou "misto".
 	// Subconjunto de: 1_fundamental … nono_fundamental.
 	AnosAcademicos []string `json:"anos_academicos"`
+	// Senha só vale no cadastro INDEPENDENTE (solicitação, Tarefa 150): quem pede a escolhe.
+	// O cadastro feito por administrador (RegisterAcademia) a ignora: a senha temporária é
+	// gerada pelo sistema e enviada por e-mail.
+	Senha string `json:"senha"`
 }
 
 func RegisterAcademia(c *gin.Context) {
@@ -1358,6 +1362,7 @@ func bindRegisterAcademiaRequest(c *gin.Context) (RegisterAcademiaRequest, *mult
 		req = RegisterAcademiaRequest{
 			Nivel: get("nivel"), Type: get("type"), Nome: get("nome"), NIF: getRaw("nif"), Provincia: get("provincia"), Endereco: get("endereco"),
 			Cursos: c.PostFormArray("cursos"), AnosAcademicos: c.PostFormArray("anos_academicos"),
+			Senha: get("senha"),
 		}
 		if v := get("telefone"); v != "" {
 			req.Telefone = &v

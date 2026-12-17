@@ -108,7 +108,7 @@ func TestSegurancaPontosDeCriacaoUsamSenhaTemporaria(t *testing.T) {
 		"internal/handlers/apoio/conta_pessoa_plano.go":    {"GenerateTempPassword()", "DefinirSenhaTemporaria()"},
 		"internal/handlers/contas/contas_handlers.go":      {"DefinirSenhaTemporaria()"},
 		"internal/handlers/academias/academia_handlers.go": {"GenerateTempPassword()", "DefinirSenhaTemporaria()", "EnviarCredenciaisEmail("},
-		// Tarefa 149: a aprovação da solicitação cria a academia com senha temporária gerada.
+		// Tarefa 149/150: a aprovação de solicitação SEM senha própria (antiga) gera a temporária.
 		"internal/handlers/academias/solicitacao_cadastro_handlers.go": {"GenerateTempPassword()", "DefinirSenhaTemporaria()", "EnviarCredenciaisEmail("},
 		"internal/handlers/administradores/admin_handlers.go":          {"GenerateTempPassword()", "DefinirSenhaTemporaria()"},
 	}
@@ -120,12 +120,18 @@ func TestSegurancaPontosDeCriacaoUsamSenhaTemporaria(t *testing.T) {
 			}
 		}
 	}
-	// SolicitarCadastroAcademia só grava o pedido: não gera senha nem cria conta (Tarefa 149).
+	// SolicitarCadastroAcademia (cadastro independente): quem pede escolhe a senha; ela é guardada
+	// só como hash e o pedido não cria conta (Tarefa 150). Não gera senha temporária.
 	solic := fonte(t, arquivos, "internal/handlers/academias/solicitacao_cadastro_handlers.go")
 	fn := testsupport.ExtractFunctionSource(t, solic, "func SolicitarCadastroAcademia(")
-	for _, proibido := range []string{"GenerateTempPassword", "DefinirSenhaTemporaria", "SaveWithAudit", "bcrypt", `PostForm("senha")`} {
+	for _, obrigatorio := range []string{"utils.ValidateSenha(", "bcrypt.GenerateFromPassword("} {
+		if !strings.Contains(fn, obrigatorio) {
+			t.Errorf("SolicitarCadastroAcademia deve conter %q: a senha é escolhida por quem pede e guardada só como hash", obrigatorio)
+		}
+	}
+	for _, proibido := range []string{"GenerateTempPassword", "DefinirSenhaTemporaria", "SaveWithAudit"} {
 		if strings.Contains(fn, proibido) {
-			t.Errorf("SolicitarCadastroAcademia não deve conter %q: o pedido não cria conta nem guarda senha", proibido)
+			t.Errorf("SolicitarCadastroAcademia não deve conter %q: o pedido não cria conta nem gera senha temporária", proibido)
 		}
 	}
 }

@@ -1,8 +1,8 @@
 ---
-modificado: 14-12-2026 18:00
+modificado: 14-12-2026 22:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 7.3.0
+Versão atual: 7.4.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **7.4.0** | 150 | Correção da Tarefa 149 e validação. **Cadastro independente de academia volta a aceitar a senha definida por quem pede:** `POST /academia/cadastro` exige `senha` (mesmas regras de senha das outras contas; `400` se ausente ou fraca); a solicitação a guarda só como **hash** (`solicitacoes_cadastro_academia.senha_hash`, migration 159) e a aprovação cria a academia ativa com essa senha, **sem troca obrigatória e sem e-mail de credenciais** (`credenciais: null`, `senha_definida_pela_academia: true`); aprovação e reprovação apagam o hash. Só o cadastro feito por administrador (`POST /dominis/academia/cadastro`) gera a senha temporária e a envia por e-mail. Solicitação criada na 149 (sem senha) continua aprovando com senha temporária por e-mail. **`disciplinas` passa a ser obrigatório** (ao menos uma) em `POST /academia/professores`. **Decisões concorrentes da mesma solicitação** dão `409` para a que chega depois (antes podiam dar `500`); o PDF do NIF só é movido para a academia depois da decisão gravada. |
 | **7.3.0** | 149 | Professor por disciplina, cadastro de academia por solicitação, documento NIF opcional, encarregado mais velho e guia de avaliação final em arquivo único. **Rotas removidas:** `POST /academia/professores/:id/vinculos` e `PUT /academia/vinculos-professor/:vinculo_id/reatribuir` (o vínculo com a turma passa à gestão de turma). **Mudanças de contrato:** `POST /academia/professores` troca `vinculos` por `disciplinas` (`vinculos` preenchido dá `400`); `POST /academia/cadastro` deixa de criar conta e de aceitar `senha`: grava uma **solicitação** (`201 { id, status: "pendente" }`); `POST /dominis/academia/cadastro` exige `email` (telefone opcional) e envia as credenciais por **e-mail**; o reenvio de credenciais da academia também vai por e-mail; `GET /academia/avaliacao-final/guia`: `versoes` tem no máximo o guia atual e `POST` num guia existente devolve `200` (substitui). **Rotas novas:** `POST/DELETE /academia/professores/:id/disciplinas`, `GET /academia/turma/:codigo/professores`, `PUT /academia/turma/:codigo/professores/:materia_id`, `GET /dominis/solicitacoes-cadastro-academia`, `GET …/:id/alvara`, `PUT …/:id/aprovar`, `PUT …/:id/reprovar`. **Campos novos:** `documento_nif_status` e `documento_nif_rotulo` na ficha (`GET /consultar-academia/:codigo`) e na lista (`GET /academias`) de academias, só para autenticados. **Regra nova:** o encarregado é sempre mais velho do que o estudante. Migration 158. |
 | **7.2.0** | 148 | Demonstração com cadastro, credenciais pendentes e guia de avaliação final do ensino superior. **Muda comportamento** (sem remover campo): (1) durante a demonstração o cadastro de estudantes e de encarregado **passa a funcionar** (limite `500` estudantes) mas as credenciais **não são enviadas**: `credenciais.enviada = false`, `credenciais.motivo = "demonstracao_credenciais_pendentes"`, e ficam pendentes (seção 32); o recurso excluído da demonstração passa a ser `envio_credenciais_estudantes` (em vez de `cadastro_estudantes` e `cadastro_encarregado`), que também barra `POST /estudantes/:codigo/credenciais/reenviar`. (2) Rotas novas, só acrescentadas: `GET/POST /academia/avaliacao-final/guia`, `GET /academia/avaliacao-final/guia/download`, `GET /dominis/avaliacao-final/guias`, `GET /dominis/avaliacao-final/guias/:codigo_academia/download` (seção 31); `GET /academia/credenciais-pendentes`, `POST /academia/credenciais-pendentes/enviar` (seção 32). (3) `GET /academia/configuracao-status` ganha o passo `guia-avaliacao-final` para o superior (`categorias-superiores` e `regras-superiores` continuam na resposta até a Parte 3 do Plano 2). Migration 157. |
 | **7.1.0** | 147 | Parte 12: **Facturação com Ulemo** (seção 30). Rotas novas, sem mudar nenhuma existente: `GET/PUT /facturacao/configuracao`, `PUT/DELETE /facturacao/credenciais`, `GET /facturacao/documentos` (+ `/:id` e `/:id/pdf`), `POST /facturacao/facturas`, `POST /facturacao/documentos/:id/emitir`, `POST /facturacao/documentos/:id/notas-credito`, `GET /facturacao/recibos` e `GET /facturacao/recibos/cobranca/:cobranca_id` (+ `/pdf`), e o equivalente do Spuri em `/admin/facturacao/*` (só FPP). O pagamento confirmado passa a gerar sozinho um comprovativo (FR, ou RC se houver factura) emitido pelo Ulemo, guardado no Mega e enviado ao e-mail verificado de quem pagou. Tabelas CRUD novas (migration 156): `facturacao_emissores`, `facturacao_documentos`, `facturacao_envios_email`. |
@@ -1532,7 +1533,7 @@ Quando o `alvara` não é enviado, a resposta também inclui `aviso` com a URL d
 
 ### POST /academia/cadastro
 
-**Solicitação de cadastro de academia (Tarefa 149).** O cadastro independente **não cria conta nem pede senha**: grava uma **solicitação** que um administrador `fpp` aprova ou reprova. A rota continua **oculta** (não é exposta na plataforma; o link é enviado diretamente). `multipart/form-data` ou JSON, com as mesmas regras de dados de `POST /dominis/academia/cadastro` (`nif` de 10 dígitos, não único; `alvara` PDF opcional de até 10 MB). `email` é **obrigatório**; `telefone`, opcional. Um campo `senha` é ignorado.
+**Solicitação de cadastro independente de academia (Tarefas 149 e 150).** O cadastro independente **não cria a conta na hora**: grava uma **solicitação** que um administrador `fpp` aprova ou reprova. **Quem pede define a sua senha** (`senha`, obrigatória, com as mesmas regras de senha das outras contas: 8 a 128 caracteres, letra e número; `400` se faltar ou for fraca). A solicitação guarda só o **hash** (bcrypt); a senha nunca é guardada em texto, nunca sai na API e o hash é apagado na aprovação e na reprovação. A rota é **pública no servidor**; o frontend não a expõe (não há link na plataforma: o endereço da página é enviado diretamente aos clientes). `multipart/form-data` (senha no campo `senha`) ou JSON, com as mesmas regras de dados de `POST /dominis/academia/cadastro` (`nif` de 10 dígitos, não único; `alvara` PDF opcional de até 10 MB). `email` é **obrigatório** (é para ele que a decisão é avisada); `telefone`, opcional.
 
 **Proteção**: nenhuma autenticação (rota pública) | limite de taxa por IP (rajada de 10, reposição de 1 a cada 3 minutos).
 
@@ -1549,7 +1550,7 @@ Os administradores com permissão de ativação são avisados por e-mail. O PDF 
 
 **Erros:**
 
-- `400` — dados inválidos (mesmas regras do cadastro por admin) ou `email` ausente/inválido
+- `400` — dados inválidos (mesmas regras do cadastro por admin), `email` ausente/inválido ou `senha` ausente/fraca
 - `409` — já existe uma solicitação **pendente** para este e-mail (`lower(email)`); depois de aprovada ou reprovada, o e-mail pode pedir de novo
 - `429` — limite de taxa por IP
 
@@ -1559,10 +1560,10 @@ Os administradores com permissão de ativação são avisados por e-mail. O PDF 
 | --- | --- |
 | `GET /dominis/solicitacoes-cadastro-academia[?status=pendente\|aprovada\|reprovada]` | Lista (as mais recentes primeiro, até 500). Cada item traz os dados do pedido, `status`, `documento_nif_anexado`, `analisada_por`, `analisada_em`, `motivo_reprovacao`, `codigo_academia` e `academia_id` (depois de aprovada) |
 | `GET /dominis/solicitacoes-cadastro-academia/:id/alvara` | PDF do NIF enviado no pedido (`404` se não enviou) |
-| `PUT /dominis/solicitacoes-cadastro-academia/:id/aprovar` | Cria a academia **já ativa**, com senha temporária **gerada pelo sistema** e enviada por e-mail (`credenciais`), move o PDF do NIF (se houver) para a academia e avisa a instituição. `200` com `codigo_academia`, `credenciais`, `documento_nif_status`. `409` se a solicitação já foi decidida |
+| `PUT /dominis/solicitacoes-cadastro-academia/:id/aprovar` | Cria a academia **já ativa**, com a **senha que quem pediu escolheu** (sem troca obrigatória e sem e-mail de credenciais: `credenciais: null`, `senha_definida_pela_academia: true`) e avisa a instituição por e-mail (sem senha no e-mail). Solicitação antiga, sem senha (criada na Tarefa 149): senha temporária gerada pelo sistema e enviada por e-mail (`credenciais`, `senha_definida_pela_academia: false`). Move o PDF do NIF (se houver) para a academia **depois** da decisão gravada. `200` com `codigo_academia`, `documento_nif_status`. `409` se a solicitação já foi decidida **ou está sendo decidida em outro pedido** |
 | `PUT /dominis/solicitacoes-cadastro-academia/:id/reprovar` | Corpo `{ "motivo": "..." }` (5 a 500 caracteres, obrigatório). Reprova, apaga o PDF guardado e avisa a instituição com o motivo. `409` se já foi decidida |
 
-Duas decisões ao mesmo tempo nunca passam: a solicitação é lida com trava. Cada decisão fica na auditoria (`SolicitacaoCadastroAcademiaAprovada` / `Reprovada`). Tabela `solicitacoes_cadastro_academia` (migration 158); nunca guarda senha.
+Duas decisões ao mesmo tempo nunca passam: a solicitação é lida com trava e a segunda recebe `409`. Cada decisão fica na auditoria (`SolicitacaoCadastroAcademiaAprovada` / `Reprovada`). Tabela `solicitacoes_cadastro_academia` (migration 158); nunca guarda senha.
 
 ---
 
@@ -9689,7 +9690,7 @@ Pertencem a uma academia e estão **vinculados a pares turma + matéria**. Um pa
 
 | Rota | Permissão do secretário | Descrição |
 | --- | --- | --- |
-| `POST /academia/professores` | `professores.gerir` | Cria o professor (mesmos campos do secretário, sem `permissoes`) e, opcionalmente, `disciplinas: [{ "materia_id": "uuid", "ano_academico": "1_ano_fundamental" }]` (ver seção 33). **O vínculo com turmas não se faz aqui**: `vinculos` preenchido dá `400`. Gera `PFnnnnnn` e senha temporária (SMS; por e-mail na demonstração). |
+| `POST /academia/professores` | `professores.gerir` | Cria o professor (mesmos campos do secretário, sem `permissoes`) e `disciplinas: [{ "materia_id": "uuid", "ano_academico": "1_ano_fundamental" }]` (**obrigatório: ao menos uma**; ver seção 33). **O vínculo com turmas não se faz aqui**: `vinculos` preenchido dá `400`. Gera `PFnnnnnn` e senha temporária (SMS; por e-mail na demonstração). |
 | `GET /academia/professores` | `professores.ver` | Lista professores com os vínculos de turma e as `disciplinas` ativas. |
 | `GET /academia/professores/:id` | `professores.ver` | Um professor e os vínculos. |
 | `PUT /academia/professores/:id` | `professores.gerir` | Dados pessoais. |
@@ -10123,7 +10124,7 @@ Tarefa 149. O que o professor **pode** lecionar é a **disciplina**: uma **maté
 
 ### 33.1 Disciplinas
 
-`disciplinas: [{ "materia_id": "uuid", "ano_academico": "1_ano_fundamental" }]` no `POST /academia/professores` (opcional; sem repetidas) ou depois:
+`disciplinas: [{ "materia_id": "uuid", "ano_academico": "1_ano_fundamental" }]` no `POST /academia/professores` (**obrigatório: ao menos uma**, sem repetidas; vazio dá `400`) e depois:
 
 | Rota | Permissão | O que faz |
 | --- | --- | --- |

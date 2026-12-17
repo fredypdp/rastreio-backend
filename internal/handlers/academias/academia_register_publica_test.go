@@ -23,16 +23,16 @@ func corpoSolicitar(t *testing.T) string {
 
 func TestSolicitarCadastroAcademiaNaoDependeDeAutenticacaoNemCriaConta(t *testing.T) {
 	fn := corpoSolicitar(t)
-	for _, term := range []string{"GetAdminProjection(", "middleware.GetUserID(", "executorAdmin", "SaveWithAudit(", "GenerateTempPassword", "DefinirSenhaTemporaria", `PostForm("senha")`} {
+	for _, term := range []string{"GetAdminProjection(", "middleware.GetUserID(", "executorAdmin", "SaveWithAudit(", "GenerateTempPassword", "DefinirSenhaTemporaria"} {
 		if strings.Contains(fn, term) {
-			t.Fatalf("SolicitarCadastroAcademia não deve conter %q: o pedido é público e não cria conta nem guarda senha", term)
+			t.Fatalf("SolicitarCadastroAcademia não deve conter %q: o pedido é público e não cria conta nem gera senha temporária", term)
 		}
 	}
 }
 
-func TestSolicitarCadastroAcademiaExigeEmailEValidaOsMesmosDadosDoFPP(t *testing.T) {
+func TestSolicitarCadastroAcademiaExigeEmailSenhaEValidaOsMesmosDadosDoFPP(t *testing.T) {
 	fn := corpoSolicitar(t)
-	for _, term := range []string{"validarCadastroAcademia(&req)", "emailObrigatorioDaAcademia(req.Email)"} {
+	for _, term := range []string{"validarCadastroAcademia(&req)", "emailObrigatorioDaAcademia(req.Email)", "req.Senha", "utils.ValidateSenha("} {
 		if !strings.Contains(fn, term) {
 			t.Fatalf("SolicitarCadastroAcademia deve usar %q (mesmas regras do cadastro pelo FPP)", term)
 		}

@@ -355,7 +355,7 @@ type pedidoDisciplina struct {
 
 type pedidoProfessor struct {
 	apoio.PedidoConta
-	// Disciplinas: matéria + ano acadêmico em que o professor pode lecionar. O vínculo com
+	// Disciplinas (obrigatória, ao menos uma): matéria + ano acadêmico em que o professor pode lecionar. O vínculo com
 	// turmas NÃO é feito no cadastro: é feito na gestão de turma (Tarefa 149).
 	Disciplinas []pedidoDisciplina `json:"disciplinas"`
 	// Vinculos foi retirado do cadastro; se vier preenchido a resposta é um erro claro (em vez
@@ -404,6 +404,12 @@ func CriarProfessor(c *gin.Context) {
 	}
 	if len(req.Vinculos) > 0 {
 		utils.RespondWithValidationError(c, fmt.Errorf("o vínculo com turmas não é feito no cadastro do professor: use a gestão de turma (PUT /academia/turma/:codigo/professores/:materia_id)"))
+		return
+	}
+	// Tarefa 150: o professor tem de ter ao menos uma disciplina (é o que permite escolhê-lo
+	// para uma turma na gestão de turma).
+	if len(req.Disciplinas) == 0 {
+		utils.RespondWithValidationError(c, fmt.Errorf("informe ao menos uma disciplina (matéria e ano acadêmico) para o professor"))
 		return
 	}
 	vistos := map[string]bool{}

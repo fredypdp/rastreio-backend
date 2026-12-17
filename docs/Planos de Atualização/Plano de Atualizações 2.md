@@ -28,6 +28,11 @@ Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano
 | 7 | Refazer matrícula *(antiga 18)* | Parte 8 do plano principal; Parte 2 deste plano | Pendente | |
 | 8 | Sumários sequenciais *(antiga 19)* | Parte 4 e 2B (2B-1 feita) do plano principal | Pendente | |
 | 9 | Documento de identificação alternativo: passaporte *(antiga 20)* | Partes 4 e 5 e 2B-5 do plano principal | Pendente | |
+| 11 | Remoção total do suporte a upload e armazenamento de documento do NIF (o NIF fica só como código no campo) | Tarefas 149 e 150 (back-end) e 53 (front-end) | Pendente | |
+| 12 | Revisão das regras de anulação, cancelamento e afins de cobrança pela academia e pelo secretário | Tarefa 53 (front-end desativou os botões) | Pendente | |
+| 13 | Pendências da Tarefa 53 (front-end): revisão visual, modais que sobraram, ajustes de tela e testes automatizados | Tarefa 53 | Pendente | |
+
+**Partes 11 e 12 (criadas em 2026-12-14, fora da ordem das outras):** a Parte 11 depende só das Tarefas 149, 150 e 53; a Parte 12 depende da Tarefa 53 e de decisão do dono do produto sobre as regras; a Parte 13 reúne o que ficou pendente na Tarefa 53.
 
 **Ordem dentro deste plano:** a **Parte 10** é a segunda a fazer, logo depois da Parte 1 (não depende de nenhuma das outras e só mexe no front-end). A Parte 3 e a Parte 7 esperam a Parte 2; a Parte 9 espera a 2B-5 do plano principal (a correção do encarregado, dentro dela, não espera). As demais não dependem uma da outra e podem andar em paralelo, uma tarefa de cada vez nos arquivos disputados (`main.go`, `Documentação da API.md` e os dois planos). No plano principal, a Parte 24 depende da **Parte 2 deste plano**.
 
@@ -312,6 +317,77 @@ Hoje a tela `/configuracoes/pagamentos-manuais` deixa o campo "Data de início" 
 
 ---
 
+### Parte 11 — Remoção total do suporte a upload e armazenamento de documento do NIF
+
+**Estado:** Pendente · **Depende de:** Tarefas 149 e 150 (back-end) e Tarefa 53 (front-end). **Pedido em 2026-12-14.**
+
+**Origem do pedido:** o documento enviado e guardado hoje é o **alvará**; foi confundido com um "documento do NIF". **Nunca existiu armazenamento de documento do NIF.** O **NIF deve continuar existindo só como código gravado no campo `nif`** (10 dígitos, validado, não único, alteração por solicitação aprovada), sem nenhum documento associado. Por isso todo o suporte a enviar, guardar, baixar e acompanhar esse documento sai.
+
+**O que sai (levantamento em 2026-12-14; conferir no código antes de começar):**
+
+- **Rotas:** `POST /documentos/academias/:codigo/alvara/upload`, `GET /documentos/academias/:codigo/alvara/download` e `GET /dominis/solicitacoes-cadastro-academia/:id/alvara`; o campo `alvara` (multipart) de `POST /dominis/academia/cadastro` e de `POST /academia/cadastro`; o campo `documentos` (links de download) nas respostas de academia.
+- **Código:** `DocumentosComDownloadAcademia` e o caminho `<código>/Documentação formal/alvara_<código>.pdf` (`apoio/documentos.go`); `UploadDocumentoAcademia` e `DownloadDocumentoAcademia` (`documentos/documento_download_handlers.go`); o envio do PDF no cadastro (`academia_handlers.go`) e na solicitação (`solicitacao_cadastro_handlers.go`, inclusive mover/apagar o PDF na aprovação e na reprovação); a referência a `alvara` em `storage/migration.go`, em `administradores/storage_migration_handlers.go`, em `permissoes/permissoes.go` e em `modulos/rotas.go`.
+- **Estado "anexação do documento NIF pendente" (Tarefa 149):** `apoio/documento_nif.go`, os campos `documento_nif_status` e `documento_nif_rotulo` (ficha e lista de academias, respostas de cadastro e de aprovação) e `documento_nif_anexado` na lista de solicitações.
+- **Tabelas:** `academia_documento_nif` e a coluna `solicitacoes_cadastro_academia.alvara_path` (migration nova; **não** editar as já aplicadas). Migration 080 (`academia_nif_alvara_pdf_errors`) e o que mais citar `alvara` só mudam por migration nova.
+- **Armazenamento:** os PDFs já guardados (`<código>/Documentação formal/alvara_*.pdf` e `Solicitações de cadastro/*`) precisam de decisão: **(a confirmar)** apagar todos ou deixar sem uso. Apagar exige o relatório de quantos existem e a confirmação antes.
+- **Front-end:** o campo de PDF no cadastro de academia (FPP e independente), o estado pendente (se algum dia for exibido), qualquer link de download do alvará.
+- **Documentação:** `Documentação da API.md` (rotas e campos acima), `CLAUDE.md` e a linha "Cadastro de academia" da tabela de regras.
+
+**Fica:** o campo `nif` (cadastro, validação de 10 dígitos, solicitação de alteração do NIF `/academia/solicitacoes-nif`); a auditoria do que já aconteceu (o histórico não se apaga).
+
+**Entregas**
+- [ ] Levantamento final do que existe e relatório de PDFs guardados no armazenamento
+- [ ] Decisão sobre os PDFs já guardados (**a confirmar**)
+- [ ] Remoção no back-end (rotas, código, tabelas por migration nova) com os testes ajustados
+- [ ] Remoção no front-end e na documentação
+- [ ] Teste: cadastro de academia (FPP e independente) sem nenhum campo de documento; `nif` continua obrigatório e validado
+
+---
+
+### Parte 12 — Revisão das regras de anulação, cancelamento e afins de cobrança
+
+**Estado:** Pendente · **Depende de:** Tarefa 53 (front-end). **Pedido em 2026-12-14.**
+
+Estamos **revendo as melhores regras** para a academia ou o secretário **anular, cancelar e executar operações parecidas** sobre uma cobrança (hoje existem as rotas de anulação e de cancelamento no back-end). Enquanto não houver regra nova, o **front-end deixou os botões desativados** (sem clique) e mostra o aviso de que as regras estão em revisão (Tarefa 53). O back-end continua como está até esta parte.
+
+**A decidir (a confirmar):** quem pode (academia, secretário com permissão, só administrador), em que situações e prazos, se exige motivo e aprovação, o que acontece com pagamento já recebido e com o recibo ou a factura já emitidos (Parte 12 do plano principal, Facturação), e o que fica registrado.
+
+**Entregas**
+- [ ] Definir as regras (**a confirmar** com o dono do produto)
+- [ ] Ajustar o back-end às regras e decidir o destino das rotas atuais
+- [ ] Reativar os botões no front-end conforme as regras e retirar o aviso de revisão
+- [ ] Testes das regras novas (quem pode, quando pode, o que fica registrado)
+
+---
+
+### Parte 13 — Pendências da Tarefa 53 (front-end)
+
+**Estado:** Pendente · **Depende de:** Tarefa 53 (front-end). **Registrada em 2026-12-14**, na entrega da Tarefa 53, que foi fechada antes de tudo estar completo por pedido do dono do produto ("entregue o que já foi feito, e o que falta deixe documentado"). O que **está** feito e validado está no documento da Tarefa 53; aqui está o que **falta ou não foi verificado**.
+
+**O que não foi validado (nenhuma destas verificações foi possível no ambiente de desenvolvimento):**
+- **Revisão visual em navegador** de todas as telas mexidas: espaçamentos, **modo escuro**, **celular**, e o comportamento da subtela (a página escondida volta com a rolagem certa?), da barra lateral por seções (recolhida, em hover e no celular) e do cartão de assinatura clicável. Só foram validados tipos, ESLint, o build de produção e testes de interface em jsdom (renderização e cliques dos componentes novos).
+- **Fluxo ponta a ponta com o back-end real** (frontend falando com o servidor): só se conferiu que cada rota usada pelo frontend novo existe no servidor.
+
+**O que falta fazer:**
+- **Modais que sobraram.** Ficaram como modal só as **confirmações sem campo** ("tem certeza?") e as janelas de **progresso ou resultado** de operações em lote (cursos, matérias, turmas, academias) e de **consulta** (histórico de preços, membros de atividade). Decidir se alguma delas também deve virar subtela. Conferir também se há **formulário que usa outro tipo de janela** (por exemplo, um componente de terceiros) que o levantamento não pegou.
+- **Cadastro de academia pelo FPP** (`AcademiaCadastroForm`): o telefone continua obrigatório no formulário embora o servidor o aceite vazio, e o campo do PDF continua lá (sai na Parte 11).
+- **Estado "anexação do documento NIF pendente"** não aparece em tela nenhuma (decisão: a Parte 11 remove o documento); o servidor ainda devolve `documento_nif_status` até lá.
+- **Botão "reenviar credenciais"** nas telas de estudante: na demonstração o servidor responde 403 e a tela mostra a mensagem de erro genérica; falta um aviso próprio apontando para Estudantes > Credenciais.
+- **Cancelar pedido de módulo** (Assinatura) ficou **ativo**: foi entendido como o pedido da própria academia, não como "cobrança" de estudante. Confirmar com o dono do produto.
+- **Secretários e professores:** o formulário de secretário ganhou subtela e caixas de seleção em cartão, mas **não foi reescrito** (só o seletor de permissões). Rever a tela inteira (ordem dos campos, mensagens).
+- **Textos de ajuda e landing** que ainda falem de "cadastro público desabilitado" ou da demonstração antiga: varrer.
+- **Testes automatizados no front-end:** o repositório não tem nenhum. Os testes de interface desta entrega rodaram fora do repositório. Adotar uma ferramenta (por exemplo, vitest com jsdom) e trazer para o repositório os testes de `BotaoVoltar`, `Subtela`, `SeletorDisciplinas`, `PermissoesPicker`, `CaixaDeSelecao` e das páginas de assinatura.
+- **Back-end:** nenhum item novo. A Parte 11 (documento de NIF) e a Parte 12 (regras de cobrança) continuam pendentes.
+
+**Entregas**
+- [ ] Revisão visual completa (claro, escuro, celular) e correções
+- [ ] Teste do frontend contra o back-end real nas telas novas
+- [ ] Decisão e conversão dos modais restantes
+- [ ] Itens de tela listados acima
+- [ ] Testes automatizados no repositório
+
+---
+
 ## O que ainda preciso receber
 
 - **Preço e planos do módulo Comunidade.**
@@ -356,4 +432,5 @@ Preencher a cada entrega.
 | 2026-12-06 | 10 (nova) | — | — | Criada a **Parte 10**, complemento da Parte 11 do plano principal: bloquear a "Data de início" na atribuição manual quando a academia já tem plano pago em curso. Só front-end, a fazer logo depois da Parte 1. Só plano; sem alteração de código |
 | 2026-12-12 | 3 (adiantada em parte) | 148 | 52 | Urgência fora do plano (demonstração a uma instituição de ensino superior): guia de avaliação final em PDF no lugar dos passos de categorias e regras no Guia de Configuração; **a remoção do código da configuração por academia continua pendente na Parte 3** (nota na própria Parte). Também: demonstração com cadastro de estudantes e credenciais pendentes |
 | 2026-12-14 | — | 149 | — | Fora do plano: professor por disciplina e vínculo de turma na gestão de turma; cadastro de academia por solicitação → aprovação; documento NIF opcional com estado pendente; encarregado mais velho que o estudante; guia de avaliação final em arquivo único. **A remoção da configuração de avaliação final (Parte 3) continua pendente.** |
+| 2026-12-14 | — | 150 | 53 | Correção do cadastro independente de academia (quem pede define a senha, guardada só como hash), disciplina obrigatória, aprovações simultâneas e frontend completo (subtelas no lugar de modais, botão Voltar único, assinatura em subtelas, /modulos, sidebar por módulos, professor por disciplina, solicitações de cadastro). Partes 11, 12 e 13 criadas para o que ficou pendente. |
 | | | | | |

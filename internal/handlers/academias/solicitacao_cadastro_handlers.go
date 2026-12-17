@@ -27,11 +27,12 @@ import (
 
 // Tarefa 149 — cadastro de academia por SOLICITAÇÃO -> aprovação/reprovação.
 //
-// O cadastro independente (rota oculta POST /academia/cadastro: o link é enviado diretamente,
-// a plataforma não o expõe) já não cria conta nem pede senha: grava uma SOLICITAÇÃO. Um
-// administrador FPP a aprova (o sistema cria a academia, ativa, gera a senha temporária e a
-// envia por e-mail) ou a reprova (com motivo). Quem quiser pode ainda ser cadastrado direto por
-// um FPP (POST /dominis/academia/cadastro), também sem senha definida por ninguém.
+// O cadastro independente (POST /academia/cadastro; o link é enviado diretamente aos clientes e
+// o frontend não o expõe) não cria conta na hora: grava uma SOLICITAÇÃO, e quem pede DEFINE A
+// SUA SENHA (guardada só como hash bcrypt até a decisão; Tarefa 150). Um administrador FPP a
+// aprova (o sistema cria a academia já ativa, com a senha escolhida) ou a reprova (com motivo).
+// Só o cadastro feito direto por um FPP (POST /dominis/academia/cadastro) não tem senha
+// definida por ninguém: o sistema gera a temporária e a envia por e-mail.
 //
 //	POST /academia/cadastro                                     (pública, oculta, com limite de taxa)
 //	GET  /dominis/solicitacoes-cadastro-academia[?status=]      (FPP)
@@ -108,6 +109,21 @@ func SolicitarCadastroAcademia(c *gin.Context) {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
+	// A senha é escolhida por quem pede (Tarefa 150): obrigatória e validada como em qualquer conta.
+	senha := strings.TrimSpace(req.Senha)
+	if senha == "" {
+		utils.RespondWithValidationError(c, fmt.Errorf("senha é obrigatória"))
+		return
+	}
+	if err := utils.ValidateSenha(senha); err != nil {
+		utils.RespondWithValidationError(c, err)
+		return
+	}
+	senhaHash, err := bcrypt.GenerateFromPassword([]byte(senha), bcrypt.DefaultCost)
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
 	var alvaraPDF apoio.UploadedPDF
 	if alvara != nil {
 		if alvaraPDF, err = apoio.ReadAndValidatePDF("alvara", alvara); err != nil {
@@ -155,10 +171,10 @@ func SolicitarCadastroAcademia(c *gin.Context) {
 	err = client.ComAuditoria(c.Request.Context(), audit, func(tx *sqlx.Tx, aud *db.Auditor) error {
 		if _, err := tx.ExecContext(c.Request.Context(), `
 			INSERT INTO solicitacoes_cadastro_academia
-				(id, nivel, tipo, nome, nif, provincia, endereco, telefone, email, website, nivel_escolar, cursos, anos_academicos, alvara_path, criada_ip)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+				(id, nivel, tipo, nome, nif, provincia, endereco, telefone, email, website, nivel_escolar, cursos, anos_academicos, alvara_path, criada_ip, senha_hash)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
 			id, req.Nivel, req.Type, req.Nome, req.NIF, req.Provincia, req.Endereco, telefone, email, req.Website, req.NivelEscolar,
-			cursos, anos, alvaraPath, c.ClientIP()); err != nil {
+			cursos, anos, alvaraPath, c.ClientIP(), string(senhaHash)); err != nil {
 			return err
 		}
 		return aud.Registrar(c.Request.Context(), db.EntradaAuditoria{
@@ -220,21 +236,22 @@ func ListarSolicitacoesCadastroAcademia(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": saida, "total": len(saida)})
 }
 
+// conflitoDeConcorrencia diz se o erro é o do banco para duas transações que disputaram a mesma
+// linha (serialização). Na decisão da solicitação significa que OUTRA decisão chegou primeiro: a
+// resposta certa é 409, não 500. (ComAuditoria já tenta de novo algumas vezes antes de devolver.)
+func conflitoDeConcorrencia(err error) bool { return utils.IsSerializationFailure(err) }
+
 // errRespondida sinaliza, dentro de uma transação, que a resposta HTTP já foi escrita e que
 // só falta desfazer a transação.
 var errRespondida = errors.New("resposta já enviada")
 
-// carregarSolicitacaoTx lê e TRAVA a solicitação na transação (duas decisões ao mesmo tempo
-// não passam).
-func carregarSolicitacaoTx(c *gin.Context, tx *sqlx.Tx) (*SolicitacaoCadastroAcademia, bool) {
-	return carregarSolicitacao(c, tx, true)
-}
-
-func carregarSolicitacao(c *gin.Context, tx sqlx.ExtContext, bloquear bool) (*SolicitacaoCadastroAcademia, bool) {
+// lerSolicitacao lê a solicitação (travando a linha quando bloquear). Devolve o erro sem
+// responder: dentro de uma transação, quem decide o que fazer com ele é o chamador (o conflito
+// de serialização precisa chegar a ComAuditoria para a transação ser repetida).
+func lerSolicitacao(c *gin.Context, tx sqlx.ExtContext, bloquear bool) (*SolicitacaoCadastroAcademia, error) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		utils.RespondWithValidationError(c, fmt.Errorf("id inválido"))
-		return nil, false
+		return nil, errIDInvalido
 	}
 	consulta := `SELECT ` + colunasSolicitacao + ` FROM solicitacoes_cadastro_academia WHERE id = $1`
 	if bloquear {
@@ -242,14 +259,35 @@ func carregarSolicitacao(c *gin.Context, tx sqlx.ExtContext, bloquear bool) (*So
 	}
 	var s SolicitacaoCadastroAcademia
 	if err := sqlx.GetContext(c.Request.Context(), tx, &s, consulta, id); err != nil {
-		if err == sql.ErrNoRows {
-			utils.RespondWithNotFoundError(c, "solicitação de cadastro")
-			return nil, false
-		}
+		return nil, err
+	}
+	return &s, nil
+}
+
+var errIDInvalido = errors.New("id inválido")
+
+// responderErroDeLeitura traduz o erro de lerSolicitacao em resposta HTTP.
+func responderErroDeLeitura(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, errIDInvalido):
+		utils.RespondWithValidationError(c, fmt.Errorf("id inválido"))
+	case errors.Is(err, sql.ErrNoRows):
+		utils.RespondWithNotFoundError(c, "solicitação de cadastro")
+	case conflitoDeConcorrencia(err):
+		utils.RespondWithConflictError(c, "esta solicitação está sendo decidida em outro pedido; atualize a lista")
+	default:
 		utils.RespondWithInternalError(c, err)
+	}
+}
+
+// carregarSolicitacao lê sem transação e responde em caso de erro.
+func carregarSolicitacao(c *gin.Context, q sqlx.ExtContext, bloquear bool) (*SolicitacaoCadastroAcademia, bool) {
+	s, err := lerSolicitacao(c, q, bloquear)
+	if err != nil {
+		responderErroDeLeitura(c, err)
 		return nil, false
 	}
-	return &s, true
+	return s, true
 }
 
 // BaixarAlvaraSolicitacaoCadastro — GET /dominis/solicitacoes-cadastro-academia/:id/alvara (FPP)
@@ -287,16 +325,16 @@ func ReprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 	var reprovada *SolicitacaoCadastroAcademia
 	var jaDecidida string
 	err := client.ComAuditoria(c.Request.Context(), audit, func(tx *sqlx.Tx, aud *db.Auditor) error {
-		s, ok := carregarSolicitacaoTx(c, tx)
-		if !ok {
-			return errRespondida
+		s, err := lerSolicitacao(c, tx, true)
+		if err != nil {
+			return err
 		}
 		if s.Status != solicitacaoPendente {
 			jaDecidida = s.Status
 			return errRespondida
 		}
 		if _, err := tx.ExecContext(c.Request.Context(), `UPDATE solicitacoes_cadastro_academia
-			SET status = 'reprovada', analisada_por = $2, analisada_em = now(), motivo_reprovacao = $3 WHERE id = $1`, s.ID, adminID, req.Motivo); err != nil {
+			SET status = 'reprovada', analisada_por = $2, analisada_em = now(), motivo_reprovacao = $3, senha_hash = NULL, alvara_path = NULL WHERE id = $1`, s.ID, adminID, req.Motivo); err != nil {
 			return err
 		}
 		reprovada = s
@@ -306,10 +344,10 @@ func ReprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 		})
 	})
 	if err != nil {
-		if err != errRespondida {
-			utils.RespondWithInternalError(c, err)
-		} else if jaDecidida != "" {
+		if err == errRespondida && jaDecidida != "" {
 			utils.RespondWithConflictError(c, "esta solicitação já foi "+jaDecidida)
+		} else if err != errRespondida {
+			responderErroDeLeitura(c, err)
 		}
 		return
 	}
@@ -372,21 +410,33 @@ func AprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 		return
 	}
 
-	// 2. Academia nova, com senha temporária gerada pelo sistema.
+	// 2. Academia nova. Cadastro independente: com a senha que quem pediu escolheu (hash da
+	// solicitação). Solicitação antiga, sem senha (Tarefa 149): senha temporária gerada pelo
+	// sistema e enviada por e-mail.
 	codigoAcademia, err := generateCodigoAcademia(codigoProvincia, client.DB())
 	if err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	senhaTemporaria, err := services.GenerateTempPassword()
-	if err != nil {
+	var hashEscolhido sql.NullString
+	if err := client.DB().QueryRowContext(ctx, `SELECT senha_hash FROM solicitacoes_cadastro_academia WHERE id = $1`, s.ID).Scan(&hashEscolhido); err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(senhaTemporaria), bcrypt.DefaultCost)
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
+	senhaPropria := hashEscolhido.Valid && hashEscolhido.String != ""
+	var senhaTemporaria string
+	var hash []byte
+	if senhaPropria {
+		hash = []byte(hashEscolhido.String)
+	} else {
+		if senhaTemporaria, err = services.GenerateTempPassword(); err != nil {
+			utils.RespondWithInternalError(c, err)
+			return
+		}
+		if hash, err = bcrypt.GenerateFromPassword([]byte(senhaTemporaria), bcrypt.DefaultCost); err != nil {
+			utils.RespondWithInternalError(c, err)
+			return
+		}
 	}
 	academia := aggregates.NewAcademia()
 	if err := academia.Criar(req.Nivel, req.Type, req.Nome, req.NIF, codigoAcademia, string(hash), codigoProvincia,
@@ -394,9 +444,11 @@ func AprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
-	if err := academia.DefinirSenhaTemporaria(); err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
+	if !senhaPropria {
+		if err := academia.DefinirSenhaTemporaria(); err != nil {
+			utils.RespondWithInternalError(c, err)
+			return
+		}
 	}
 	// Aprovar = ativar.
 	if err := academia.AtivarComAutor(adminID); err != nil {
@@ -404,53 +456,35 @@ func AprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 		return
 	}
 
-	// 3. O documento NIF da solicitação vira o da academia.
-	var moveuDocumento bool
-	provider, errProv := provedorDeStorage(c)
-	if s.AlvaraPath != nil {
-		if errProv != nil {
-			utils.RespondWithError(c, http.StatusServiceUnavailable, errProv.Error(), errProv)
-			return
-		}
-		dir := fmt.Sprintf("%s/Documentação formal", codigoAcademia)
-		if err := provider.EnsureDir(dir); err != nil {
-			utils.RespondWithInternalError(c, err)
-			return
-		}
-		destino := fmt.Sprintf("%s/alvara_%s.pdf", dir, codigoAcademia)
-		if err := provider.Move(*s.AlvaraPath, destino); err != nil {
-			utils.RespondWithInternalError(c, fmt.Errorf("falha ao mover o documento NIF: %w", err))
-			return
-		}
-		moveuDocumento = true
-	}
-
-	// 4. Grava a academia e fecha a solicitação (a academia primeiro; a solicitação só fecha se
+	// 3. Grava a academia e fecha a solicitação (a academia primeiro; a solicitação só fecha se
 	// ela existir). A trava da linha impede duas aprovações ao mesmo tempo.
 	repository := apoio.GetRepository(c)
 	audit := db.AuditContext{UserID: adminID.String(), UserType: "admin", IP: c.ClientIP()}
-	desfazerDocumento := func() {
-		if moveuDocumento {
-			_ = provider.Move(fmt.Sprintf("%s/Documentação formal/alvara_%s.pdf", codigoAcademia, codigoAcademia), *s.AlvaraPath)
-		}
-	}
 	var jaDecidida string
 	err = client.ComAuditoria(ctx, audit, func(tx *sqlx.Tx, aud *db.Auditor) error {
-		atual, ok := carregarSolicitacaoTx(c, tx)
-		if !ok {
-			return errRespondida
+		atual, err := lerSolicitacao(c, tx, true)
+		if err != nil {
+			return err
 		}
 		if atual.Status != solicitacaoPendente {
 			jaDecidida = atual.Status
 			return errRespondida
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE solicitacoes_cadastro_academia
-			SET status = 'aprovada', analisada_por = $2, analisada_em = now(), codigo_academia = $3, academia_id = $4 WHERE id = $1`,
+			SET status = 'aprovada', analisada_por = $2, analisada_em = now(), codigo_academia = $3, academia_id = $4, senha_hash = NULL WHERE id = $1`,
 			atual.ID, adminID, codigoAcademia, academia.ID); err != nil {
 			return err
 		}
-		if err := repository.SaveWithAudit(academia, audit); err != nil {
-			return fmt.Errorf("criar academia: %w", err)
+		// A academia é gravada em transação própria. Se a transação da decisão for repetida pelo
+		// banco (serialização), a academia já existe: não se grava de novo.
+		var jaCriada bool
+		if err := client.DB().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM projection_academias WHERE id = $1)`, academia.ID).Scan(&jaCriada); err != nil {
+			return err
+		}
+		if !jaCriada {
+			if err := repository.SaveWithAudit(academia, audit); err != nil {
+				return fmt.Errorf("criar academia: %w", err)
+			}
 		}
 		return aud.Registrar(ctx, db.EntradaAuditoria{
 			EntidadeTipo: entidadeSolicitacaoCadastro, EntidadeID: atual.ID.String(), AcademiaID: academia.ID.String(),
@@ -459,31 +493,57 @@ func AprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 		})
 	})
 	if err != nil {
-		desfazerDocumento()
-		if err != errRespondida {
-			utils.RespondWithInternalError(c, err)
-		} else if jaDecidida != "" {
+		if err == errRespondida && jaDecidida != "" {
 			utils.RespondWithConflictError(c, "esta solicitação já foi "+jaDecidida)
+		} else if err != errRespondida {
+			responderErroDeLeitura(c, err)
 		}
 		return
 	}
-	if moveuDocumento {
-		if err := apoio.RegistrarDocumentoNIFAnexado(ctx, client, audit, academia.ID, codigoAcademia, "admin:"+adminID.String()); err != nil {
-			log.Printf("[WARN] documento NIF de %s movido mas não registado como anexado: %v", codigoAcademia, err)
+	// 5. O documento NIF da solicitação vira o da academia. Só DEPOIS da decisão gravada (sob
+	// trava): assim duas aprovações ao mesmo tempo nunca disputam o arquivo. Se a mudança do
+	// arquivo falhar, a academia já existe e o PDF continua guardado na solicitação (o
+	// caminho dele fica registado) para o FPP resolver; a academia segue como "pendente".
+	if s.AlvaraPath != nil {
+		moveuDocumento := false
+		if provider, errProv := provedorDeStorage(c); errProv != nil {
+			log.Printf("[WARN] documento NIF da solicitação %s não movido: %v", s.ID, errProv)
+		} else {
+			dir := fmt.Sprintf("%s/Documentação formal", codigoAcademia)
+			destino := fmt.Sprintf("%s/alvara_%s.pdf", dir, codigoAcademia)
+			if err := provider.EnsureDir(dir); err == nil {
+				if err := provider.Move(*s.AlvaraPath, destino); err == nil {
+					moveuDocumento = true
+				} else {
+					log.Printf("[WARN] documento NIF da solicitação %s não movido para %s: %v", s.ID, codigoAcademia, err)
+				}
+			}
+		}
+		if moveuDocumento {
+			if _, err := client.DB().ExecContext(ctx, `UPDATE solicitacoes_cadastro_academia SET alvara_path = NULL WHERE id = $1`, s.ID); err != nil {
+				log.Printf("[WARN] solicitação %s: alvara_path não limpo: %v", s.ID, err)
+			}
+			if err := apoio.RegistrarDocumentoNIFAnexado(ctx, client, audit, academia.ID, codigoAcademia, "admin:"+adminID.String()); err != nil {
+				log.Printf("[WARN] documento NIF de %s movido mas não registado como anexado: %v", codigoAcademia, err)
+			}
 		}
 	}
 
-	// 5. Credenciais temporárias por e-mail (a falha não desfaz a aprovação: reenvio pelo FPP).
-	credenciais := apoio.EnviarCredenciaisEmail(c, s.Email, s.Nome, codigoAcademia, senhaTemporaria)
+	// 6. Avisa a instituição. Só a solicitação sem senha própria recebe credenciais temporárias
+	// por e-mail (a falha não desfaz a aprovação: reenvio pelo FPP).
+	var credenciais any
+	if !senhaPropria {
+		credenciais = apoio.EnviarCredenciaisEmail(c, s.Email, s.Nome, codigoAcademia, senhaTemporaria)
+	}
 	enviarEmailSolicitacao(c, s.Email, s.Nome, func(svc *services.EmailService) error {
-		return svc.EnviarSolicitacaoCadastroAprovada(s.Email, s.Nome, codigoAcademia)
+		return svc.EnviarSolicitacaoCadastroAprovada(s.Email, s.Nome, codigoAcademia, senhaPropria)
 	})
 	apoio.RegistrarAcaoAdmin(c, adminID, "aprovar_solicitacao_cadastro_academia", map[string]interface{}{
 		"solicitacao_id": s.ID.String(), "academia_id": academia.ID.String(), "codigo_academia": codigoAcademia,
 	})
 	statusNIF := apoio.DocumentoNIFStatus(ctx, client, codigoAcademia, req.NIF)
 	resp := gin.H{
-		"message": "solicitação aprovada; academia criada e ativa", "codigo_academia": codigoAcademia, "credenciais": credenciais,
+		"message": "solicitação aprovada; academia criada e ativa", "codigo_academia": codigoAcademia, "credenciais": credenciais, "senha_definida_pela_academia": senhaPropria,
 		"data":                 gin.H{"id": academia.ID, "nome": req.Nome, "codigo_academia": codigoAcademia},
 		"documento_nif_status": statusNIF,
 	}

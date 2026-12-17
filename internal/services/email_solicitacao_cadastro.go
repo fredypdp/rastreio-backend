@@ -7,11 +7,12 @@ import (
 	"strings"
 )
 
-// Tarefa 149 — e-mails da solicitação de cadastro de academia. A senha temporária NÃO vai
-// aqui: segue no e-mail de credenciais (EnviarCredenciaisDemonstracao), à parte.
+// Tarefa 149 — e-mails da solicitação de cadastro de academia. Nunca levam senha: a escolhida
+// por quem pediu fica só no hash; a temporária (solicitação antiga, sem senha própria) segue no
+// e-mail de credenciais, à parte.
 
 // EnviarSolicitacaoCadastroAprovada avisa a instituição de que o cadastro foi aprovado.
-func (s *EmailService) EnviarSolicitacaoCadastroAprovada(destinatario, nome, codigoAcademia string) error {
+func (s *EmailService) EnviarSolicitacaoCadastroAprovada(destinatario, nome, codigoAcademia string, senhaPropria bool) error {
 	if strings.TrimSpace(destinatario) == "" {
 		return errors.New("email vazio")
 	}
@@ -21,14 +22,20 @@ func (s *EmailService) EnviarSolicitacaoCadastroAprovada(destinatario, nome, cod
 	}
 	esc := html.EscapeString
 	loginURL := s.frontendURL + "/login"
+	acesso := "As credenciais de acesso seguem num e-mail à parte: entre com elas e defina uma senha nova no primeiro acesso."
+	acessoTexto := "As credenciais seguem num e-mail à parte."
+	if senhaPropria {
+		acesso = "Entre com o código da instituição e a senha que você definiu no pedido de cadastro."
+		acessoTexto = "Entre com o código da instituição e a senha que você definiu no pedido."
+	}
 	corpo := fmt.Sprintf(`
       <p style="margin:0 0 6px; font-family:%s; font-size:12px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:%s;">Cadastro aprovado</p>
       <h1 class="spuri-h1 spuri-heading" style="margin:0 0 16px; font-family:%s; font-size:24px; line-height:1.3; font-weight:700; color:%s;">Bem-vindo ao Spuri</h1>
-      <p class="spuri-body-text" style="margin:0 0 16px; font-family:%s; font-size:15px; line-height:1.65; color:%s;">A solicitação de cadastro de <strong>%s</strong> foi aprovada. O código da instituição é <strong>%s</strong>. As credenciais de acesso seguem num e-mail à parte: entre com elas e defina uma senha nova no primeiro acesso.</p>
+      <p class="spuri-body-text" style="margin:0 0 16px; font-family:%s; font-size:15px; line-height:1.65; color:%s;">A solicitação de cadastro de <strong>%s</strong> foi aprovada. O código da instituição é <strong>%s</strong>. %s</p>
       <p style="margin:16px 0 0; font-family:%s; font-size:14px;"><a href="%s">Entrar no Spuri</a></p>
-    `, emailTplFontStack, emailTplBrandBlue, emailTplFontStack, emailTplNavy, emailTplFontStack, emailTplGray700, esc(nome), esc(codigoAcademia), emailTplFontStack, esc(loginURL))
+    `, emailTplFontStack, emailTplBrandBlue, emailTplFontStack, emailTplNavy, emailTplFontStack, emailTplGray700, esc(nome), esc(codigoAcademia), esc(acesso), emailTplFontStack, esc(loginURL))
 	assunto := "O cadastro da sua instituição foi aprovado - Spuri"
-	texto := fmt.Sprintf("O cadastro de %s foi aprovado. Código da instituição: %s. As credenciais seguem num e-mail à parte. Entre em %s.\n", nome, codigoAcademia, loginURL)
+	texto := fmt.Sprintf("O cadastro de %s foi aprovado. Código da instituição: %s. %s Entre em %s.\n", nome, codigoAcademia, acessoTexto, loginURL)
 	if err := sendBrevoEmail(cfg, destinatario, nome, assunto, texto, renderEmailShell("O cadastro da sua instituição foi aprovado.", assunto, corpo, s.frontendURL)); err != nil {
 		return fmt.Errorf("brevo: %w", err)
 	}
