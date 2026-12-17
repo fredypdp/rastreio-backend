@@ -1,81 +1,143 @@
-# Plano de Atualizações 2 — Módulo Comunidade e Gestão acadêmica
+# Plano de Atualizações 2
 
-Atualizado em 2026-12-06. Este plano reúne **tudo sobre o módulo Comunidade e seus recursos** (Parte 1) e a **Gestão acadêmica** (Partes 2 a 9), que veio do plano principal em 2026-12-05 (eram as Partes 13 a 20 da Fase 6), e a **Parte 10**, um complemento da Parte 11 do plano principal (pagamento manual) que deve ser feito logo depois da Parte 1. O resto das atualizações está em `Plano de Atualizações 1.md` (o "plano principal"). Aqui as partes têm numeração própria; as partes do plano principal são sempre citadas como "Parte N do plano principal".
+Atualizado em 2026-12-17. Este plano e o `Plano de Atualizações 1.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
 
 Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano de cursos técnicos, antiga 16) já tem itens implementados (Tarefas 116, 117 e 134).
+
+**Base lida em 2026-12-15:** back-end `main` @ `f42a677` (Tarefa 149) e front-end `main` @ `165a8b9` (Tarefa 52), por clonagem dos repositórios `rastreio-backend` e `rastreio-frontend`. Tudo o que aparece como "já existe" nas Partes novas foi conferido nesse código; o que não foi conferido está dito.
+
+**Sincronização de 2026-12-17:** back-end `main` @ `5f8a8e9` (Tarefa 150, API 7.4.0) e front-end `main` @ `87ac444` (Tarefa 53), por clonagem. Entraram as **Partes 27, 29 e 28** (criadas em 2026-12-14 pela Tarefa 150 como Partes 11, 12 e 13; **renumeradas** porque aqui as Partes 11 a 26 já estavam em uso) e o **Estado da Parte 17** passou a Parcial (botões de anular e cancelar desabilitados no front-end pela Tarefa 53). O que a Tarefa 150 e a 53 citam como "Parte 11", "Parte 12" e "Parte 13 do Plano 2" são as Partes **27, 28 e 29** deste arquivo. Não foram executados testes nesta sincronização; a leitura foi do plano, do commit e do documento da Tarefa 150.
 
 ---
 
 ## Como usar este plano
 
-- Valem as **regras 1 a 17 do plano principal** ("Regras que valem para todas as partes"), em especial: o back-end decide (regra 1), todo recurso declara o módulo que o protege (regra 11), o preço por número de estudantes conta só estudantes ativos vinculados à academia (regra 15) e a persistência segue a regra 17 (os eventos da Comunidade ficam em CRUD, não em event sourcing).
-- Tarefas, enumeração, documentos de tarefa, ordem de deploy e atualização deste arquivo seguem o mesmo método do plano principal ("Como acompanhar o andamento").
+- Valem as **regras 1 a 20 do Plano 1** ("Regras que valem para todas as partes"), em especial: o back-end decide (regra 1), todo recurso declara o módulo que o protege (regra 11), o preço por número de estudantes conta só estudantes ativos vinculados à academia (regra 15) e a persistência segue a regra 17 (os eventos da Comunidade ficam em CRUD, não em event sourcing).
+- **Regras novas deste plano**, que valem também para o Plano 1 e entram no `CLAUDE.md` de cada repositório na primeira entrega que as tocar:
+  - **Regra 21 — Acesso por período de vínculo** (Parte 13).
+  - **Regra 22 — Todo fato registra a academia e as partes envolvidas** (Parte 13).
+  - **Regra 23 — A primeira instituição real (ensino superior) entra em pouco tempo (2026-12-15): nenhuma mudança de estrutura perde dado.** Migrations **preservam e migram** os dados existentes. Antes de a primeira instituição começar só há dados de demonstração e teste, e essa é a janela mais barata para mudar estrutura (por isso as Partes 2 e 3 vão primeiro). "Sem academias, sem migração e sem legado", que várias Partes diziam, **deixou de valer para dados**; continua valendo para **código morto** (não se mantém rota nem campo que ninguém usa mais, depois de migrar).
+  - **Regra 24 — Toda rota de escrita declara as chaves de cache que invalida** (Parte 11).
+- Tarefas, enumeração, documentos de tarefa, ordem de deploy e atualização deste arquivo seguem o mesmo método do Plano 1 ("Como acompanhar o andamento").
 - **(sugestão)** = regra acrescentada por mim para fechar lacuna; pode ser cortada. **(a confirmar)** = decisão pendente.
 
 ---
 
-## Visão geral
 
-| Parte | O que é | Depende de | Estado | Tarefa |
-|---|---|---|---|---|
-| 1 | Módulo Comunidade: Eventos | Partes 4 e 9 do plano principal | Pendente | |
-| 10 | Complemento da Parte 11 do plano principal: bloquear a data de início na atribuição manual (só front-end). **Segunda a fazer** | Parte 11 do plano principal (Tarefas 143 e 47) | Pendente | |
-| 2 | Notas e faltas só por professores + recálculo da avaliação final *(antiga 13)* | Parte 4 do plano principal | Pendente | |
-| 3 | Avaliação final do ensino superior fixa no código *(antiga 14)* | Parte 2 do plano principal; Parte 2 deste plano | Pendente | |
-| 4 | Horários das turmas *(antiga 15)* | Parte 4 do plano principal | Pendente | |
-| 5 | Grupos do 4º ano de cursos técnicos *(antiga 16)* | Parte 4 e 2B (2B-1 feita) do plano principal | Parcial | |
-| 6 | Material de apoio *(antiga 17)* | Partes 4 e 9 do plano principal | Pendente | |
-| 7 | Refazer matrícula *(antiga 18)* | Parte 8 do plano principal; Parte 2 deste plano | Pendente | |
-| 8 | Sumários sequenciais *(antiga 19)* | Parte 4 e 2B (2B-1 feita) do plano principal | Pendente | |
-| 9 | Documento de identificação alternativo: passaporte *(antiga 20)* | Partes 4 e 5 e 2B-5 do plano principal | Pendente | |
-| 11 | Remoção total do suporte a upload e armazenamento de documento do NIF (o NIF fica só como código no campo) | Tarefas 149 e 150 (back-end) e 53 (front-end) | Pendente | |
-| 12 | Revisão das regras de anulação, cancelamento e afins de cobrança pela academia e pelo secretário | Tarefa 53 (front-end desativou os botões) | Pendente | |
-| 13 | Pendências da Tarefa 53 (front-end): revisão visual, modais que sobraram, ajustes de tela e testes automatizados | Tarefa 53 | Pendente | |
+## Visão geral por fases
 
-**Partes 11 e 12 (criadas em 2026-12-14, fora da ordem das outras):** a Parte 11 depende só das Tarefas 149, 150 e 53; a Parte 12 depende da Tarefa 53 e de decisão do dono do produto sobre as regras; a Parte 13 reúne o que ficou pendente na Tarefa 53.
+Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem em que devem ser feitas. **Os números das Partes não mudam** (tarefas, commits e o Plano 1 já os citam), por isso a ordem das fases não segue a numeração.
 
-**Ordem dentro deste plano:** a **Parte 10** é a segunda a fazer, logo depois da Parte 1 (não depende de nenhuma das outras e só mexe no front-end). A Parte 3 e a Parte 7 esperam a Parte 2; a Parte 9 espera a 2B-5 do plano principal (a correção do encarregado, dentro dela, não espera). As demais não dependem uma da outra e podem andar em paralelo, uma tarefa de cada vez nos arquivos disputados (`main.go`, `Documentação da API.md` e os dois planos). No plano principal, a Parte 24 depende da **Parte 2 deste plano**.
+| Fase | Parte | O que é | Depende de | Estado | Tarefa |
+|---|---|---|---|---|---|
+| **1 — Notas e avaliação final do superior (antes da primeira instituição)** | 2 | Notas e faltas só por professores + recálculo da avaliação final *(antiga 13)* | Parte 4 do Plano 1 | Pendente | |
+| | 3 | Avaliação final do ensino superior fixa no código *(antiga 14)* | Parte 2 do Plano 1; Parte 2 | Pendente | |
+| **2 — Urgências e fundações do painel** | 11 | Cache do painel com invalidação por aviso do servidor *(urgente)* | — | Pendente | |
+| | 12 | Terminologia e textos (Disciplina e Cadeira; "sistema de gestão"; frase da assinatura) | — | Pendente | |
+| | 13 | Acesso por período de vínculo (regra 21) e referência da academia em todo registro (regra 22) | — | Pendente | |
+| | 14 | Navegação por manifesto de páginas e processos em etapas (passo a passo) | — | Pendente | |
+| | 29 | Pendências da Tarefa 53 (front-end): revisão visual, modais que sobraram, ajustes de tela e testes automatizados | Tarefa 53 (feita) | Pendente | |
+| **3 — Contas e cadastros** | 9 | Documento de identificação alternativo: passaporte *(antiga 20)*; **a correção do encarregado vai primeiro** | Partes 4 e 5 e 2B-5 do Plano 1 (feitas) | Pendente | |
+| | 15 | Página "Encarregados" | 9 (correção), 13 | Pendente | |
+| | 27 | Remoção total do suporte a upload e armazenamento de documento do NIF (o NIF fica só como código no campo) | Tarefas 149, 150 e 53 (feitas) | Pendente | |
+| **4 — Finanças e facturação** | 10 | Complemento da Parte 11 do Plano 1: bloquear a data de início na atribuição manual (só front-end) | Parte 11 do Plano 1 (feita) | Pendente | |
+| | 16 | Uma referência de pagamento por cobrança e provedor | Parte 8 do Plano 1 (feita) | Pendente | |
+| | 17 | Pagamentos a resolver manualmente; revisão das regras de anular, cancelar e reativar | 16 | Parcial | 53 (front) |
+| | 18 | Prazo do plano contratado: conferência e testes | Partes 9 a 11 do Plano 1 (feitas) | Pendente | |
+| | 19 | Factura e recibo no lugar da FR | Parte 12 do Plano 1 (feita) | Pendente | |
+| | 20 | NIF como requisito (academia e pagador) | 9 (correção), 19 | Pendente | |
+| | 21 | Isenção configurável e catálogo de cobranças | 19 | Pendente | |
+| | 22 | Multas dos estudantes: regra fixa no código por academia | 16, 21; executor de tarefas agendadas | Pendente | |
+| | 28 | Revisão das regras de anulação, cancelamento e afins de cobrança pela academia e pelo secretário *(decisão que a Parte 17 aguarda)* | Tarefa 53 (feita); decisão do dono do produto | Pendente | |
+| **5 — Serviços e notificações** | 23 | Serviços: eliminar um serviço | Parte 7 do Plano 1 (feita) | Pendente | |
+| | 24 | E-mail como canal de tudo o que o SMS faz | Parte 21 do Plano 1 | Pendente | |
+| | 25 | Notificação aos administradores das compras das academias | — | Pendente | |
+| **6 — Gestão acadêmica** *(antigas Partes 13 a 20 do Plano 1; a 2 e a 3 estão na Fase 1)* | 5 | Grupos do 4º ano de cursos técnicos *(antiga 16)* | Parte 4 e 2B (2B-1 feita) do Plano 1 | Parcial | |
+| | 8 | Sumários sequenciais *(antiga 19)* | Parte 4 e 2B (2B-1 feita) do Plano 1 | Pendente | |
+| | 4 | Horários das turmas *(antiga 15)* | Parte 4 do Plano 1 | Pendente | |
+| | 6 | Material de apoio *(antiga 17)* | Partes 4 e 9 do Plano 1 | Pendente | |
+| | 7 | Refazer matrícula *(antiga 18)* | Parte 8 do Plano 1; Parte 2 | Pendente | |
+| **7 — Comunidade e ajuda** | 1 | Módulo Comunidade: Eventos | Partes 4 e 9 do Plano 1; preço do módulo | Pendente | |
+| | 26 | Guia de regras e processos na página "Ajuda" | 12, 14 (versão inicial); cada Parte a atualiza | Pendente | |
 
-**Numeração:** estas partes foram as Partes 13 a 20 do plano principal (13→2, 14→3, 15→4, 16→5, 17→6, 18→7, 19→8, 20→9). A Parte 10 é nova, criada em 2026-12-06 com o número livre seguinte para não renumerar as outras. Tarefas e commits anteriores a 2026-12-05 citam os números antigos.
+## Ordem de execução e por quê
+
+1. **Fase 1 — antes da primeira instituição começar.** A primeira instituição real (ensino superior) entra em pouco tempo. As **Partes 2 e 3** mexem em notas, faltas e avaliação final; feitas **antes** do uso real só há dados de demonstração e teste, e depois toda mudança precisa migrar dados reais (regra 23). A **Parte 2** primeiro e a **Parte 3** junto dela (a limpeza da configuração de avaliação final por academia é a mesma tarefa, e a 3 espera a 2). No Plano 1, a Parte 24 depende da **Parte 2 deste plano**.
+2. **Fase 2.** O cache (11) vem **primeiro** por ser urgente para o início de uso e porque toda tela nova que nasce depois já deve usar a camada de cache. A terminologia (12) vem cedo para as telas novas já saírem com os termos certos; ambas mexem muito no front-end, então **uma tarefa por vez** nele. A regra de vínculo (13, back-end) e o manifesto de páginas (14, front-end) podem andar em paralelo; a Parte 15 precisa da 13.
+3. **Fase 3.** A **correção urgente da Parte 9** (BI do encarregado passa para a conta dele) abre a fase e é pré-requisito do NIF do pagador (Parte 20) e da página de Encarregados (15). Depois, a 15 e o resto da Parte 9 (passaporte).
+4. **Fase 4.** Primeiro o que reduz conflito e erro (10, 16, 17, 18); depois a facturação em ordem de dependência: **19 (sequência FT→RC) → 20 (NIF) → 21 (isenção e catálogo)**; as **multas (22)** por último, porque precisam da reserva de dívida (16), do catálogo de cobranças (21) e de um executor de tarefas agendadas.
+5. **Fase 5.** A Parte 23 (eliminar serviço) pode andar em qualquer momento depois da Fase 2. As Partes 24 e 25 pertencem às notificações do Plano 1: a **24 espera a Parte 21 do Plano 1** (ou se junta a ela); a **25 não espera** e usa o envio de e-mail existente.
+6. **Fase 6.** **5 e 8** (já liberadas), **4**, **6** e, por último, a **7**, que espera a Parte 2 (Fase 1).
+7. **Fase 7.** A Comunidade (1) está **bloqueada** pela definição do preço e do plano do módulo; sem plano contratável ela não pode ser entregue. O guia de Ajuda (26) pode sair numa primeira versão antes, e é atualizado por todas as outras.
+
+**Atenção, ordem a confirmar:** em 2026-12-12 as **Partes 2 e 3** já estavam decididas como a próxima tarefa, e a **Parte 1** e a **Parte 10** como as primeiras do plano. Agora as **Partes 2 e 3 abrem o plano** (a primeira instituição real entra em pouco tempo), o cache e as fundações vêm logo a seguir por serem urgentes para o início de uso, e a Comunidade foi para o fim porque está bloqueada pelo preço. Se você prefere outra ordem, é só trocar as fases; as dependências acima não mudam.
+
+**Numeração:** as Partes 2 a 9 foram as Partes 13 a 20 do Plano 1 (13→2, 14→3, 15→4, 16→5, 17→6, 18→7, 19→8, 20→9). A Parte 10 foi criada em 2026-12-06; as Partes 11 a 26 foram criadas em 2026-12-15; as Partes 27, 28 e 29 foram pedidas em 2026-12-14 (Tarefa 150, que as chamou de 11, 12 e 13) e renumeradas em 2026-12-17. Tarefas e commits anteriores a 2026-12-05 citam os números antigos.
 
 ---
+
+## Sincronização com o Plano 1, o código e o `CLAUDE.md`
+
+Cada Parte, quando for implementada, atualiza na **mesma entrega** o que está abaixo (regra de processo do Plano 1). Até lá, o Plano 1 e o código continuam descrevendo o que existe.
+
+| Quando esta Parte for implementada | O que muda no Plano 1, no código e nos `CLAUDE.md` |
+|---|---|
+| 11 (cache) | Regra 24 nova; `CLAUDE.md` dos dois repositórios (cache e teste-guarda); o front-end deixa de chamar a API a cada abertura |
+| 12 (termos) | Terminologia nos dois `CLAUDE.md`, na `Documentação da API.md` e na landing (SEO, Tarefa 48) |
+| 13 (vínculo e referência) | Regras 21 e 22 novas, **acrescentadas às regras transversais do Plano 1** (a regra 2 passa a remeter à 21); `CLAUDE.md` do back-end (isolamento por período); envoltório do ledger |
+| 14 (manifesto) | `CLAUDE.md` do front-end (o manifesto como fonte única; seção de `route-guards.ts`); **Plano 1, Parte 9** (o front passa a ocultar as páginas de módulo nunca usado e a mostrar só para consulta as de módulo inativo com dados; antes mostrava todas com aviso; o servidor passa a bloquear também a consulta de módulo nunca usado) |
+| 15 (Encarregados) | Plano 1, Parte 4 (nova página e permissão); `CLAUDE.md` (isolamento por período) |
+| 16, 17, 18, 22 (finanças) | Plano 1, Parte 8 (referência única, resolução manual, multas: o evento 34 continua retirado, a multa usa a data limite do mecanismo); Parte 11 (anular, cancelar, reativar); Parte 9 (prazo) |
+| 19, 20, 21 (facturação) | **Plano 1, Parte 12**: a FR deixa de ser emitida (FT e RC), o consumidor final sai, as regras fiscais passam a ser por item; **as perguntas 1, 2 e 3 do Plano 1 ficam respondidas**; Parte 9 (bloqueio por NIF) |
+| 23 (serviços) | Plano 1, Parte 7 (eliminar serviço e item) |
+| 24, 25 (notificações) | Plano 1, Partes 21, 23, 26 e 27 (canal por evento; módulo Comunicação sem exigir cota de SMS) e **Anexo A** (evento 44) |
+| 27 (documento do NIF) | `Documentação da API.md` (rotas e campos de documento da academia), `CLAUDE.md` dos dois repositórios e a linha "Cadastro de academia" da tabela de regras |
+| 28 (regras de cobrança) | Plano 1, Parte 11 (anular, cancelar, reativar) e Parte 12 (recibo e factura já emitidos) |
+| 26 (ajuda) | Modelo de tarefa dos dois repositórios (atualizar o guia) |
+
+**Edição do Plano 1 feita junto desta atualização:** só duas marcas mínimas, para ninguém seguir uma regra superada: o rótulo antigo no cabeçalho da tabela de renumeração, e uma nota no início da Parte 12 apontando para as Partes 19 a 21 deste plano.
+
+---
+
+## Interpretações adotadas em 2026-12-15
+
+O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a deixei escrita (cada uma está dentro da Parte).
+
+| Item do pedido | Leitura adotada | Parte |
+|---|---|---|
+| "campo NF preenchido" | É o **NIF** do pagador | 20 |
+| "Navegação progressiva" | Processos longos viram passo a passo (etapas), como a configuração do provedor de pagamento; não é carregamento progressivo | 14 |
+| Pagamento sem NIF do pagador | O pagamento vale; nenhum documento é emitido até haver NIF (e há risco fiscal a confirmar com o contabilista) | 20 |
+| Módulo pago sem NIF da academia | Bloqueia as **ações** (a consulta continua); a demonstração gratuita fica fora | 20 |
+| Prazo do plano "não de janeiro a dezembro" | Já começa no pagamento; falta provar com testes; 12 meses = 360 dias hoje | 18 |
+| "Serviço padrão" × "criado pela academia" | Padrão = Transporte e Atividade extracurricular; criado = rota, veículo, atividade. Apagar de verdade só sem referências | 23 |
+| Multas | Regra **fixa no código por academia**, a partir de uma guia em PDF (como a avaliação final); sem configuração pela academia | 22 |
+| "Administradores FPP" | Todos os administradores ativos com e-mail verificado | 25 |
+| E-mail no lugar do SMS | Canal escolhido por evento; módulo Comunicação sem exigir cota de SMS | 24 |
+| "Dividir a barra lateral e a navegação em módulos" | Agrupar as páginas por contexto de módulo e recurso (Finanças, Cursos, Turmas, Faltas, Notas, Comunicação, Facturação, Estudantes…); módulo ativo aparece completo, módulo inativo com dados fica só para consulta e módulo nunca usado fica oculto e bloqueado | 14 |
+| "Cache por usuário" | Chaves de dados compartilhadas por academia, com cache por usuário | 11 |
+
+---
+
 
 ## Módulo Comunidade no catálogo
 
 - **Id:** `comunidade`. É um **módulo independente**, como todo módulo: só depende da própria assinatura e nenhum outro módulo precisa estar ativo.
 - **Recursos:** Eventos (Parte 1 deste plano); as demais funcionalidades ainda não estão definidas.
 - **Preço e planos:** **a definir** (entrada que preciso de você). Sem plano contratável, o módulo fica inativo para todas as academias.
-- **Catálogo:** quando este plano for executado, o módulo entra no catálogo da Parte 9 do plano principal, por código (módulos não são criados por administradores).
-- **Bloqueio:** o mesmo dos outros módulos. Com `comunidade` inativo, o middleware do back-end bloqueia só as **ações** e a **consulta continua**; o front permite navegar e mostra o aviso (CTA) com o botão para a página de assinatura do módulo (Parte 9 do plano principal).
+- **Catálogo:** quando este plano for executado, o módulo entra no catálogo da Parte 9 do Plano 1, por código (módulos não são criados por administradores).
+- **Bloqueio:** o mesmo dos outros módulos. Com `comunidade` inativo, o middleware do back-end bloqueia só as **ações** e a **consulta continua**; o front permite navegar e mostra o aviso (CTA) com o botão para a página de assinatura do módulo (Parte 9 do Plano 1).
+
 
 ---
 
-### Parte 1 — Módulo Comunidade: Eventos
+# Fase 1 — Notas e avaliação final do superior, antes da primeira instituição começar
 
-**Estado:** Pendente · **Depende de:** Partes 4 e 9 do plano principal
+*A primeira instituição real (ensino superior) entra em pouco tempo e hoje só há dados de demonstração e teste. Estas duas Partes mexem em notas, faltas e avaliação final, e ficam mais baratas antes do uso real (regra 23). A Parte 3 vai junto da 2.*
 
-**Já existe:** nada. Cuidado com o nome: o back-end já tem rotas `/eventos-estudante/:codigo` e `/eventos/:event_id`, que são **eventos de auditoria do ledger**. Os da Comunidade usam **`/comunidade/eventos`**.
+### Parte 2 — Notas e faltas só por professores + recálculo da avaliação final   *(antiga Parte 13 do Plano 1)*
 
-**Regras**
-- **Eventos** é a primeira funcionalidade do módulo.
-- A academia e o secretário criam, editam, cancelam e **agendam** eventos: título, descrição, início e fim, local, **público-alvo** (todos, ou por tipo de usuário, nível, curso, turma) e estado (agendado, cancelado, realizado).
-- Só vê quem é vinculado à academia **dentro do público-alvo**. Estudante do nível escolar: visível ao estudante e ao encarregado.
-- Evento cancelado continua aparecendo como "cancelado"; mudança de data/hora marca "alterado"; o passado vira histórico só de leitura.
-- Aviso por SMS (sugestão) usa a Parte 26 do plano principal e só aparece com o módulo Comunicação ativo (com cota de SMS). Avisos automáticos de evento aguardam o catálogo de notificações.
-- Fora do escopo: confirmação de presença.
-
-**Entregas**
-- [ ] Módulo Comunidade (`comunidade`; rotas `/comunidade/...`) e permissões, declarando o módulo em todas as rotas
-- [ ] Eventos: criar, editar, cancelar, agendar, público-alvo e visibilidade
-- [ ] Front-end e Documentação da API
-
----
-
-# Gestão acadêmica (vinda do plano principal)
-
-### Parte 2 — Notas e faltas só por professores + recálculo da avaliação final   *(antiga Parte 13 do plano principal)*
-
-**Estado:** Pendente · **Depende de:** Parte 4 do plano principal
+**Estado:** Pendente · **Depende de:** Parte 4 do Plano 1
 
 **Já existe**
 - Hoje **só a academia** lança e corrige (`/academia/notas-aluno`, `/faltas-aluno`, `PATCH` e rotas `/async`). O **secretário já está impedido** de lançar (rota `Negada` em `internal/permissoes/rotas.go`, Tarefa 130). O professor já tem **rotas próprias de consulta** (`/professor/*`), filtradas pelos vínculos turma + matéria, mas ainda **não lança** nada.
@@ -111,9 +173,10 @@ Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano
 
 ---
 
-### Parte 3 — Avaliação final do ensino superior fixa no código   *(antiga Parte 14 do plano principal)*
 
-**Estado:** Pendente · **Depende de:** Parte 2 do plano principal e Parte 2 deste plano (antiga 13)
+### Parte 3 — Avaliação final do ensino superior fixa no código   *(antiga Parte 14 do Plano 1)*
+
+**Estado:** Pendente · **Depende de:** Parte 2 do Plano 1 e Parte 2 deste plano (antiga 13)
 
 **Já existe:** o modelo do **escolar já é fixo** (`regraAvaliacaoFinalEscolarFixa`). O **superior é configurável** pela academia (`POST/PUT/DELETE /academia/avaliacao-final/regras` com fórmula, e `/academia/categorias-nota`); há um manual em `docs/`. O código morto do registro manual da avaliação final (`RegistrarAvaliacaoFinal` e afins) **sai na Parte 2 deste plano (antiga 13)**; aqui só sobram as rotas e a lógica de regras configuráveis (`avaliacao_final_regras.go`, incluindo `getRegraAvaliacaoFinalPorID`).
 
@@ -123,153 +186,218 @@ Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano
 - A estrutura atual vira **só a base**: o contrato do que um mecanismo recebe e devolve. Deixa de ser configurável.
 - Cada academia de ensino superior tem **seu mecanismo no código**, ligado à academia por identificador estável. Removem-se as rotas e telas de configuração do superior.
 - Academia superior **sem mecanismo**: o recurso fica **desabilitado** e a avaliação final **não é calculada** (nunca um padrão silencioso). Enquanto uma academia de ensino superior estiver com o recurso desabilitado: (a) os **administradores** recebem **aviso** (alerta que persiste, não só uma vez, e a lista de academias superiores sem mecanismo fica visível a eles); (b) a **própria academia** é avisada de que o recurso está desabilitado, com texto genérico e **sem detalhes da tecnologia do Spuri** (ex.: "Avaliação final indisponível no momento"; regra 10).
-- Como não há academias, **nada a reproduzir hoje**. Academia superior nova só tem avaliação final depois que o mecanismo dela for implementado e publicado (consequência de fixar tudo no código).
+- **A primeira instituição real é de ensino superior e entra em pouco tempo; hoje nenhuma instituição está ativa.** O melhor é fazer esta Parte **antes** de ela começar a usar o sistema: só existem dados de demonstração e teste, e a remoção é quase só código. Mesmo assim vale a regra 23. Ordem da tarefa: **(1)** ler do banco de produção o que existe de configuração e de categorias (dado de demonstração, a preservar até a remoção); **(2)** escrever o mecanismo da instituição no código a partir da **guia dela**; **(3)** provar com testes que ele calcula como a guia manda e, onde houver avaliações de demonstração já calculadas, que o cálculo não muda em silêncio; **(4)** publicar o mecanismo e só então **remover** as rotas, as telas e, por último, as tabelas de configuração, em entregas separadas. Academia superior nova só tem avaliação final depois que o mecanismo dela for implementado e publicado (consequência de fixar tudo no código).
+- **Categorias de nota do superior (`/configuracoes/categorias-nota`): decisão de 2026-12-15, a estrutura se mantém e as categorias viram fixas no código.** A base fixa vale para **todos os semestres** do ensino superior angolano: **2 provas parcelares, 1 exame final e 1 exame de recurso** (**Prova Parcelar 1** `pp1`, **Prova Parcelar 2** `pp2`, **Exame Final** `exame_final`, **Exame de Recurso** `exame_recurso`). **Depois do exame de recurso**, cada instituição segue o seu próprio modelo de **provas de recuperação**, que o **mecanismo dela acrescenta como categorias adicionais**, conforme a guia. A página `/configuracoes/categorias-nota` e as rotas de **escrita** (`POST` e `DELETE`, e as `async`) saem; a **leitura** (`GET /academia/categorias-nota` e `GET /estudante/categorias-nota`) continua e passa a devolver as quatro fixas mais as adicionais do mecanismo, de modo que `NotasAcademia`, `NotasAdmin` e `NotasEstudante` seguem funcionando (função `categoriasSuperioresDoAno`). A regra de **anos acadêmicos** que hoje existe nas categorias (a constante `ANOS_COM_EXAME`) **deixa de valer para o superior**, porque as quatro se aplicam a todo semestre; no nível escolar ela continua como hoje. **Dados de demonstração e teste:** a tarefa confere os códigos que as notas existentes usam; se houver códigos diferentes de `pp1` e `pp2`, o mecanismo leva um **mapa dos antigos para os novos** aplicado na leitura (notas lançadas não se reescrevem, regra 23); se não houver, não há nada a mapear.
+- **O envio da guia de avaliação final muda de lugar** (pedido de 2026-12-15): sai do **Guia de Configuração** (o passo "Enviar o guia de avaliação final", em `useAcademiaConfiguracaoStatus.ts`, e o campo `guia-avaliacao-final` de `GET /academia/configuracao-status`) e deixa de ficar embutido em `/avaliacoes/avaliacoes-finais`. Passa para uma **página própria** dentro de `/avaliacoes/` (sugestão de caminho: `/avaliacoes/guia-avaliacao-final`; a página dos administradores continua em `/avaliacoes/guias-avaliacao-final`), com o mesmo componente (`GuiaAvaliacaoFinalAcademia`), entrada na barra lateral e no manifesto de páginas (Parte 14) e o módulo e a permissão de hoje.
 - O nível escolar não muda.
 
 **Entregas**
 - [ ] Contrato do mecanismo e registro por academia
+- [ ] Mecanismo da primeira instituição a partir da guia dela, com testes (e preservação de qualquer dado de demonstração, regra 23), e só depois a remoção
+- [ ] Quatro categorias fixas (`pp1`, `pp2`, `exame_final`, `exame_recurso`) mais as adicionais do mecanismo (recuperações); leitura mantida; escrita e página removidas; mapa de códigos antigos só se houver notas de demonstração com outros códigos
+- [ ] Página própria da guia de avaliação final; passo e campo removidos do Guia de Configuração e do `configuracao-status` (remoção de campo: versão MAJOR da API, junto dos campos obsoletos já marcados)
 - [ ] Rotas de configuração do superior removidas
 - [ ] Aviso aos administradores e à academia (texto genérico) enquanto o recurso estiver desabilitado
 - [ ] Front-end: telas de configuração removidas
 - [ ] Documentação da API atualizada
 
-**Como entra cada academia:** sempre que uma instituição de ensino superior for integrada, **você entrega as regras de avaliação dela** e isso habilita o recurso (cada mecanismo é uma tarefa pequena). Não há entrada pendente agora.
+**Como entra cada academia:** sempre que uma instituição de ensino superior for integrada, **você entrega as regras de avaliação dela** e isso habilita o recurso (cada mecanismo é uma tarefa pequena). A entrada pendente agora é a da **primeira instituição**: você me entrega a guia de avaliação dela (a configuração que existir no banco é só de demonstração).
 
 ---
 
-### Parte 4 — Horários das turmas   *(antiga Parte 15 do plano principal)*
+---
 
-**Estado:** Pendente · **Depende de:** Parte 4 do plano principal
+# Fase 2 — Urgências e fundações do painel
 
-**Já existe:** nada (os "sumários de aula" da Tarefa 75 são outra coisa).
+*Cache, termos, acesso por vínculo e navegação: o que toda tela nova deve já usar.*
+
+
+### Parte 11 — Cache do painel com invalidação por aviso do servidor   *(urgente)*
+
+**Estado:** Pendente · **Depende de:** nada (mexe em `src/lib/api/` do front-end e em pontos novos do back-end) · **Urgência:** pedido de 2026-12-15, urgente por causa da primeira instituição real, que entra em pouco tempo. O NeonDB (plano gratuito: 100 horas de computação por mês e suspensão após 5 minutos parado) é o recurso que mais encarece cada consulta repetida.
+
+**Já existe (conferido em 2026-12-15, front-end `main` @ `165a8b9`):** nenhum cache de dados. Cada abertura de página chama a API de novo; o `package.json` não tem SWR nem React Query, e o armazenamento do navegador só guarda rascunhos de formulário (`massaDraft`, `notasDraft`, `faltasDraft`) e o tema. No back-end, nenhuma resposta traz validador (`ETag`) nem versão de dado.
+
+**O modelo da sua ideia:** chama-se **cache com invalidação por eventos** (*event-driven cache invalidation*, ou *push invalidation*): o front-end guarda a resposta junto de uma **versão**, e **só volta a perguntar quando o servidor avisa que a versão mudou**. A versão "de rede" do mesmo princípio é o **cache condicional** (`ETag` + `If-None-Match`, resposta `304`): ela ainda faz a pergunta, mas o servidor responde pela versão, sem tocar no banco. As duas se combinam (regra 4).
 
 **Regras**
-- O horário é uma lista de aulas: turma, disciplina, professor, dia da semana, hora de início e fim (sala opcional).
-- O professor vem do vínculo turma+disciplina (Parte 4 do plano principal); não se agenda aula sem professor vinculado.
-- **Conflito bloqueia salvar:** mesma turma com duas aulas ao mesmo tempo; mesmo professor em duas turmas ao mesmo tempo; mesma sala, se usada.
-- Pertence ao período letivo da turma. Se o professor do vínculo muda, as aulas passam ao novo e os conflitos são revalidados.
-- **Gerencia:** academia e secretário. **Vê:** professor (o seu), estudante e encarregado (o da turma), academia e secretário (todos). Módulo Gestão Académica (`gestao_academica`).
+1. **A unidade é a chave de dados, não o usuário.** Exemplo: `academia:{código}:estudantes`, `estudante:{código}`, `academia:{código}:cobrancas`, `usuario:{id}:perfil`. Quando a secretária cadastra um estudante, **todos** os que enxergam a lista da academia (a conta da academia, as outras secretárias) precisam ser avisados; "por usuário" não basta, porque o dado é compartilhado. O cache em si continua sendo **por usuário** (cada navegador guarda o que aquele usuário consultou).
+2. **O servidor mantém um contador de versão por chave, em memória** (zero consulta ao banco para saber se algo mudou). **Toda escrita que muda um dado consultável sobe o contador das chaves que afeta**, venha ela de uma ação do usuário, de um webhook de pagamento, da reconciliação, de uma tarefa agendada ou de uma expiração por data.
+3. **Regra 24 (nova): toda rota de escrita (`POST`, `PUT`, `PATCH`, `DELETE`, inclusive `/async`) declara as chaves que invalida**, no mesmo lugar em que já declara o módulo (regra 11). Um teste-guarda reprova a rota de escrita sem declaração, como já ocorre com o módulo. É isso que impede o cache velho silencioso.
+4. **Como o aviso chega ao navegador** (a tarefa mede e decide; ordem de preferência): (a) um canal de eventos do servidor para o navegador (*Server-Sent Events*) que só carrega as chaves alteradas, sem consultar o banco; (b) a versão das chaves vai também num cabeçalho de **toda** resposta da API, e o front confere ao voltar para a aba e ao navegar; (c) consulta leve de versões (respondida da memória) a cada intervalo e ao focar a janela. Sem canal de aviso, o cache nunca vê a mudança feita por outra pessoa; por isso o canal faz parte da Parte, não é opcional. Quem fez a escrita atualiza as próprias chaves na hora, pela resposta da escrita.
+5. **Preguiça:** o aviso só marca a chave como velha. A consulta ao servidor acontece **quando alguém abre a tela que precisa dela**, nunca para telas que ninguém abriu.
+6. **Reinício e mais de uma instância:** os contadores vivem na memória, então o servidor guarda um **identificador de arranque**; quando ele muda (deploy, reinício, Render acordando), o front revalida cada chave uma vez e segue. É seguro por construção. Com **uma só instância** (o caso hoje) os contadores bastam; se um dia houver duas, é preciso um canal compartilhado entre elas (**a confirmar**, ver "o que preciso receber").
+7. **Mudanças que acontecem sozinhas com o tempo não passam por uma escrita**, e o cache não as vê: o módulo que "desativa por data, sem ação de ninguém" (`internal/modulos/servico.go`), a mensalidade que muda de situação com o mês. Todo dado que depende do relógio chega com o instante até o qual vale (`valido_ate`), e o front não o usa depois disso; ou o servidor agenda o aviso para aquele instante.
+8. **O servidor continua decidindo (regra 1).** O cache só evita ler de novo; nunca autoriza nada. Limites (ex.: limite de estudantes), preços e permissões são conferidos pelo servidor **no momento da ação**. Uma resposta `403` ou `409` invalida a chave envolvida e a tela se refaz.
+9. **Segurança do que fica no navegador** (escolas usam computadores compartilhados): o cache é **por usuário**; é apagado ao sair, ao expirar a sessão e ao ter as permissões alteradas; **nunca** guarda segredos, tokens, credenciais, o conteúdo de documentos nem PDFs. Dados pessoais ficam **só na memória da aba** por padrão (sugestão). Persistir entre sessões (IndexedDB) só com a sua decisão e para listas não sensíveis, porque o ganho (evitar uma consulta ao abrir o painel) é pequeno diante do risco.
+10. **Ficam fora do cache:** o estado de um pagamento em andamento, 2FA e credenciais, e qualquer contagem que decide limite. Leem sempre do servidor.
+11. **Não se cria cache de respostas no servidor** (a memória do Render é a mais cara): o servidor guarda só os contadores. Cache de dado estático e comum (por exemplo, o catálogo de módulos) é opcional e decidido na tarefa.
+12. **Medir antes e depois:** número de consultas ao banco por tela e horas de computação do NeonDB. Critério de aceite: abrir de novo uma lista já consultada, sem escrita no meio, **não chama a API**; depois de uma escrita feita por **outro** usuário, a lista se atualiza sozinha na próxima abertura.
 
 **Entregas**
-- [ ] Modelo, regras de conflito e rotas
-- [ ] Visões por perfil
-- [ ] Front-end: montagem e consulta do horário
-- [ ] Documentação da API atualizada
+- [ ] Registro das chaves de dados e contadores em memória, com identificador de arranque
+- [ ] Declaração das chaves em toda rota de escrita + teste-guarda (regra 24)
+- [ ] Canal de aviso ao front-end (e o cabeçalho de versões como reserva)
+- [ ] Camada de cache no front-end (`src/lib/api/`): chave, versão, validade, limpeza ao sair
+- [ ] Datas de validade nos dados que dependem do relógio
+- [ ] Testes: escrita por outro usuário invalida; webhook e tarefa agendada invalidam; reinício revalida; sair apaga
+- [ ] Medição das consultas ao banco por tela, antes e depois
+- [ ] Documentação da API atualizada e regra 24 no `CLAUDE.md` dos dois repositórios
 
 ---
 
-### Parte 5 — Grupos do 4º ano de cursos técnicos   *(antiga Parte 16 do plano principal)*
 
-**Estado:** Parcial · **Depende de:** Parte 4 e 2B (2B-1, feita na Tarefa 134) do plano principal
+### Parte 12 — Terminologia e textos do sistema
 
-**Já existe (Tarefa 116):** no `4_ano_medio` não há turmas, há **grupos**. O registro da turma (tabela `projection_turmas`, CRUD desde a Tarefa 134) continua sendo a fonte (`tipo_agrupamento` derivado do nível) e já tem **`tema_trabalho`** (opcional, até 200 caracteres). Vínculo de estudantes, histórico por ano letivo, faltas e notas já dependem de `Turma`; **não criar agregado paralelo** (`Turma` é CRUD desde a Tarefa 134; a regra de não criar estrutura paralela vale para a tabela).
+**Estado:** Pendente · **Depende de:** nada · **Dica de ordem:** vem cedo para que as telas novas já nasçam com os termos certos; mexe em muitos arquivos do front-end, então entra **uma tarefa por vez** no front-end.
 
-**O que falta**
-- Dados: **mentor** (professor ativo da mesma academia), descrição, estado (em formação, em andamento, concluído) e data de defesa (sugestão). Um mentor pode orientar vários grupos (limite a definir na tarefa).
-- Um estudante em **um só grupo por ano letivo**, matriculado no 4º ano técnico do mesmo curso. Grupo sem integrantes ou sem mentor não vai para "em andamento".
-- Mudanças de mentor, tema e integrantes ficam em histórico; "concluído" é só leitura.
-- **Cria/edita:** academia e secretário. **Vê:** o mentor (seus grupos), os integrantes e seus encarregados.
-- Se o estudante deixar o 4º ano técnico (ex.: refazer matrícula, Parte 7 deste plano (antiga 18)), sai do grupo.
-
-**Entregas**
-- [x] Grupo = turma do 4º ano médio, com tema (Tarefa 116)
-- [ ] Mentor, descrição, estado e histórico
-- [ ] Regra de um grupo por estudante/ano e validação do curso
-- [ ] Visões por perfil
-- [ ] Front-end e Documentação da API
-
----
-
-### Parte 6 — Material de apoio   *(antiga Parte 17 do plano principal)*
-
-**Estado:** Pendente · **Depende de:** Partes 4 e 9 do plano principal
-
-**Já existe:** nada de material de apoio. Há camada de armazenamento (`internal/storage`, Mega ou local) e padrões de upload/download autenticado para reaproveitar.
+**Já existe (conferido em 2026-12-15):**
+- "Plataforma de gestão acadêmica" aparece na landing (`LandingContent.tsx`, `LandingJsonLd.tsx`, `data/landing.ts`), no `page.tsx` (descrição e palavras-chave) e na imagem de compartilhamento (`opengraph-image.tsx`).
+- No front-end há **164** ocorrências de "Matéria/matéria" em 19 arquivos `.tsx`; "Cadeira" não aparece em lugar nenhum e "Disciplina" aparece 8 vezes (a Tarefa 149 já usa "disciplina" no vínculo do professor).
+- A frase "O período que contratar guarda o preço do momento do pedido. Se já tem um período pago em curso, o novo soma-se ao fim dele…" está em `src/components/paineis/ModuloAssinaturaPainel.tsx` (linha 268).
 
 **Regras**
-- Tipos: **PDF, JPG e documentos do pacote Office** (Word, Excel, PowerPoint). Confere a extensão **e** o conteúdo real; outros são recusados.
-- Limite por arquivo e cota por academia, ajustáveis na Parte 3 do plano principal (sugestão).
-- Caminho montado **só por identificadores internos**, nome do arquivo higienizado (impede acessar outras pastas). Cada academia só enxerga a sua pasta.
-
-| Nível | Caminho (dentro do diretório da academia) |
-|---|---|
-| Primário e Iº Ciclo | `/Material de Apoio/{N_ano_fundamental}/{identificador da matéria}/` |
-| Ensino Médio | `/Material de Apoio/{identificador do curso}/{N_ano_medio}/{identificador da matéria}/` |
-| Ensino Superior | `/Material de Apoio/{identificador do curso}/{identificador da matéria}/` |
-
-- **Envia e remove:** academia, secretário e professor da disciplina, só na sua matéria (sugestão). **Baixa:** estudantes matriculados naquele ano/curso/matéria (o ano atual), seus encarregados, o professor da disciplina, academia e secretário.
-- Download sempre pela API com verificação de acesso; sem link público permanente. Com o módulo Gestão Académica inativo: só consultar e baixar (Parte 9 do plano principal).
+- **"Plataforma de gestão…" vira "sistema de gestão…"** em todo texto visível: landing, metadados, descrição para SEO/AEO/GEO (Tarefa 48), marcação estruturada (JSON-LD), imagem de compartilhamento, FAQ, e-mails e documentos. Só a expressão "plataforma de gestão" muda; o resto do texto fica (**a confirmar** se a palavra "plataforma" sozinha também deve sair). "Sistema de gestão escolar/acadêmica" é uma busca comum em português, então a troca não prejudica a descoberta.
+- **"Matéria disciplinar" (e "matéria") vira "Disciplina"** para escolas e para estudantes do nível escolar, e **"Cadeira"** para o ensino superior. Vale **no front-end e em todo texto devolvido pela API** (mensagens de erro, e-mails, SMS, PDFs, guias). É só exibição: nomes de campo, rotas e identificadores (`materia`) **não mudam**, e o código interpreta como hoje. Plural: "Disciplinas" / "Cadeiras". As duas palavras são femininas, então os artigos não mudam.
+- **O termo vem do nível da academia**, nunca fixo na tela. Onde não há academia no contexto (administradores), usar "Disciplina/Cadeira" (sugestão). Cuidado para não trocar "**material** de apoio" (Parte 6), que é outra coisa.
+- **Remover do front-end das academias a frase citada acima.** O cliente não precisa saber disso: o preço já está protegido no servidor, então não há risco a avisar. Na mesma varredura, a tarefa lê todos os textos de `/assinatura` e retira o que explica regra interna sem ser necessário ao usuário (regra 10).
+- **Teste-guarda (sugestão):** o build reprova se "matéria disciplinar" ou "plataforma de gestão" voltarem em texto visível (com lista de exceções para identificadores).
 
 **Entregas**
-- [ ] Upload com validação de tipo e conteúdo
-- [ ] Estrutura de pastas por nível e controle de acesso
-- [ ] Download autenticado
-- [ ] Front-end e Documentação da API
+- [ ] "Sistema de gestão…" na landing, metadados, JSON-LD, imagem de compartilhamento e FAQ
+- [ ] "Disciplina" / "Cadeira" por nível da academia em todas as telas
+- [ ] Textos devolvidos pela API (mensagens, e-mails, SMS, PDFs) com o mesmo critério
+- [ ] Frase removida de `ModuloAssinaturaPainel.tsx` e textos de `/assinatura` revistos
+- [ ] Teste-guarda dos termos
+- [ ] `Documentação da API.md` e os dois `CLAUDE.md` (termos) atualizados
 
 ---
 
-### Parte 7 — Refazer matrícula   *(antiga Parte 18 do plano principal)*
 
-**Estado:** Pendente · **Depende de:** Parte 8 do plano principal e Parte 2 deste plano (antiga 13)
+### Parte 13 — Acesso por período de vínculo e referência da academia em todo registro
 
-**Já existe:** não há rota dedicada para corrigir nível, ano ou curso da matrícula de um estudante (a Tarefa 94 só valida dependências ao trocar o nível escolar da academia).
+**Estado:** Pendente · **Depende de:** nada · **Base de:** Parte 15, e do que mais consulta dados de pessoas
+
+**Duas regras novas** (valem para os dois planos e entram na seção "Regras" do `CLAUDE.md` do back-end na primeira entrega desta Parte):
+
+- **Regra 21 — Acesso por período de vínculo.** A academia só tem acesso direto aos dados de uma pessoa (estudante, encarregado, professor, secretário) **(a)** nos **intervalos de datas em que a pessoa esteve vinculada a ela** e **(b)** nas informações que a pessoa tem registradas **com o código dessa academia**. Fora disso, nem leitura. Vale para consulta, lista, exportação, auditoria e notificação. O servidor decide (regra 1). Os administradores da plataforma ficam fora desta regra por papel, mas as ações deles são auditadas.
+- **Regra 22 — Todo fato registra a academia e as partes envolvidas.** Todo registro de um fato (evento do ledger, linha de `auditoria_crud`, cobrança, nota, falta, documento fiscal) leva o **código da academia** e a identificação de **cada pessoa envolvida** (quem agiu, sobre quem, e, quando existirem, o estudante, o encarregado, o professor e o secretário), **com o vínculo que ligava as partes naquele momento**. Assim, a auditoria mostra a relação entre todas as partes no ato.
+
+**Já existe (conferido por leitura em 2026-12-15, back-end `main` @ `f42a677`):**
+- A regra 21 existe **só para o estudante** (SEC-15, migration 136, tabela `projection_estudante_vinculos`): `AcessoAcademiaAoEstudante` devolve `SemAcesso`, `AcessoAnterior` (a academia já teve vínculo) ou `AcessoAtual`, e os eventos são filtrados pelos períodos (`FiltrarEventosPorPeriodos`). É aplicada no perfil e nos eventos do estudante (`estudante_handlers.go`), nas notas (`notas_handlers.go`), nas faltas (`faltas_handlers.go`), na avaliação final (`avaliacao_final_handler.go`), na listagem (academia atual **ou** já vinculada) e no reenvio de credenciais.
+- **Não está escrita** como regra no `CLAUDE.md` nem nas regras transversais; a regra 2 ("nenhuma academia acessa dados de outra") não diz nada sobre períodos.
+- O `metadata` do ledger guarda só `ator_id` e `ator_tipo` (`internal/db/repository.go`, linhas 654 e 655): **sem academia e sem as partes envolvidas**. Isso é a regra 22 por fazer.
+
+**Mapa de lacunas (a conferir na primeira entrega; o que segue é o que a leitura já mostra):**
+1. **Encarregado:** a relação com o educando (`projection_encarregado_educandos`) não tem academia nem período de academia; a ligação com a academia só existe **através do estudante**. A regra 21 precisa ser derivada dos períodos do estudante.
+2. **Professor e secretário:** a conta tem uma única `codigo_academia` e o status; não há histórico de vínculo (um professor ou secretário desativado perde o rastro de quando esteve ali). A tarefa decide se guarda esse histórico (**a confirmar**); o secretário continua vinculado a **uma só** academia (decisão de 2026-12-15).
+3. **Cobranças, documentos fiscais e arquivos:** filtram pelo `codigo_academia` da linha, **não** pelo período; é preciso decidir e provar o que a academia vê depois que o estudante sai.
+4. **Rotas por código de estudante** fora de `AcessoAcademiaAoEstudante` (documentos, solicitações, serviços, cobranças) e **exportações e notificações**: a tarefa lista todas e aplica ou justifica.
+5. **Eventos antigos do ledger não se reescrevem.** Os novos levam o envoltório da regra 22; os antigos ficam "sem referência" e o acesso a eles segue pelos períodos do estudante (como hoje).
+
+**Regras de implementação**
+- O envoltório da regra 22 é gravado no `metadata` do ledger e nas linhas de `auditoria_crud` (ator com papel, academia, sujeito, partes e identificador do vínculo, quando houver). Nas tabelas CRUD de fatos (notas, faltas, cobranças), as colunas faltantes entram **nulas** e são **preenchidas** onde o dado puder ser derivado do vínculo (a primeira instituição real entra em breve: nada se perde, regra 23).
+- **Um teste-guarda por tipo de pessoa:** uma academia sem vínculo recebe `403`/`404` e uma com vínculo antigo só vê o que está dentro do período.
+- Cada Parte futura que criar uma consulta de pessoa declara como aplica a regra 21 (entra no modelo de tarefa).
+
+**Entregas**
+- [ ] Regras 21 e 22 escritas no `CLAUDE.md` e nas regras transversais do plano
+- [ ] Mapa completo das rotas e consultas, com a decisão de cada lacuna
+- [ ] Envoltório da regra 22 no ledger e na `auditoria_crud` (e nas colunas CRUD necessárias), com preenchimento do que for derivável
+- [ ] Aplicação da regra 21 ao encarregado, ao professor e ao secretário, e às lacunas 3 e 4
+- [ ] Testes-guarda (por tipo de pessoa) e testes de período
+- [ ] `Documentação da API.md` (versão) e `CLAUDE.md` atualizados
+
+---
+
+
+### Parte 14 — Navegação por manifesto de páginas e processos em etapas
+
+**Estado:** Pendente · **Depende de:** nada (só front-end e um contrato de leitura com o catálogo de permissões do back-end)
+
+**Já existe (conferido em 2026-12-15, front-end `main` @ `165a8b9`):** o arquivo `src/lib/route-guards.ts` (544 linhas) já documenta, página a página, **quais tipos de usuário** abrem cada rota (`ROUTE_PERMISSIONS`), e `perfil-efetivo-regras.ts` tem `permissaoDaPagina` e `secretarioPodeAbrir`. **Mas a barra lateral não os usa como fonte**: o `AppSidebar.tsx` (743 linhas) repete as regras à mão, caso a caso (professor e encarregado só veem a própria área, secretários, professores, assinatura, academias, configurações do sistema…). São **duas fontes** que podem divergir, e foi assim que páginas ficaram visíveis para quem não podia abri-las.
 
 **Regras**
-- **Quem:** academia e secretário, só estudantes da própria academia; exige **motivo** e fica na auditoria.
-- Mesma pessoa e mesma conta (credenciais não mudam). Muda a matrícula: nível, ano, curso e turma. Refazer para a mesma situação é recusado.
-- A matrícula antiga fica no histórico como **"refeita"**, nunca apagada.
-- **Cobranças não pagas** da antiga são canceladas e **recalculadas** pelo preço da nova (Parte 8 do plano principal). **Cobranças pagas** não são apagadas nem devolvidas pelo sistema; a academia é avisada da diferença (a confirmar).
-- **Notas e faltas** da matrícula errada ficam no histórico dela; a avaliação final antiga fica "anulada" e a nova começa do zero (a confirmar).
-- Sai da turma e do grupo antigos. Horário e material de apoio seguem sozinhos a nova matrícula. O acesso do encarregado segue o novo nível (Parte 4 do plano principal).
+- **Um único manifesto de páginas** (por exemplo `src/lib/paginas.ts`) com, para cada página: caminho, rótulo, grupo, **tipos de usuário** (efetivo e real), **permissão do secretário** (o identificador do catálogo do back-end), **módulo** que a protege, **nível da academia** (escolar ou superior) e se aparece na barra lateral. A **barra lateral, o `RouteGuard` e a rota inicial** são todos **derivados dele**; o `AppSidebar` perde as regras escritas à mão.
+- **Professor e secretário só veem o que podem abrir**: pelo tipo da conta e, no secretário, pelas permissões que a academia lhe deu . Não se mostram páginas para o usuário clicar e receber o bloqueio.
+- **O servidor continua decidindo (regra 1).** Esconder é conveniência. No servidor, o bloqueio do módulo inativo continua como na Parte 9 do Plano 1 (**ações bloqueadas, consulta liberada**) para o estado "em consulta"; passa a bloquear **também a consulta** no estado "oculto" (módulo nunca usado, em que não há o que consultar). **Isto muda a regra do front-end da Parte 9 do Plano 1**, que mantinha toda página visível com aviso: agora a página some quando o módulo nunca foi usado.
+- **Teste-guarda:** o build reprova se existir um `page.tsx` sem entrada no manifesto, se a barra lateral e o guard divergirem para algum tipo de usuário, ou se a permissão citada não existir no catálogo de permissões do back-end (um arquivo de contrato gerado a partir de `internal/permissoes`).
+- **Navegação progressiva = processos em etapas.** Todo processo com **muita informação** deixa de ser uma tela única e passa a ser um **passo a passo**: uma decisão por etapa, indicador de progresso, botões "Voltar" e "Avançar", cada etapa validada antes de avançar e uma **revisão final** antes de gravar. **Nenhum formulário usa modal** (hoje 27 arquivos do front-end usam).
+- **Exemplo-guia: a configuração do provedor de pagamento (Finanças).** Hoje é uma tela só (`ProvedorPagamentoPainel.tsx`, 896 linhas) com a lista de provedores, o aviso "antes de configurar", o formulário de credenciais, o segredo do webhook e a rotação. Em etapas *(sugestão)*: **1.** escolher o provedor → **2.** o que preparar antes → **3.** credenciais → **4.** webhook (o segredo gerado e onde registrá-lo no provedor) → **5.** revisão e ativação. As etapas variam por provedor.
+- **Regras do passo a passo:** um **componente único** de assistente, usado por todos os processos; a **etapa fica na rota**, então o botão "voltar" do navegador funciona; as escolhas não secretas ficam guardadas até concluir, e **credenciais e segredos nunca são guardados no navegador** (regra 5); **só se grava no servidor na confirmação final**, exceto uma etapa que por natureza já cria algo no servidor (como gerar o segredo do webhook), que vem **rotulada** e é idempotente; cada etapa é validada também no servidor (regra 1).
+- **Candidatos além do provedor** *(a tarefa faz o inventário e você confirma)*: credenciais e regras fiscais da Facturação (`FacturacaoPainel.tsx`, 558 linhas), o Guia de Configuração inicial, a contratação de um módulo em `/assinatura`, o cadastro de academia por solicitação e os cadastros longos de pessoas.
+
+**Pedidos seus de 2026-12-12 que esta Parte executa.** Conferi o front-end `main` @ `165a8b9` e nenhum está aplicado ainda (a tarefa confere de novo antes de começar, caso outro pacote já os tenha trazido):
+- **Barra lateral e navegação agrupadas por contexto de módulo e recurso** *(esclarecido em 2026-12-15)*: as páginas deixam de estar como estão (soltas) e passam a ficar em **grupos do contexto a que pertencem**: um grupo para tudo que envolve Finanças; outro para Cursos; Turmas; Faltas; Notas; Comunicação; Facturação; Estudantes (com matrículas e encarregados dentro); e assim por diante. Cada grupo pertence a um módulo do catálogo (Gestão Académica, Finanças, Facturação, Comunicação, Serviços e, depois, Comunidade). A tarefa **propõe o agrupamento página a página** (hoje a ligação rota→módulo vive em `lib/modulos/rotas.ts`) e você aprova.
+- **Só aparece o que a academia pode usar** *(decisão de 2026-12-15)*. Cada módulo tem um de **três estados para cada academia**: **(1) ativo:** as páginas aparecem e tudo funciona; **(2) em consulta:** o módulo está inativo, mas a academia **já o contratou e tem dados gravados nele**; as páginas continuam aparecendo **só para consultar** (as ações ficam bloqueadas, com um aviso genérico e o botão para `/assinatura`); **(3) oculto:** a academia **nunca usou** o módulo; as páginas **não aparecem** (a existência delas fica oculta) e o **uso fica bloqueado**; quem abrir o endereço direto vê um bloqueio genérico com o botão para `/assinatura`. A `/assinatura` **sempre** aparece, é onde se vê e se contrata cada módulo.
+- **Como o servidor sabe que há dados gravados** *(sugestão)*: um **marcador por academia e módulo**, gravado **uma vez**, na primeira escrita bem-sucedida dentro do módulo (como as ações só rodam com o módulo ativo, qualquer dado gravado implica que o módulo esteve ativo). Assim a decisão não consulta tabelas de dados a cada pedido (NeonDB). O servidor devolve ao front o estado dos módulos (`ativo`, `consulta` ou `oculto`), e o manifesto de páginas o usa; o estado entra no cache da Parte 11 e muda também por data (expiração do período). A demonstração conta como "já contratou" **(a confirmar)**.
+- `/assinatura`: cards dos módulos clicáveis; botão para a subtela com as regras de cobrança dos módulos (sem detalhe de tecnologia, incluindo o excedente); "Mais estudantes (excedente)", "Histórico de períodos" e "Pedidos e pagamentos" viram botões para subtelas; a subtela do módulo mostra também os recursos dele.
+- **Título de cada tela de módulo:** em `/assinatura/{módulo}`, por exemplo `/assinatura/gestao_academica`, o título passa de "Assinatura — Gestão Académica" para "Assinatura — Módulo de Gestão Académica" (hoje vem de `ModuloAssinaturaPainel.tsx`, linha 143).
+- **Criar a página `/modulos`**, fora das configurações, com a gestão de módulos que hoje está em `/configuracoes/modulos-precos` (preços dos módulos, só para administradores) (**a confirmar** se mais alguma coisa entra nela).
+- Todo botão "voltar" de subtela segue o modelo "← Voltar para estudantes" (contorno arredondado escuro).
+- Cadastro de professores e secretários numa **subtela**, com checkboxes melhores, no lugar do modal.
 
 **Entregas**
-- [ ] Rota e agregado de refazer matrícula, com motivo e histórico
-- [ ] Efeitos em cobranças, notas/faltas, turma e grupo
-- [ ] Front-end e Documentação da API
+- [ ] Manifesto único e leitura do catálogo de permissões do back-end (arquivo de contrato)
+- [ ] Barra lateral, `RouteGuard` e rota inicial derivados do manifesto
+- [ ] Barra lateral agrupada por contexto de módulo e recurso (proposta aprovada por você); estados do módulo (ativo, em consulta, oculto) com o marcador de uso gravado uma vez; bloqueio genérico no endereço direto
+- [ ] Componente único de passo a passo, com a etapa na rota e sem guardar segredos no navegador
+- [ ] Configuração do provedor de pagamento refeita em etapas e inventário dos outros processos candidatos
+- [ ] Botão "voltar" padrão ("← Voltar para …") nas subtelas, título "Assinatura — Módulo de …" e a página `/modulos`
+- [ ] Testes-guarda (página sem entrada, divergência, permissão inexistente) e testes do passo a passo (etapa na rota, nenhum segredo guardado)
+- [ ] `CLAUDE.md` do front-end (manifesto como fonte única)
 
 ---
 
-### Parte 8 — Sumários sequenciais   *(antiga Parte 19 do plano principal)*
+### Parte 29 — Pendências da Tarefa 53 (front-end)   *(criada como Parte 13 pela Tarefa 150)*
 
-**Estado:** Pendente · **Depende de:** Parte 4 e 2B (2B-1, feita na Tarefa 134) do plano principal
+**Estado:** Pendente · **Depende de:** Tarefa 53 (front-end, feita). **Registrada em 2026-12-14**, na entrega da Tarefa 53, que foi fechada antes de tudo estar completo por pedido do dono do produto ("entregue o que já foi feito, e o que falta deixe documentado"). O que **está** feito e validado está no documento da Tarefa 53; aqui está o que **falta ou não foi verificado**.
 
-**Já existe (Tarefa 75; `internal/handlers/sumarios`; CRUD desde a Tarefa 134, em `internal/cadastros`):** o sumário pertence a uma academia e tem título, descrição, período, ano acadêmico, nível, curso (opcional) e **matéria**. **Não tem número de ordem**; a auditoria registra criado, dados atualizados e deletado. A tarefa confere como a listagem ordena hoje.
+**O que não foi validado (nenhuma destas verificações foi possível no ambiente de desenvolvimento):**
+- **Revisão visual em navegador** de todas as telas mexidas: espaçamentos, **modo escuro**, **celular**, e o comportamento da subtela (a página escondida volta com a rolagem certa?), da barra lateral por seções (recolhida, em hover e no celular) e do cartão de assinatura clicável. Só foram validados tipos, ESLint, o build de produção e testes de interface em jsdom (renderização e cliques dos componentes novos).
+- **Fluxo ponta a ponta com o back-end real** (frontend falando com o servidor): só se conferiu que cada rota usada pelo frontend novo existe no servidor.
 
-**Regras**
-- Os sumários de uma **disciplina** (matéria) passam a poder ser **sequenciais**: cada um tem um **número de ordem** (1, 2, 3...) que define a ordem em que a matéria é dada. A sequência vale por (academia, matéria, curso quando houver, nível, ano acadêmico, período), a mesma chave que o sumário já usa (interpretação adotada).
-- A sequência é **opcional** por disciplina; sem ela, o comportamento atual continua (a confirmar).
-- Quem define e reordena: **só academia e secretário** (o secretário, com a permissão `sumarios.gerir` do catálogo da Parte 4 do plano principal, que a academia concede). **O professor não gerencia sumários**: só os visualiza, na ordem.
-- Numeração **sem lacunas e sem repetição**. O sumário novo nasce no fim (próximo número) ou numa posição escolhida, empurrando os seguintes.
-- **Reordenar** = mover um sumário para outra posição, renumerando os afetados **numa só operação**. Duas pessoas ao mesmo tempo nunca geram número repetido (guarda de versão).
-- Remover um sumário faz os seguintes subirem uma posição (a confirmar). O removido continua no histórico (regra 7).
-- **Persistência (Parte 2B do plano principal, regra 17):** o sumário já é CRUD (Tarefa 134). O número de ordem é uma coluna da tabela do sumário, e cada criação com posição, reordenação e remoção grava um registro de histórico (ordem anterior, nova e autor) na mesma transação.
-- Estudantes, encarregados e professores veem os sumários **na ordem**. Módulo Gestão Académica (`gestao_academica`).
+**O que falta fazer:**
+- **Modais que sobraram.** Ficaram como modal só as **confirmações sem campo** ("tem certeza?") e as janelas de **progresso ou resultado** de operações em lote (cursos, matérias, turmas, academias) e de **consulta** (histórico de preços, membros de atividade). Decidir se alguma delas também deve virar subtela. Conferir também se há **formulário que usa outro tipo de janela** (por exemplo, um componente de terceiros) que o levantamento não pegou.
+- **Cadastro de academia pelo FPP** (`AcademiaCadastroForm`): o telefone continua obrigatório no formulário embora o servidor o aceite vazio, e o campo do PDF continua lá (sai na Parte 27).
+- **Estado "anexação do documento NIF pendente"** não aparece em tela nenhuma (decisão: a Parte 27 remove o documento); o servidor ainda devolve `documento_nif_status` até lá.
+- **Botão "reenviar credenciais"** nas telas de estudante: na demonstração o servidor responde 403 e a tela mostra a mensagem de erro genérica; falta um aviso próprio apontando para Estudantes > Credenciais.
+- **Cancelar pedido de módulo** (Assinatura) ficou **ativo**: foi entendido como o pedido da própria academia, não como "cobrança" de estudante. Confirmar com o dono do produto.
+- **Secretários e professores:** o formulário de secretário ganhou subtela e caixas de seleção em cartão, mas **não foi reescrito** (só o seletor de permissões). Rever a tela inteira (ordem dos campos, mensagens).
+- **Textos de ajuda e landing** que ainda falem de "cadastro público desabilitado" ou da demonstração antiga: varrer.
+- **Testes automatizados no front-end:** o repositório não tem nenhum. Os testes de interface desta entrega rodaram fora do repositório. Adotar uma ferramenta (por exemplo, vitest com jsdom) e trazer para o repositório os testes de `BotaoVoltar`, `Subtela`, `SeletorDisciplinas`, `PermissoesPicker`, `CaixaDeSelecao` e das páginas de assinatura.
+- **Back-end:** nenhum item novo. A Parte 27 (documento de NIF) e a Parte 28 (regras de cobrança) continuam pendentes.
 
 **Entregas**
-- [ ] Número de ordem na tabela do sumário, com unicidade por escopo (migration que roda do zero)
-- [ ] Criar com posição, reordenar e remover renumerando, com registro de histórico
-- [ ] Listagens ordenadas pela sequência
-- [ ] Testes: sem lacuna e sem repetição, concorrência e histórico
-- [ ] Front-end: ordenar (arrastar) e exibir a sequência
-- [ ] Documentação da API atualizada
+- [ ] Revisão visual completa (claro, escuro, celular) e correções
+- [ ] Teste do frontend contra o back-end real nas telas novas
+- [ ] Decisão e conversão dos modais restantes
+- [ ] Itens de tela listados acima
+- [ ] Testes automatizados no repositório
 
 ---
 
-### Parte 9 — Documento de identificação alternativo: passaporte   *(antiga Parte 20 do plano principal)*
 
-**Estado:** Pendente · **Depende de:** Partes 4 e 5 e 2B (2B-5) do plano principal
+# Fase 3 — Contas e cadastros
+
+*A correção urgente do encarregado abre a fase; a página de Encarregados depende da regra de vínculo da Fase 2.*
+
+
+### Parte 9 — Documento de identificação alternativo: passaporte   *(antiga Parte 20 do Plano 1)*
+
+**Estado:** Pendente · **Depende de:** Partes 4 e 5 e 2B (2B-5) do Plano 1 (todas feitas) · **A correção urgente abre a Fase 3**
 
 **Persistência (2B-5):** o passaporte e o BI são dados críticos do estudante e ficam em event sourcing; o arquivo e os metadados do documento ficam no cadastro, em CRUD. Por isso a Parte 9 deste plano (antiga 20) começa depois da 2B-5, que separa o cadastro do estudante.
 
-Fica **fora das Partes 4 e 5 do plano principal de propósito**: elas estão em implementação em outro chat; esta só começa depois de ambas.
+As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 
-**Já existe:** o cadastro do estudante guarda o **BI do estudante** (`bilhete_identidade`) e o **BI do encarregado** (`bilhete_identidade_encarregado`), cada um com o arquivo do documento (`bi_estudante`, `bi_encarregado`). As regras estão em `internal/domain/aggregates/documentos_matricula.go`: o BI é obrigatório no ensino superior e o número exige o arquivo. A Parte 4 do plano principal criou a conta do encarregado (código `EN`, identificado por telefone), mas o **BI do encarregado continuou nos documentos de matrícula do estudante**, não na conta dele.
+**Já existe:** o cadastro do estudante guarda o **BI do estudante** (`bilhete_identidade`) e o **BI do encarregado** (`bilhete_identidade_encarregado`), cada um com o arquivo do documento (`bi_estudante`, `bi_encarregado`). As regras estão em `internal/domain/aggregates/documentos_matricula.go`: o BI é obrigatório no ensino superior e o número exige o arquivo. A Parte 4 do Plano 1 criou a conta do encarregado (código `EN`, identificado por telefone), mas o **BI do encarregado continuou nos documentos de matrícula do estudante**, não na conta dele.
 
 **Regras**
 - O cadastro passa a aceitar **passaporte** no lugar do BI, para o **estudante** e para o **encarregado**. São dois dados, como no BI: um campo para o **número do passaporte** e o armazenamento do **documento em PDF**. Número sem documento, ou o contrário, é recusado, como no BI.
 - O passaporte é **o único documento equivalente** ao BI: nenhum outro (cartão de residente etc.) o substitui.
 - **A academia ativa ou desativa** a aceitação do passaporte, numa configuração da própria academia. **Padrão: ativada.** Desativada, cadastros novos e edições que passem a usar passaporte são recusados com mensagem clara; os **cadastros já feitos com passaporte continuam válidos** (nada é invalidado, regra 7).
-- **Achar encarregado já existente (correção da Parte 5 do plano principal):** a Parte 5 do plano principal foi implementada identificando por telefone ou e-mail. Aqui passa a ser pelo **bilhete de identidade do encarregado** e, com o passaporte, também pelo **código do passaporte** (confirmado por você). O BI do encarregado **fica na conta do encarregado** (decidido em 2026-11-28; ver a correção urgente abaixo).
+- **Achar encarregado já existente (correção da Parte 5 do Plano 1):** a Parte 5 do Plano 1 foi implementada identificando por telefone ou e-mail. Aqui passa a ser pelo **bilhete de identidade do encarregado** e, com o passaporte, também pelo **código do passaporte** (confirmado por você). O BI do encarregado **fica na conta do encarregado** (decidido em 2026-11-28; ver a correção urgente abaixo).
 - Cada pessoa tem **BI ou passaporte**, nunca os dois no mesmo papel (sugestão). Onde hoje se exige BI (ex.: ensino superior), o passaporte cumpre a exigência.
 - Validação de formato do código: mínima, para não recusar passaporte estrangeiro válido (sugestão). A unicidade segue o que o BI já faz hoje; a tarefa confere.
 - Vale em todo lugar onde o BI aparece: cadastro individual e em lote (`/academia/estudante/register`), edição, lista de documentos faltantes, consulta e detalhes.
@@ -278,13 +406,13 @@ Fica **fora das Partes 4 e 5 do plano principal de propósito**: elas estão em 
 - **O defeito** (verificado em `main` @ `452b3e3`): o BI do encarregado (`bilhete_identidade_encarregado` e o arquivo `bi_encarregado`) continua nos documentos de matrícula **do estudante** (`documentos_matricula.go`, projeção do estudante, `matricula_validation.go`), e `GET /academia/encarregados/buscar` acha o encarregado só por telefone ou e-mail. Como um encarregado pode ter **mais de um educando**, os documentos dele ficam, na prática, **no primeiro estudante cadastrado** com ele; um segundo educando procura os dados do encarregado nos dados de outro estudante, e o BI se repete (ou diverge) a cada educando.
 - **Ponto de referência = a conta do encarregado** (código `EN`). O **número do BI ou do passaporte e o PDF** pertencem à conta do encarregado, **uma vez só**, não importa quantos educandos ele tenha. Todo estudante chega aos dados do encarregado **pela relação estudante → conta do encarregado**, nunca pelos documentos de outro estudante.
 - **Sem repetição:** cadastrar um novo educando com um encarregado que já existe (achado por BI, passaporte ou telefone) **reaproveita a conta e os documentos** dele: não se pede nem se guarda o BI de novo. Se o cadastro trouxer um número diferente do guardado, **não sobrescreve em silêncio**: recusa com mensagem clara, e a troca do número e do arquivo se faz **na conta do encarregado** (por ele ou pela academia, auditada), nunca por um cadastro de estudante.
-- **O que sai do estudante:** `bilhete_identidade_encarregado`, `bi_encarregado` e o passaporte do encarregado deixam de existir nos documentos de matrícula do estudante (e na lista de documentos faltantes dele); a exigência "encarregado com documento" passa a ser lida da conta do encarregado. Sem academias, **sem migração de dados e sem legado** (mesmo critério da Parte 1 do plano principal).
-- **Urgência e ordem:** esta correção é uma **tarefa própria, antes das demais entregas da Parte 9 deste plano (antiga 20)** e **sem esperar a 2B-5** (depende só das Partes 4 e 5 do plano principal, já implementadas); o formato final de persistência (CRUD ou event sourcing) segue o que a 2B-5 e a 2B-4 decidirem para a conta de pessoa. Mudança incompatível na API (campos do encarregado saem do cadastro e da consulta do estudante e passam a vir da conta): **MAJOR**.
+- **O que sai do estudante:** `bilhete_identidade_encarregado`, `bi_encarregado` e o passaporte do encarregado deixam de existir nos documentos de matrícula do estudante (e na lista de documentos faltantes dele); a exigência "encarregado com documento" passa a ser lida da conta do encarregado. Pela regra 23, a tarefa **migra** o BI e o arquivo que hoje estão nos documentos de matrícula do estudante para a conta do encarregado e só então remove o campo antigo, sem deixar código legado (mesmo critério da Parte 1 do Plano 1). Se o mesmo encarregado tiver números de BI diferentes em educandos diferentes, é um conflito a resolver à mão, que a tarefa lista em vez de escolher um em silêncio.
+- **Urgência e ordem:** esta correção é uma **tarefa própria, antes das demais entregas da Parte 9 deste plano (antiga 20)** (a 2B-4 e a 2B-5 já estão feitas). A conta do encarregado é CRUD (`projection_contas_pessoa`), então os documentos dele ficam na conta, com a `auditoria_crud`; o passaporte e o BI **do estudante** seguem em event sourcing. O NIF do encarregado (Parte 20) também mora nessa conta. Mudança incompatível na API (campos do encarregado saem do cadastro e da consulta do estudante e passam a vir da conta): **MAJOR**.
 
 **Entregas**
 - [ ] **Urgente:** documentos do encarregado (BI e arquivo) na conta do encarregado; saem dos documentos do estudante; busca do encarregado por BI; sem repetição entre educandos; testes com encarregado de dois educandos (segundo cadastro reaproveita, divergência recusada); front-end e documentação da API
 - [ ] Número e documento em PDF do passaporte para estudante e encarregado (migration, agregado, eventos, projeção)
-- [ ] Achar o encarregado já existente pelo BI e pelo passaporte (correção da Parte 5 do plano principal)
+- [ ] Achar o encarregado já existente pelo BI e pelo passaporte (correção da Parte 5 do Plano 1)
 - [ ] `documentos_matricula` aceitando BI ou passaporte
 - [ ] Configuração "aceitar passaporte" por academia (padrão ativada), com auditoria
 - [ ] Cadastro individual e em lote, edição e consulta
@@ -293,33 +421,33 @@ Fica **fora das Partes 4 e 5 do plano principal de propósito**: elas estão em 
 
 ---
 
----
 
-### Parte 10 — Complemento da Parte 11 do plano principal: bloquear a data de início na atribuição manual (só front-end)
+### Parte 15 — Página "Encarregados"
 
-**Estado:** Pendente · **Depende de:** Parte 11 do plano principal (Tarefas 143 e 47). **Prioridade:** logo depois da Parte 1; não depende de nenhuma das Partes 2 a 9.
+**Estado:** Pendente · **Depende de:** Parte 13 (regra 21) e da correção urgente da Parte 9 (os documentos do encarregado passam para a conta dele) · **Módulo:** Gestão Académica (a consulta continua com o módulo inativo, Plano 1, Parte 9)
 
-Hoje a tela `/configuracoes/pagamentos-manuais` deixa o campo "Data de início" sempre editável. O servidor já recusa a data quando a academia tem plano pago em curso do módulo (409 `periodo_pago_em_curso`), mas só depois de o FPP clicar em "Enviar código". O ajuste faz o front-end avisar antes.
+**Já existe:** a área do **próprio** encarregado (`/encarregado`, "Meus educandos"), as rotas `GET /academia/encarregados/buscar` e `PUT /academia/estudante/:codigo/encarregado` e a relação encarregado↔educando em `projection_encarregado_educandos`. **Não existe nenhuma listagem de encarregados** nem para a academia nem para os administradores.
 
-- Ao preencher o código da academia, a tela consulta os módulos dela (`GET /admin/academias/:codigo/modulos`, que já existe).
-- Se a academia já tem **plano pago em vigor do módulo escolhido**, o campo "Data de início" fica **desativado e vazio**, com a frase "Esta academia já tem este módulo em vigor até DD/MM/AAAA; a renovação começa nessa data".
-- Ao trocar de módulo, a verificação é refeita, porque cada módulo tem os seus períodos.
-- **Demonstração gratuita** em curso não bloqueia o campo (o servidor também não a trata como plano pago).
-- O campo ganha `min` de 30 dias atrás (hoje só tem `max` igual a hoje) e o front-end valida o intervalo antes de enviar.
-- Se a consulta dos módulos falhar, o campo continua editável e o servidor decide (o front-end sozinho não é segurança).
-
-**Fora de escopo:** qualquer mudança no back-end (as regras de `data_inicio` ficam como na Tarefa 143), aceitar data futura e alterar a janela de 30 dias.
+**Regras**
+- Nova página **Encarregados**, num padrão parecido com a de Estudantes (lista com busca e filtros, e página de detalhe), **dentro do grupo "Estudantes"** da barra lateral. Caminho sugerido: `/estudantes/encarregados` (para não confundir com `/encarregado`, a área do próprio encarregado).
+- **Visão da academia:** lista os encarregados **vinculados a ela** e mostra **somente a relação encarregado↔academia**, porque um encarregado pode ter educandos em mais de uma instituição. No detalhe: nome, código (`EN`), parentesco, contato (o mesmo que a academia já usa para avisos), situação do documento de identificação, e **só os educandos dessa academia** (nome, código, turma, ano, estado e período do vínculo). **Nunca** aparecem educandos nem existência de outras academias. É a regra 21 aplicada: o encarregado que deixou de ter educando na academia só aparece nos períodos em que teve (filtro "anteriores").
+- **Visão dos administradores:** lista **todos** os encarregados da plataforma, com os educandos agrupados por academia, busca por nome, código, telefone e documento, e filtro por academia. Só leitura nesta Parte.
+- **Secretário:** abre com uma permissão nova do catálogo, no padrão de `estudantes.ver` (nome definido na tarefa, sugestão `encarregados.ver`); a academia concede (Plano 1, Parte 4). **Professor, estudante e encarregado não abrem** esta página.
+- O documento (número de BI ou passaporte e o PDF) **pertence à conta do encarregado** (Parte 9): a página mostra se está completo e o número; o PDF só abre para a academia que **precisa dele** na matrícula (**a confirmar** se a academia vê o PDF).
+- **Fora de escopo:** criar encarregado (isso continua no cadastro do estudante), editar a conta dele e reenviar credenciais (Plano 1, Parte 28).
 
 **Entregas**
-- [ ] Consulta dos módulos da academia na tela do FPP e desativação do campo "Data de início" com a frase
-- [ ] `min` e validação do intervalo da data no front-end
-- [ ] Teste do comportamento: com plano pago em curso o campo fica desativado; com demonstração ou sem período fica editável; troca de módulo refaz a verificação
+- [ ] Rotas `GET /academia/encarregados` e `/academia/encarregados/:codigo`; `GET /dominis/encarregados` e `/dominis/encarregados/:codigo`, com o módulo declarado e a regra 21 provada por teste
+- [ ] Permissão nova no catálogo do secretário e entrada no manifesto de páginas (Parte 14)
+- [ ] Front-end: lista e detalhe nas duas visões, no grupo Estudantes
+- [ ] Testes: encarregado com educandos em duas academias (cada uma vê só os seus); período anterior
+- [ ] `Documentação da API.md` (versão MINOR) atualizada
 
 ---
 
-### Parte 11 — Remoção total do suporte a upload e armazenamento de documento do NIF
+### Parte 27 — Remoção total do suporte a upload e armazenamento de documento do NIF   *(criada como Parte 11 pela Tarefa 150)*
 
-**Estado:** Pendente · **Depende de:** Tarefas 149 e 150 (back-end) e Tarefa 53 (front-end). **Pedido em 2026-12-14.**
+**Estado:** Pendente · **Depende de:** Tarefas 149 e 150 (back-end) e Tarefa 53 (front-end), todas feitas. **Pedido em 2026-12-14.**
 
 **Origem do pedido:** o documento enviado e guardado hoje é o **alvará**; foi confundido com um "documento do NIF". **Nunca existiu armazenamento de documento do NIF.** O **NIF deve continuar existindo só como código gravado no campo `nif`** (10 dígitos, validado, não único, alteração por solicitação aprovada), sem nenhum documento associado. Por isso todo o suporte a enviar, guardar, baixar e acompanhar esse documento sai.
 
@@ -344,13 +472,229 @@ Hoje a tela `/configuracoes/pagamentos-manuais` deixa o campo "Data de início" 
 
 ---
 
-### Parte 12 — Revisão das regras de anulação, cancelamento e afins de cobrança
 
-**Estado:** Pendente · **Depende de:** Tarefa 53 (front-end). **Pedido em 2026-12-14.**
+# Fase 4 — Finanças e facturação
+
+*Primeiro o que reduz conflitos de pagamento; depois a facturação (FT e RC, NIF, isenção); as multas por último.*
+
+### Parte 10 — Complemento da Parte 11 do Plano 1: bloquear a data de início na atribuição manual (só front-end)
+
+**Estado:** Pendente · **Depende de:** Parte 11 do Plano 1 (Tarefas 143 e 47). **Prioridade:** abre a Fase 4 (o pedido de 2026-12-06 era "logo depois da Parte 1", que agora está bloqueada pelo preço); não depende de nenhuma das outras Partes.
+
+Hoje a tela `/configuracoes/pagamentos-manuais` deixa o campo "Data de início" sempre editável. O servidor já recusa a data quando a academia tem plano pago em curso do módulo (409 `periodo_pago_em_curso`), mas só depois de o FPP clicar em "Enviar código". O ajuste faz o front-end avisar antes.
+
+- Ao preencher o código da academia, a tela consulta os módulos dela (`GET /admin/academias/:codigo/modulos`, que já existe).
+- Se a academia já tem **plano pago em vigor do módulo escolhido**, o campo "Data de início" fica **desativado e vazio**, com a frase "Esta academia já tem este módulo em vigor até DD/MM/AAAA; a renovação começa nessa data".
+- Ao trocar de módulo, a verificação é refeita, porque cada módulo tem os seus períodos.
+- **Demonstração gratuita** em curso não bloqueia o campo (o servidor também não a trata como plano pago).
+- O campo ganha `min` de 30 dias atrás (hoje só tem `max` igual a hoje) e o front-end valida o intervalo antes de enviar.
+- Se a consulta dos módulos falhar, o campo continua editável e o servidor decide (o front-end sozinho não é segurança).
+
+**Fora de escopo:** qualquer mudança no back-end (as regras de `data_inicio` ficam como na Tarefa 143), aceitar data futura e alterar a janela de 30 dias.
+
+**Entregas**
+- [ ] Consulta dos módulos da academia na tela do FPP e desativação do campo "Data de início" com a frase
+- [ ] `min` e validação do intervalo da data no front-end
+- [ ] Teste do comportamento: com plano pago em curso o campo fica desativado; com demonstração ou sem período fica editável; troca de módulo refaz a verificação
+
+---
+
+### Parte 16 — Uma referência de pagamento por cobrança e provedor
+
+**Estado:** Pendente · **Depende de:** Parte 8 do Plano 1 (feita)
+
+**Já existe (conferido em 2026-12-15):** a **reserva de dívida** (Plano 1, Parte 8, Garantia 3; `internal/finance/divida_reserva.go`, tabela `financeiro_dividas_reservas`). Uma dívida (estudante + item + período) **nunca tem duas cobranças abertas**, nem com pedidos simultâneos. **Mas o segundo pedido é recusado** (`ErrCobrancaEmAberto`: "esta dívida já possui cobrança em aberto"; `mensalidade.go`, linha 389): o estudante que tenta gerar a referência de novo **não recebe a primeira**, recebe erro. A reserva cobre mensalidades e inscrições de serviço (as chaves `m|…` e `s|…` de `chavesDivida`); **módulos, excedente e pacotes de SMS** (academia→Spuri) não foram conferidos e ficam para a tarefa.
+
+**Regras**
+- **Nunca gerar mais de uma referência de pagamento para a mesma cobrança com o mesmo provedor.** Exemplo: a academia usa o PayPay; o estudante pede para pagar a mensalidade de março por referência: ela é gerada **na primeira vez e guardada**. Todas as outras vezes que ele pedir para essa mesma cobrança, o sistema **devolve a mesma referência** (entidade, número, valor e validade), até ela **expirar, ser paga, ser cancelada ou o provedor ser trocado**. O pedido repetido **deixa de ser erro** e passa a ser uma resposta igual à primeira, marcada como reaproveitada (sugestão: `referencia_reaproveitada: true`).
+- Vale para **todos os pagadores e processos**: mensalidade, serviços, módulos, excedente, pacotes de SMS e as multas (Parte 22), e para **todos os métodos que criam um pedido no provedor** (referência, pagamento por telefone, QR). A chave é a mesma da reserva de dívida, estendida aos itens da academia→Spuri.
+- **Corrida entre dois pedidos:** quem perde a reserva lê a cobrança que o vencedor gravou (espera até ela existir) e devolve a **mesma** resposta. Em nenhum caso nascem dois pedidos no provedor.
+- **Outro método para a mesma dívida** (trocar referência por pagamento por telefone): enquanto houver cobrança aberta, vale a regra atual (uma por dívida); o sistema devolve a existente e diz qual é o método. Poder cancelar a aberta para trocar de método depende do que o provedor permite (**a confirmar**).
+- **Seleção de vários meses:** só reaproveita a cobrança quando o conjunto de meses é **exatamente o mesmo**; um conjunto que se sobrepõe a outro aberto continua recusado, com mensagem clara (**a confirmar**).
+- Isto reduz os conflitos e as resoluções manuais (Parte 17) e protege a regra 8.
+
+**Entregas**
+- [ ] Mensalidades e serviços: devolver a cobrança aberta em vez do erro; teste dos 12 pedidos simultâneos passa a esperar **uma só** cobrança e **a mesma resposta nos 12**
+- [ ] Módulos, excedente, pacotes de SMS e multas na mesma reserva (chaves novas)
+- [ ] Referência reaproveitada marcada na resposta; front-end mostra a referência existente
+- [ ] Testes: expira, paga, cancela e troca de provedor liberam uma nova
+- [ ] `Documentação da API.md` (a resposta do pedido repetido muda: **MINOR**, ou **MAJOR** se algum consumidor dependia do erro) e `CLAUDE.md` atualizados
+
+---
+
+
+### Parte 17 — Pagamentos a resolver manualmente
+
+**Estado:** Parcial (botões de anular e cancelar desabilitados no front-end pela Tarefa 53; o resto pendente) · **Depende de:** Parte 8 do Plano 1 (feita); melhor depois da Parte 16, que elimina uma fonte de conflitos
+
+**Atualização de 2026-12-17:** o front-end desativou os botões de anular e cancelar cobrança e mostra o aviso de que as regras estão em revisão (Tarefa 53, front-end `main` @ `87ac444`); o back-end continua como estava. A definição das regras está na **Parte 28**.
+
+**Pendência aberta (2026-12-15):** depois que os botões de **anular** e **cancelar** cobrança forem desabilitados, **eles ficam assim até as regras novas serem definidas** (decisão sua, no item de decisões deste plano). Esta Parte **não se fecha** enquanto isso estiver aberto: ao entregar a desabilitação, o Estado desta Parte e o Registro de andamento passam a dizer "botões de anular e cancelar desabilitados desde AAAA-MM-DD, aguardando a definição das regras".
+
+**Já existe:** os casos aparecem hoje **espalhados**, sem uma tela que os junte: **pagamento divergente** (`internal/finance/divergencia_valor.go`: o provedor confirma um valor diferente do cobrado e a cobrança fica marcada para a academia e o FPP verem), o **conflito de pagamento depois do cancelamento local** (`CobrancaConflitoPosCancelamento`, evento 36 do Anexo A do Plano 1), o **pagamento em duplicidade** (que já impede o recibo) e os documentos fiscais `incerto` e `falhou` (Plano 1, Parte 12). A tarefa começa **inventariando** todos os casos que o código já marca.
+
+**Regras**
+- Nova página, **para o Spuri (administradores) e para as academias**, que **lista e permite ver** todos os pagamentos que precisam de resolução manual (os bugs e situações que o código das partes anteriores não consegue resolver sozinho) e **os conflitos de pagamento a resolver**. Caminho sugerido: `/financas/resolucoes`.
+- **Quem vê o quê:** a academia e o secretário (com a permissão financeira) veem **só os casos da academia**; os administradores veem os do contexto do Spuri (módulos, excedente, pacotes) e, para suporte, os das academias (**a confirmar** se todos os administradores ou só o `fpp`).
+- Cada caso tem: tipo, cobrança, valores (cobrado e pago), provedor, linha do tempo (do ledger), estado (**aberto, em análise, resolvido, descartado**) e o que fazer. **Resolver exige motivo e fica auditado** (regra 6); a resolução passa pelo **mesmo caminho** do pagamento (regra 16), por exemplo marcar a cobrança como paga com origem manual. **Nada se apaga** (regra 7).
+- Cada novo caso notifica por e-mail (evento 36 e os que a Parte 25 do Plano 1 já prevê) e entra no contador da barra lateral, via cache (Parte 11).
+- **Desabilitar anular e cancelar cobrança, com aviso** *(pedido seu de 2026-12-12)*: os botões de **anular** e **cancelar** cobrança (academia e secretários) ficam **desabilitados, com um aviso** do tipo "estamos revendo as melhores regras para esta ação", até a revisão terminar. Em 2026-12-15 (front-end `main` @ `165a8b9`) isso ainda não estava aplicado; **foi aplicado na Tarefa 53** (2026-12-17).
+- **Revisão das regras de anular, cancelar e reativar cobranças:** as regras novas dependem de uma definição sua (ver "o que preciso receber"); partem das restrições que a Parte 11 do Plano 1 já impôs ao pagamento manual.
+
+**Entregas**
+- [ ] Inventário dos casos que o código já marca e o que cada um exige
+- [ ] Modelo e rotas de listagem, detalhe e resolução (estados, motivo, auditoria)
+- [ ] Front-end: página para a academia e para o Spuri; contador na barra lateral
+- [x] Botões de anular e cancelar cobrança desabilitados, com o aviso, e a pendência registrada no Estado desta Parte e no Registro de andamento (front-end, Tarefa 53)
+- [ ] Regras revistas de anular, cancelar e reativar (**depende da sua definição**; ver a Parte 28)
+- [ ] Testes e `Documentação da API.md`
+
+---
+
+
+### Parte 18 — Prazo do plano contratado: conferência e testes
+
+**Estado:** Pendente (pequena) · **Depende de:** Partes 9 a 11 do Plano 1 (feitas)
+
+**Pedido:** "certificar-se de que o prazo do plano assinado pela academia começa na data em que pagou até o prazo terminar (1 mês, 6 meses, 12 meses), e não em janeiro até dezembro".
+
+**Conferido em 2026-12-15 (`internal/modulos/servico.go`, função `Ativar`):** **já é assim.** O período começa em `agora` (o instante em que o pagamento é aplicado); se já existe período **pago** em curso do mesmo módulo, o novo **começa no fim dele**; a atribuição manual pode recuar o início em até 30 dias; a demonstração é substituída pelo período pago. Nada na ativação usa o ano civil nem o ano letivo.
+
+**O que falta**
+- **Testes que provem** o comportamento: pagar em 2026-12-15 um plano de 6 meses termina 180 dias depois, não em dezembro; a renovação encadeia sem lacuna e sem sobreposição; a demonstração dá lugar ao período pago; o pagamento manual respeita a data combinada. Hoje não há teste que afirme que o prazo **não** depende do calendário.
+- **Pergunta para você:** pela regra 4 do Plano 1, **1 mês = 30 dias** (`DiasPorMes = 30`), logo o plano **anual dura 360 dias** (não 365) e o semestral, 180. Se a sua ideia é "12 meses" de calendário (pagou em 14/12, termina em 14/12 do ano seguinte), a regra muda (**a confirmar**).
+- O módulo desativa por data sem ação de ninguém; a tela mostra o fim do período vindo do servidor (nada calculado no front) e o cache respeita a validade (Parte 11, regra 7).
+- A frase do front-end que explica essa regra ao cliente sai na Parte 12.
+
+**Entregas**
+- [ ] Testes de início no pagamento, renovação encadeada, demonstração e pagamento manual
+- [ ] Varredura do front-end e do back-end atrás de qualquer cálculo de prazo por ano civil ou ano letivo
+- [ ] Decisão sobre 30 dias × meses de calendário, aplicada se mudar
+
+---
+
+
+### Parte 19 — Factura e recibo no lugar da FR
+
+**Estado:** Pendente · **Depende de:** Parte 12 do Plano 1 (feita). **Revisa** a decisão de 2026-12-12 dessa Parte.
+
+**Já existe (conferido em 2026-12-15, `internal/facturacao/documentos.go`):** quando o pagamento é confirmado, o sistema emite **uma FR** (factura/recibo, um só documento). Só se a cobrança já tinha uma **FT** emitida por ação do emissor (botão "Emitir factura") sai um **RC** ligado a ela. A FR foi montada **por dedução**: a documentação do Ulemo só detalha FT e RC (perguntas 1 e 2 da seção de perguntas ao Ulemo e ao contabilista do Plano 1).
+
+**Decisão (2026-12-15): deixa-se de usar a FR.** Sempre que uma cobrança é paga, o sistema gera **primeiro a factura (FT) e depois o recibo (RC) dessa factura**. É o que está documentado pelo Ulemo, e assim as regras dele são respeitadas. As perguntas 1 e 2 do Plano 1 ficam respondidas por esta decisão.
+
+**Regras**
+- **Sequência obrigatória e idempotente:** pagamento confirmado → FT emitida → RC ligado à FT. **Nunca** sai RC sem FT emitida. Se a FT ficar `incerto` ou `falhou`, o RC **espera** (estado "aguardando factura") e segue o mesmo tratamento de dúvida que já existe (consultar o Ulemo, nunca reenviar às cegas). Uma FT e um RC por cobrança (índices únicos por cobrança e tipo).
+- **Factura já emitida antes do pagamento** (botão "Emitir factura" numa cobrança em aberto): o pagamento gera **só o RC**, como hoje; a FT não se repete.
+- **Vencimento:** a FT do Ulemo exige `dataVencimento` e a cobrança do Spuri não tem data de vencimento. Na FT emitida no ato do pagamento, o vencimento é o **dia da emissão** (sugestão); se a Parte 22 criar um dia limite da mensalidade, ele passa a valer para a FT emitida antes do pagamento (**a confirmar**).
+- **Documentos antigos não mudam** (regra 7): as FR já emitidas continuam válidas, visíveis, baixáveis e com nota de crédito possível. O tipo FR deixa de ser **emitido**, não de ser **lido**.
+- **Visualizar e baixar:** o detalhe do pagamento mostra **os dois documentos** (FT e RC). O e-mail ao pagador leva **os dois PDFs** num só e-mail (sugestão), com idempotência por documento. A cópia no Mega e o caminho continuam como na Parte 12 do Plano 1.
+- Vale para os dois emissores: a **academia** (para estudantes e encarregados) e o **Spuri** (para academias).
+- **Data dos documentos:** FT e RC saem com a data da emissão; o caso de emissão tardia (credenciais configuradas depois) continua sujeito à pergunta 11 do Plano 1.
+- A emissão passa a depender da Parte 20 (NIF do pagador) e usa a regra fiscal da Parte 21.
+
+**Entregas**
+- [ ] Sequência FT → RC no gancho de efeitos de pagamento (webhook, consulta, reconciliação e pagamento manual), com estado "aguardando factura"
+- [ ] Índices únicos por cobrança e tipo; migration que preserva os documentos já emitidos
+- [ ] Cliente simulado (`ulemosim`) cobrindo FT e RC em sequência, com falha e dúvida na FT
+- [ ] Detalhe do pagamento, e-mail e cópia no Mega com os dois documentos
+- [ ] Plano 1 (Parte 12 e as perguntas 1 e 2) e `CLAUDE.md` atualizados; a primeira emissão real é acompanhada
+- [ ] `Documentação da API.md` atualizada
+
+---
+
+
+### Parte 20 — NIF como requisito (academia e pagador)
+
+**Estado:** Pendente · **Depende de:** Parte 19 e da correção urgente da Parte 9 (o documento do encarregado vive na conta dele)
+
+**Atenção (2026-12-17):** a **Parte 27** remove o documento do NIF e o estado "anexação do documento NIF pendente" (`apoio/documento_nif.go`); o NIF fica só como código no campo `nif`. Quem fizer a Parte 20 ou a 27 primeiro deve conferir a outra: depois da 27, "academia sem NIF" só pode significar o campo `nif` vazio.
+
+**Já existe (conferido em 2026-12-15):** a academia **pode existir sem NIF** (a Tarefa 149 tornou opcional o PDF do NIF e o estado "academia sem NIF" já existe, `documento_nif.go`; a alteração do NIF passa por solicitação). Para o Spuri facturar a uma academia sem NIF, o código usa o NIF de consumidor final (`999999999`). **Estudantes e encarregados não têm NIF no cadastro**; por isso toda factura da academia sai para "Consumidor final" (`cobranca.go`).
+
+**Regras**
+- **Módulo pago só funciona com o NIF da academia.** Mesmo que a academia já tenha pago, **as ações do módulo ficam bloqueadas enquanto o NIF não estiver preenchido** (a consulta continua, como em todo bloqueio de módulo, Plano 1 Parte 9), com o aviso genérico "informe o NIF da instituição para usar este módulo" e o botão para a página do NIF (regra 10: sem detalhe interno). **Melhor ainda: não deixar pagar sem NIF** (sugestão): a contratação paga e a atribuição manual pedem o NIF antes; o bloqueio de uso fica como segurança para os casos em que o NIF falta mesmo assim. Vale para períodos pagos ou atribuídos manualmente, **não para a demonstração gratuita** (**a confirmar**).
+- **Que o prazo do plano continua correndo** enquanto o NIF falta é uma consequência a decidir (**a confirmar**): ou corre (a academia perde dias), ou o prazo só começa quando houver NIF.
+- **O pagador precisa de NIF para receber documento.** Novo campo **NIF** do pagador: no **estudante** do ensino superior (é ele quem paga) e na **conta do encarregado** no nível escolar (é ele quem paga; um NIF só, para todos os educandos, igual ao princípio da Parte 9). Opcional no cadastro; validado pelo validador de NIF existente (**a confirmar** o formato de pessoa singular com o Ulemo, pergunta 9 do Plano 1).
+- **A factura e o recibo só são gerados se o usuário que pagou tem o NIF preenchido.** Sem NIF do pagador, **o pagamento vale e nenhum documento fiscal é emitido**; a cobrança fica marcada "documento fiscal aguardando NIF". Quando o NIF for preenchido, o emissor pode **emitir depois** com a data de então (botão "Emitir agora") ou, por configuração do emissor, de forma automática (o mesmo padrão manual/automático de "quando faltam credenciais"). A regra do consumidor final (NIF `999999999`, pergunta 3 do Plano 1) **sai**.
+- **Aviso ao pagador:** na tela de pagamento e no detalhe da cobrança, um texto genérico diz que, sem NIF, **não** haverá factura e recibo, com o botão para preenchê-lo. A academia e o secretário veem "sem NIF do pagador" no detalhe da cobrança.
+- **Risco fiscal a confirmar com o contabilista antes de aplicar:** receber um pagamento e **não emitir nenhum documento** pode não ser aceitável perante a AGT, que costuma admitir o consumidor final para clientes sem NIF. Esta decisão é sua e eu a implemento como pediu; a pergunta ao contabilista entra na lista abaixo.
+- Quem paga o Spuri é a academia: o cliente do documento é ela, com o NIF dela (snapshot no documento, imutável).
+
+**Entregas**
+- [ ] NIF no cadastro do estudante (superior) e na conta do encarregado, com validação e auditoria
+- [ ] Bloqueio de uso do módulo sem NIF da academia (middleware) e verificação na contratação e na atribuição manual
+- [ ] Emissão condicionada ao NIF do pagador; estado "aguardando NIF"; emissão posterior manual ou automática
+- [ ] Avisos genéricos ao pagador e à academia; front-end dos campos de NIF
+- [ ] Testes e `Documentação da API.md` (MAJOR se o cadastro mudar de forma incompatível)
+- [ ] Plano 1 (Parte 12, regra do consumidor final; Parte 9, bloqueio) e `CLAUDE.md` atualizados
+
+---
+
+
+### Parte 21 — Isenção configurável e catálogo de cobranças
+
+**Estado:** Pendente · **Depende de:** Parte 19 · **Base de:** Parte 22
+
+**Já existe (conferido em 2026-12-15):** **uma só regra fiscal por emissor**: `FiscalPadrao` (a academia isenta, `ISE`, motivo `M11`, grupo `SE`; o Spuri com imposto normal, `NOR` 14 %, grupo `SG`), editável em `/facturacao` > Configuração. O código já valida os **21 códigos de motivo de isenção** do Ulemo (`M00` a `M38`, seção 3.5 da documentação) e os grupos de artigo (3.6), mas **a descrição de cada código não aparece em lugar nenhum da interface**.
+
+**Regras**
+- **Isenção por cobrança, não por emissor.** A **academia** define se cada tipo de cobrança dela (mensalidade, cada um dos serviços habilitados, taxa de inscrição, multa…) **é ou não isento**; o **Spuri** define se cada **módulo** (e o excedente e os pacotes de SMS) **é ou não isento**.
+- **Isento exige um código.** Ao marcar isento, é **obrigatório escolher o código de motivo** adequado, e a tela mostra **sempre a descrição de cada código** explicando do que se trata. Usa-se a **descrição do Ulemo** (ex.: "M11 — Isento ao abrigo do Artigo 12.º, alínea b) do CIVA"). O mesmo para o grupo do artigo (ex.: `SE` — Prestação de Serviços de Educação; `STP` — Serviços de Transporte de Passageiros). Os códigos e as descrições vivem numa tabela no código, devolvidos pela API (`GET /facturacao/codigos-isencao`).
+- **Não isento** exige o código de imposto e a taxa (`NOR`, `RED`, `INT`); o servidor valida a combinação (isento com motivo; não isento sem motivo).
+- **Catálogo de cobranças (o mecanismo que pediu).** Cada emissor tem uma lista das **cobranças que de fato faz**, montada do código e da configuração: do **Spuri**, os módulos do catálogo, o excedente e os pacotes de SMS; da **academia**, a mensalidade, a taxa de inscrição, os serviços que ela **habilitou** (e cada atividade, se for tratada à parte) e a multa. Cada item tem uma **chave estável** (`mensalidade`, `servico:transporte`, `modulo:gestao_academica`, `multa`…) e uma **regra fiscal** (isento ou não, código, grupo). A tela de configuração lista **só o que a academia realmente cobra**: ao habilitar um serviço novo, o item aparece e pede a regra.
+- **Item sem regra não emite:** só os itens de educação têm valor inicial (a regra atual: `ISE`/`M11`/`SE`, ainda **a confirmar** com o contabilista, pergunta 4 do Plano 1); os outros (como o Transporte) ficam em "regra fiscal pendente" e o documento espera (o mesmo padrão de "sem credenciais"), em vez de sair com uma isenção que ninguém escolheu.
+- **A regra usada fica gravada no documento** (imutável). Mudar a regra vale só para documentos **futuros**.
+- A regra de isenção do **Spuri por módulo** é do `fpp`, em `/admin/facturacao`; a da **academia por item**, da conta da academia em `/facturacao` (o secretário consulta, como já ocorre com a regra fiscal).
+
+**Entregas**
+- [ ] Tabela de códigos de isenção e de grupos com as descrições do Ulemo, e rota de leitura
+- [ ] Catálogo de cobranças por emissor e regra fiscal por item (migration; os dados atuais viram a regra inicial dos itens)
+- [ ] Validação no servidor e "regra fiscal pendente" nos itens sem regra
+- [ ] Front-end: configuração por item, com a descrição de cada código ao lado
+- [ ] Testes e `Documentação da API.md`; Plano 1 (Parte 12, regras fiscais) e `CLAUDE.md` atualizados
+
+---
+
+
+### Parte 22 — Multas dos estudantes: regra fixa no código por academia e cobrança automática
+
+**Estado:** Pendente · **Depende de:** Partes 16 e 21, do suporte a guias em PDF feito na Tarefa 148 (back) e na Tarefa 52 (front) para a avaliação final, e de um executor de tarefas agendadas (o da Parte 21 do Plano 1, ou o padrão que a Facturação já usa, que dorme até a próxima data) · **Módulo:** Finanças
+
+**Decisão (2026-12-15): a multa funciona como a avaliação final do superior (Parte 3).** A academia **não configura** a multa. A instituição nos entrega uma **guia com a regra de multas** dela, e **nós colocamos a regra direto no código**, por enquanto, porque é mais seguro. Substitui a ideia inicial de uma tela de configuração e de cobrança automática ajustável pela academia.
+
+**Importante (conferido em 2026-12-15):** o modelo **não tem data de vencimento** da mensalidade (por isso o evento 34, lembrete de mensalidade em aberto, saiu do Plano 1). Multa por atraso precisa de uma data limite; **ela passa a fazer parte do mecanismo da academia**, escrita no código junto do resto da regra.
+
+**Regras**
+- **A guia de multas:** a academia envia um **PDF** pela página de multas, com uma breve explicação. É **só leitura, versionado e não afeta o código**: serve para nós lermos e implementarmos. O suporte já existe para a avaliação final (tabela `guias_avaliacao_final`, rotas `/academia/avaliacao-final/guia` e `/dominis/avaliacao-final/guias`); a tarefa o **generaliza para "guias de regras"** com o tipo `avaliacao_final` ou `multas` (**interpretação**, a confirmar) e a página de guias dos administradores identifica a academia e o tipo.
+- **O mecanismo no código:** existe um **contrato** (o que o mecanismo recebe da mensalidade: valor, ano letivo, mês, datas, o que já foi pago; e o que devolve: as multas devidas, com valor e data) e **um mecanismo por academia**, ligado a ela por identificador estável. **Tudo o que a academia chamaria de configuração** (data limite, carência, valor fixo ou percentual, frequência, teto, a que cobranças se aplica) **vive no mecanismo**, nunca numa tela.
+- **Academia sem mecanismo: não há multa** e nada é cobrado (nunca uma regra padrão silenciosa). Diferente da avaliação final, a **maioria das academias pode não ter multa**, e isso é normal: os **administradores só recebem aviso** quando há **guia enviada e mecanismo ainda não publicado** (o alerta persiste até publicar). A própria academia vê um texto genérico, sem detalhe da tecnologia do Spuri (regra 10): "Nenhuma regra de multa ativa" ou "Guia recebida, em análise".
+- **A multa é uma cobrança própria**, do tipo `multa`, ligada à mensalidade de origem (valor calculado no servidor, validado, `NUMERIC(14,2)`). Entra no catálogo de cobranças da Parte 21, com a sua regra fiscal, e usa a reserva de dívida da Parte 16, de modo que **nunca nasce duas vezes** para o mesmo atraso (regra 8).
+- **Geração automática sem consulta periódica ao banco** (NeonDB): uma tarefa dorme até a próxima data em que alguma multa vence (a mais próxima de todas as academias com mecanismo) e, ao acordar, gera as devidas. No arranque, ela se reconstrói com **uma** consulta.
+- **Pagar a mensalidade antes do limite** não gera multa. **Anular a mensalidade** cancela a multa pendente (as pagas nunca se tocam, regra 7).
+- **Sem efeito retroativo:** o mecanismo registra a **data em que entrou em vigor** e só atinge mensalidades cujo limite passa **depois** dela (a primeira instituição real entra em breve, regra 23).
+- **Dispensar uma multa** (perdão) continua sendo uma ação da academia, com motivo e auditoria. Como mexe em dinheiro, **fica a confirmar** se a academia pode fazê-lo sozinha ou só os administradores, já que a ideia é manter tudo sob o nosso controle por enquanto.
+- O pagador **vê a multa quando ela nasce**, como linha própria com a explicação; o aviso (e-mail e, se a academia ligou o SMS, SMS) usa o catálogo de notificações (Partes 24 e 25 do Plano 1 e a Parte 24 deste plano).
+- **O vencimento da FT** (Parte 19) pode usar a data limite do mecanismo, nas academias que o têm (**a confirmar**).
+
+**Como entra cada academia:** sempre que uma instituição quiser multa, **você entrega a guia dela** e o mecanismo é uma tarefa pequena (como na avaliação final). Não há entrada pendente agora, a não ser saber se a **primeira instituição** já tem regra de multa.
+
+**Entregas**
+- [ ] Guias de regras generalizadas (tipo `multas`), com a página da academia (envio, estado) e a dos administradores
+- [ ] Contrato do mecanismo e registro por academia, com a data de entrada em vigor
+- [ ] Cobrança do tipo `multa` e geração por tarefa agendada, idempotente, sem retroatividade
+- [ ] Alerta aos administradores (guia enviada sem mecanismo) e texto genérico para a academia
+- [ ] Front-end: página de multas (guia, estado e multas geradas) e linha da multa nos pagamentos
+- [ ] Testes (limite, anulação, reinício da tarefa, concorrência, sem retroatividade) e `Documentação da API.md`
+
+---
+
+### Parte 28 — Revisão das regras de anulação, cancelamento e afins de cobrança   *(criada como Parte 12 pela Tarefa 150)*
+
+**Estado:** Pendente · **Depende de:** Tarefa 53 (front-end, feita) e da decisão do dono do produto. **Pedido em 2026-12-14.** É a definição que a **Parte 17** (item "Regras revistas de anular, cancelar e reativar") aguarda.
 
 Estamos **revendo as melhores regras** para a academia ou o secretário **anular, cancelar e executar operações parecidas** sobre uma cobrança (hoje existem as rotas de anulação e de cancelamento no back-end). Enquanto não houver regra nova, o **front-end deixou os botões desativados** (sem clique) e mostra o aviso de que as regras estão em revisão (Tarefa 53). O back-end continua como está até esta parte.
 
-**A decidir (a confirmar):** quem pode (academia, secretário com permissão, só administrador), em que situações e prazos, se exige motivo e aprovação, o que acontece com pagamento já recebido e com o recibo ou a factura já emitidos (Parte 12 do plano principal, Facturação), e o que fica registrado.
+**A decidir (a confirmar):** quem pode (academia, secretário com permissão, só administrador), em que situações e prazos, se exige motivo e aprovação, o que acontece com pagamento já recebido e com o recibo ou a factura já emitidos (Parte 12 do Plano 1, Facturação), e o que fica registrado.
 
 **Entregas**
 - [ ] Definir as regras (**a confirmar** com o dono do produto)
@@ -360,41 +704,282 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 
 ---
 
-### Parte 13 — Pendências da Tarefa 53 (front-end)
 
-**Estado:** Pendente · **Depende de:** Tarefa 53 (front-end). **Registrada em 2026-12-14**, na entrega da Tarefa 53, que foi fechada antes de tudo estar completo por pedido do dono do produto ("entregue o que já foi feito, e o que falta deixe documentado"). O que **está** feito e validado está no documento da Tarefa 53; aqui está o que **falta ou não foi verificado**.
+# Fase 5 — Serviços e notificações
 
-**O que não foi validado (nenhuma destas verificações foi possível no ambiente de desenvolvimento):**
-- **Revisão visual em navegador** de todas as telas mexidas: espaçamentos, **modo escuro**, **celular**, e o comportamento da subtela (a página escondida volta com a rolagem certa?), da barra lateral por seções (recolhida, em hover e no celular) e do cartão de assinatura clicável. Só foram validados tipos, ESLint, o build de produção e testes de interface em jsdom (renderização e cliques dos componentes novos).
-- **Fluxo ponta a ponta com o back-end real** (frontend falando com o servidor): só se conferiu que cada rota usada pelo frontend novo existe no servidor.
+*As Partes 24 e 25 pertencem às notificações do Plano 1; a 24 espera ou se junta à Parte 21 dele.*
 
-**O que falta fazer:**
-- **Modais que sobraram.** Ficaram como modal só as **confirmações sem campo** ("tem certeza?") e as janelas de **progresso ou resultado** de operações em lote (cursos, matérias, turmas, academias) e de **consulta** (histórico de preços, membros de atividade). Decidir se alguma delas também deve virar subtela. Conferir também se há **formulário que usa outro tipo de janela** (por exemplo, um componente de terceiros) que o levantamento não pegou.
-- **Cadastro de academia pelo FPP** (`AcademiaCadastroForm`): o telefone continua obrigatório no formulário embora o servidor o aceite vazio, e o campo do PDF continua lá (sai na Parte 11).
-- **Estado "anexação do documento NIF pendente"** não aparece em tela nenhuma (decisão: a Parte 11 remove o documento); o servidor ainda devolve `documento_nif_status` até lá.
-- **Botão "reenviar credenciais"** nas telas de estudante: na demonstração o servidor responde 403 e a tela mostra a mensagem de erro genérica; falta um aviso próprio apontando para Estudantes > Credenciais.
-- **Cancelar pedido de módulo** (Assinatura) ficou **ativo**: foi entendido como o pedido da própria academia, não como "cobrança" de estudante. Confirmar com o dono do produto.
-- **Secretários e professores:** o formulário de secretário ganhou subtela e caixas de seleção em cartão, mas **não foi reescrito** (só o seletor de permissões). Rever a tela inteira (ordem dos campos, mensagens).
-- **Textos de ajuda e landing** que ainda falem de "cadastro público desabilitado" ou da demonstração antiga: varrer.
-- **Testes automatizados no front-end:** o repositório não tem nenhum. Os testes de interface desta entrega rodaram fora do repositório. Adotar uma ferramenta (por exemplo, vitest com jsdom) e trazer para o repositório os testes de `BotaoVoltar`, `Subtela`, `SeletorDisciplinas`, `PermissoesPicker`, `CaixaDeSelecao` e das páginas de assinatura.
-- **Back-end:** nenhum item novo. A Parte 11 (documento de NIF) e a Parte 12 (regras de cobrança) continuam pendentes.
+
+### Parte 23 — Serviços: eliminar um serviço
+
+**Estado:** Pendente · **Depende de:** Parte 7 do Plano 1 (feita) · **Módulo:** Serviços
+
+**Já existe:** o catálogo é fixo no código (Transporte e Atividade extracurricular) e a academia só **configura e disponibiliza** o que ele oferece e cria **dentro** dele rotas, veículos e atividades (Plano 1, Parte 7). **Não há como a academia deixar de prestar um serviço**; a Parte 7 tirou apenas a criação de serviços genéricos.
+
+**Duas coisas diferentes** *(interpretação, a confirmar)*: o **serviço do catálogo** (Transporte, Atividade extracurricular), que a sua frase chama de "padrão", e o que a **academia cria dentro** dele (uma rota, um veículo, uma atividade).
+
+**Regras**
+- **Eliminar um serviço do catálogo não apaga nada do banco.** Significa que a academia **deixa de prestar o serviço**: novas adesões e solicitações param; **nenhuma cobrança futura é gerada**; as cobranças **não pagas** dos meses que faltam são canceladas e as **pagas nunca são tocadas** (a mesma regra da Parte 7); os vínculos ativos dos estudantes terminam com o motivo "serviço eliminado" e o histórico fica. A configuração antiga (preço, prazos, rotas) fica **arquivada**, e o serviço **volta a ficar disponível, sem configuração**, para a academia habilitar e configurar de novo (uma configuração nova, nunca a antiga ressuscitada).
+- **Eliminar o que a academia criou** (rota, veículo, atividade) **apaga de verdade** quando **nada se refere a ele** (nenhum vínculo, adesão ou cobrança, nunca). Se algo se refere, a exclusão é **lógica**: some da vista da academia, o histórico e as cobranças pagas mantêm o nome e o preço do momento (regra 7). *(Você disse "deleta sim"; a regra 7 impede apagar o que prova uma cobrança paga, então entendi assim.)*
+- **Sem modal:** a eliminação abre uma **subtela** que mostra o **impacto** (quantos estudantes vinculados, quantas cobranças serão canceladas, quantas pagas ficam) e pede o **motivo** e a confirmação.
+- **Quem:** a academia e o secretário com a permissão de serviços que já existe (a tarefa confere o nome). **Com o módulo Serviços inativo** a eliminação continua permitida, porque só reduz o que se cobra (**a confirmar**).
+- Os estudantes afetados são avisados (evento 39 do Anexo A do Plano 1, por e-mail e, se configurado, SMS). Tudo é auditado (regra 6), com a academia e as partes (regra 22).
 
 **Entregas**
-- [ ] Revisão visual completa (claro, escuro, celular) e correções
-- [ ] Teste do frontend contra o back-end real nas telas novas
-- [ ] Decisão e conversão dos modais restantes
-- [ ] Itens de tela listados acima
-- [ ] Testes automatizados no repositório
+- [ ] Eliminar serviço do catálogo: bloqueio de novas adesões, cancelamento das cobranças futuras não pagas, encerramento dos vínculos, arquivo da configuração
+- [ ] Reabilitar o serviço sem configuração
+- [ ] Eliminar rota, veículo e atividade: exclusão física sem referências, lógica com referências
+- [ ] Front-end: subtela de impacto e confirmação (sem modal)
+- [ ] Testes (cobranças pagas intactas, reabilitação) e `Documentação da API.md`; Plano 1, Parte 7, atualizado
 
 ---
 
+
+### Parte 24 — E-mail como canal de tudo o que o SMS faz
+
+**Estado:** Pendente · **Depende de:** Parte 21 do Plano 1 (núcleo de notificações, Parcial). **Complementa** as Partes 23, 26 e 27 do Plano 1. Se a Parte 21 do Plano 1 ainda não tiver começado quando esta for pegar, as duas viram **uma única tarefa**, para o núcleo já nascer com o canal por evento.
+
+**Já existe:** o Plano 1 prevê o e-mail **só como alternativa** quando a academia não tem cota de SMS (Parte 21, evento 14 da Parte 23) e o Anexo A marca "Sim" de e-mail em quase todos os eventos; o SMS Academia é configurável por evento. Falta o e-mail como **canal escolhido** para **tudo** o que hoje se faz por SMS.
+
+**Regras**
+- **Cada evento que a academia pode mandar por SMS pode ser mandado por e-mail**, e a academia escolhe o **canal por evento**: SMS, e-mail, os dois ou nenhum. Vale para o SMS Academia (Anexo A), o **SMS manual** (individual, coletivo e citação, Parte 26 do Plano 1) e o **agendado e automático** (Parte 27). Dá às instituições outra alternativa e **reduz o custo** do SMS.
+- **Só e-mail verificado** (regra de contato da Parte 5 do Plano 1): no nível escolar, o do **encarregado**. Se o destinatário não tem e-mail verificado e o canal é só e-mail, a academia escolhe o que fazer: **usar SMS** (se houver cota) ou **não enviar**; nunca troca de canal em silêncio, para não gerar gasto inesperado.
+- **O e-mail tem custo para o Spuri** (Brevo) e **limite no plano contratado**: teto diário por academia e limite por destinatário, como no SMS (sugestão).
+- **Texto por canal:** o SMS continua com 160 caracteres; o e-mail tem assunto e corpo próprios por evento, e o comunicado manual por e-mail aceita texto maior.
+- **Histórico único** (Parte 21 do Plano 1): a tabela já ganha a coluna do canal; a academia vê só o seu.
+- **Módulo Comunicação (a confirmar):** o Plano 1 diz que o módulo está ativo "com cota de SMS". Isso **impediria uma instituição que só quer e-mail**. Proposta: o módulo ativo pela assinatura; **SMS exige cota, e-mail não**. Isso altera a definição da Parte 23 do Plano 1.
+
+**Entregas**
+- [ ] Canal por evento na configuração de notificações da academia (tabela da Parte 21 do Plano 1)
+- [ ] E-mail para o SMS Academia, o SMS manual e o agendado/automático, com modelos por canal
+- [ ] Regra de destinatário sem e-mail verificado; tetos e limites
+- [ ] Front-end da configuração; histórico com o canal
+- [ ] `Documentação da API.md`; Plano 1 (Partes 21, 23, 26 e 27 e o Anexo A) atualizado
+
+---
+
+
+### Parte 25 — Notificação aos administradores das compras das academias
+
+**Estado:** Pendente · **Depende de:** nada que bloqueie (usa o envio de e-mail existente até o núcleo da Parte 21 do Plano 1 existir, como a Facturação já faz)
+
+**Regras**
+- **Novo evento 44** (continua o Anexo A do Plano 1, que recebe a linha quando for implementado): **"Academia pagou ou comprou algo do Spuri"**. Para: os **administradores**, por **e-mail**.
+- **Gatilho:** o **pagamento confirmado** de uma cobrança do contexto Spuri (módulo, excedente, pacote de SMS), no gancho único de efeitos de pagamento (`aplicarEfeitosPagamento`), **não** a criação da cobrança. Cobre também o **pagamento manual** (aí o e-mail diz quem o registrou).
+- **Conteúdo:** academia (nome e código), o que foi comprado (módulo e plano, limite, excedente, pacote), valor, método, data e o número da cobrança, com o botão para a página no painel. **Nunca** vai segredo nem dado de pagamento.
+- **Destinatários:** os administradores ativos com **e-mail verificado**; a função que já escolhe os administradores a avisar (`GetAdminsParaNotificar`) é reaproveitada. "Administradores FPP" foi entendido como **todos os administradores ativos** (**a confirmar** se só o papel `fpp`).
+- **Idempotência** (regra 8): uma notificação por cobrança e destinatário, mesmo que o webhook chegue duas vezes.
+
+**Entregas**
+- [ ] Evento 44 no gancho de pagamento, com o modelo do e-mail e a idempotência
+- [ ] Teste: webhook duplicado envia uma vez; pagamento manual identifica quem registrou
+- [ ] Linha do evento 44 no Anexo A do Plano 1 e `Documentação da API.md` se houver rota
+
+---
+
+
+# Fase 6 — Gestão acadêmica
+
+*Eram as Partes 13 a 20 do Plano 1; as Partes 2 e 3 passaram para a Fase 1. A 7 espera a 2.*
+
+
+### Parte 5 — Grupos do 4º ano de cursos técnicos   *(antiga Parte 16 do Plano 1)*
+
+**Estado:** Parcial · **Depende de:** Parte 4 e 2B (2B-1, feita na Tarefa 134) do Plano 1
+
+**Já existe (Tarefa 116):** no `4_ano_medio` não há turmas, há **grupos**. O registro da turma (tabela `projection_turmas`, CRUD desde a Tarefa 134) continua sendo a fonte (`tipo_agrupamento` derivado do nível) e já tem **`tema_trabalho`** (opcional, até 200 caracteres). Vínculo de estudantes, histórico por ano letivo, faltas e notas já dependem de `Turma`; **não criar agregado paralelo** (`Turma` é CRUD desde a Tarefa 134; a regra de não criar estrutura paralela vale para a tabela).
+
+**O que falta**
+- Dados: **mentor** (professor ativo da mesma academia), descrição, estado (em formação, em andamento, concluído) e data de defesa (sugestão). Um mentor pode orientar vários grupos (limite a definir na tarefa).
+- Um estudante em **um só grupo por ano letivo**, matriculado no 4º ano técnico do mesmo curso. Grupo sem integrantes ou sem mentor não vai para "em andamento".
+- Mudanças de mentor, tema e integrantes ficam em histórico; "concluído" é só leitura.
+- **Cria/edita:** academia e secretário. **Vê:** o mentor (seus grupos), os integrantes e seus encarregados.
+- Se o estudante deixar o 4º ano técnico (ex.: refazer matrícula, Parte 7 deste plano (antiga 18)), sai do grupo.
+
+**Entregas**
+- [x] Grupo = turma do 4º ano médio, com tema (Tarefa 116)
+- [ ] Mentor, descrição, estado e histórico
+- [ ] Regra de um grupo por estudante/ano e validação do curso
+- [ ] Visões por perfil
+- [ ] Front-end e Documentação da API
+
+---
+
+
+### Parte 8 — Sumários sequenciais   *(antiga Parte 19 do Plano 1)*
+
+**Estado:** Pendente · **Depende de:** Parte 4 e 2B (2B-1, feita na Tarefa 134) do Plano 1
+
+**Já existe (Tarefa 75; `internal/handlers/sumarios`; CRUD desde a Tarefa 134, em `internal/cadastros`):** o sumário pertence a uma academia e tem título, descrição, período, ano acadêmico, nível, curso (opcional) e **matéria**. **Não tem número de ordem**; a auditoria registra criado, dados atualizados e deletado. A tarefa confere como a listagem ordena hoje.
+
+**Regras**
+- Os sumários de uma **disciplina** (matéria) passam a poder ser **sequenciais**: cada um tem um **número de ordem** (1, 2, 3...) que define a ordem em que a matéria é dada. A sequência vale por (academia, matéria, curso quando houver, nível, ano acadêmico, período), a mesma chave que o sumário já usa (interpretação adotada).
+- A sequência é **opcional** por disciplina; sem ela, o comportamento atual continua (a confirmar).
+- Quem define e reordena: **só academia e secretário** (o secretário, com a permissão `sumarios.gerir` do catálogo da Parte 4 do Plano 1, que a academia concede). **O professor não gerencia sumários**: só os visualiza, na ordem.
+- Numeração **sem lacunas e sem repetição**. O sumário novo nasce no fim (próximo número) ou numa posição escolhida, empurrando os seguintes.
+- **Reordenar** = mover um sumário para outra posição, renumerando os afetados **numa só operação**. Duas pessoas ao mesmo tempo nunca geram número repetido (guarda de versão).
+- Remover um sumário faz os seguintes subirem uma posição (a confirmar). O removido continua no histórico (regra 7).
+- **Persistência (Parte 2B do Plano 1, regra 17):** o sumário já é CRUD (Tarefa 134). O número de ordem é uma coluna da tabela do sumário, e cada criação com posição, reordenação e remoção grava um registro de histórico (ordem anterior, nova e autor) na mesma transação.
+- Estudantes, encarregados e professores veem os sumários **na ordem**. Módulo Gestão Académica (`gestao_academica`).
+
+**Entregas**
+- [ ] Número de ordem na tabela do sumário, com unicidade por escopo (migration que roda do zero)
+- [ ] Criar com posição, reordenar e remover renumerando, com registro de histórico
+- [ ] Listagens ordenadas pela sequência
+- [ ] Testes: sem lacuna e sem repetição, concorrência e histórico
+- [ ] Front-end: ordenar (arrastar) e exibir a sequência
+- [ ] Documentação da API atualizada
+
+---
+
+
+### Parte 4 — Horários das turmas   *(antiga Parte 15 do Plano 1)*
+
+**Estado:** Pendente · **Depende de:** Parte 4 do Plano 1
+
+**Já existe:** os horários em si, nada (os "sumários de aula" da Tarefa 75 são outra coisa). Desde a Tarefa 149 (2026-12-14) o vínculo do professor com a **turma** se faz na **gestão de turma**, e o vínculo com a **disciplina** fica no cadastro, por disciplina + ano acadêmico; os horários entram como o passo seguinte dessa gestão de turma.
+
+**Regras**
+- O horário é uma lista de aulas: turma, disciplina, professor, dia da semana, hora de início e fim (sala opcional).
+- O professor vem do vínculo turma+disciplina (Parte 4 do Plano 1); não se agenda aula sem professor vinculado.
+- **Conflito bloqueia salvar:** mesma turma com duas aulas ao mesmo tempo; mesmo professor em duas turmas ao mesmo tempo; mesma sala, se usada.
+- Pertence ao período letivo da turma. Se o professor do vínculo muda, as aulas passam ao novo e os conflitos são revalidados.
+- **Gerencia:** academia e secretário. **Vê:** professor (o seu), estudante e encarregado (o da turma), academia e secretário (todos). Módulo Gestão Académica (`gestao_academica`).
+
+**Entregas**
+- [ ] Modelo, regras de conflito e rotas
+- [ ] Visões por perfil
+- [ ] Front-end: montagem e consulta do horário
+- [ ] Documentação da API atualizada
+
+---
+
+
+### Parte 6 — Material de apoio   *(antiga Parte 17 do Plano 1)*
+
+**Estado:** Pendente · **Depende de:** Partes 4 e 9 do Plano 1
+
+**Já existe:** nada de material de apoio. Há camada de armazenamento (`internal/storage`, Mega ou local) e padrões de upload/download autenticado para reaproveitar.
+
+**Regras**
+- Tipos: **PDF, JPG e documentos do pacote Office** (Word, Excel, PowerPoint). Confere a extensão **e** o conteúdo real; outros são recusados.
+- Limite por arquivo e cota por academia, ajustáveis na Parte 3 do Plano 1 (sugestão).
+- Caminho montado **só por identificadores internos**, nome do arquivo higienizado (impede acessar outras pastas). Cada academia só enxerga a sua pasta.
+
+| Nível | Caminho (dentro do diretório da academia) |
+|---|---|
+| Primário e Iº Ciclo | `/Material de Apoio/{N_ano_fundamental}/{identificador da matéria}/` |
+| Ensino Médio | `/Material de Apoio/{identificador do curso}/{N_ano_medio}/{identificador da matéria}/` |
+| Ensino Superior | `/Material de Apoio/{identificador do curso}/{identificador da matéria}/` |
+
+- **Envia e remove:** academia, secretário e professor da disciplina, só na sua matéria (sugestão). **Baixa:** estudantes matriculados naquele ano/curso/matéria (o ano atual), seus encarregados, o professor da disciplina, academia e secretário.
+- Download sempre pela API com verificação de acesso; sem link público permanente. Com o módulo Gestão Académica inativo: só consultar e baixar (Parte 9 do Plano 1).
+
+**Entregas**
+- [ ] Upload com validação de tipo e conteúdo
+- [ ] Estrutura de pastas por nível e controle de acesso
+- [ ] Download autenticado
+- [ ] Front-end e Documentação da API
+
+---
+
+
+### Parte 7 — Refazer matrícula   *(antiga Parte 18 do Plano 1)*
+
+**Estado:** Pendente · **Depende de:** Parte 8 do Plano 1 e Parte 2 deste plano (antiga 13)
+
+**Já existe:** não há rota dedicada para corrigir nível, ano ou curso da matrícula de um estudante (a Tarefa 94 só valida dependências ao trocar o nível escolar da academia).
+
+**Regras**
+- **Quem:** academia e secretário, só estudantes da própria academia; exige **motivo** e fica na auditoria.
+- Mesma pessoa e mesma conta (credenciais não mudam). Muda a matrícula: nível, ano, curso e turma. Refazer para a mesma situação é recusado.
+- A matrícula antiga fica no histórico como **"refeita"**, nunca apagada.
+- **Cobranças não pagas** da antiga são canceladas e **recalculadas** pelo preço da nova (Parte 8 do Plano 1). **Cobranças pagas** não são apagadas nem devolvidas pelo sistema; a academia é avisada da diferença (a confirmar).
+- **Notas e faltas** da matrícula errada ficam no histórico dela; a avaliação final antiga fica "anulada" e a nova começa do zero (a confirmar).
+- Sai da turma e do grupo antigos. Horário e material de apoio seguem sozinhos a nova matrícula. O acesso do encarregado segue o novo nível (Parte 4 do Plano 1).
+
+**Entregas**
+- [ ] Rota e agregado de refazer matrícula, com motivo e histórico
+- [ ] Efeitos em cobranças, notas/faltas, turma e grupo
+- [ ] Front-end e Documentação da API
+
+---
+
+
+# Fase 7 — Comunidade e ajuda
+
+*A Comunidade está bloqueada pelo preço do módulo; a Ajuda documenta o que as outras Partes entregam.*
+
+
+### Parte 1 — Módulo Comunidade: Eventos
+
+**Estado:** Pendente · **Depende de:** Partes 4 e 9 do Plano 1 e do preço do módulo · **Posição:** Fase 7 (era a primeira do plano; está bloqueada até o preço e os planos do módulo serem definidos)
+
+**Já existe:** nada. Cuidado com o nome: o back-end já tem rotas `/eventos-estudante/:codigo` e `/eventos/:event_id`, que são **eventos de auditoria do ledger**. Os da Comunidade usam **`/comunidade/eventos`**.
+
+**Regras**
+- **Eventos** é a primeira funcionalidade do módulo.
+- A academia e o secretário criam, editam, cancelam e **agendam** eventos: título, descrição, início e fim, local, **público-alvo** (todos, ou por tipo de usuário, nível, curso, turma) e estado (agendado, cancelado, realizado).
+- Só vê quem é vinculado à academia **dentro do público-alvo**. Estudante do nível escolar: visível ao estudante e ao encarregado.
+- Evento cancelado continua aparecendo como "cancelado"; mudança de data/hora marca "alterado"; o passado vira histórico só de leitura.
+- Aviso por SMS (sugestão) usa a Parte 26 do Plano 1 e só aparece com o módulo Comunicação ativo (com cota de SMS). Avisos automáticos de evento aguardam o catálogo de notificações.
+- Fora do escopo: confirmação de presença.
+
+**Entregas**
+- [ ] Módulo Comunidade (`comunidade`; rotas `/comunidade/...`) e permissões, declarando o módulo em todas as rotas
+- [ ] Eventos: criar, editar, cancelar, agendar, público-alvo e visibilidade
+- [ ] Front-end e Documentação da API
+
+---
+
+### Parte 26 — Guia de regras e processos na página "Ajuda"
+
+**Estado:** Pendente · **Depende de:** Parte 14 (manifesto de páginas) e da terminologia da Parte 12. A primeira versão pode sair antes das outras Partes; **depois, cada Parte que muda uma regra visível às instituições atualiza o guia na mesma entrega** (entra no modelo de tarefa).
+
+**Já existe:** o Guia de Configuração inicial e a subtela com as regras de cobrança dos módulos (pedido de 2026-12-12). **Não existe** a rota `/ajuda` no front-end `main` @ `165a8b9`.
+
+**Regras**
+- Nova página **`/ajuda`**, na barra lateral **antes de "Configurações"**, com o **guia/manual de regras e processos de cada módulo e recurso**, em forma **limitada**, porque é para as **instituições**: o que cada coisa faz, quando acontece, o que a academia precisa fazer. **Nada de tecnologia interna** (regra 10), de preços internos nem de detalhe de segurança.
+- **Quem abre:** a conta da academia e o secretário (e o professor, só o que lhe diz respeito) (**a confirmar**). Os termos seguem o nível da academia (Disciplina ou Cadeira, a Parte 12).
+- **Uma única fonte de texto**, no código e revisada como código, dividida por módulo e por nível (escolar ou superior). O Guia de Configuração e a subtela de regras de cobrança dos módulos **leem dela**, em vez de repetir o texto.
+- Cada módulo tem a sua seção. Aparecem **os módulos ativos e os em consulta**, como na barra lateral (**a confirmar**).
+- Sem modal e com busca.
+
+**Entregas**
+- [ ] Fonte única de texto por módulo e por nível; Guia de Configuração e regras de cobrança passam a lê-la
+- [ ] Página `/ajuda` no manifesto de páginas, antes de "Configurações"
+- [ ] Primeira versão para os módulos de hoje (Gestão Académica, Finanças, Facturação, Comunicação, Serviços)
+- [ ] Regra de processo: cada Parte atualiza o guia (modelo de tarefa)
+
+---
+
+
 ## O que ainda preciso receber
 
-- **Preço e planos do módulo Comunidade.**
-- **Parte 3 (antiga 14):** as regras de avaliação de cada instituição de ensino superior, **sempre que uma for integrada** (você as entrega no momento; nada pendente agora).
-- **Duas confirmações sobre o provedor PayPay** (Parte 6 do plano principal, já implementada), detalhadas na seção seguinte: (1) se os pagamentos Express e Reference chegam sempre ao estado `TRADE_FINISHED`; (2) se o `seller_actual_amount` é o valor bruto pago ou já descontado das taxas.
+**Entradas de sempre**
+- **Preço e planos do módulo Comunidade** (Parte 1).
+- **Parte 3:** as regras de avaliação de cada instituição de ensino superior, **sempre que uma for integrada** (você as entrega no momento); a da **primeira instituição**, que entra em pouco tempo, é a próxima e a mais urgente.
+- **Parte 22:** a guia de multas de cada instituição que quiser multa, **sempre que uma for integrada**. Preciso saber agora só se a **primeira instituição** já tem regra de multa.
+- **Duas confirmações sobre o provedor PayPay** (Parte 6 do Plano 1, já implementada), detalhadas na seção seguinte: (1) se os pagamentos Express e Reference chegam sempre ao estado `TRADE_FINISHED`; (2) se o `seller_actual_amount` é o valor bruto pago ou já descontado das taxas.
 
-## Dúvidas em aberto sobre o PayPay (Parte 6 do plano principal)
+**Decisões pedidas pelas Partes novas** (cada uma tem uma recomendação dentro da Parte; sem resposta, vale a recomendação)
+1. **Ordem das fases** (cache e fundações antes das Partes 2 e 3; Comunidade no fim), ver "Ordem de execução".
+2. **Cache (11):** o servidor tem **uma só instância** no Render? Posso guardar dados pessoais só na memória da aba (recomendado), ou quer persistir no navegador?
+3. **Facturação (19 a 21), a confirmar com o contabilista:** (a) receber um pagamento e **não emitir documento** quando o pagador não tem NIF é aceitável perante a AGT, ou é preciso manter o consumidor final? (b) o vencimento da FT emitida no ato do pagamento; (c) o formato do NIF de pessoa singular (pergunta 9 do Plano 1); (d) os valores iniciais de isenção dos itens de educação (pergunta 4 do Plano 1).
+4. **NIF (20):** com o NIF da academia em falta, o **prazo do plano continua correndo** ou só começa quando houver NIF? A demonstração gratuita fica fora do bloqueio?
+5. **Prazo do plano (18):** manter 1 mês = 30 dias (anual = 360 dias) ou usar meses de calendário?
+6. **Anular, cancelar e reativar cobranças (17):** quais são as regras novas que você quer? Até lá os botões de anular e cancelar ficam desabilitados com o aviso.
+7. **Resoluções manuais (17):** todos os administradores veem os casos das academias, ou só o `fpp`?
+8. **Encarregados (15):** a academia pode abrir o PDF do documento do encarregado, ou só ver o número e se está completo?
+9. **Serviços (23):** confirmo que apagar de verdade só vale quando nada se refere ao item (senão, exclusão lógica)? A eliminação é permitida com o módulo Serviços inativo?
+10. **Notificações (24 e 25):** o módulo Comunicação passa a estar ativo pela assinatura, com SMS exigindo cota e e-mail não? "Administradores FPP" são todos os administradores ou só o papel `fpp`?
+11. **Multas (22):** a academia pode **dispensar** uma multa sozinha, ou só os administradores? A FT usa a data limite do mecanismo como vencimento?
+12. **Ajuda (26):** quem abre (academia, secretário, professor)? Aparecem só os módulos ativos e em consulta, como na barra lateral, ou todos?
+13. **Termos (12):** a palavra "plataforma" sozinha também sai, ou só "plataforma de gestão"?
+14. **Barra lateral (14):** uma academia que só usou a **demonstração** e gravou dados continua podendo consultar esses dados depois de ela acabar? Assumi que sim.
+
+
+## Dúvidas em aberto sobre o PayPay (Parte 6 do Plano 1)
 
 Estas dúvidas não têm relação com o módulo Comunidade; ficam aqui por pedido, como pendências a resolver. Nada disto impede o uso do PayPay, só afina duas regras. A resposta vem do PayPay ou de um teste com credenciais de teste.
 
@@ -417,6 +1002,10 @@ Estas dúvidas não têm relação com o módulo Comunidade; ficam aqui por pedi
 
 - Confirmação de presença em eventos.
 - Outras funcionalidades da Comunidade (ainda não definidas).
+- **Multa configurável pela academia** (decidido em 2026-12-15: a regra fica fixa no código, por academia, a partir de uma guia).
+- **Emitir documento fiscal para pagador sem NIF como consumidor final** (a Parte 20 revoga essa regra).
+- Estornos e nota de crédito sobre o recibo (RC).
+- Cache de respostas no servidor (a Parte 11 guarda só contadores de versão).
 
 ---
 
@@ -426,11 +1015,14 @@ Preencher a cada entrega.
 
 | Data | Parte | Tarefa back | Tarefa front | Observação |
 |---|---|---|---|---|
-| 2026-11-22 | — | — | — | Plano criado: a Parte 28 (Módulo Comunidade: Eventos) do plano principal passou para cá. Só análise e planejamento |
-| 2026-11-27 | — | — | — | Registadas aqui, por pedido, duas dúvidas em aberto sobre o PayPay (Parte 6 do plano principal), com hipóteses. Sem relação com o módulo Comunidade; sem alteração de código |
-| 2026-12-05 | — | — | — | A **Fase 6 — Gestão acadêmica** do plano principal (antigas Partes 13 a 20) passou para cá como **Partes 2 a 9**, com as dependências reescritas ("do plano principal" / "deste plano"). Texto preservado; no cabeçalho das antigas Partes 14 e 18 a dependência "11" era engano de numeração e vale a da tabela (13, hoje Parte 2 deste plano). Só plano; sem alteração de código |
-| 2026-12-06 | 10 (nova) | — | — | Criada a **Parte 10**, complemento da Parte 11 do plano principal: bloquear a "Data de início" na atribuição manual quando a academia já tem plano pago em curso. Só front-end, a fazer logo depois da Parte 1. Só plano; sem alteração de código |
+| 2026-11-22 | — | — | — | Plano criado: a Parte 28 (Módulo Comunidade: Eventos) do Plano 1 passou para cá. Só análise e planejamento |
+| 2026-11-27 | — | — | — | Registadas aqui, por pedido, duas dúvidas em aberto sobre o PayPay (Parte 6 do Plano 1), com hipóteses. Sem relação com o módulo Comunidade; sem alteração de código |
+| 2026-12-05 | — | — | — | A **Fase 6 — Gestão acadêmica** do Plano 1 (antigas Partes 13 a 20) passou para cá como **Partes 2 a 9**, com as dependências reescritas. Texto preservado; no cabeçalho das antigas Partes 14 e 18 a dependência "11" era engano de numeração e vale a da tabela (13, hoje Parte 2 deste plano). Só plano; sem alteração de código |
+| 2026-12-06 | 10 (nova) | — | — | Criada a **Parte 10**, complemento da Parte 11 do Plano 1: bloquear a "Data de início" na atribuição manual quando a academia já tem plano pago em curso. Só front-end. Só plano; sem alteração de código |
 | 2026-12-12 | 3 (adiantada em parte) | 148 | 52 | Urgência fora do plano (demonstração a uma instituição de ensino superior): guia de avaliação final em PDF no lugar dos passos de categorias e regras no Guia de Configuração; **a remoção do código da configuração por academia continua pendente na Parte 3** (nota na própria Parte). Também: demonstração com cadastro de estudantes e credenciais pendentes |
 | 2026-12-14 | — | 149 | — | Fora do plano: professor por disciplina e vínculo de turma na gestão de turma; cadastro de academia por solicitação → aprovação; documento NIF opcional com estado pendente; encarregado mais velho que o estudante; guia de avaliação final em arquivo único. **A remoção da configuração de avaliação final (Parte 3) continua pendente.** |
-| 2026-12-14 | — | 150 | 53 | Correção do cadastro independente de academia (quem pede define a senha, guardada só como hash), disciplina obrigatória, aprovações simultâneas e frontend completo (subtelas no lugar de modais, botão Voltar único, assinatura em subtelas, /modulos, sidebar por módulos, professor por disciplina, solicitações de cadastro). Partes 11, 12 e 13 criadas para o que ficou pendente. |
+| 2026-12-15 | 11 a 26 (novas) | — | — | **Reorganização do plano em seis fases** e entrada das Partes 11 a 26 (cache, termos, vínculo e referência, manifesto de páginas, encarregados, referência única de pagamento, resoluções manuais, prazo do plano, factura e recibo, NIF, isenção, multas, eliminar serviço, e-mail como canal, notificação de compras, ajuda). Deixou de existir um plano "principal": os dois planos são irmãos. Regras 21 a 24 novas. Só plano; sem alteração de código |
+| 2026-12-15 | 3, 14, 17 | — | — | **A primeira instituição real é de ensino superior e ainda não está ativa (entra em pouco tempo):** as Partes 2 e 3 passaram a abrir o plano (Fase 1), para serem feitas antes de ela começar a usar; regra 23 mantida. Categorias de nota do superior fixas no código (`pp1`, `pp2`, `exame_final`, `exame_recurso`) mais as adicionais do mecanismo (recuperações). Envio da guia de avaliação final sai do Guia de Configuração para página própria em `/avaliacoes/`. Barra lateral agrupada por módulo e recurso: módulo ativo completo, inativo com dados só para consulta, nunca usado oculto. Pendência registrada na Parte 17 (botões desabilitados até as regras novas). Só plano; sem alteração de código |
+| 2026-12-17 | 27, 28, 29 (novas; pedidas em 2026-12-14 como 11, 12 e 13) | 150 | 53 | Sincronização com o `main`. Tarefa 150 (back-end, API 7.4.0, migration 159): cadastro independente de academia volta a aceitar a senha de quem pede (guardada só como hash), disciplina obrigatória no professor, aprovações simultâneas dão 409. Tarefa 53 (front-end): subtelas no lugar de modais, botão Voltar único, assinatura em subtelas, /modulos, barra lateral por módulos, professor por disciplina, solicitações de cadastro. Criadas as Partes **27** (documento do NIF), **28** (regras de cobrança) e **29** (pendências da Tarefa 53), renumeradas por colisão com as Partes 11 a 26 |
+| 2026-12-17 | 17 (parcial) | — | 53 | O front-end desabilitou os botões de anular e cancelar cobrança, com aviso de revisão; o Estado da Parte 17 passa a Parcial até a definição das regras (Parte 28). Back-end sem mudança |
 | | | | | |
