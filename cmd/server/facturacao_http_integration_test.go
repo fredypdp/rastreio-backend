@@ -51,9 +51,10 @@ func (h *factHTTP) academiaEmitindo(t *testing.T) {
 func TestFacturacaoHTTPSemModuloConsultaPassaEAcaoBarra(t *testing.T) {
 	h := prepararFacturacaoHTTP(t)
 	fx := h.fx
+	// Parte 14: Facturação nunca usada ("oculto") recusa até a consulta.
 	for _, caminho := range []string{"/facturacao/configuracao", "/facturacao/documentos"} {
-		if code, resp := statusDe(t, fx, http.MethodGet, caminho, fx.token, nil); code != http.StatusOK {
-			t.Fatalf("consultar %s sem o módulo: %d %v", caminho, code, resp)
+		if code, resp := statusDe(t, fx, http.MethodGet, caminho, fx.token, nil); code != http.StatusForbidden || codigoDeErro(resp) != modulos.CodigoModuloInativo {
+			t.Fatalf("consultar %s com o módulo nunca usado deve ser recusado: %d %v", caminho, code, resp)
 		}
 	}
 	for _, tc := range []struct{ metodo, caminho string }{
@@ -276,7 +277,9 @@ func TestFacturacaoHTTPReciboDoPagamentoDocumentoEPDF(t *testing.T) {
 	if _, l := chamarJSON(fx, http.MethodGet, "/facturacao/documentos?cobranca_id="+cob.String(), fx.token, nil); l["total"] != float64(1) {
 		t.Fatalf("listagem da academia: %v", l)
 	}
-	if code, _ := statusDe(t, fx, http.MethodGet, "/facturacao/documentos/"+docID.String()+"/pdf", tokenDe(t, fx.outraAcademia.ID.String(), "academia"), nil); code != http.StatusNotFound {
+	// A outra academia nunca usou a Facturação (Parte 14): o módulo oculto recusa com 403 antes mesmo
+	// de procurar o documento; se um dia passar do módulo, o documento alheio continua sendo 404.
+	if code, _ := statusDe(t, fx, http.MethodGet, "/facturacao/documentos/"+docID.String()+"/pdf", tokenDe(t, fx.outraAcademia.ID.String(), "academia"), nil); code != http.StatusNotFound && code != http.StatusForbidden {
 		t.Fatalf("outra academia no PDF do documento: %d", code)
 	}
 }

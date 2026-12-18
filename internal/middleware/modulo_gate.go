@@ -18,7 +18,10 @@ import (
 // consultado é o da academia certa. A regra de cada rota vem da tabela
 // declarada em internal/modulos/rotas.go.
 //
-//   - módulo inativo: a consulta (GET/HEAD) passa e a ação é recusada;
+//   - módulo inativo mas já usado (situação "consulta"): a consulta (GET/HEAD) passa e a ação é
+//     recusada;
+//   - módulo NUNCA usado pela academia (situação "oculto", Parte 14): nem a consulta passa
+//     (exceto as de ConsultaLivreComModuloOculto);
 //   - recurso excluído do plano ativo (ex.: cadastro de estudantes na
 //     demonstração): a ação é recusada com recurso_indisponivel;
 //   - rota ação sem declaração: recusada (negar por padrão) — o teste de
@@ -45,7 +48,7 @@ func aplicarModulo(c *gin.Context) bool {
 		responderPortaNegada(c, http.StatusForbidden, "rota_sem_modulo", MensagemServicoIndisponivel, gin.H{"metodo": metodo})
 		return false
 	}
-	if regra.Isenta || regra.Consulta || regra.Modulo == "" {
+	if regra.Isenta || regra.Modulo == "" {
 		return true
 	}
 	clientRaw, existe := c.Get("dbClient")
@@ -71,6 +74,15 @@ func aplicarModulo(c *gin.Context) bool {
 	}
 	_, temAtor := c.Get("ator_id")
 	dados := gin.H{"modulo": regra.Modulo, "pode_contratar": tipo == "academia" && !temAtor}
+	if regra.Consulta {
+		// Consulta: passa com o módulo ativo ou em "consulta" (já usado). Só o módulo NUNCA usado
+		// ("oculto") a recusa, salvo as poucas consultas que o front faz antes de qualquer contratação.
+		if estado.Situacao == modulos.SituacaoOculto && !modulos.ConsultaLivreComModuloOculto(metodo, caminho) {
+			responderPortaNegada(c, http.StatusForbidden, modulos.CodigoModuloInativo, MensagemServicoIndisponivel, dados)
+			return false
+		}
+		return true
+	}
 	if !estado.Ativo {
 		responderPortaNegada(c, http.StatusForbidden, modulos.CodigoModuloInativo, MensagemServicoIndisponivel, dados)
 		return false

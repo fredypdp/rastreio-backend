@@ -88,11 +88,22 @@ func TestModulosTodaRotaDeclaraModuloOuIsencao(t *testing.T) {
 func TestModulosSemAssinaturaBloqueiaAcaoEPermiteConsulta(t *testing.T) {
 	comAssinaturasReais(t)
 	fx := setupTurmaVinculoIntegration(t)
-	// Consulta continua; a ação é recusada com o código estável e o módulo.
-	if code, _ := statusDe(t, fx, http.MethodGet, "/academia/turmas", fx.token, nil); code != http.StatusOK {
-		t.Fatalf("consulta deve passar sem assinatura: %d", code)
+	// Parte 14: módulo NUNCA usado ("oculto") recusa até a consulta, com o mesmo código estável.
+	code, resp := statusDe(t, fx, http.MethodGet, "/academia/turmas", fx.token, nil)
+	if code != http.StatusForbidden || codigoDeErro(resp) != modulos.CodigoModuloInativo || dadosDoErro(resp)["modulo"] != modulos.GestaoAcademica {
+		t.Fatalf("consulta de módulo nunca usado deve ser recusada: %d %v", code, resp)
 	}
-	code, resp := statusDe(t, fx, http.MethodPost, "/academia/turma", fx.token, map[string]any{})
+	// Exceção: o guia de configuração inicial é consultado antes de qualquer contratação.
+	if code, resp := statusDe(t, fx, http.MethodGet, "/academia/configuracao-status", fx.token, nil); code == http.StatusForbidden && codigoDeErro(resp) == modulos.CodigoModuloInativo {
+		t.Fatalf("a consulta do guia de configuração não pode ser barrada pelo módulo oculto: %d %v", code, resp)
+	}
+	// A situação vai no estado, para o front esconder o que nunca foi usado.
+	e, err := svcModulos(fx).Estado(context.Background(), fx.academia.CodigoAcademia, modulos.GestaoAcademica)
+	if err != nil || e.Ativo || e.Situacao != modulos.SituacaoOculto {
+		t.Fatalf("sem período a situação é oculto: %+v %v", e, err)
+	}
+	// Ação: recusada com o código estável e o módulo.
+	code, resp = statusDe(t, fx, http.MethodPost, "/academia/turma", fx.token, map[string]any{})
 	d := dadosDoErro(resp)
 	if code != http.StatusForbidden || codigoDeErro(resp) != modulos.CodigoModuloInativo || d["modulo"] != modulos.GestaoAcademica || d["pode_contratar"] != true {
 		t.Fatalf("ação sem Gestão: %d %v", code, resp)
@@ -109,6 +120,13 @@ func TestModulosSemAssinaturaBloqueiaAcaoEPermiteConsulta(t *testing.T) {
 	code, resp = statusDe(t, fx, http.MethodPost, "/academia/turma", fx.token, map[string]any{})
 	if code == http.StatusForbidden && codigoDeErro(resp) == modulos.CodigoModuloInativo {
 		t.Fatalf("com Gestão ativa a ação não pode ser barrada pelo módulo: %d %v", code, resp)
+	}
+	if code, _ := statusDe(t, fx, http.MethodGet, "/academia/turmas", fx.token, nil); code != http.StatusOK {
+		t.Fatalf("com Gestão ativa a consulta passa: %d", code)
+	}
+	// Finanças continua nunca usada: oculta, e a consulta dela também é recusada.
+	if code, resp := statusDe(t, fx, http.MethodGet, "/financeiro/cobrancas", fx.token, nil); code != http.StatusForbidden || codigoDeErro(resp) != modulos.CodigoModuloInativo {
+		t.Fatalf("Finanças nunca usada: a consulta deve ser recusada: %d %v", code, resp)
 	}
 	// Isentas: a academia sempre entra e vê o estado (Minha assinatura).
 	if code, _ := statusDe(t, fx, http.MethodGet, "/academia/modulos", fx.token, nil); code != http.StatusOK {
@@ -192,6 +210,10 @@ func TestModulosExpiramPelaDataSemAcaoDeNinguem(t *testing.T) {
 	}
 	if code, _ := statusDe(t, fx, http.MethodGet, "/academia/turmas", fx.token, nil); code != http.StatusOK {
 		t.Fatalf("a consulta continua: %d", code)
+	}
+	// Já usado e vencido: "consulta", não "oculto".
+	if e, _ := s.Estado(context.Background(), fx.academia.CodigoAcademia, modulos.GestaoAcademica); e.Ativo || e.Situacao != modulos.SituacaoConsulta {
+		t.Fatalf("depois do fim a situação é consulta: %+v", e)
 	}
 }
 

@@ -2,7 +2,7 @@
 modificado: 14-12-2026 22:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 7.4.0
+Versão atual: 7.5.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **7.5.0** | 151 | **Situação do módulo para a academia** (Parte 14 do Plano 2). O estado de cada módulo (`GET /academia/modulos`, `GET /academia/modulos/ativos`, catálogo) ganha o campo `situacao`: `ativo`, `consulta` (a academia já teve período do módulo, de qualquer origem, inclusive demonstração e cancelado) ou `oculto` (nunca teve). **Mudança de comportamento:** a **consulta** (GET/HEAD) de um módulo `oculto` passa a ser recusada com 403 `modulo_inativo`, como a ação; a exceção é `GET /academia/configuracao-status` (guia de configuração inicial). Módulo `consulta` continua como antes (consulta passa, ação recusada). Sem migration. |
 | **7.4.0** | 150 | Correção da Tarefa 149 e validação. **Cadastro independente de academia volta a aceitar a senha definida por quem pede:** `POST /academia/cadastro` exige `senha` (mesmas regras de senha das outras contas; `400` se ausente ou fraca); a solicitação a guarda só como **hash** (`solicitacoes_cadastro_academia.senha_hash`, migration 159) e a aprovação cria a academia ativa com essa senha, **sem troca obrigatória e sem e-mail de credenciais** (`credenciais: null`, `senha_definida_pela_academia: true`); aprovação e reprovação apagam o hash. Só o cadastro feito por administrador (`POST /dominis/academia/cadastro`) gera a senha temporária e a envia por e-mail. Solicitação criada na 149 (sem senha) continua aprovando com senha temporária por e-mail. **`disciplinas` passa a ser obrigatório** (ao menos uma) em `POST /academia/professores`. **Decisões concorrentes da mesma solicitação** dão `409` para a que chega depois (antes podiam dar `500`); o PDF do NIF só é movido para a academia depois da decisão gravada. |
 | **7.3.0** | 149 | Professor por disciplina, cadastro de academia por solicitação, documento NIF opcional, encarregado mais velho e guia de avaliação final em arquivo único. **Rotas removidas:** `POST /academia/professores/:id/vinculos` e `PUT /academia/vinculos-professor/:vinculo_id/reatribuir` (o vínculo com a turma passa à gestão de turma). **Mudanças de contrato:** `POST /academia/professores` troca `vinculos` por `disciplinas` (`vinculos` preenchido dá `400`); `POST /academia/cadastro` deixa de criar conta e de aceitar `senha`: grava uma **solicitação** (`201 { id, status: "pendente" }`); `POST /dominis/academia/cadastro` exige `email` (telefone opcional) e envia as credenciais por **e-mail**; o reenvio de credenciais da academia também vai por e-mail; `GET /academia/avaliacao-final/guia`: `versoes` tem no máximo o guia atual e `POST` num guia existente devolve `200` (substitui). **Rotas novas:** `POST/DELETE /academia/professores/:id/disciplinas`, `GET /academia/turma/:codigo/professores`, `PUT /academia/turma/:codigo/professores/:materia_id`, `GET /dominis/solicitacoes-cadastro-academia`, `GET …/:id/alvara`, `PUT …/:id/aprovar`, `PUT …/:id/reprovar`. **Campos novos:** `documento_nif_status` e `documento_nif_rotulo` na ficha (`GET /consultar-academia/:codigo`) e na lista (`GET /academias`) de academias, só para autenticados. **Regra nova:** o encarregado é sempre mais velho do que o estudante. Migration 158. |
 | **7.2.0** | 148 | Demonstração com cadastro, credenciais pendentes e guia de avaliação final do ensino superior. **Muda comportamento** (sem remover campo): (1) durante a demonstração o cadastro de estudantes e de encarregado **passa a funcionar** (limite `500` estudantes) mas as credenciais **não são enviadas**: `credenciais.enviada = false`, `credenciais.motivo = "demonstracao_credenciais_pendentes"`, e ficam pendentes (seção 32); o recurso excluído da demonstração passa a ser `envio_credenciais_estudantes` (em vez de `cadastro_estudantes` e `cadastro_encarregado`), que também barra `POST /estudantes/:codigo/credenciais/reenviar`. (2) Rotas novas, só acrescentadas: `GET/POST /academia/avaliacao-final/guia`, `GET /academia/avaliacao-final/guia/download`, `GET /dominis/avaliacao-final/guias`, `GET /dominis/avaliacao-final/guias/:codigo_academia/download` (seção 31); `GET /academia/credenciais-pendentes`, `POST /academia/credenciais-pendentes/enviar` (seção 32). (3) `GET /academia/configuracao-status` ganha o passo `guia-avaliacao-final` para o superior (`categorias-superiores` e `regras-superiores` continuam na resposta até a Parte 3 do Plano 2). Migration 157. |
@@ -9814,6 +9815,7 @@ interface EstadoModulo {
   fim_contratado?: string;        // fim do último período já comprado (renovação antecipada)
   limite: number;                 // contratado + excedentes pagos; na demonstração, 500 (teto fixo)
   limite_contratado: number;
+  situacao: 'ativo' | 'consulta' | 'oculto'; // ativo = período vigente; consulta = já teve período (qualquer origem, inclusive cancelado); oculto = nunca teve
   recursos_excluidos: string[];   // ex.: ['envio_credenciais_estudantes'] na demonstração
   periodo_id?: string;
 }
@@ -9823,7 +9825,7 @@ interface EstadoModulo {
 
 Cada rota declara o seu módulo (ou a isenção) em `internal/modulos/rotas.go`; um teste percorre o router e falha se uma rota não declarar. O bloqueio roda depois da identidade efetiva: o secretário age como a academia e o encarregado como o educando, então vale o módulo da academia certa.
 
-- **Consulta** (GET/HEAD) passa mesmo com o módulo inativo.
+- **Consulta** (GET/HEAD) passa com o módulo ativo ou em `consulta` (já usado). Com o módulo **`oculto`** (nunca usado pela academia) a consulta também é recusada, com 403 `modulo_inativo` e a mensagem genérica; a única exceção é `GET /academia/configuracao-status`.
 - **Ação** (POST, PUT, PATCH, DELETE, inclusive `/async`) é recusada se o módulo da rota não está ativo:
 
 ```json

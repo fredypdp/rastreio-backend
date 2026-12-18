@@ -56,6 +56,7 @@ func (p Periodo) Vigente(agora time.Time) bool {
 type EstadoModulo struct {
 	Modulo            string     `json:"modulo"`
 	Ativo             bool       `json:"ativo"`
+	Situacao          string     `json:"situacao"` // ativo | consulta | oculto (ver SituacaoAtivo)
 	Plano             string     `json:"plano,omitempty"`
 	Origem            string     `json:"origem,omitempty"`
 	Inicio            *time.Time `json:"inicio,omitempty"`
@@ -156,7 +157,11 @@ func (s *Servico) PeriodosDaAcademia(ctx context.Context, codigo string) ([]Peri
 func estadoDe(m string, periodos []Periodo, agora time.Time) EstadoModulo {
 	e := EstadoModulo{Modulo: m, RecursosExcluidos: []string{}}
 	mod, _ := BuscarModulo(m)
+	jaTeve := false
 	for _, p := range periodos {
+		if p.Modulo == m {
+			jaTeve = true // inclusive cancelado: o módulo já foi usado por esta academia
+		}
 		if p.Modulo != m || p.CanceladoEm != nil {
 			continue
 		}
@@ -178,6 +183,14 @@ func estadoDe(m string, periodos []Periodo, agora time.Time) EstadoModulo {
 		if pl, ok := mod.BuscarPlano(p.Plano); ok && pl.RecursosExcluidos != nil {
 			e.RecursosExcluidos = pl.RecursosExcluidos
 		}
+	}
+	switch {
+	case e.Ativo:
+		e.Situacao = SituacaoAtivo
+	case jaTeve:
+		e.Situacao = SituacaoConsulta
+	default:
+		e.Situacao = SituacaoOculto
 	}
 	return e
 }
@@ -223,10 +236,12 @@ func (s *Servico) Estado(ctx context.Context, codigo, modulo string) (EstadoModu
 		// Comunicação não tem prazo: fica ativo enquanto houver cota de SMS
 		// (Parte 23). Sem a cota implementada, não há período e o módulo
 		// permanece inativo.
-		return EstadoModulo{Modulo: modulo, RecursosExcluidos: []string{}}, nil
+		return EstadoModulo{Modulo: modulo, Situacao: SituacaoOculto, RecursosExcluidos: []string{}}, nil
 	}
+	// Traz TAMBÉM os períodos cancelados: estadoDe ignora-os no cálculo do prazo, mas eles provam
+	// que o módulo já foi usado (situação "consulta" em vez de "oculto").
 	var ps []Periodo
-	if err := s.dbx().SelectContext(ctx, &ps, `SELECT `+colunasPeriodo+` FROM modulos_periodos WHERE codigo_academia = $1 AND modulo = $2 AND cancelado_em IS NULL`, codigo, modulo); err != nil {
+	if err := s.dbx().SelectContext(ctx, &ps, `SELECT `+colunasPeriodo+` FROM modulos_periodos WHERE codigo_academia = $1 AND modulo = $2`, codigo, modulo); err != nil {
 		return EstadoModulo{}, err
 	}
 	est := estadoDe(modulo, ps, agora)

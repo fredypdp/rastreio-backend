@@ -56,6 +56,22 @@ const (
 	CodigoRecursoIndisp = "recurso_indisponivel"
 )
 
+// Situação de um módulo para a academia (Parte 14 do Plano de Atualizações 2). Vai no estado
+// (`situacao`) para o front esconder o que a academia nunca usou:
+//
+//   - ativo: há período vigente; tudo funciona;
+//   - consulta: sem período vigente, mas a academia JÁ TEVE período do módulo (qualquer origem,
+//     inclusive demonstração e cancelado); consulta passa, ação é recusada;
+//   - oculto: a academia NUNCA teve período do módulo; nem a consulta passa.
+//
+// "Já teve período" é o marcador de uso: toda ação de módulo exige o módulo ativo, logo qualquer
+// dado gravado nele nasceu com um período, e os períodos nunca são apagados (só cancelados).
+const (
+	SituacaoAtivo    = "ativo"
+	SituacaoConsulta = "consulta"
+	SituacaoOculto   = "oculto"
+)
+
 // Chaves dos preços editáveis (modulos_precos.chave).
 const (
 	ChaveGestaoFixoAte1000    = "gestao_academica.fixo_ate_1000"

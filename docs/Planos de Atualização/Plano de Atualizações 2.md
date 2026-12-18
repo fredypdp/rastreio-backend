@@ -1,12 +1,14 @@
 # Plano de Atualizações 2
 
-Atualizado em 2026-12-17. Este plano e o `Plano de Atualizações 1.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
+Atualizado em 2026-12-18. Este plano e o `Plano de Atualizações 1.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
 
 Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano de cursos técnicos, antiga 16) já tem itens implementados (Tarefas 116, 117 e 134).
 
 **Base lida em 2026-12-15:** back-end `main` @ `f42a677` (Tarefa 149) e front-end `main` @ `165a8b9` (Tarefa 52), por clonagem dos repositórios `rastreio-backend` e `rastreio-frontend`. Tudo o que aparece como "já existe" nas Partes novas foi conferido nesse código; o que não foi conferido está dito.
 
 **Sincronização de 2026-12-17:** back-end `main` @ `5f8a8e9` (Tarefa 150, API 7.4.0) e front-end `main` @ `87ac444` (Tarefa 53), por clonagem. Entraram as **Partes 27, 29 e 28** (criadas em 2026-12-14 pela Tarefa 150 como Partes 11, 12 e 13; **renumeradas** porque aqui as Partes 11 a 26 já estavam em uso) e o **Estado da Parte 17** passou a Parcial (botões de anular e cancelar desabilitados no front-end pela Tarefa 53). O que a Tarefa 150 e a 53 citam como "Parte 11", "Parte 12" e "Parte 13 do Plano 2" são as Partes **27, 28 e 29** deste arquivo. Não foram executados testes nesta sincronização; a leitura foi do plano, do commit e do documento da Tarefa 150.
+
+**Atualização de 2026-12-18 (Tarefa 151 no back-end, API 7.5.0; Tarefa 54 no front-end):** entregues **em parte** as Partes **14** (manifesto único de páginas, barra e guard derivados dele, estados "ativo / em consulta / oculto" do módulo, componente de passo a passo) e **29** (pendências da Tarefa 53 que não dependem de navegador). **Criada a Parte 30** (urgente): a demonstração gratuita não pode estar habilitada quando a academia tem plano ou módulo pago em curso. O que não foi possível validar, e o que ficou para depois, está no Estado de cada Parte. Base: back-end `main` @ `8e8f8f2` e front-end `main` @ `87ac444`.
 
 ---
 
@@ -33,10 +35,11 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | **1 — Notas e avaliação final do superior (antes da primeira instituição)** | 2 | Notas e faltas só por professores + recálculo da avaliação final *(antiga 13)* | Parte 4 do Plano 1 | Pendente | |
 | | 3 | Avaliação final do ensino superior fixa no código *(antiga 14)* | Parte 2 do Plano 1; Parte 2 | Pendente | |
 | **2 — Urgências e fundações do painel** | 11 | Cache do painel com invalidação por aviso do servidor *(urgente)* | — | Pendente | |
+| | 30 | **Urgente:** demonstração gratuita não pode estar habilitada quando a academia tem plano ou módulo pago em curso | Parte 9 do Plano 1 (feita) | Pendente | |
 | | 12 | Terminologia e textos (Disciplina e Cadeira; "sistema de gestão"; frase da assinatura) | — | Pendente | |
 | | 13 | Acesso por período de vínculo (regra 21) e referência da academia em todo registro (regra 22) | — | Pendente | |
-| | 14 | Navegação por manifesto de páginas e processos em etapas (passo a passo) | — | Pendente | |
-| | 29 | Pendências da Tarefa 53 (front-end): revisão visual, modais que sobraram, ajustes de tela e testes automatizados | Tarefa 53 (feita) | Pendente | |
+| | 14 | Navegação por manifesto de páginas e processos em etapas (passo a passo) | — | Parcial (2026-12-18) | |
+| | 29 | Pendências da Tarefa 53 (front-end): revisão visual, modais que sobraram, ajustes de tela e testes automatizados | Tarefa 53 (feita) | Parcial (2026-12-18) | |
 | **3 — Contas e cadastros** | 9 | Documento de identificação alternativo: passaporte *(antiga 20)*; **a correção do encarregado vai primeiro** | Partes 4 e 5 e 2B-5 do Plano 1 (feitas) | Pendente | |
 | | 15 | Página "Encarregados" | 9 (correção), 13 | Pendente | |
 | | 27 | Remoção total do suporte a upload e armazenamento de documento do NIF (o NIF fica só como código no campo) | Tarefas 149, 150 e 53 (feitas) | Pendente | |
@@ -63,7 +66,7 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 ## Ordem de execução e por quê
 
 1. **Fase 1 — antes da primeira instituição começar.** A primeira instituição real (ensino superior) entra em pouco tempo. As **Partes 2 e 3** mexem em notas, faltas e avaliação final; feitas **antes** do uso real só há dados de demonstração e teste, e depois toda mudança precisa migrar dados reais (regra 23). A **Parte 2** primeiro e a **Parte 3** junto dela (a limpeza da configuração de avaliação final por academia é a mesma tarefa, e a 3 espera a 2). No Plano 1, a Parte 24 depende da **Parte 2 deste plano**.
-2. **Fase 2.** O cache (11) vem **primeiro** por ser urgente para o início de uso e porque toda tela nova que nasce depois já deve usar a camada de cache. A terminologia (12) vem cedo para as telas novas já saírem com os termos certos; ambas mexem muito no front-end, então **uma tarefa por vez** nele. A regra de vínculo (13, back-end) e o manifesto de páginas (14, front-end) podem andar em paralelo; a Parte 15 precisa da 13.
+2. **Fase 2.** O cache (11) vem **primeiro** por ser urgente para o início de uso e porque toda tela nova que nasce depois já deve usar a camada de cache. A terminologia (12) vem cedo para as telas novas já saírem com os termos certos; ambas mexem muito no front-end, então **uma tarefa por vez** nele. A regra de vínculo (13, back-end) e o manifesto de páginas (14, front-end) podem andar em paralelo; a Parte 15 precisa da 13. **A Parte 30 (urgente) abre a fase, antes até do cache:** é uma regra de negócio do back-end, pequena, que impede a demonstração gratuita em academia que já paga.
 3. **Fase 3.** A **correção urgente da Parte 9** (BI do encarregado passa para a conta dele) abre a fase e é pré-requisito do NIF do pagador (Parte 20) e da página de Encarregados (15). Depois, a 15 e o resto da Parte 9 (passaporte).
 4. **Fase 4.** Primeiro o que reduz conflito e erro (10, 16, 17, 18); depois a facturação em ordem de dependência: **19 (sequência FT→RC) → 20 (NIF) → 21 (isenção e catálogo)**; as **multas (22)** por último, porque precisam da reserva de dívida (16), do catálogo de cobranças (21) e de um executor de tarefas agendadas.
 5. **Fase 5.** A Parte 23 (eliminar serviço) pode andar em qualquer momento depois da Fase 2. As Partes 24 e 25 pertencem às notificações do Plano 1: a **24 espera a Parte 21 do Plano 1** (ou se junta a ela); a **25 não espera** e usa o envio de e-mail existente.
@@ -86,6 +89,7 @@ Cada Parte, quando for implementada, atualiza na **mesma entrega** o que está a
 | 12 (termos) | Terminologia nos dois `CLAUDE.md`, na `Documentação da API.md` e na landing (SEO, Tarefa 48) |
 | 13 (vínculo e referência) | Regras 21 e 22 novas, **acrescentadas às regras transversais do Plano 1** (a regra 2 passa a remeter à 21); `CLAUDE.md` do back-end (isolamento por período); envoltório do ledger |
 | 14 (manifesto) | `CLAUDE.md` do front-end (o manifesto como fonte única; seção de `route-guards.ts`); **Plano 1, Parte 9** (o front passa a ocultar as páginas de módulo nunca usado e a mostrar só para consulta as de módulo inativo com dados; antes mostrava todas com aviso; o servidor passa a bloquear também a consulta de módulo nunca usado) |
+| 30 (demonstração) | `Documentação da API.md` (nova recusa e o código estável); `CLAUDE.md` do back-end (regra de módulos); Plano 1, Parte 9 (a demonstração só vale para quem não paga) |
 | 15 (Encarregados) | Plano 1, Parte 4 (nova página e permissão); `CLAUDE.md` (isolamento por período) |
 | 16, 17, 18, 22 (finanças) | Plano 1, Parte 8 (referência única, resolução manual, multas: o evento 34 continua retirado, a multa usa a data limite do mecanismo); Parte 11 (anular, cancelar, reativar); Parte 9 (prazo) |
 | 19, 20, 21 (facturação) | **Plano 1, Parte 12**: a FR deixa de ser emitida (FT e RC), o consumidor final sai, as regras fiscais passam a ser por item; **as perguntas 1, 2 e 3 do Plano 1 ficam respondidas**; Parte 9 (bloqueio por NIF) |
@@ -247,6 +251,30 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 ---
 
 
+### Parte 30 — Demonstração gratuita só para quem não paga   *(urgente; criada em 2026-12-18)*
+
+**Estado:** Pendente · **Depende de:** Parte 9 do Plano 1 (módulos e assinaturas, feita). Registrada em 2026-12-18 a pedido do dono do produto.
+
+**Regra, em uma linha:** se a academia tem **plano ou módulo pago em curso**, ela **não pode pedir a demonstração gratuita**. Simples assim.
+
+**Já existe (conferido em 2026-12-18, back-end `main` @ `8e8f8f2` e front-end `main` @ `87ac444`):** `AtivarDemonstracao` (`internal/modulos/servico.go`) confere **duas coisas**: se a academia está ativa e se ela **já teve** uma demonstração (uma só por academia, para sempre), tudo dentro de uma trava (`comTrava`, `pg_advisory_xact_lock` por academia). **Não olha os períodos pagos.** O botão "Experimentar grátis" em `/assinatura` (`MinhaAssinaturaPainel.tsx`) aparece quando o servidor devolve `demonstracao.disponivel` em `GET /academia/modulos`, que hoje é só `!usada` (`assinaturas_handlers.go`, linha 126); o front-end não tem regra própria. Resultado: uma academia que nunca usou a demonstração e já paga um módulo vê o botão e consegue ativá-la, e os períodos de demonstração e pago passam a conviver no mesmo módulo (o estado de um módulo mostra um só período, o último vigente na ordem lida).
+
+**Regras**
+- **Plano ou módulo pago em curso** = existe período **vigente** (início ≤ agora < fim, não cancelado) de **qualquer módulo** cuja origem **não** seja `demonstracao` (compra pela plataforma ou atribuição manual). Período pago **vencido ou cancelado não conta**: a academia que parou de pagar pode, se ainda não usou a demonstração, pedi-la.
+- No **servidor** (regra 1): `POST /academia/modulos/demonstracao` recusa com **409** e um `code` estável (por exemplo `demonstracao_indisponivel_com_plano_pago`), com mensagem clara, e `demonstracao.disponivel` passa a ser `false` enquanto houver plano ou módulo pago em curso (assim o botão some sem mudar o front-end). A conferência entra **dentro da trava que já existe** (`comTrava`), junto da conferência de "já usada"; a confirmação de um pagamento que cria período pago deve **tomar a mesma trava**, para uma compra no meio do pedido não passar as duas.
+- **Ordem inversa:** se a academia está **em demonstração** e compra um módulo, vale o que já existe na Parte 9 (o pago **substitui** a demonstração desse módulo). Esta Parte não muda isso; só confere, com teste, que a demonstração **não volta** depois.
+- No **front-end**: como o botão já segue `demonstracao.disponivel`, **não há mudança de tela obrigatória**; só conferir que o aviso "demonstração já usada" não aparece para quem simplesmente já paga (hoje ele depende de `usada`), e tratar o `409` com a mensagem do servidor. O texto da landing não muda (ela fala da demonstração em geral).
+- Conferir o que acontece com a academia **que já está** com demonstração e plano pago ao mesmo tempo (se existir alguma): a tarefa lista os casos antes de decidir se há correção de dados.
+
+**Entregas**
+- [ ] Back-end: a regra e o `code` na ativação da demonstração, na mesma transação, e a linha na `Documentação da API.md`
+- [ ] Testes de integração (PostgreSQL real): academia sem nada pode; com módulo pago vigente não pode; com pago vencido ou cancelado pode; já usou a demonstração não pode; dois pedidos ao mesmo tempo
+- [ ] Front-end: conferir o aviso para quem já paga e tratar o `409`
+- [ ] `CLAUDE.md` do back-end (a regra) e Plano 1, Parte 9 (uma linha)
+
+---
+
+
 ### Parte 12 — Terminologia e textos do sistema
 
 **Estado:** Pendente · **Depende de:** nada · **Dica de ordem:** vem cedo para que as telas novas já nasçam com os termos certos; mexe em muitos arquivos do front-end, então entra **uma tarefa por vez** no front-end.
@@ -313,7 +341,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 ### Parte 14 — Navegação por manifesto de páginas e processos em etapas
 
-**Estado:** Pendente · **Depende de:** nada (só front-end e um contrato de leitura com o catálogo de permissões do back-end)
+**Estado:** Parcial (2026-12-18, Tarefas 151 e 54). Entregue: manifesto, barra e guard derivados, estados do módulo, componente de passo a passo e o primeiro processo em etapas. **Falta:** inventário e conversão dos outros processos longos, a barra agrupada por contexto aprovada por você e a revisão visual. Detalhes em "Entregas" · **Depende de:** nada (só front-end e um contrato de leitura com o catálogo de permissões do back-end)
 
 **Já existe (conferido em 2026-12-15, front-end `main` @ `165a8b9`):** o arquivo `src/lib/route-guards.ts` (544 linhas) já documenta, página a página, **quais tipos de usuário** abrem cada rota (`ROUTE_PERMISSIONS`), e `perfil-efetivo-regras.ts` tem `permissaoDaPagina` e `secretarioPodeAbrir`. **Mas a barra lateral não os usa como fonte**: o `AppSidebar.tsx` (743 linhas) repete as regras à mão, caso a caso (professor e encarregado só veem a própria área, secretários, professores, assinatura, academias, configurações do sistema…). São **duas fontes** que podem divergir, e foi assim que páginas ficaram visíveis para quem não podia abri-las.
 
@@ -338,20 +366,20 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - Cadastro de professores e secretários numa **subtela**, com checkboxes melhores, no lugar do modal.
 
 **Entregas**
-- [ ] Manifesto único e leitura do catálogo de permissões do back-end (arquivo de contrato)
-- [ ] Barra lateral, `RouteGuard` e rota inicial derivados do manifesto
-- [ ] Barra lateral agrupada por contexto de módulo e recurso (proposta aprovada por você); estados do módulo (ativo, em consulta, oculto) com o marcador de uso gravado uma vez; bloqueio genérico no endereço direto
-- [ ] Componente único de passo a passo, com a etapa na rota e sem guardar segredos no navegador
-- [ ] Configuração do provedor de pagamento refeita em etapas e inventário dos outros processos candidatos
-- [ ] Botão "voltar" padrão ("← Voltar para …") nas subtelas, título "Assinatura — Módulo de …" e a página `/modulos`
-- [ ] Testes-guarda (página sem entrada, divergência, permissão inexistente) e testes do passo a passo (etapa na rota, nenhum segredo guardado)
-- [ ] `CLAUDE.md` do front-end (manifesto como fonte única)
+- [x] Manifesto único e leitura do catálogo de permissões do back-end (arquivo de contrato) **Feito (Tarefa 54):** `src/lib/paginas.ts` com as 82 páginas; o contrato é o arquivo gerado de `internal/permissoes` (`docs/Contratos/permissoes-do-secretario.json`, com teste que reprova se o catálogo mudar) copiado para `src/lib/permissoes-contrato.json`.
+- [x] Barra lateral, `RouteGuard` e rota inicial derivados do manifesto **Feito (Tarefa 54).** Comparei com as regras antigas em 29 perfis: idêntico, exceto 4 divergências antigas corrigidas (o `RouteGuard` nem recebia o tipo real e as permissões; "Matérias Disciplinares" sem permissão do secretário; "Segurança" levava professor e encarregado a um redirecionamento; "Personalizar" aparecia para o encarregado com educando) e 15 páginas que caíam em "qualquer autenticado".
+- [~] Barra lateral agrupada por contexto de módulo e recurso (proposta aprovada por você); estados do módulo (ativo, em consulta, oculto) com o marcador de uso gravado uma vez; bloqueio genérico no endereço direto **Parcial.** Estados e bloqueio genérico feitos (Tarefas 151 e 54). **Desvio da sugestão:** não há marcador gravado; "em consulta" = a academia **já teve período do módulo** (qualquer origem, inclusive demonstração e cancelado) e "oculto" = **nunca teve**. É equivalente, porque toda ação exige módulo ativo, e dispensa migration e escrita extra. A consulta de módulo oculto é recusada no servidor, **exceto** `GET /academia/configuracao-status` (o guia inicial). **Falta:** a proposta de agrupamento da barra por contexto (hoje só há as seções por módulo da Tarefa 53) para você aprovar.
+- [~] Componente único de passo a passo, com a etapa na rota e sem guardar segredos no navegador **Feito em parte (Tarefa 54):** `Assistente` com a etapa na URL (`?etapa=`); segredos só em memória. **Falta:** teste que prove que nenhum segredo vai para a URL nem para o armazenamento do navegador.
+- [~] Configuração do provedor de pagamento refeita em etapas e inventário dos outros processos candidatos **Parcial.** O formulário de credenciais está em **2 etapas** (credenciais; webhook e confirmação), não nas 5 sugeridas. **Falta:** a lista de provedores, o "antes de configurar" e a rotação do segredo como etapas, e o inventário dos outros candidatos (Facturação, Guia de Configuração, contratação, cadastro por solicitação).
+- [x] Botão "voltar" padrão ("← Voltar para …") nas subtelas, título "Assinatura — Módulo de …" e a página `/modulos` **Feito na Tarefa 53** (conferido em 2026-12-18).
+- [~] Testes-guarda (página sem entrada, divergência, permissão inexistente) e testes do passo a passo (etapa na rota, nenhum segredo guardado) **Feito em parte (Tarefa 54):** página sem entrada, divergência barra × guard, permissão inexistente, estados do módulo e o componente de passo a passo (30 + 5 testes). **Falta:** o teste dos segredos.
+- [x] `CLAUDE.md` do front-end (manifesto como fonte única) **Feito (Tarefa 54).**
 
 ---
 
 ### Parte 29 — Pendências da Tarefa 53 (front-end)   *(criada como Parte 13 pela Tarefa 150)*
 
-**Estado:** Pendente · **Depende de:** Tarefa 53 (front-end, feita). **Registrada em 2026-12-14**, na entrega da Tarefa 53, que foi fechada antes de tudo estar completo por pedido do dono do produto ("entregue o que já foi feito, e o que falta deixe documentado"). O que **está** feito e validado está no documento da Tarefa 53; aqui está o que **falta ou não foi verificado**.
+**Estado:** Parcial (2026-12-18, Tarefa 54). Feitos os itens de tela e os testes automatizados; **faltam a revisão visual, o teste contra o back-end real e duas decisões suas** (cancelar pedido de módulo; trocar os `window.confirm` nativos pela janela de confirmação do sistema). Detalhes em "Entregas" · **Depende de:** Tarefa 53 (front-end, feita). **Registrada em 2026-12-14**, na entrega da Tarefa 53, que foi fechada antes de tudo estar completo por pedido do dono do produto ("entregue o que já foi feito, e o que falta deixe documentado"). O que **está** feito e validado está no documento da Tarefa 53; aqui está o que **falta ou não foi verificado**.
 
 **O que não foi validado (nenhuma destas verificações foi possível no ambiente de desenvolvimento):**
 - **Revisão visual em navegador** de todas as telas mexidas: espaçamentos, **modo escuro**, **celular**, e o comportamento da subtela (a página escondida volta com a rolagem certa?), da barra lateral por seções (recolhida, em hover e no celular) e do cartão de assinatura clicável. Só foram validados tipos, ESLint, o build de produção e testes de interface em jsdom (renderização e cliques dos componentes novos).
@@ -369,11 +397,11 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - **Back-end:** nenhum item novo. A Parte 27 (documento de NIF) e a Parte 28 (regras de cobrança) continuam pendentes.
 
 **Entregas**
-- [ ] Revisão visual completa (claro, escuro, celular) e correções
-- [ ] Teste do frontend contra o back-end real nas telas novas
-- [ ] Decisão e conversão dos modais restantes
-- [ ] Itens de tela listados acima
-- [ ] Testes automatizados no repositório
+- [ ] Revisão visual completa (claro, escuro, celular) e correções **Pendente:** exige navegador; não foi possível neste ambiente.
+- [ ] Teste do frontend contra o back-end real nas telas novas **Pendente:** exige os dois servidores e um navegador. O back-end foi validado em PostgreSQL real (testes de integração dos módulos).
+- [~] Decisão e conversão dos modais restantes **Decidido (2026-12-18):** os modais que sobraram **não têm campo** (confirmações, progresso e consulta); ficam como modal. **Achado:** 5 usos de `window.confirm` nativo (transporte, atividades, inscrições de serviço, facturação e reenvio de credenciais) sem relação com formulário; **a decidir** se viram a janela de confirmação do sistema.
+- [x] Itens de tela listados acima **Feito (Tarefa 54):** telefone opcional no cadastro de academia pelo FPP (a senha temporária segue por e-mail; os textos que falavam de SMS foram corrigidos); aviso próprio no reenvio de credenciais na demonstração; formulário do secretário revisto (título e Voltar da subtela, erro no modo escuro, telefone validado); comentário antigo do cadastro público corrigido; landing conferida (coerente com a demonstração atual). **Continuam:** o campo do PDF (sai na Parte 27), `documento_nif_status` (Parte 27) e a confirmação de "cancelar pedido", que continua ativo.
+- [x] Testes automatizados no repositório **Feito (Tarefa 54):** Vitest com jsdom; testes de `BotaoVoltar`, `Subtela`, `CaixaDeSelecao`, `PermissoesPicker`, `SeletorDisciplinas`, do bloqueio por módulo e do manifesto (60 testes). **Falta:** as páginas de assinatura.
 
 ---
 
@@ -1025,4 +1053,5 @@ Preencher a cada entrega.
 | 2026-12-15 | 3, 14, 17 | — | — | **A primeira instituição real é de ensino superior e ainda não está ativa (entra em pouco tempo):** as Partes 2 e 3 passaram a abrir o plano (Fase 1), para serem feitas antes de ela começar a usar; regra 23 mantida. Categorias de nota do superior fixas no código (`pp1`, `pp2`, `exame_final`, `exame_recurso`) mais as adicionais do mecanismo (recuperações). Envio da guia de avaliação final sai do Guia de Configuração para página própria em `/avaliacoes/`. Barra lateral agrupada por módulo e recurso: módulo ativo completo, inativo com dados só para consulta, nunca usado oculto. Pendência registrada na Parte 17 (botões desabilitados até as regras novas). Só plano; sem alteração de código |
 | 2026-12-17 | 27, 28, 29 (novas; pedidas em 2026-12-14 como 11, 12 e 13) | 150 | 53 | Sincronização com o `main`. Tarefa 150 (back-end, API 7.4.0, migration 159): cadastro independente de academia volta a aceitar a senha de quem pede (guardada só como hash), disciplina obrigatória no professor, aprovações simultâneas dão 409. Tarefa 53 (front-end): subtelas no lugar de modais, botão Voltar único, assinatura em subtelas, /modulos, barra lateral por módulos, professor por disciplina, solicitações de cadastro. Criadas as Partes **27** (documento do NIF), **28** (regras de cobrança) e **29** (pendências da Tarefa 53), renumeradas por colisão com as Partes 11 a 26 |
 | 2026-12-17 | 17 (parcial) | — | 53 | O front-end desabilitou os botões de anular e cancelar cobrança, com aviso de revisão; o Estado da Parte 17 passa a Parcial até a definição das regras (Parte 28). Back-end sem mudança |
+| 2026-12-18 | 14 e 29 (parciais); 30 (nova) | 151 | 54 | Back-end (API 7.5.0, sem migration): estado do módulo ganha `situacao` (ativo, consulta, oculto); a consulta de módulo **nunca usado** passa a ser recusada (exceto o guia de configuração inicial); contrato das permissões do secretário gerado do catálogo. Front-end: manifesto único de páginas (barra, guard, módulo e rota inicial derivados dele), `Assistente` e o provedor em duas etapas, Vitest com 60 testes, itens de tela da Parte 29. Validado: `tsc`, ESLint sem avisos novos, build, testes do front; no back-end, PostgreSQL real e a suíte do `cmd/server` (ver a Tarefa 151). Não validado: navegador (visual, escuro, celular) e front com back-end real. **Criada a Parte 30** (urgente): demonstração gratuita só para quem não tem plano pago em curso |
 | | | | | |

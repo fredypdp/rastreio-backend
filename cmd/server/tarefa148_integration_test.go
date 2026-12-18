@@ -175,9 +175,14 @@ func TestCredenciaisPendentesNaoVazamEntreAcademias(t *testing.T) {
 		t.Fatalf("cadastro: %d %s", rec.Code, rec.Body.String())
 	}
 	tokenOutra := tokenDe(t, fx.outraAcademia.ID.String(), "academia")
-	_, lista := statusDe(t, fx, http.MethodGet, "/academia/credenciais-pendentes", tokenOutra, nil)
-	if numero(dataMap(lista)["total"]) != 0 {
+	// A outra academia nunca usou a Gestão (Parte 14): a consulta é recusada pelo módulo oculto.
+	// Se algum dia passar, tem de vir vazia: as pendências alheias nunca aparecem.
+	code, lista := statusDe(t, fx, http.MethodGet, "/academia/credenciais-pendentes", tokenOutra, nil)
+	if code == http.StatusOK && numero(dataMap(lista)["total"]) != 0 {
 		t.Fatalf("outra academia não vê pendências alheias: %v", lista)
+	}
+	if code != http.StatusOK && code != http.StatusForbidden {
+		t.Fatalf("esperava 200 vazio ou 403 do módulo oculto: %d %v", code, lista)
 	}
 }
 

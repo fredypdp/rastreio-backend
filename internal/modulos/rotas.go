@@ -476,6 +476,18 @@ func construirTabela() map[string]Regra {
 	return t
 }
 
+// consultasLivresComModuloOculto são consultas de módulo que continuam abertas quando a academia
+// nunca usou o módulo: o front as chama em toda sessão, antes de qualquer contratação (o guia de
+// configuração inicial). Qualquer outra consulta de módulo "oculto" é recusada (Parte 14).
+var consultasLivresComModuloOculto = map[string]bool{
+	"GET /academia/configuracao-status": true,
+}
+
+// ConsultaLivreComModuloOculto diz se a consulta passa mesmo com o módulo nunca usado.
+func ConsultaLivreComModuloOculto(metodo, caminho string) bool {
+	return consultasLivresComModuloOculto[metodo+" "+caminho]
+}
+
 // RegraDaRota devolve a declaração da rota ("MÉTODO /caminho-registrado").
 func RegraDaRota(metodo, caminho string) (Regra, bool) {
 	r, ok := tabelaRotas[metodo+" "+caminho]
