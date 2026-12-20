@@ -1,6 +1,6 @@
 # Plano de Atualizações — Regras de Negócio e Partes (v2)
 
-> Base: `Lista de tarefas.md` (2026-11-08) + `notificacoes_eventos_spuri.md` · Atualizado em 2026-12-17
+> Base: `Lista de tarefas.md` (2026-11-08) + `notificacoes_eventos_spuri.md` · Atualizado em 2026-12-19
 > **Back-end verificado:** `rastreio-backend`, `main` @ `d9c47fd`, por leitura do código, das rotas e dos documentos de tarefa. A suíte de testes **não foi executada**.
 > **Verificação de 2026-11-21 (Partes 8 e 13):** `rastreio-backend`, `main` @ `ffc13e2`. `gofmt`, `go vet` e `go test ./...` limpos, com os testes de integração executados em PostgreSQL 16.15 (Go 1.27.4; o CI usa 1.24.12). O front-end não foi reanalisado nessa verificação.
 > **Front-end:** `rastreio-frontend`, `main` @ `740ce90` (2026-11-18), lido e validado com `tsc` e `eslint` na Tarefa 39. Os trechos do plano sobre telas que ainda não foram implementadas continuam vindo das regras do plano; cada tarefa de front começa pela análise do código.
@@ -36,6 +36,7 @@
 16. **Atualização de 2026-12-09:** (a) a **entrega 2B-5 foi implementada** (cadastro do estudante fora do ledger: `estudante_cadastro`; Tarefa 146 no back-end), com a API em **7.0.3** (PATCH, sem mudar o contrato). Com ela, a 2B está feita **exceto a 2B-3 (condicional)**; (b) no front-end (Tarefa 50): módulo **Auditoria** na landing (incluído em todas as instituições, sem custo), seção "Porquê o Spuri" passou a pergunta do FAQ, Instagram `@spuri.ao`, **textos sem nenhum detalhe da tecnologia de proteção** (regra 12 do `CLAUDE.md` do front-end) e **cadastro público de instituição desabilitado no front-end** (a rota pública do back-end continua aberta, por decisão).
 17. **Atualização de 2026-12-12:** (a) a **Parte 12 (Facturação com Ulemo) foi implementada** (Tarefa 147 no back-end; 51 no front-end), com a API em **7.1.0** (MINOR: só rotas novas) e a migration 156. O comprovativo do pagamento é a **FR** (factura/recibo), que não depende de nenhum outro documento; só com uma factura já emitida por ação do emissor sai um **RC** ligado a ela; (b) por pedido, a escolha do que fazer **quando faltam credenciais** passou a ser uma **configuração de cada emissor** (manual por omissão, ou emitir sozinho ao configurar); (c) as dúvidas fiscais e de contrato com o Ulemo estão na seção "Parte 12 — perguntas para o suporte do Ulemo e para o contabilista", com um exemplo simples para cada uma.
 18. **Sincronização de 2026-12-17:** as Tarefas **148, 149 e 150** (API 7.2.0, 7.3.0 e 7.4.0) e a **52 e a 53** (front-end) foram aplicadas e estão descritas no `Plano de Atualizações 2.md` (Registro de andamento e Partes 27 a 29). Nenhuma Parte deste plano mudou de Estado. A Tarefa 149 mudou o cadastro público de academia (agora por solicitação e aprovação) e retirou as rotas de vínculo de professor; os trechos deste plano que descrevem o cadastro de academia como "ativação por admin" (Parte 9, "Já existe") descrevem o que havia antes, e a fonte atual é a `Documentação da API.md`.
+19. **Atualização de 2026-12-19:** a **Parte 28 foi implementada em parte** (Tarefa 152 no back-end e 55 no front-end; API **7.6.0**, MINOR): o reenvio de credenciais de **secretário, professor e encarregado** (`POST /secretarios|professores|encarregados/:id/credenciais/reenviar`), no mesmo desenho do estudante. Falta só a **tela do encarregado**, que não existe e vem na Parte 15 do `Plano de Atualizações 2.md` (o botão já está registrado lá). Decisões tomadas na implementação, em "Resultado" da Parte 28: o secretário recebe por **e-mail** sempre que tem e-mail (decisão sua, para reduzir custo); a academia de cada educando do encarregado é lida do **ledger**; o estado "credenciais não entregues" é o `deve_alterar_senha` (sem migration). Na mesma tarefa, a **Parte 30 do Plano 2** (demonstração só para quem não paga).
 
 ---
 
@@ -99,7 +100,7 @@ Este documento é a fonte do que falta fazer. **Sempre que uma atualização ou 
 | 26 | SMS manual da academia (individual, coletivo, citação) | 9, 21, 23 | Parcial | |
 | 27 | SMS agendado e automático (academia e Spuri) | 26 | Pendente | |
 | **Fase 8 — Credenciais complementares** | | | | |
-| 28 | Reset de credenciais de encarregado, professor e secretário | 4, 5 (a 2B-2 e a 2B-4 já estão feitas) | Pendente | |
+| 28 | Reset de credenciais de encarregado, professor e secretário | 4, 5 (a 2B-2 e a 2B-4 já estão feitas) | Parcial | 152 (back) · 55 (front) |
 | **Fase 9 — Ferramentas de trabalho** | | | | |
 | 29 ✅ | Documentação de trabalho para o Claude (`CLAUDE.md` do back-end e do front-end) e correção do erro da página de assinatura | — (29-1 acompanha a 2B-5) | Implementado | 145 (back) · 49 (front) |
 
@@ -682,6 +683,7 @@ Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no si
 - Regra geral: **nenhum recurso que emita SMS por conta do Spuri** entra na demonstração. Além do cadastro de estudantes, fica de fora o **cadastro de encarregado** e o reset das credenciais dele (tratamento semelhante ao do estudante). **Secretário e professor** podem ser criados e ter as credenciais resetadas, e as credenciais vão por **e-mail** em vez de SMS (confirmado por você). Fora da demonstração, voltam a ir por SMS. É uma exceção à regra de nunca enviar senha por e-mail (Partes 4 e 28 passam a consultar se a academia está em demonstração).
 - Quem ativa: a própria academia, **uma única vez**, depois de aprovada (sugestão). Origem `demonstracao`; sem cobrança e sem recibo.
 - Fim automático em 15 dias; depois os módulos ficam inativos (a consulta continua). Não renova: para continuar, contrata plano pago (Parte 10). Contratar um plano pago durante a demonstração substitui a demonstração daquele módulo (o período pago começa na confirmação do pagamento) (sugestão).
+- **Só para quem ainda não paga (Tarefa 152, Parte 30 do Plano 2):** com plano ou módulo **pago** em curso (plataforma ou manual, vigente, em qualquer módulo) a ativação é recusada (409 `demonstracao_indisponivel_com_plano_pago`) e `disponivel` é `false`; plano vencido ou cancelado não bloqueia.
 - No catálogo, cada plano lista os **recursos excluídos**. As rotas declaram o **módulo e o recurso** (ex.: `cadastro_estudantes`) e o middleware recusa a ação de recurso excluído do plano ativo, com um código estável (`recurso_indisponivel`) e o id do módulo, para o front mostrar o aviso de contratação.
 
 **Assinatura da academia (por módulo)**
@@ -1104,7 +1106,7 @@ Usa o executor de tarefas agendadas da Parte 21. **Nunca envia duas vezes.**
 
 ### Parte 28 — Reset de credenciais de encarregado, professor e secretário
 
-**Estado:** Pendente · **Depende de:** 4, 5, 2B (2B-2 e 2B-4, já feitas) — liberada
+**Estado:** Parcial (Tarefa 152 no back-end e 55 no front-end: tudo, menos a **tela do encarregado**, que vem na Parte 15 do Plano 2) · **Depende de:** 4, 5, 2B (2B-2 e 2B-4, já feitas) — liberada
 
 Vem depois da Parte 5 (implementada), que trata só do reset do **estudante**. Esta parte estende o mesmo mecanismo aos outros três perfis.
 
@@ -1125,12 +1127,21 @@ Vem depois da Parte 5 (implementada), que trata só do reset do **estudante**. E
 - Não depende de módulo: SMS de credenciais é do sistema (Parte 9).
 
 **Entregas**
-- [ ] **Urgente:** método de reenvio de credenciais (com **nova senha temporária**) para encarregado, professor e secretário, reaproveitando o do estudante; teste e guarda de que falha de SMS nunca elimina, desativa nem recria conta; front-end (botão "reenviar credenciais" e estado "credenciais não entregues") e documentação da API
-- [ ] Reset/reenvio para encarregado, professor e secretário, reaproveitando o mecanismo do estudante
-- [ ] Regras de quem pode resetar cada perfil (inclusive o encarregado de várias academias)
-- [ ] Testes por perfil, por papel de quem reseta e por falha de envio
-- [ ] Front-end: botão de reset nas telas desses perfis
-- [ ] Documentação da API atualizada
+- [x] **Urgente:** método de reenvio de credenciais (com **nova senha temporária**) para encarregado, professor e secretário, reaproveitando o do estudante; teste e guarda de que falha de SMS nunca elimina, desativa nem recria conta; front-end (botão "reenviar credenciais" e estado "credenciais pendentes") e documentação da API (Tarefa 152 e 55; o botão do **encarregado** fica para a tela dele, Parte 15 do Plano 2)
+- [x] Reset/reenvio para encarregado, professor e secretário, reaproveitando o mecanismo do estudante (Tarefa 152)
+- [x] Regras de quem pode resetar cada perfil (inclusive o encarregado de várias academias) (Tarefa 152)
+- [x] Testes por perfil, por papel de quem reseta e por falha de envio (`ReenvioContas01…13`, Tarefa 152)
+- [ ] Front-end: botão de reset nas telas desses perfis (feito em **professores** e **secretários**, Tarefa 55; falta a tela do **encarregado**, Parte 15 do Plano 2)
+- [x] Documentação da API atualizada (7.6.0)
+
+**Resultado (Tarefa 152, 2026-12-19) e desvios do texto acima**
+- **Rotas:** `POST /secretarios/:id/credenciais/reenviar` (reservada à academia), `POST /professores/:id/credenciais/reenviar` (`professores.gerir`) e `POST /encarregados/:id/credenciais/reenviar` (`estudantes.credenciais`), todas com `RequireAcademiaOuAdmin`. Sem permissão nova: o contrato das permissões não mudou.
+- **Secretário por e-mail:** por decisão sua (2026-12-19), para reduzir custo, o secretário (usuário administrativo) recebe por **e-mail** sempre que a conta tem e-mail, **mesmo não verificado**; sem e-mail, por SMS ao telefone dele. Isto **substitui** o "nunca envia por e-mail, exceto na demonstração" para o secretário. O professor segue por SMS (e-mail só na demonstração). *Risco aceito:* um e-mail digitado errado entrega a senha temporária e o código a um desconhecido; o cadastro de secretário continua enviando por SMS (a mudança do canal no **cadastro** não foi feita aqui).
+- **Encarregado não é "sem módulo":** o SMS é por conta do Spuri e a demonstração o exclui, então a rota fica na **Gestão Académica** com o recurso `envio_credenciais_estudantes` (como o reenvio do estudante). Secretário e professor seguem sem depender de módulo.
+- **Academia do educando pelo ledger:** `projection_encarregado_educandos` não guarda a academia e `projection_estudantes` é assíncrona; a decisão de "todos os educandos são dela" lê o agregado `Estudante` no ledger (síncrono). Educando acabado de cadastrar já conta. Falha ao ler um educando recusa (falha fechada).
+- **Resposta genérica:** encarregado com educando em outra academia dá `403` `reenvio_indisponivel` com mensagem que não revela a outra academia.
+- **"Credenciais não entregues":** é o indicador `deve_alterar_senha` (o mesmo "credenciais pendentes" do estudante, em `ContaDTO`); o servidor não guarda o resultado do último envio (sem migration).
+- **Conta desativada** não recebe reenvio (`409` `conta_inativa`); recusas de canal (telefone inválido, e-mail ausente onde ele é o canal) vêm **antes** de trocar a senha.
 
 ---
 
@@ -1429,4 +1440,5 @@ Preencher a cada entrega (ver "Como acompanhar o andamento").
 | 2026-12-09 | Parte 2B, entrega 2B-5 (cadastro do estudante fora do ledger: `estudante_cadastro`, evento de criação só com identidade e vínculo, `DadosPessoaisAtualizados` e `TelefoneEncarregadoAlterado` convertidos, leituras migradas); front-end: módulo Auditoria na landing, seção "Porquê o Spuri" no FAQ, Instagram, textos sem detalhe da tecnologia, cadastro público de instituição desabilitado | 146 (back) · 50 (front) | ver o texto do commit da Tarefa 146 | Migration 155. **API 7.0.3 (PATCH)**. Provadas com revert: criação sem contato no ledger, atomicidade evento + cadastro, contato sem evento, `Rebuild` preservando o contato, migration sobre dados reais, replay de evento antigo. A rota pública de cadastro de academia segue aberta no back-end (decisão). A 2B fica feita, exceto a 2B-3 (condicional). |
 | 2026-12-12 | Parte 12 (Facturação com Ulemo: credenciais cifradas por emissor, FR/RC automático no pagamento confirmado, factura, nota de crédito, reemissão segura com verificação de falha incerta, e-mail ao endereço verificado, cópia no Mega, fila sem polling); front-end: página `/facturacao`, recibo e factura no detalhe do pagamento | 147 (back) · 51 (front) | ver o texto do commit da Tarefa 147 | Migration 156. **API 7.1.0 (MINOR)**. Ulemo simulado do contrato (`ulemosim`): o Ulemo não tem ambiente de testes. Provadas com revert: comprovativo único em simultâneo, nunca reenviar às cegas, nota de crédito sem passar do original, módulo inativo sem recibo, isolamento entre emissores, imutabilidade, gancho do pagamento. **Pendente:** responder às 14 perguntas (FR sem factura, NIF de consumidor final, isenção do ensino, IVA dos módulos) e acompanhar a primeira emissão real |
 | 2026-12-17 | — | 148 a 150 | 52 e 53 | Sincronização com o `main`: tarefas do Plano 2, sem Parte deste plano fechada. API em 7.4.0. Ver o `Plano de Atualizações 2.md` |
+| 2026-12-19 | Parte 28 (reenvio de credenciais de secretário, professor e encarregado; tela do encarregado fica na Parte 15 do Plano 2) | 152 (back) · 55 (front) | ver o texto do commit da Tarefa 152 | API 7.6.0 (MINOR, só rotas novas). Secretário por e-mail quando tem e-mail; academia do educando lida do ledger. Na mesma tarefa, Parte 30 do Plano 2. Sem migration |
 | | | | | |

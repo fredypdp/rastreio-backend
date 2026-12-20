@@ -493,6 +493,10 @@ func setupRouter() *gin.Engine {
 		protected.GET("/estudantes", middleware.RequireAcademiaOuAdmin(), estudantes.ListarEstudantes)
 		// Tarefa 123 (SEC-04): reenvio de credenciais temporárias (academia dona ou admin fpp).
 		protected.POST("/estudantes/:codigo/credenciais/reenviar", middleware.RequireAcademiaOuAdmin(), autenticacao.ReenviarCredenciaisEstudante)
+		// Tarefa 152 (Plano 1, Parte 28): reenvio de credenciais de secretário, professor e encarregado.
+		protected.POST("/secretarios/:id/credenciais/reenviar", middleware.RequireAcademiaOuAdmin(), autenticacao.ReenviarCredenciaisSecretario)
+		protected.POST("/professores/:id/credenciais/reenviar", middleware.RequireAcademiaOuAdmin(), autenticacao.ReenviarCredenciaisProfessor)
+		protected.POST("/encarregados/:id/credenciais/reenviar", middleware.RequireAcademiaOuAdmin(), autenticacao.ReenviarCredenciaisEncarregado)
 		protected.GET("/avaliacoes", avaliacoes.ListarAvaliacoes)
 		protected.GET("/aprovacoes", avaliacoes.ListarAprovacoes)
 		protected.GET("/reprovacoes", avaliacoes.ListarReprovacoes)

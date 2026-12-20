@@ -45,6 +45,16 @@ func TestGetAdminsParaNotificarNovaAcademiaFiltraPorPermissao(t *testing.T) {
 	`, bootstrapID); err != nil {
 		t.Fatalf("insert bootstrap fixture: %v", err)
 	}
+	// O e-mail verificado vive em credenciais_conta (2B-2, Tarefa 144): sem esta linha o bootstrap
+	// "não tem e-mail verificado" e a consulta o exclui. ON CONFLICT: o banco pode ter sido usado
+	// por uma execução anterior (o TRUNCATE de projection_admins não limpa credenciais_conta).
+	if _, err := client.DB().Exec(`
+		INSERT INTO credenciais_conta (conta_tipo, conta_id, senha_hash, email_verificado)
+		VALUES ('admin', $1, 'x', TRUE)
+		ON CONFLICT (conta_tipo, conta_id) DO UPDATE SET email_verificado = TRUE
+	`, bootstrapID); err != nil {
+		t.Fatalf("insert bootstrap credenciais: %v", err)
+	}
 
 	insert := func(nome, email, role, status string, verificado bool) {
 		t.Helper()

@@ -122,6 +122,8 @@ func init() {
 	)
 	exige(EstudantesExcluir, "DELETE /academia/estudante/:codigo/conta")
 	exige(EstudantesCredenciais, "POST /estudantes/:codigo/credenciais/reenviar")
+	// Tarefa 152: reenvio de credenciais do encarregado (a academia e o secretário com a mesma permissão).
+	exige(EstudantesCredenciais, "POST /encarregados/:id/credenciais/reenviar")
 	// Tarefa 148: credenciais pendentes da demonstração (listar e enviar).
 	exige(EstudantesVer, "GET /academia/credenciais-pendentes")
 	exige(EstudantesCredenciais, "POST /academia/credenciais-pendentes/enviar")
@@ -263,6 +265,8 @@ func init() {
 		"POST /academia/professores", "PUT /academia/professores/:id",
 		"PUT /academia/professores/:id/ativar", "PUT /academia/professores/:id/desativar",
 		"DELETE /academia/professores/:id",
+		// Tarefa 152: reenvio de credenciais do professor.
+		"POST /professores/:id/credenciais/reenviar",
 		"DELETE /academia/professores/:id/vinculos/:vinculo_id",
 		// Tarefa 149: disciplinas do professor e professor da turma (gestão de turma).
 		"POST /academia/professores/:id/disciplinas", "DELETE /academia/professores/:id/disciplinas/:disciplina_id",
@@ -279,6 +283,8 @@ func init() {
 		"POST /academia/secretarios", "GET /academia/secretarios", "GET /academia/secretarios/:id",
 		"PUT /academia/secretarios/:id", "PUT /academia/secretarios/:id/ativar",
 		"PUT /academia/secretarios/:id/desativar", "DELETE /academia/secretarios/:id",
+		// Tarefa 152: só a academia redefine as credenciais de um secretário (nunca outro secretário).
+		"POST /secretarios/:id/credenciais/reenviar",
 	)
 	// ── Módulos e assinatura (Parte 9) ──────────────────────────────────────
 	// Contratar e ver preços é só da academia; o estado dos módulos (o que está

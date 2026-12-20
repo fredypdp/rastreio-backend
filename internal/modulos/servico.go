@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -19,14 +20,17 @@ import (
 
 // Erros de regra (o handler os traduz para 4xx).
 var (
-	ErrDemonstracaoJaUsada     = errors.New("a demonstração gratuita já foi usada por esta academia")
-	ErrAcademiaNaoAprovada     = errors.New("a academia ainda não foi aprovada")
-	ErrModuloSemDemonstracao   = errors.New("este módulo não tem demonstração")
-	ErrLimiteAbaixoDosAtivos   = errors.New("o limite não pode ser menor que o número de estudantes ativos já cadastrados")
-	ErrPeriodoNaoEncontrado    = errors.New("período não encontrado")
-	ErrPeriodoJaCancelado      = errors.New("o período já foi cancelado")
-	ErrLimiteDeEstudantes      = errors.New("limite de estudantes atingido")
-	ErrEntradaAtivacaoInvalida = errors.New("dados de ativação inválidos")
+	ErrDemonstracaoJaUsada = errors.New("a demonstração gratuita já foi usada por esta academia")
+	// ErrDemonstracaoComPlanoPago: a demonstração é para quem ainda não paga. Com
+	// plano ou módulo pago em curso ela não é oferecida (Plano 2, Parte 30).
+	ErrDemonstracaoComPlanoPago = errors.New("a demonstração gratuita não está disponível enquanto houver plano ou módulo pago em curso")
+	ErrAcademiaNaoAprovada      = errors.New("a academia ainda não foi aprovada")
+	ErrModuloSemDemonstracao    = errors.New("este módulo não tem demonstração")
+	ErrLimiteAbaixoDosAtivos    = errors.New("o limite não pode ser menor que o número de estudantes ativos já cadastrados")
+	ErrPeriodoNaoEncontrado     = errors.New("período não encontrado")
+	ErrPeriodoJaCancelado       = errors.New("o período já foi cancelado")
+	ErrLimiteDeEstudantes       = errors.New("limite de estudantes atingido")
+	ErrEntradaAtivacaoInvalida  = errors.New("dados de ativação inválidos")
 )
 
 // Periodo é um período de assinatura de um módulo (projeção modulos_periodos).
@@ -491,20 +495,52 @@ func (s *Servico) existeNoLedger(ctx context.Context, id uuid.UUID) (bool, error
 	return n > 0, err
 }
 
-// comTrava executa fn sob um advisory lock de transação (uma chave por vez).
+// comTrava executa fn sob um advisory lock de transação (uma chave).
 func (s *Servico) comTrava(ctx context.Context, chave string, fn func() error) error {
+	return s.comTravas(ctx, []string{chave}, fn)
+}
+
+// comTravas executa fn sob VÁRIOS advisory locks de transação. As chaves são
+// tomadas sempre em ordem alfabética e sem repetição: dois fluxos que precisam
+// das mesmas travas as pedem na mesma ordem e nunca ficam em deadlock.
+func (s *Servico) comTravas(ctx context.Context, chaves []string, fn func() error) error {
+	ordenadas := append([]string(nil), chaves...)
+	sort.Strings(ordenadas)
 	tx, err := s.dbx().BeginTxx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, chave); err != nil {
-		return err
+	anterior := ""
+	for i, chave := range ordenadas {
+		if i > 0 && chave == anterior {
+			continue
+		}
+		anterior = chave
+		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, chave); err != nil {
+			return err
+		}
 	}
 	if err := fn(); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+// chaveTravaDemonstracao é a trava da ativação da demonstração da academia. A
+// confirmação de um pagamento também a toma (Ativar), para que uma compra feita
+// no meio do pedido da demonstração não deixe as duas passarem (Parte 30).
+func chaveTravaDemonstracao(codigo string) string { return "demonstracao:" + codigo }
+
+// PlanoPagoEmCurso diz se a academia tem período PAGO (plataforma ou manual) em
+// curso em qualquer módulo: não cancelado e com início <= agora < fim. Período
+// vencido, cancelado ou ainda futuro não conta.
+func (s *Servico) PlanoPagoEmCurso(ctx context.Context, codigo string) (bool, error) {
+	var n int
+	err := s.dbx().GetContext(ctx, &n, `SELECT COUNT(*) FROM modulos_periodos
+		WHERE codigo_academia = $1 AND cancelado_em IS NULL AND origem <> 'demonstracao' AND inicio <= $2 AND fim > $2`,
+		codigo, s.agora())
+	return n > 0, err
 }
 
 func (s *Servico) gravar(ctx context.Context, id uuid.UUID, evento string, payload map[string]any, autorID, autorTipo, ip string) error {
@@ -546,7 +582,7 @@ func (s *Servico) Ativar(ctx context.Context, in EntradaAtivacao) (*ResultadoAti
 	}
 	id := IDPeriodo(in.Chave, in.Modulo)
 	var res *ResultadoAtivacao
-	err := s.comTrava(ctx, "ativacao:"+in.Chave+"|"+in.Modulo, func() error {
+	err := s.comTravas(ctx, []string{"ativacao:" + in.Chave + "|" + in.Modulo, chaveTravaDemonstracao(in.CodigoAcademia)}, func() error {
 		if existe, err := s.existeNoLedger(ctx, id); err != nil {
 			return err
 		} else if existe {
@@ -652,13 +688,20 @@ func (s *Servico) AtivarDemonstracao(ctx context.Context, codigo string, autorID
 		return nil, err
 	}
 	var criados []Periodo
-	err = s.comTrava(ctx, "demonstracao:"+codigo, func() error {
+	err = s.comTrava(ctx, chaveTravaDemonstracao(codigo), func() error {
 		var n int
 		if err := s.dbx().GetContext(ctx, &n, `SELECT COUNT(*) FROM modulos_periodos WHERE codigo_academia = $1 AND origem = 'demonstracao'`, codigo); err != nil {
 			return err
 		}
 		if n > 0 {
 			return ErrDemonstracaoJaUsada
+		}
+		// Parte 30: quem já paga não usa a demonstração. A conferência fica DENTRO
+		// da trava, que o Ativar (pagamento) também toma.
+		if pago, err := s.PlanoPagoEmCurso(ctx, codigo); err != nil {
+			return err
+		} else if pago {
+			return ErrDemonstracaoComPlanoPago
 		}
 		agora := s.agora()
 		fim := agora.Add(DiasDemonstracao * 24 * time.Hour)

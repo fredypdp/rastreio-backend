@@ -113,6 +113,17 @@ func (s *EmailService) EnviarAvisoPrecoModuloAcademia(destinatario, nome string,
 // professor por e-mail (só durante a demonstração). Falha fechada: sem Brevo,
 // devolve ErrEmailNaoConfigurado e a conta fica elegível a reenvio.
 func (s *EmailService) EnviarCredenciaisDemonstracao(destinatario, nome, identificador, senha string) error {
+	return s.enviarCredenciaisPorEmail(destinatario, nome, identificador, senha, false)
+}
+
+// EnviarCredenciaisReenviadas é o mesmo e-mail para uma conta que JÁ existia e cuja
+// senha foi redefinida (reenvio de credenciais, Plano 1, Parte 28): o texto não
+// diz que a conta "foi criada".
+func (s *EmailService) EnviarCredenciaisReenviadas(destinatario, nome, identificador, senha string) error {
+	return s.enviarCredenciaisPorEmail(destinatario, nome, identificador, senha, true)
+}
+
+func (s *EmailService) enviarCredenciaisPorEmail(destinatario, nome, identificador, senha string, reenvio bool) error {
 	if strings.TrimSpace(destinatario) == "" {
 		return errors.New("email vazio")
 	}
@@ -122,10 +133,14 @@ func (s *EmailService) EnviarCredenciaisDemonstracao(destinatario, nome, identif
 	}
 	esc := html.EscapeString
 	loginURL := s.frontendURL + "/login"
+	frase, fraseTexto := "A sua conta foi criada.", "A sua conta foi criada."
+	if reenvio {
+		frase, fraseTexto = "As suas credenciais de acesso foram redefinidas.", "As suas credenciais de acesso foram redefinidas."
+	}
 	corpo := fmt.Sprintf(`
       <p style="margin:0 0 6px; font-family:%s; font-size:12px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:%s;">Acesso ao Spuri</p>
       <h1 class="spuri-h1 spuri-heading" style="margin:0 0 16px; font-family:%s; font-size:24px; line-height:1.3; font-weight:700; color:%s;">As suas credenciais</h1>
-      <p class="spuri-body-text" style="margin:0 0 16px; font-family:%s; font-size:15px; line-height:1.65; color:%s;">Olá, <strong>%s</strong>! A sua conta foi criada. Entre com o código e a senha temporária abaixo; ser-lhe-á pedido para definir uma senha nova no primeiro acesso.</p>
+      <p class="spuri-body-text" style="margin:0 0 16px; font-family:%s; font-size:15px; line-height:1.65; color:%s;">Olá, <strong>%s</strong>! `+esc(frase)+` Entre com o código e a senha temporária abaixo; ser-lhe-á pedido para definir uma senha nova no primeiro acesso.</p>
       <p style="margin:0; padding:16px; background-color:%s; border:1px solid %s; border-radius:12px; font-family:%s; font-size:15px; line-height:1.9; color:%s;">Código: <strong>%s</strong><br>Senha temporária: <strong>%s</strong></p>
       <p style="margin:16px 0 0; font-family:%s; font-size:14px;"><a href="%s">Entrar no Spuri</a></p>
       %s
@@ -137,7 +152,10 @@ func (s *EmailService) EnviarCredenciaisDemonstracao(destinatario, nome, identif
 		emailTplFontStack, esc(loginURL),
 		renderEmailAlert("warning", "Não partilhe a senha", "A equipa do Spuri nunca pede a sua senha. Troque-a no primeiro acesso."))
 	assunto := "As suas credenciais de acesso - Spuri"
-	texto := fmt.Sprintf("Olá %s! A sua conta foi criada.\n\nCódigo: %s\nSenha temporária: %s\n\nEntre em %s e defina uma senha nova no primeiro acesso. Nunca partilhe a senha.\n", nome, identificador, senha, loginURL)
+	if reenvio {
+		assunto = "As suas credenciais foram redefinidas - Spuri"
+	}
+	texto := fmt.Sprintf("Olá %s! %s\n\nCódigo: %s\nSenha temporária: %s\n\nEntre em %s e defina uma senha nova no primeiro acesso. Nunca partilhe a senha.\n", nome, fraseTexto, identificador, senha, loginURL)
 	if err := sendBrevoEmail(cfg, destinatario, nome, assunto, texto, renderEmailShell("As suas credenciais de acesso ao Spuri.", assunto, corpo, s.frontendURL)); err != nil {
 		return fmt.Errorf("brevo: %w", err)
 	}

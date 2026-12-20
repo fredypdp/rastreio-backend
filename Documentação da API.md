@@ -1,8 +1,8 @@
 ---
-modificado: 14-12-2026 22:00
+modificado: 19-12-2026 09:30
 criado: 05-04-2026 13:01
 ---
-Versão atual: 7.5.0
+Versão atual: 7.6.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **7.6.0** | 152 | **Reenvio de credenciais de secretário, professor e encarregado** (Parte 28 do Plano 1) e **demonstração só para quem não paga** (Parte 30 do Plano 2). **Rotas novas, só acrescentadas:** `POST /secretarios/:id/credenciais/reenviar`, `POST /professores/:id/credenciais/reenviar`, `POST /encarregados/:id/credenciais/reenviar` (logo após o reenvio do estudante, nesta documentação). **Muda comportamento (sem remover campo):** `POST /academia/modulos/demonstracao` passa a recusar com `409` e `code: "demonstracao_indisponivel_com_plano_pago"` a academia que tem plano ou módulo **pago** em curso; em `GET /academia/modulos`, `demonstracao.disponivel` passa a ser `false` com plano pago em curso e a resposta ganha `demonstracao.plano_pago_em_curso` (boolean) e `demonstracao.motivo_indisponivel` (`"ja_usada"`, `"plano_pago_em_curso"` ou `""`). A confirmação de um pagamento passa a tomar a mesma trava da ativação da demonstração. Sem migration. |
 | **7.5.0** | 151 | **Situação do módulo para a academia** (Parte 14 do Plano 2). O estado de cada módulo (`GET /academia/modulos`, `GET /academia/modulos/ativos`, catálogo) ganha o campo `situacao`: `ativo`, `consulta` (a academia já teve período do módulo, de qualquer origem, inclusive demonstração e cancelado) ou `oculto` (nunca teve). **Mudança de comportamento:** a **consulta** (GET/HEAD) de um módulo `oculto` passa a ser recusada com 403 `modulo_inativo`, como a ação; a exceção é `GET /academia/configuracao-status` (guia de configuração inicial). Módulo `consulta` continua como antes (consulta passa, ação recusada). Sem migration. |
 | **7.4.0** | 150 | Correção da Tarefa 149 e validação. **Cadastro independente de academia volta a aceitar a senha definida por quem pede:** `POST /academia/cadastro` exige `senha` (mesmas regras de senha das outras contas; `400` se ausente ou fraca); a solicitação a guarda só como **hash** (`solicitacoes_cadastro_academia.senha_hash`, migration 159) e a aprovação cria a academia ativa com essa senha, **sem troca obrigatória e sem e-mail de credenciais** (`credenciais: null`, `senha_definida_pela_academia: true`); aprovação e reprovação apagam o hash. Só o cadastro feito por administrador (`POST /dominis/academia/cadastro`) gera a senha temporária e a envia por e-mail. Solicitação criada na 149 (sem senha) continua aprovando com senha temporária por e-mail. **`disciplinas` passa a ser obrigatório** (ao menos uma) em `POST /academia/professores`. **Decisões concorrentes da mesma solicitação** dão `409` para a que chega depois (antes podiam dar `500`); o PDF do NIF só é movido para a academia depois da decisão gravada. |
 | **7.3.0** | 149 | Professor por disciplina, cadastro de academia por solicitação, documento NIF opcional, encarregado mais velho e guia de avaliação final em arquivo único. **Rotas removidas:** `POST /academia/professores/:id/vinculos` e `PUT /academia/vinculos-professor/:vinculo_id/reatribuir` (o vínculo com a turma passa à gestão de turma). **Mudanças de contrato:** `POST /academia/professores` troca `vinculos` por `disciplinas` (`vinculos` preenchido dá `400`); `POST /academia/cadastro` deixa de criar conta e de aceitar `senha`: grava uma **solicitação** (`201 { id, status: "pendente" }`); `POST /dominis/academia/cadastro` exige `email` (telefone opcional) e envia as credenciais por **e-mail**; o reenvio de credenciais da academia também vai por e-mail; `GET /academia/avaliacao-final/guia`: `versoes` tem no máximo o guia atual e `POST` num guia existente devolve `200` (substitui). **Rotas novas:** `POST/DELETE /academia/professores/:id/disciplinas`, `GET /academia/turma/:codigo/professores`, `PUT /academia/turma/:codigo/professores/:materia_id`, `GET /dominis/solicitacoes-cadastro-academia`, `GET …/:id/alvara`, `PUT …/:id/aprovar`, `PUT …/:id/reprovar`. **Campos novos:** `documento_nif_status` e `documento_nif_rotulo` na ficha (`GET /consultar-academia/:codigo`) e na lista (`GET /academias`) de academias, só para autenticados. **Regra nova:** o encarregado é sempre mais velho do que o estudante. Migration 158. |
@@ -691,6 +692,9 @@ As rotas **de conta** agem sempre sobre a conta real, nunca sobre a efetiva: `PO
 | --- | :-: | :-: | :-: | :-: | :-: | :-: |
 | Cadastrar e matricular estudante | ✘ | ✔ | ✔ (`estudantes.cadastrar`) | ✘ | ✘ | ✘ |
 | Reenviar credenciais de estudante | ✔ (`adm`/`fpp`, só sem academia) | ✔ (os seus) | ✔ (`estudantes.credenciais`) | ✘ | ✘ | ✘ |
+| Reenviar credenciais de **secretário** | ✘ | ✔ (os seus) | ✘ (nunca outro secretário) | ✘ | ✘ | ✘ |
+| Reenviar credenciais de **professor** | ✘ | ✔ (os seus) | ✔ (`professores.gerir`) | ✘ | ✘ | ✘ |
+| Reenviar credenciais de **encarregado** | ✔ (`adm`/`fpp`, só sem educando em academia) | ✔ (se todos os educandos são seus) | ✔ (`estudantes.credenciais`) | ✘ | ✘ | ✘ |
 | Gerir turmas, cursos, matérias, sumários | ✘ | ✔ | ✔ (permissão de cada módulo) | ✘ | ✘ | ✘ |
 | **Lançar e corrigir notas e faltas** | ✘ | ✔ (até a Parte 11) | ✘ | ✔ (só as suas turmas e matérias; Parte 11) | ✘ | ✘ |
 | Consultar notas e faltas | ✘ | ✔ | ✔ (`notas.ver`, `faltas.ver`) | ✔ (só as suas turmas) | ✔ (educandos) | ✔ (as próprias) |
@@ -1197,6 +1201,41 @@ Outra academia, um admin `gerente`, o próprio estudante ou o encarregado recebe
 - A ação é auditada com o executor real. Fora de `ENV=production` o SMS não é enviado (`credenciais.motivo = "ambiente_nao_producao"`), mas a senha é redefinida.
 
 **Erros:** `403`, `404` (estudante inexistente), `422`, `429`.
+
+---
+
+### POST /secretarios/:id/credenciais/reenviar · POST /professores/:id/credenciais/reenviar · POST /encarregados/:id/credenciais/reenviar
+
+Tarefa 152. Mesmo desenho do reenvio do estudante: gera uma **nova senha temporária**, grava a troca com motivo `credenciais_reenviadas` (liga `deve_alterar_senha` e invalida as sessões anteriores) e envia as credenciais. A senha em claro nunca volta na resposta. `:id` é o `id` da conta (UUID).
+
+**Proteção**: autenticado + `RequireAcademiaOuAdmin`.
+
+| Conta | Quem pode | Permissão do secretário |
+| --- | --- | --- |
+| secretário | a **academia** dona; nunca outro secretário (`403`) | reservada à academia |
+| professor | a **academia** dona | `professores.gerir` |
+| encarregado | a **academia**, se **todos** os educandos dele (não deletados) são dela; `adm`/`fpp`, só se ele **não tem educando em nenhuma academia** | `estudantes.credenciais` |
+
+Conta de outra academia, ou inexistente: `404` (mesma resposta, não revela). Admin em secretário ou professor: `403` (eles sempre têm academia). A academia de cada educando do encarregado é lida do **ledger** (síncrono), não de `projection_estudantes`: um educando acabado de cadastrar já conta. Encarregado com educando em **outra academia** (ou sem academia) é inalcançável para a academia: `403` com `code: "reenvio_indisponivel"` e mensagem **genérica**, que não revela a outra academia; o encarregado usa a recuperação de senha. Conta desativada: `409` `code: "conta_inativa"`.
+
+**Request:** sem payload. **Response 200:**
+
+```json
+{ "message": "credenciais redefinidas", "credenciais": { "canal": "sms", "enviada": true } }
+```
+
+`credenciais.canal` é `"sms"` ou `"email"`; `enviada = false` traz `motivo` (`ambiente_nao_producao`, `provedor_nao_configurado`, `canal_email_indisponivel` ou `falha_envio`). **A falha do envio nunca apaga nem desativa a conta**: a senha já foi trocada, a conta segue com `deve_alterar_senha = true` (o mesmo indicador de "credenciais pendentes" do estudante) e o reenvio continua disponível.
+
+**Canal** (sempre para o contato **da própria conta**; nunca para outro telefone ou e-mail):
+
+- **secretário** (usuário administrativo): **e-mail**, para reduzir custo, sempre que a conta tem e-mail (mesmo não verificado); sem e-mail, SMS ao telefone dele. Na demonstração sem e-mail: `400`/`422` (não há SMS).
+- **professor**: SMS ao telefone dele; durante a **demonstração**, e-mail (sem e-mail: `400`/`422`).
+- **encarregado**: SMS ao telefone dele. Na **demonstração** a rota é barrada pelo módulo: `403` `recurso_indisponivel` (`recurso: "envio_credenciais_estudantes"`).
+- Telefone inválido, ou e-mail ausente onde ele é o canal: `400`/`422` **antes** de trocar a senha.
+
+**Regras:** intervalo mínimo de **10 minutos por conta** (`429` com `retry_after_segundos`), contado só enquanto a senha temporária anterior não foi trocada. Auditoria com o executor real (o secretário aparece como executor, na entidade `CredenciaisConta`). Módulos: secretário e professor não dependem de módulo; encarregado pertence à Gestão Académica com o recurso `envio_credenciais_estudantes`.
+
+**Erros:** `400`/`422`, `403`, `404`, `409`, `429`.
 
 ---
 
@@ -9871,10 +9910,10 @@ Qualquer usuário autenticado (academia, secretário, professor, estudante, enca
 
 | Rota | O que faz |
 | --- | --- |
-| `GET /academia/modulos` | Tela "Minha assinatura / Módulos": `limite` (`vigente`, `anterior`, `estudantes_ativos`, `vagas_restantes`), `demonstracao` (`disponivel`, `usada`, `em_curso`), `estados`, `periodos` (histórico, com `limite`, `limite_contratado`, preços congelados, `valor`, `origem`, `cobranca_id`, `cancelado_em`) e `modulos` (catálogo com `planos`, `pacotes` e `precos` ao preço vigente) |
+| `GET /academia/modulos` | Tela "Minha assinatura / Módulos": `limite` (`vigente`, `anterior`, `estudantes_ativos`, `vagas_restantes`), `demonstracao` (`disponivel`, `usada`, `em_curso`, `plano_pago_em_curso`, `motivo_indisponivel`: `"ja_usada"` \| `"plano_pago_em_curso"` \| `""`; `disponivel` é `false` se já foi usada **ou** se há plano/módulo pago em curso), `estados`, `periodos` (histórico, com `limite`, `limite_contratado`, preços congelados, `valor`, `origem`, `cobranca_id`, `cancelado_em`) e `modulos` (catálogo com `planos`, `pacotes` e `precos` ao preço vigente) |
 | `GET /academia/modulos/cotacao?modulo=&plano=&limite=` | Preço de um plano ao preço **vigente** (`data`: `valor_mensal`, `total`, `meses`, `dias`, `preco_fixo`, `preco_unitario`), mais `estudantes_ativos` e `limite_anterior`. `400` se o limite for menor que os estudantes ativos ou o plano for a demonstração |
 | `GET /academia/modulos/excedente/cotacao?quantidade=` | Excedente com os preços **congelados** nos períodos pagos em curso: `data.linhas[]` (`modulo`, `plano`, `preco_unitario`, `quantidade`, `meses_restantes`, `valor`) e `data.total`. `409` com `code: "sem_gestao_em_curso"` sem Gestão paga em curso |
-| `POST /academia/modulos/demonstracao` | Ativa **uma única vez** por academia aprovada os 15 dias gratuitos de Gestão Académica e Finanças. `201`; `409` com `code: "demonstracao_ja_usada"`; `403` se a academia não está aprovada |
+| `POST /academia/modulos/demonstracao` | Ativa **uma única vez** por academia aprovada os 15 dias gratuitos de Gestão Académica e Finanças. `201`; `409` com `code: "demonstracao_ja_usada"` ou `"demonstracao_indisponivel_com_plano_pago"` (a demonstração é só para quem ainda não paga: período **pago** — plataforma ou manual — não cancelado e vigente em qualquer módulo bloqueia; plano vencido ou cancelado não); `403` se a academia não está aprovada |
 
 ### 29.7 Credenciais na demonstração
 

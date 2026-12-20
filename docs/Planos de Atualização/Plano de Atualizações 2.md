@@ -1,12 +1,14 @@
 # Plano de Atualizações 2
 
-Atualizado em 2026-12-18. Este plano e o `Plano de Atualizações 1.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
+Atualizado em 2026-12-19. Este plano e o `Plano de Atualizações 1.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
 
 Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano de cursos técnicos, antiga 16) já tem itens implementados (Tarefas 116, 117 e 134).
 
 **Base lida em 2026-12-15:** back-end `main` @ `f42a677` (Tarefa 149) e front-end `main` @ `165a8b9` (Tarefa 52), por clonagem dos repositórios `rastreio-backend` e `rastreio-frontend`. Tudo o que aparece como "já existe" nas Partes novas foi conferido nesse código; o que não foi conferido está dito.
 
 **Sincronização de 2026-12-17:** back-end `main` @ `5f8a8e9` (Tarefa 150, API 7.4.0) e front-end `main` @ `87ac444` (Tarefa 53), por clonagem. Entraram as **Partes 27, 29 e 28** (criadas em 2026-12-14 pela Tarefa 150 como Partes 11, 12 e 13; **renumeradas** porque aqui as Partes 11 a 26 já estavam em uso) e o **Estado da Parte 17** passou a Parcial (botões de anular e cancelar desabilitados no front-end pela Tarefa 53). O que a Tarefa 150 e a 53 citam como "Parte 11", "Parte 12" e "Parte 13 do Plano 2" são as Partes **27, 28 e 29** deste arquivo. Não foram executados testes nesta sincronização; a leitura foi do plano, do commit e do documento da Tarefa 150.
+
+**Atualização de 2026-12-19 (Tarefa 152 no back-end, API 7.6.0; Tarefa 55 no front-end):** implementada a **Parte 30** (demonstração gratuita só para quem não paga) e, do Plano 1, a **Parte 28 em parte** (reenvio de credenciais de secretário, professor e encarregado). A **Parte 15** ganha o botão **"Reenviar credenciais"** do encarregado (a rota já existe). Nasce a **Parte 31** (credenciais do secretário por e-mail também no cadastro).
 
 **Atualização de 2026-12-18 (Tarefa 151 no back-end, API 7.5.0; Tarefa 54 no front-end):** entregues **em parte** as Partes **14** (manifesto único de páginas, barra e guard derivados dele, estados "ativo / em consulta / oculto" do módulo, componente de passo a passo) e **29** (pendências da Tarefa 53 que não dependem de navegador). **Criada a Parte 30** (urgente): a demonstração gratuita não pode estar habilitada quando a academia tem plano ou módulo pago em curso. O que não foi possível validar, e o que ficou para depois, está no Estado de cada Parte. Base: back-end `main` @ `8e8f8f2` e front-end `main` @ `87ac444`.
 
@@ -35,13 +37,14 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | **1 — Notas e avaliação final do superior (antes da primeira instituição)** | 2 | Notas e faltas só por professores + recálculo da avaliação final *(antiga 13)* | Parte 4 do Plano 1 | Pendente | |
 | | 3 | Avaliação final do ensino superior fixa no código *(antiga 14)* | Parte 2 do Plano 1; Parte 2 | Pendente | |
 | **2 — Urgências e fundações do painel** | 11 | Cache do painel com invalidação por aviso do servidor *(urgente)* | — | Pendente | |
-| | 30 | **Urgente:** demonstração gratuita não pode estar habilitada quando a academia tem plano ou módulo pago em curso | Parte 9 do Plano 1 (feita) | Pendente | |
+| | 30 | **Urgente:** demonstração gratuita não pode estar habilitada quando a academia tem plano ou módulo pago em curso | Parte 9 do Plano 1 (feita) | Implementado | 152 (back) · 55 (front) |
 | | 12 | Terminologia e textos (Disciplina e Cadeira; "sistema de gestão"; frase da assinatura) | — | Pendente | |
 | | 13 | Acesso por período de vínculo (regra 21) e referência da academia em todo registro (regra 22) | — | Pendente | |
 | | 14 | Navegação por manifesto de páginas e processos em etapas (passo a passo) | — | Parcial (2026-12-18) | |
 | | 29 | Pendências da Tarefa 53 (front-end): revisão visual, modais que sobraram, ajustes de tela e testes automatizados | Tarefa 53 (feita) | Parcial (2026-12-18) | |
 | **3 — Contas e cadastros** | 9 | Documento de identificação alternativo: passaporte *(antiga 20)*; **a correção do encarregado vai primeiro** | Partes 4 e 5 e 2B-5 do Plano 1 (feitas) | Pendente | |
 | | 15 | Página "Encarregados" | 9 (correção), 13 | Pendente | |
+| | 31 | Credenciais do secretário por e-mail também no cadastro *(canal padrão dos usuários administrativos)* | Tarefa 152 (feita); relacionada com a 24 | Pendente | |
 | | 27 | Remoção total do suporte a upload e armazenamento de documento do NIF (o NIF fica só como código no campo) | Tarefas 149, 150 e 53 (feitas) | Pendente | |
 | **4 — Finanças e facturação** | 10 | Complemento da Parte 11 do Plano 1: bloquear a data de início na atribuição manual (só front-end) | Parte 11 do Plano 1 (feita) | Pendente | |
 | | 16 | Uma referência de pagamento por cobrança e provedor | Parte 8 do Plano 1 (feita) | Pendente | |
@@ -67,7 +70,7 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 
 1. **Fase 1 — antes da primeira instituição começar.** A primeira instituição real (ensino superior) entra em pouco tempo. As **Partes 2 e 3** mexem em notas, faltas e avaliação final; feitas **antes** do uso real só há dados de demonstração e teste, e depois toda mudança precisa migrar dados reais (regra 23). A **Parte 2** primeiro e a **Parte 3** junto dela (a limpeza da configuração de avaliação final por academia é a mesma tarefa, e a 3 espera a 2). No Plano 1, a Parte 24 depende da **Parte 2 deste plano**.
 2. **Fase 2.** O cache (11) vem **primeiro** por ser urgente para o início de uso e porque toda tela nova que nasce depois já deve usar a camada de cache. A terminologia (12) vem cedo para as telas novas já saírem com os termos certos; ambas mexem muito no front-end, então **uma tarefa por vez** nele. A regra de vínculo (13, back-end) e o manifesto de páginas (14, front-end) podem andar em paralelo; a Parte 15 precisa da 13. **A Parte 30 (urgente) abre a fase, antes até do cache:** é uma regra de negócio do back-end, pequena, que impede a demonstração gratuita em academia que já paga.
-3. **Fase 3.** A **correção urgente da Parte 9** (BI do encarregado passa para a conta dele) abre a fase e é pré-requisito do NIF do pagador (Parte 20) e da página de Encarregados (15). Depois, a 15 e o resto da Parte 9 (passaporte).
+3. **Fase 3.** A **correção urgente da Parte 9** (BI do encarregado passa para a conta dele) abre a fase e é pré-requisito do NIF do pagador (Parte 20) e da página de Encarregados (15). Depois, a 15 e o resto da Parte 9 (passaporte). A **Parte 31** (credenciais do secretário por e-mail no cadastro) é pequena e independente: pode entrar a qualquer momento da fase; se a **Parte 24** for feita antes, ela entrega a escolha de canal e a 31 só a usa.
 4. **Fase 4.** Primeiro o que reduz conflito e erro (10, 16, 17, 18); depois a facturação em ordem de dependência: **19 (sequência FT→RC) → 20 (NIF) → 21 (isenção e catálogo)**; as **multas (22)** por último, porque precisam da reserva de dívida (16), do catálogo de cobranças (21) e de um executor de tarefas agendadas.
 5. **Fase 5.** A Parte 23 (eliminar serviço) pode andar em qualquer momento depois da Fase 2. As Partes 24 e 25 pertencem às notificações do Plano 1: a **24 espera a Parte 21 do Plano 1** (ou se junta a ela); a **25 não espera** e usa o envio de e-mail existente.
 6. **Fase 6.** **5 e 8** (já liberadas), **4**, **6** e, por último, a **7**, que espera a Parte 2 (Fase 1).
@@ -91,6 +94,7 @@ Cada Parte, quando for implementada, atualiza na **mesma entrega** o que está a
 | 14 (manifesto) | `CLAUDE.md` do front-end (o manifesto como fonte única; seção de `route-guards.ts`); **Plano 1, Parte 9** (o front passa a ocultar as páginas de módulo nunca usado e a mostrar só para consulta as de módulo inativo com dados; antes mostrava todas com aviso; o servidor passa a bloquear também a consulta de módulo nunca usado) |
 | 30 (demonstração) | `Documentação da API.md` (nova recusa e o código estável); `CLAUDE.md` do back-end (regra de módulos); Plano 1, Parte 9 (a demonstração só vale para quem não paga) |
 | 15 (Encarregados) | Plano 1, Parte 4 (nova página e permissão); `CLAUDE.md` (isolamento por período) |
+| 31 (credenciais do secretário por e-mail) | `Documentação da API.md` (canal no cadastro do secretário); `CLAUDE.md` do back-end (regra de reenvio de credenciais) e do front-end (regra 24); Plano 1, Parte 5 (canal das credenciais); a Parte 24 reaproveita a escolha de canal |
 | 16, 17, 18, 22 (finanças) | Plano 1, Parte 8 (referência única, resolução manual, multas: o evento 34 continua retirado, a multa usa a data limite do mecanismo); Parte 11 (anular, cancelar, reativar); Parte 9 (prazo) |
 | 19, 20, 21 (facturação) | **Plano 1, Parte 12**: a FR deixa de ser emitida (FT e RC), o consumidor final sai, as regras fiscais passam a ser por item; **as perguntas 1, 2 e 3 do Plano 1 ficam respondidas**; Parte 9 (bloqueio por NIF) |
 | 23 (serviços) | Plano 1, Parte 7 (eliminar serviço e item) |
@@ -251,9 +255,9 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 ---
 
 
-### Parte 30 — Demonstração gratuita só para quem não paga   *(urgente; criada em 2026-12-18)*
+### Parte 30 ✅ — Demonstração gratuita só para quem não paga   *(urgente; criada em 2026-12-18)*
 
-**Estado:** Pendente · **Depende de:** Parte 9 do Plano 1 (módulos e assinaturas, feita). Registrada em 2026-12-18 a pedido do dono do produto.
+**Estado:** Implementado (Tarefa 152 no back-end e 55 no front-end) · **Depende de:** Parte 9 do Plano 1 (módulos e assinaturas, feita). Registrada em 2026-12-18 a pedido do dono do produto.
 
 **Regra, em uma linha:** se a academia tem **plano ou módulo pago em curso**, ela **não pode pedir a demonstração gratuita**. Simples assim.
 
@@ -267,13 +271,14 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - Conferir o que acontece com a academia **que já está** com demonstração e plano pago ao mesmo tempo (se existir alguma): a tarefa lista os casos antes de decidir se há correção de dados.
 
 **Entregas**
-- [ ] Back-end: a regra e o `code` na ativação da demonstração, na mesma transação, e a linha na `Documentação da API.md`
-- [ ] Testes de integração (PostgreSQL real): academia sem nada pode; com módulo pago vigente não pode; com pago vencido ou cancelado pode; já usou a demonstração não pode; dois pedidos ao mesmo tempo
-- [ ] Front-end: conferir o aviso para quem já paga e tratar o `409`
-- [ ] `CLAUDE.md` do back-end (a regra) e Plano 1, Parte 9 (uma linha)
+- [x] Back-end: a regra e o `code` (`demonstracao_indisponivel_com_plano_pago`) na ativação da demonstração, dentro da trava, e a linha na `Documentação da API.md` (7.6.0) (Tarefa 152)
+- [x] Testes de integração (PostgreSQL real): academia sem nada pode; com módulo pago vigente não pode (plataforma e manual, qualquer módulo); com pago vencido ou cancelado pode; já usou a demonstração não pode; a demonstração não volta depois da compra; dois pedidos ao mesmo tempo; compra e pedido simultâneos; o `Ativar` espera a trava da demonstração (Tarefa 152, `DemonstracaoParte30…`, com reversão: sem a trava o teste de concorrência falha na 1ª rodada)
+- [x] Front-end: aviso para quem já paga (não aparece "já usada") e tratamento do `409` (Tarefa 55)
+- [x] `CLAUDE.md` do back-end (a regra) e Plano 1, Parte 9 (uma linha)
+
+**Resultado (Tarefa 152, 2026-12-19).** `demonstracao` em `GET /academia/modulos` ganhou `plano_pago_em_curso` e `motivo_indisponivel` (`ja_usada` | `plano_pago_em_curso` | `""`); `disponivel = !usada && !plano_pago`. Se a academia já usou **e** paga, vale `ja_usada` (o fato mais específico). O `Ativar` (confirmação de pagamento) passou a tomar também a trava `demonstracao:<codigo>`; as travas são tomadas em ordem alfabética, sem risco de deadlock. **Academias que já estão com demonstração e plano pago ao mesmo tempo:** não há correção de dados nesta tarefa (não tenho acesso ao banco de produção); a consulta de leitura para listá-las está no documento da tarefa. Sem migration.
 
 ---
-
 
 ### Parte 12 — Terminologia e textos do sistema
 
@@ -462,12 +467,13 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 - **Visão dos administradores:** lista **todos** os encarregados da plataforma, com os educandos agrupados por academia, busca por nome, código, telefone e documento, e filtro por academia. Só leitura nesta Parte.
 - **Secretário:** abre com uma permissão nova do catálogo, no padrão de `estudantes.ver` (nome definido na tarefa, sugestão `encarregados.ver`); a academia concede (Plano 1, Parte 4). **Professor, estudante e encarregado não abrem** esta página.
 - O documento (número de BI ou passaporte e o PDF) **pertence à conta do encarregado** (Parte 9): a página mostra se está completo e o número; o PDF só abre para a academia que **precisa dele** na matrícula (**a confirmar** se a academia vê o PDF).
-- **Fora de escopo:** criar encarregado (isso continua no cadastro do estudante), editar a conta dele e reenviar credenciais (Plano 1, Parte 28).
+- **Reenviar credenciais** (Plano 1, Parte 28, Tarefa 152): no **detalhe** do encarregado, botão **"Reenviar credenciais"** (e na lista, quando `deve_alterar_senha` indica credenciais ainda não confirmadas). Chama `POST /encarregados/:id/credenciais/reenviar`, que **já existe**. Aparece para a **academia** (só se **todos** os educandos dele são dela: a resposta `403` `reenvio_indisponivel` vira o aviso "ele pode recuperar a senha pelo login", sem citar outras academias), para o **secretário** com `estudantes.credenciais` e, na visão dos administradores, só para `adm`/`fpp` e só se ele **não tem educando em nenhuma academia**. Na demonstração o servidor responde `403` `recurso_indisponivel` (SMS por conta do Spuri). Respeita o intervalo de 10 minutos (`429`).
+- **Fora de escopo:** criar encarregado (isso continua no cadastro do estudante) e editar a conta dele.
 
 **Entregas**
 - [ ] Rotas `GET /academia/encarregados` e `/academia/encarregados/:codigo`; `GET /dominis/encarregados` e `/dominis/encarregados/:codigo`, com o módulo declarado e a regra 21 provada por teste
 - [ ] Permissão nova no catálogo do secretário e entrada no manifesto de páginas (Parte 14)
-- [ ] Front-end: lista e detalhe nas duas visões, no grupo Estudantes
+- [ ] Front-end: lista e detalhe nas duas visões, no grupo Estudantes, **com o botão "Reenviar credenciais"** descrito acima (rota pronta desde a Tarefa 152)
 - [ ] Testes: encarregado com educandos em duas academias (cada uma vê só os seus); período anterior
 - [ ] `Documentação da API.md` (versão MINOR) atualizada
 
@@ -497,6 +503,32 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 - [ ] Remoção no back-end (rotas, código, tabelas por migration nova) com os testes ajustados
 - [ ] Remoção no front-end e na documentação
 - [ ] Teste: cadastro de academia (FPP e independente) sem nenhum campo de documento; `nif` continua obrigatório e validado
+
+---
+
+
+### Parte 31 — Credenciais do secretário por e-mail também no cadastro   *(criada em 2026-12-19, pela Tarefa 152)*
+
+**Estado:** Pendente · **Depende de:** Tarefa 152 (reenvio das credenciais do secretário por e-mail, feita) e Tarefa 149 (envio de credenciais por e-mail na demonstração, feita). **Pedido em 2026-12-19.** Tem a mesma ideia da Parte 24 (e-mail como canal); quem vier depois reaproveita a escolha de canal da outra.
+
+**Origem do pedido:** para reduzir o custo do SMS, o canal padrão dos **usuários administrativos** (todos os que não são encarregado, estudante nem professor) é o **e-mail**. A academia e o admin já recebem por e-mail. O **reenvio** das credenciais do secretário passou a usar e-mail na Tarefa 152; falta o **cadastro**, que ainda envia por SMS (e por e-mail só na demonstração gratuita). Hoje, um secretário criado com o SMS falhando só passa a receber por e-mail quando alguém usa o reenvio.
+
+**Já existe:** `EnviarCredenciaisEmail` e o e-mail "a sua conta foi criada" (Tarefa 149); `EnviarCredenciaisReenviadasEmail` e a regra de canal do reenvio, em `credenciais_reenvio_contas_handlers.go` (Tarefa 152); a decisão "demonstração ⇒ e-mail" no cadastro, em `contas_handlers.go` (`emDemonstracao`).
+
+**Regras**
+- **Cadastro de secretário:** se a conta tem e-mail, as credenciais vão por **e-mail**, **mesmo não verificado** (a mesma decisão da Tarefa 152; o risco de e-mail digitado errado fica aceito); sem e-mail, **SMS** ao telefone dele. Na demonstração gratuita continua exigindo e-mail (não há SMS por conta do Spuri).
+- **Professor e encarregado não mudam:** continuam por SMS (não são usuários administrativos).
+- **Uma só regra de canal:** o cadastro e o reenvio passam a usar a **mesma função** (hoje a decisão está escrita no reenvio e a do cadastro à parte), para as duas nunca divergirem. Mudar a regra é mudar um lugar.
+- **Falha do e-mail** não desfaz a conta (como o SMS): `credenciais.canal = "email"`, `enviada = false` com o motivo, e o reenvio (que também vai por e-mail) segue disponível. O estado continua sendo o `deve_alterar_senha`.
+- **Front-end:** o campo de e-mail do formulário de secretário ganha a dica "recebe as credenciais por e-mail e poupa SMS". **(a confirmar)** se o e-mail passa a ser obrigatório no cadastro do secretário; a proposta é **continuar opcional** fora da demonstração, para não bloquear quem só tem telefone.
+
+**Impacto medido em 2026-12-19:** a mudança no código é pequena. Só **3 arquivos de teste** criam secretário pela API e **1** deles manda e-mail no corpo; o helper `criarSecretario` lê a senha do SMS capturado e continua valendo para secretário **sem** e-mail. O teste `ReenvioContas02` (Tarefa 152) cria o secretário com e-mail e hoje confia no SMS do cadastro: passará a capturar o e-mail. O trabalho maior é a **documentação** (API, `CLAUDE.md`, Plano 1 Parte 5), o texto da tela e os testes novos.
+
+**Entregas**
+- [ ] Back-end: regra única de canal para cadastro e reenvio do secretário; cadastro por e-mail quando há e-mail
+- [ ] Testes: cadastro com e-mail (vai por e-mail e nenhum SMS sai), sem e-mail (SMS), na demonstração (e-mail obrigatório), falha do e-mail sem desfazer a conta, e o reenvio seguindo a mesma regra; ajuste do `ReenvioContas02`
+- [ ] Front-end: a dica no campo de e-mail do secretário e o texto de resultado pelo canal verdadeiro
+- [ ] `Documentação da API.md` (canal no cadastro do secretário, `POST /academia/secretarios`); `CLAUDE.md`; Plano 1, Parte 5 (regra de canal das credenciais)
 
 ---
 
@@ -1054,4 +1086,5 @@ Preencher a cada entrega.
 | 2026-12-17 | 27, 28, 29 (novas; pedidas em 2026-12-14 como 11, 12 e 13) | 150 | 53 | Sincronização com o `main`. Tarefa 150 (back-end, API 7.4.0, migration 159): cadastro independente de academia volta a aceitar a senha de quem pede (guardada só como hash), disciplina obrigatória no professor, aprovações simultâneas dão 409. Tarefa 53 (front-end): subtelas no lugar de modais, botão Voltar único, assinatura em subtelas, /modulos, barra lateral por módulos, professor por disciplina, solicitações de cadastro. Criadas as Partes **27** (documento do NIF), **28** (regras de cobrança) e **29** (pendências da Tarefa 53), renumeradas por colisão com as Partes 11 a 26 |
 | 2026-12-17 | 17 (parcial) | — | 53 | O front-end desabilitou os botões de anular e cancelar cobrança, com aviso de revisão; o Estado da Parte 17 passa a Parcial até a definição das regras (Parte 28). Back-end sem mudança |
 | 2026-12-18 | 14 e 29 (parciais); 30 (nova) | 151 | 54 | Back-end (API 7.5.0, sem migration): estado do módulo ganha `situacao` (ativo, consulta, oculto); a consulta de módulo **nunca usado** passa a ser recusada (exceto o guia de configuração inicial); contrato das permissões do secretário gerado do catálogo. Front-end: manifesto único de páginas (barra, guard, módulo e rota inicial derivados dele), `Assistente` e o provedor em duas etapas, Vitest com 60 testes, itens de tela da Parte 29. Validado: `tsc`, ESLint sem avisos novos, build, testes do front; no back-end, PostgreSQL real e a suíte do `cmd/server` (ver a Tarefa 151). Não validado: navegador (visual, escuro, celular) e front com back-end real. **Criada a Parte 30** (urgente): demonstração gratuita só para quem não tem plano pago em curso |
+| 2026-12-19 | 30 (implementada); 15 (botão registrado) | 152 | 55 | Back-end (API 7.6.0, sem migration): demonstração só para quem não paga (409 `demonstracao_indisponivel_com_plano_pago`, `disponivel`, `plano_pago_em_curso`, `motivo_indisponivel`; o `Ativar` toma a mesma trava); reenvio de credenciais de secretário, professor e encarregado (Plano 1, Parte 28, em parte). Front-end: ver o documento da Tarefa 55. Nasce a Parte 31 (pedido em 2026-12-19) |
 | | | | | |

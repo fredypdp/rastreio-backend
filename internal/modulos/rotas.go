@@ -148,6 +148,7 @@ var rotasGestaoAcademica = []string{
 	"POST /estudante/solicitacoes-status/interrupcao",
 	"POST /estudante/solicitacoes-status/revinculacao/:codigo_academia",
 	"POST /estudantes/:codigo/credenciais/reenviar",
+	"POST /encarregados/:id/credenciais/reenviar",
 	"PUT /academia/avaliacao-final/regras/:id",
 	"PUT /academia/curso/:id/ativar",
 	"PUT /academia/curso/:id/dados",
@@ -393,6 +394,10 @@ var rotasIsentas = []string{
 	"POST /login/dois-fatores/reenviar",
 	"POST /login/dois-fatores/verificar",
 	"POST /logout",
+	// Tarefa 152: reenvio de credenciais de secretário e professor. O SMS de credenciais
+	// é do sistema (na demonstração vai por e-mail): não depende de módulo.
+	"POST /professores/:id/credenciais/reenviar",
+	"POST /secretarios/:id/credenciais/reenviar",
 	"POST /webhooks/appypay/gpo",
 	"POST /webhooks/appypay/ref",
 	"POST /webhooks/paypay/notificacoes",
@@ -432,6 +437,7 @@ var rotasPostConsulta = []string{}
 // ficam pendentes: Tarefa 148).
 var recursosDasRotas = map[string]string{
 	"POST /estudantes/:codigo/credenciais/reenviar": RecursoEnvioCredenciais,
+	"POST /encarregados/:id/credenciais/reenviar":   RecursoEnvioCredenciais,
 	"POST /academia/credenciais-pendentes/enviar":   RecursoEnvioCredenciais,
 }
 

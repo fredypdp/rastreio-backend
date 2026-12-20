@@ -120,12 +120,29 @@ func montarAssinatura(ctx context.Context, svc *modulos.Servico, codigo string, 
 			break
 		}
 	}
+	// Parte 30: a demonstração é para quem ainda não paga. Com plano ou módulo
+	// pago em curso ela deixa de ser oferecida, sem dizer que "já foi usada" a quem
+	// apenas paga (motivo_indisponivel separa os dois casos).
+	planoPago, err := svc.PlanoPagoEmCurso(ctx, codigo)
+	if err != nil {
+		return nil, err
+	}
+	motivoIndisponivel := ""
+	switch {
+	case usada:
+		motivoIndisponivel = "ja_usada"
+	case planoPago:
+		motivoIndisponivel = "plano_pago_em_curso"
+	}
 	out := gin.H{
 		"codigo_academia": codigo,
 		"limite":          gin.H{"vigente": vagas.Limite, "anterior": anterior, "estudantes_ativos": vagas.Ativos, "vagas_restantes": vagas.Restam},
-		"demonstracao":    gin.H{"disponivel": !usada, "usada": usada, "em_curso": emDemo},
-		"estados":         estados,
-		"periodos":        periodos,
+		"demonstracao": gin.H{
+			"disponivel": !usada && !planoPago, "usada": usada, "em_curso": emDemo,
+			"plano_pago_em_curso": planoPago, "motivo_indisponivel": motivoIndisponivel,
+		},
+		"estados":  estados,
+		"periodos": periodos,
 	}
 	if !comCatalogo {
 		return out, nil
@@ -315,6 +332,9 @@ func AtivarDemonstracao(c *gin.Context) {
 	switch {
 	case errors.Is(err, modulos.ErrDemonstracaoJaUsada):
 		utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "demonstracao_ja_usada"})
+		return
+	case errors.Is(err, modulos.ErrDemonstracaoComPlanoPago):
+		utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "demonstracao_indisponivel_com_plano_pago"})
 		return
 	case errors.Is(err, modulos.ErrAcademiaNaoAprovada):
 		utils.RespondWithError(c, http.StatusForbidden, err.Error(), err)

@@ -156,6 +156,33 @@ func EnviarCredenciaisEmail(c *gin.Context, email, nomeCurto, identificador, sen
 	return ResultadoCredenciais{Canal: "email", Enviada: true}
 }
 
+// EnviarEmailCredenciaisReenviadas é o envio, por e-mail, das credenciais de uma
+// conta que já existia e foi redefinida. Variável de pacote pelo mesmo motivo de
+// EnviarEmailCredenciais.
+var EnviarEmailCredenciaisReenviadas = func(c *gin.Context, email, nome, identificador, senha string) error {
+	return GetEmailService(c).EnviarCredenciaisReenviadas(email, nome, identificador, senha)
+}
+
+// EnviarCredenciaisReenviadasEmail entrega por e-mail as credenciais REDEFINIDAS
+// (Plano 1, Parte 28). Mesmas regras de EnviarCredenciaisEmail: só envia com
+// ENV=production, a falha nunca desfaz nada e a senha nunca vai para o log em
+// produção.
+func EnviarCredenciaisReenviadasEmail(c *gin.Context, email, nomeCurto, identificador, senha string) ResultadoCredenciais {
+	if !strings.EqualFold(strings.TrimSpace(os.Getenv("ENV")), "production") {
+		services.LogCredenciaisDev(identificador, senha)
+		return ResultadoCredenciais{Canal: "email", Motivo: MotivoAmbienteNaoProducao}
+	}
+	err := EnviarEmailCredenciaisReenviadas(c, email, nomeCurto, identificador, senha)
+	switch {
+	case errors.Is(err, services.ErrEmailNaoConfigurado):
+		return ResultadoCredenciais{Canal: "email", Motivo: MotivoCanalEmailIndisponivel}
+	case err != nil:
+		log.Printf("[credenciais] e-mail de credenciais reenviadas não enviado: falha de envio")
+		return ResultadoCredenciais{Canal: "email", Motivo: MotivoFalhaEnvio}
+	}
+	return ResultadoCredenciais{Canal: "email", Enviada: true}
+}
+
 // (Parte 5) O telefone das credenciais do ESTUDANTE já não é escolhido aqui:
 // vem da regra única de contato, services.ResolverContato /
 // services.ResolverContatoDoEstudante, que no nível escolar usa sempre o
