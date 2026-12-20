@@ -95,6 +95,10 @@ func main() {
 	ctx, ctxCancel := context.WithCancel(context.Background())
 	defer ctxCancel()
 	initJobs(ctx)
+	// Plano 2, Parte 2: recálculo da avaliação final quando uma nota ou falta muda.
+	recalculoWorker := apoio.NewRecalculoWorker(dbClient, repository)
+	recalculoWorker.Start()
+	defer recalculoWorker.Stop()
 	initReconciliacao(ctx)
 	initFacturacao(ctx)
 
@@ -611,7 +615,7 @@ func setupRouter() *gin.Engine {
 		estudante.DELETE("/encarregado", contas.DesvincularEncarregado)
 	}
 
-	// ── Área do professor (Parte 4): consulta restrita aos seus vínculos ──
+	// ── Área do professor (Parte 4): consulta restrita aos seus vínculos; Plano 2, Parte 2: lançamento de notas e faltas ──
 	professor := router.Group("/professor")
 	professor.Use(middleware.AuthMiddleware())
 	professor.Use(middleware.RequireProfessor())
@@ -621,6 +625,20 @@ func setupRouter() *gin.Engine {
 		professor.GET("/turmas/:codigo/estudantes", contas.ListarEstudantesDaTurma)
 		professor.GET("/turmas/:codigo/notas", contas.ConsultarNotasDaTurma)
 		professor.GET("/turmas/:codigo/faltas", contas.ConsultarFaltasDaTurma)
+
+		// Plano 2, Parte 2: lançar e corrigir notas e faltas é só do professor vinculado à
+		// turma + matéria do estudante. A academia e o secretário apenas consultam.
+		professor.GET("/categorias-nota", notas.ListarCategoriasNotaDoProfessor)
+		professor.GET("/sumarios", sumarios.ListarSumariosDoProfessor)
+		professor.POST("/notas", notas.RegistrarNota)
+		professor.PATCH("/notas/:id", notas.CorrigirNota)
+		professor.DELETE("/notas/:id", notas.RemoverNota)
+		professor.DELETE("/faltas/:id", faltas.RemoverFalta)
+		professor.POST("/notas/async", notas.RegistrarNotaBatchAsync)
+		professor.POST("/faltas", faltas.RegistrarFaltas)
+		professor.PATCH("/faltas/:id", faltas.CorrigirFalta)
+		professor.PUT("/faltas/:id/desvincular-sumario", faltas.DesvincularSumarioFalta)
+		professor.POST("/faltas/async", faltas.RegistrarFaltasBatchAsync)
 	}
 
 	// ── Área do encarregado (Parte 4). Para agir em nome de um educando nas
@@ -774,12 +792,8 @@ func setupRouter() *gin.Engine {
 
 		academia.POST("/estudante/register", estudantes.RegisterEstudantePorAcademia)
 		academia.POST("/estudante/:codigo/documentos", estudantes.CompletarDocumentosEstudantePendente)
-		academia.POST("/notas-aluno", notas.RegistrarNota)
-		academia.POST("/faltas-aluno", faltas.RegistrarFaltas)
 		academia.GET("/faltas/configuracao", faltas.GetConfiguracaoFaltas)
 		academia.PUT("/faltas/configuracao", faltas.DefinirConfiguracaoFaltas)
-		academia.PATCH("/notas-aluno/:id", notas.CorrigirNota)
-		academia.PATCH("/faltas-aluno/:id", faltas.CorrigirFalta)
 		// Avaliação final é acionada automaticamente pelo registro de notas
 		academia.POST("/avaliacao-final/regras", avaliacoes.CriarRegraAvaliacaoFinal)
 		academia.POST("/avaliacao-final/guia", avaliacoes.EnviarGuiaAvaliacaoFinal)
@@ -808,7 +822,6 @@ func setupRouter() *gin.Engine {
 		academia.POST("/sumario", sumarios.CriarSumario)
 		academia.PUT("/sumario/:id/dados", sumarios.AtualizarDadosSumario)
 		academia.DELETE("/sumario/:id", sumarios.DeletarSumario)
-		academia.PUT("/faltas-aluno/:id/desvincular-sumario", faltas.DesvincularSumarioFalta)
 		academia.PUT("/materia/:id/ativar", materias.AtivarMateria)
 		academia.PUT("/materia/:id/desativar", materias.DesativarMateria)
 		academia.PUT("/materia/:id/dados", materias.AtualizarDadosMateria)
@@ -825,8 +838,6 @@ func setupRouter() *gin.Engine {
 
 		// ── Batch/async: estudantes usam resposta de lote; demais criam jobs ──
 		academia.POST("/estudante/register/async", estudantes.RegisterEstudanteBatch)
-		academia.POST("/notas-aluno/async", notas.RegistrarNotaBatchAsync)
-		academia.POST("/faltas-aluno/async", faltas.RegistrarFaltasBatchAsync)
 		academia.POST("/curso/async", cursos.CriarCursoBatchAsync)
 		academia.POST("/materia/async", materias.CriarMateriaBatchAsync)
 		academia.POST("/turma/async", turmas.CriarTurmaBatchAsync)

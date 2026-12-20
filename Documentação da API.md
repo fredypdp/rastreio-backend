@@ -1,8 +1,8 @@
 ---
-modificado: 19-12-2026 09:30
+modificado: 20-12-2026 09:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 7.6.0
+Versão atual: 8.0.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **8.0.0** | 153 | **Notas e faltas só por professores** (Parte 2 do Plano 2). **Rotas removidas (breaking, respondem 404):** `POST /academia/notas-aluno`, `PATCH /academia/notas-aluno/:id`, `POST /academia/notas-aluno/async`, `POST /academia/faltas-aluno`, `PATCH /academia/faltas-aluno/:id`, `PUT /academia/faltas-aluno/:id/desvincular-sumario`, `POST /academia/faltas-aluno/async`. **Rotas novas:** `POST /professor/notas`, `PATCH /professor/notas/:id`, `DELETE /professor/notas/:id`, `POST /professor/notas/async`, `POST /professor/faltas`, `PATCH /professor/faltas/:id`, `DELETE /professor/faltas/:id`, `PUT /professor/faltas/:id/desvincular-sumario`, `POST /professor/faltas/async`, `GET /professor/categorias-nota`, `GET /professor/sumarios`; o professor também acompanha os seus lotes em `/jobs`. A escrita exige vínculo ativo turma + matéria com o estudante. **Recálculo da avaliação final** (escolar e superior) quando uma nota ou falta muda. `GET /professor/turmas` deixou de responder 500. |
 | **7.6.0** | 152 | **Reenvio de credenciais de secretário, professor e encarregado** (Parte 28 do Plano 1) e **demonstração só para quem não paga** (Parte 30 do Plano 2). **Rotas novas, só acrescentadas:** `POST /secretarios/:id/credenciais/reenviar`, `POST /professores/:id/credenciais/reenviar`, `POST /encarregados/:id/credenciais/reenviar` (logo após o reenvio do estudante, nesta documentação). **Muda comportamento (sem remover campo):** `POST /academia/modulos/demonstracao` passa a recusar com `409` e `code: "demonstracao_indisponivel_com_plano_pago"` a academia que tem plano ou módulo **pago** em curso; em `GET /academia/modulos`, `demonstracao.disponivel` passa a ser `false` com plano pago em curso e a resposta ganha `demonstracao.plano_pago_em_curso` (boolean) e `demonstracao.motivo_indisponivel` (`"ja_usada"`, `"plano_pago_em_curso"` ou `""`). A confirmação de um pagamento passa a tomar a mesma trava da ativação da demonstração. Sem migration. |
 | **7.5.0** | 151 | **Situação do módulo para a academia** (Parte 14 do Plano 2). O estado de cada módulo (`GET /academia/modulos`, `GET /academia/modulos/ativos`, catálogo) ganha o campo `situacao`: `ativo`, `consulta` (a academia já teve período do módulo, de qualquer origem, inclusive demonstração e cancelado) ou `oculto` (nunca teve). **Mudança de comportamento:** a **consulta** (GET/HEAD) de um módulo `oculto` passa a ser recusada com 403 `modulo_inativo`, como a ação; a exceção é `GET /academia/configuracao-status` (guia de configuração inicial). Módulo `consulta` continua como antes (consulta passa, ação recusada). Sem migration. |
 | **7.4.0** | 150 | Correção da Tarefa 149 e validação. **Cadastro independente de academia volta a aceitar a senha definida por quem pede:** `POST /academia/cadastro` exige `senha` (mesmas regras de senha das outras contas; `400` se ausente ou fraca); a solicitação a guarda só como **hash** (`solicitacoes_cadastro_academia.senha_hash`, migration 159) e a aprovação cria a academia ativa com essa senha, **sem troca obrigatória e sem e-mail de credenciais** (`credenciais: null`, `senha_definida_pela_academia: true`); aprovação e reprovação apagam o hash. Só o cadastro feito por administrador (`POST /dominis/academia/cadastro`) gera a senha temporária e a envia por e-mail. Solicitação criada na 149 (sem senha) continua aprovando com senha temporária por e-mail. **`disciplinas` passa a ser obrigatório** (ao menos uma) em `POST /academia/professores`. **Decisões concorrentes da mesma solicitação** dão `409` para a que chega depois (antes podiam dar `500`); o PDF do NIF só é movido para a academia depois da decisão gravada. |
@@ -5458,15 +5459,23 @@ Consulta um evento imutável específico do ledger, incluindo payload e metadado
 
 ## 13. Notas
 
+> **Mudança breaking (Plano 2, Parte 2 — versão 8.0.0):** lançar, corrigir e remover **notas e faltas** passou a ser **só do professor**, nas rotas `/professor/notas...` e `/professor/faltas...` (antes `/academia/notas-aluno...` e `/academia/faltas-aluno...`, que **deixaram de existir**: respondem `404`, sem rota `410`). O contrato de cada corpo e de cada resposta é o mesmo; mudam o caminho, quem pode chamar e a regra de acesso. A academia e o secretário **só consultam** (`GET /notas`, `GET /faltas`, `GET /notas-estudante/:codigo`, `GET /faltas-estudante/:codigo`).
+>
+> **Regra de acesso do professor:** a conta do professor precisa ter **vínculo ativo** com uma turma da academia que contenha o estudante **e** com a matéria do registro (turma + matéria). Sem vínculo: `403` com a mensagem única `você não leciona esta matéria a este estudante` (não diz qual dos três falhou). A correção e a remoção valem para o professor com vínculo **atual** (se o professor sai e o vínculo é reatribuído, o novo professor passa a poder corrigir). Conta que não é de professor: `403`.
+>
+> **Autor:** `registrado_por` e `corrigido_por` guardam o id da conta do professor. A auditoria do ledger usa `user_type = "professor"`.
+>
+> **Lotes:** `POST /professor/notas/async` e `POST /professor/faltas/async` criam o job em nome do professor; ele acompanha o lote em `GET /jobs/:id`, `GET /jobs` e `GET /jobs/stream` (só enxerga os seus). Um item de lote de um job que não seja de professor responde `403`.
+
 ### Processos de negócio — Notas
 
-Notas são registros acadêmicos imutáveis vinculados a estudante, academia, ano letivo ativo, ano acadêmico inferido pelo vínculo do estudante e matéria disciplinar. A correção é permitida exclusivamente por evento compensatório auditado, sem apagar o lançamento original. A academia autenticada registra notas apenas para estudantes da própria instituição e apenas em matérias compatíveis com o nível, curso, ano acadêmico e tipo de ensino. Para academias escolares, `tipo` deve ser `escolar`; para academias superiores, `tipo` deve ser `superior`. O lançamento ou a correção pode acionar avaliações finais automáticas quando a categoria registrada é configurada como `nota_despertadora` de regra ativa.
+Notas são registros acadêmicos imutáveis vinculados a estudante, academia, ano letivo ativo, ano acadêmico inferido pelo vínculo do estudante e matéria disciplinar. A correção é permitida exclusivamente por evento compensatório auditado, sem apagar o lançamento original. O professor autenticado registra notas apenas para estudantes das turmas e matérias a que está vinculado, na própria instituição, e apenas em matérias compatíveis com o nível, curso, ano acadêmico e tipo de ensino. Para academias escolares, `tipo` deve ser `escolar`; para academias superiores, `tipo` deve ser `superior`. O lançamento ou a correção pode acionar avaliações finais automáticas quando a categoria registrada é configurada como `nota_despertadora` de regra ativa.
 
-### `POST /academia/notas-aluno`
+### `POST /professor/notas`
 
 Registra uma nota individual.
 
-**Proteção:** academia ativa.
+**Proteção:** professor com vínculo ativo (turma + matéria) com o estudante; academia ativa.
 
 **Request:**
 
@@ -5509,7 +5518,7 @@ Registra uma nota individual.
 }
 ```
 
-### `PATCH /academia/notas-aluno/:id`
+### `PATCH /professor/notas/:id`
 
 Corrige uma nota por evento compensatório; o lançamento original permanece intacto no ledger. Uma correção pode disparar o recálculo de avaliação final.
 
@@ -5621,13 +5630,27 @@ Retorna as notas de um estudante específico.
 }
 ```
 
-### `POST /academia/notas-aluno/async`
+### `DELETE /professor/notas/:id`
+
+Remove uma nota lançada. O evento `NotasRegistradas` original **fica no ledger** (histórico nunca é apagado); a remoção grava o evento `NotaRemovida` com motivo e autor, a nota sai da projeção (e continua fora depois de reconstruir tudo do ledger) e a chave (estudante, período, matéria, tipo, categoria) fica livre para um novo lançamento.
+
+**Proteção:** professor com vínculo ativo (turma + matéria) com o estudante da nota; academia ativa.
+
+**Request:** `{ "motivo": "texto obrigatório" }`
+
+**Response 200:** `{ "message": "nota removida com sucesso", "id": "uuid-da-nota" }`
+
+**Erros:** `400` motivo ausente ou JSON inválido; `403` sem vínculo ou nota de outra academia; `404` nota inexistente (inclui já removida).
+
+> A remoção ainda **não** recalcula a avaliação final (recálculo é a parte pendente da Parte 2 do Plano 2).
+
+### `POST /professor/notas/async`
 
 Registra notas em lote por job assíncrono.
 
 **Proteção:** academia ativa.
 
-**Request:** array de itens com o contrato de `POST /academia/notas-aluno`.
+**Request:** array de itens com o contrato de `POST /professor/notas`.
 
 ```json
 [
@@ -5654,7 +5677,7 @@ Faltas são registros acadêmicos imutáveis vinculados a estudante, academia, a
 
 **Limite de faltas e reprovação por faltas.** Cada academia pode definir um limite de faltas por período (trimestre/semestre), válido para qualquer matéria, e, separadamente, ligar a reprovação por faltas. Com as duas definidas, ao ultrapassar o limite numa matéria e período, a avaliação final automática lê uma nota como `0`: no escolar, a nota do professor (`nota_professor`) do período; no superior, o exame final (`exame_final`) (ver seção 15). Só o limite, sem a reprovação por faltas, é apenas guardado e não altera nenhum cálculo. A configuração é lida e gravada por `GET`/`PUT /academia/faltas/configuracao`.
 
-### `POST /academia/faltas-aluno`
+### `POST /professor/faltas`
 
 Registra faltas individuais.
 
@@ -5701,11 +5724,11 @@ Registra faltas individuais.
 }
 ```
 
-### `PATCH /academia/faltas-aluno/:id`
+### `PATCH /professor/faltas/:id`
 
 Corrige uma falta por evento compensatório; o lançamento original permanece intacto no ledger.
 
-**Proteção:** academia ativa e dona da falta.
+**Proteção:** professor com vínculo ativo (turma + matéria) com o estudante da falta; academia ativa.
 
 **Path params:** `id` — UUID da falta retornado nas listagens.
 
@@ -5726,7 +5749,7 @@ Corrige uma falta por evento compensatório; o lançamento original permanece in
 
 - **Omitido** — o vínculo de sumário atual (se houver) não é alterado.
 - **Presente com um UUID válido e compatível** (mesma matéria/período/ano_academico da falta) — troca o vínculo e atualiza o snapshot `sumario_titulo`.
-- **Presente como `null`** — rejeitado com `400`. Para remover o vínculo, use `PUT /academia/faltas-aluno/:id/desvincular-sumario` (não é possível fazer isso por este endpoint).
+- **Presente como `null`** — rejeitado com `400`. Para remover o vínculo, use `PUT /professor/faltas/:id/desvincular-sumario` (não é possível fazer isso por este endpoint).
 
 **Response 200:**
 
@@ -5736,11 +5759,11 @@ Corrige uma falta por evento compensatório; o lançamento original permanece in
 
 **Erros:** `400` para motivo ausente, JSON inválido, quantidade fora da escala, `sumario_id: null` ou sumário incompatível; `403` quando a falta pertence a outra academia; `404` quando o ID não existe.
 
-### `PUT /academia/faltas-aluno/:id/desvincular-sumario`
+### `PUT /professor/faltas/:id/desvincular-sumario`
 
 Remove o vínculo de sumário de uma falta, preservando o registro original (mesmo mecanismo de evento compensatório usado pela correção — internamente reaproveita `CorrigirFalta` com quantidade e observação inalteradas).
 
-**Proteção:** academia ativa e dona da falta.
+**Proteção:** professor com vínculo ativo (turma + matéria) com o estudante da falta; academia ativa.
 
 **Path params:** `id` — UUID da falta.
 
@@ -5847,13 +5870,25 @@ Retorna as faltas de um estudante específico.
 
 (este exemplo mostra apenas um subconjunto de campos, por brevidade — a resposta real inclui todos os campos de `FaltaDTO`, seção 2.11)
 
-### `POST /academia/faltas-aluno/async`
+### `DELETE /professor/faltas/:id`
+
+Remove uma falta lançada. O evento `FaltasRegistradas` original fica no ledger; a remoção grava `FaltaRemovida` com motivo e autor, a falta sai da projeção e a chave (estudante, data, matéria, período) fica livre.
+
+**Proteção:** professor com vínculo ativo (turma + matéria) com o estudante da falta; academia ativa.
+
+**Request:** `{ "motivo": "texto obrigatório" }`
+
+**Response 200:** `{ "message": "falta removida com sucesso", "id": "uuid-da-falta" }`
+
+**Erros:** `400` motivo ausente ou JSON inválido; `403` sem vínculo ou falta de outra academia; `404` falta inexistente (inclui já removida).
+
+### `POST /professor/faltas/async`
 
 Registra faltas em lote por job assíncrono.
 
 **Proteção:** academia ativa.
 
-**Request:** array de itens com o contrato de `POST /academia/faltas-aluno`.
+**Request:** array de itens com o contrato de `POST /professor/faltas`.
 
 ```json
 [
@@ -5867,7 +5902,7 @@ Registra faltas em lote por job assíncrono.
 ]
 ```
 
-**Nota de contrato:** esta é uma mudança breaking; `POST /academia/faltas-aluno` e `POST /academia/faltas-aluno/async` rejeitam itens sem `periodo`.
+**Nota de contrato:** esta é uma mudança breaking; `POST /professor/faltas` e `POST /professor/faltas/async` rejeitam itens sem `periodo`.
 
 **Response 202:** job assíncrono com acompanhamento em `GET /jobs/:id` e `GET /jobs/stream`.
 
@@ -5951,6 +5986,23 @@ Faltas de outra matéria, de outro ano letivo ou sem período não entram na som
 ---
 
 ## 15. Avaliações Finais
+
+#### 15.1.0 Recálculo automático (Plano 2, Parte 2 — API 8.0.0)
+
+A avaliação final **é refeita sozinha** quando uma nota ou uma falta muda e o estudante já tem avaliação final no ano letivo em andamento da academia. **Vale para o ensino escolar e para o superior.** Não há rota para pedir o recálculo: ele é consequência de lançar, corrigir ou remover nota ou falta (`/professor/notas...` e `/professor/faltas...`, seção 13 e 14).
+
+| Ponto | Regra |
+|---|---|
+| Gatilho | Nota lançada, corrigida ou removida; falta lançada, corrigida ou removida (falta só muda o resultado se a academia ativou a reprovação por faltas). |
+| Quando | Em segundo plano, até alguns segundos depois: cada mudança marca o estudante numa fila durável (`recalculo_avaliacao_final_pendente`) e um worker espera as projeções de notas e faltas alcançarem o ledger antes de recalcular. Várias mudanças seguidas viram um só recálculo. |
+| Escopo | Só enquanto o ano letivo da avaliação é o ano letivo **em andamento** da academia. Depois de `FinalizarAnoLetivoAcademia` o resultado fica fechado. |
+| O que refaz | Tudo, **como no primeiro cálculo**: a regra raiz e, enquanto o estudante reprovar, a regra que se aplica à reprovação anterior (por exemplo o exame de recurso), desde que a nota que a desperta exista. Se o resultado novo basta para passar, o estudante fica **aprovado direto** e um exame de recurso que já existia é anulado; se obriga ao exame de recurso, o estudante é **colocado lá**. |
+| Se aprovado/reprovado muda | O estudante volta ao estado anterior à progressão (ano ou semestre, estado, turmas de origem) e a progressão do resultado novo é aplicada. No ensino superior volta o semestre e o ano superior; turmas não são tocadas. |
+| Se nada muda | Nenhum evento é gravado. |
+| Histórico | Um evento `AvaliacaoFinalRecalculada` (ledger) troca a cadeia de avaliações; os eventos antigos ficam. Cada avaliação recalculada devolve, nessas rotas, os campos `recalculada_em`, `nota_final_anterior`, `aprovado_anterior` e `motivo_recalculo` (ausentes quando nunca foi recalculada). |
+| Notas | O recálculo **nunca grava nota**: a nota zerada por faltas continua sendo só leitura em memória. |
+
+Campos novos em cada item de `GET /avaliacoes`, `GET /aprovacoes`, `GET /reprovacoes` e `GET /avaliacoes-estudante/:codigo`: `recalculada_em` (data), `nota_final_anterior` (número), `aprovado_anterior` (booleano), `motivo_recalculo` (texto, por exemplo `Recálculo automático (nota_corrigida): normal aprovado (8.00) → normal reprovado (3.33)`).
 
 #### 15.1.1 Conceitos funcionais
 
@@ -6256,7 +6308,7 @@ O cliente não envia `proximo_ano_academico`, `proximo_semestre_atual` nem resul
 
 ### Execução automática da avaliação final
 
-Não existe rota pública/registrada para executar avaliação final manualmente. Em `cmd/server/main.go`, a academia só registra notas (`POST /academia/notas-aluno`) e configura/lista regras (`POST /academia/avaliacao-final/regras`, `GET /academia/avaliacao-final/regras`); a avaliação final é disparada automaticamente pelo backend quando uma nota é registrada.
+Não existe rota pública/registrada para executar avaliação final manualmente. Em `cmd/server/main.go`, o professor registra notas (`POST /professor/notas`) e a academia configura/lista regras (`POST /academia/avaliacao-final/regras`, `GET /academia/avaliacao-final/regras`); a avaliação final é disparada automaticamente pelo backend quando uma nota é registrada.
 
 **Por que o cliente não envia `type` para executar avaliação final:**
 
@@ -6281,7 +6333,7 @@ Não existe rota pública/registrada para executar avaliação final manualmente
 - Quando uma regra é executada, o backend calcula `nota_final`, define `aprovado = nota_final >= nota_minima_aprovacao`, calcula o próximo ano acadêmico e persiste o evento com snapshot da regra.
 - O registro de nota retorna o campo `avaliacoes_finais_automaticas` com os resultados automáticos disparados naquele request. Para fundamental aprovado com próximo ano global ainda não ofertado pela academia, o item inclui `motivo_progressao = "academia_sem_oferta_do_proximo_ano_academico_fundamental"` e `sem_oferta_do_proximo_ano_academico_na_academia = true`; o estudante permanece em andamento no próximo ano global e não recebe turma automática.
 
-**Exemplo de resposta parcial de `POST /academia/notas-aluno` quando uma avaliação é disparada:**
+**Exemplo de resposta parcial de `POST /professor/notas` quando uma avaliação é disparada:**
 
 ```json
 {
@@ -7534,7 +7586,7 @@ Tira o valor do banco; a chave volta a ser lida da variável de ambiente (ou, se
 Para operações em lote com muitos itens, o sistema oferece endpoints `/async` que criam um **job em background**:
 
 ```
-POST /academia/notas-aluno/async  →  { "job_id": "uuid", "status": "pending", "poll_url": "/jobs/:id", "sse_url": "/jobs/stream" }
+POST /professor/notas/async  →  { "job_id": "uuid", "status": "pending", "poll_url": "/jobs/:id", "sse_url": "/jobs/stream" }
 GET  /jobs/:id                    →  { "status": "done", "progress": 100, ... }
 ```
 
@@ -7719,7 +7771,7 @@ Endpoints `/async` criam um job e retornam imediatamente. O processamento ocorre
 **Fluxo:**
 
 ```
-POST /academia/notas-aluno/async  →  202 Accepted + { job_id }
+POST /professor/notas/async  →  202 Accepted + { job_id }
 (polling)
 GET  /jobs/:id                    →  { status, progress, done_items, fail_items }
 (quando status = "done" ou "failed")
@@ -7782,8 +7834,8 @@ Use `poll_url` (`GET /jobs/:id`) e/ou `sse_url` (`GET /jobs/stream`).
 |Endpoint|Payload por item|Resposta|Limite|
 |---|---|---|---|
 |`POST /academia/estudante/register/async`|`{com_arquivo:false, estudantes:[...]}` ou `multipart/form-data` com `com_arquivo=true`|`202` (job criado)|100|
-|`POST /academia/notas-aluno/async`|igual ao `POST /academia/notas-aluno`|`202` (job criado)|2000|
-|`POST /academia/faltas-aluno/async`|igual ao `POST /academia/faltas-aluno`|`202` (job criado)|2000|
+|`POST /professor/notas/async`|igual ao `POST /professor/notas`|`202` (job criado)|2000|
+|`POST /professor/faltas/async`|igual ao `POST /professor/faltas`|`202` (job criado)|2000|
 |`POST /academia/curso/async`|igual ao `POST /academia/curso`|`202` (job criado)|200|
 |`POST /academia/materia/async`|igual ao `POST /academia/materia`|`202` (job criado)|500|
 |`POST /academia/turma/async`|igual ao `POST /academia/turma`|`202` (job criado)|200|
@@ -9747,13 +9799,18 @@ Rotas `/professor/*`, só para o professor autenticado. Cada consulta já nasce 
 
 | Rota | Resposta |
 | --- | --- |
-| `GET /professor/vinculos` | `{ "data": [ { id, codigo_turma, materia_id, materia_nome, nivel, turno, status_turma } ], "total" }` |
+| `GET /professor/vinculos` | `{ "data": [ { id, codigo_turma, materia_id, materia_nome, nivel, turno, status_turma, materia_periodo, materia_tipo } ], "total" }` (`materia_periodo`: período fixo da matéria no superior, vazio na escola; `materia_tipo`: `escolar` ou `superior`) |
+| `GET /professor/sumarios?materia_id=&periodo=&ano_academico=` | `{ "sumarios": [...] }`: os sumários da matéria, para ligar às faltas (e para o modelo de planilha de faltas). `materia_id` é obrigatório e a matéria tem de ser de um vínculo ativo do professor (`403` caso contrário) |
+| `GET /professor/categorias-nota` | `{ "categorias": [ { codigo, nome, anos_academicos } ], "total" }`: as categorias que ele pode usar ao lançar (fixas na escola; configuradas pela academia no superior). Só professor (`403` para os outros perfis) |
 | `GET /professor/turmas` | turmas dos vínculos, com `total_estudantes` |
 | `GET /professor/turmas/:codigo/estudantes` | `{ codigo_estudante, nome, status }` dos estudantes da turma |
 | `GET /professor/turmas/:codigo/notas?materia_id=&ano_lectivo=` | notas dos estudantes da turma nas matérias vinculadas (máx. 2000) |
 | `GET /professor/turmas/:codigo/faltas?materia_id=&ano_lectivo=` | faltas dos estudantes da turma nas matérias vinculadas (máx. 2000) |
+| `POST /professor/notas` · `PATCH /professor/notas/:id` · `DELETE /professor/notas/:id` · `POST /professor/notas/async` | lançar, corrigir, remover e lançar em lote notas (seção 13) |
+| `POST /professor/faltas` · `PATCH /professor/faltas/:id` · `DELETE /professor/faltas/:id` · `PUT /professor/faltas/:id/desvincular-sumario` · `POST /professor/faltas/async` | lançar, corrigir, remover e lançar em lote faltas (seção 13) |
+| `GET /jobs` · `GET /jobs/:id` · `GET /jobs/stream` | acompanhar os lotes que o próprio professor criou |
 
-Qualquer outra rota responde `403 ROTA_FORA_DO_PERFIL`.
+Qualquer outra rota responde `403 ROTA_FORA_DO_PERFIL`. As escritas de notas e faltas exigem, além disso, o vínculo turma + matéria com o estudante (seção 13). `GET /professor/turmas` deixou de responder `500` (a contagem de estudantes lia a coluna JSONB com função de array).
 
 ---
 

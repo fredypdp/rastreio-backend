@@ -170,12 +170,8 @@ func init() {
 		"POST /academia/categorias-nota", "DELETE /academia/categorias-nota/:codigo",
 		"POST /academia/categorias-nota/async", "DELETE /academia/categorias-nota/async",
 	)
-	// Lançar e corrigir notas e faltas é só do professor (matriz do plano).
-	negada(
-		"POST /academia/notas-aluno", "PATCH /academia/notas-aluno/:id", "POST /academia/notas-aluno/async",
-		"POST /academia/faltas-aluno", "PATCH /academia/faltas-aluno/:id", "POST /academia/faltas-aluno/async",
-		"PUT /academia/faltas-aluno/:id/desvincular-sumario",
-	)
+	// Lançar e corrigir notas e faltas é só do professor (Plano 2, Parte 2): as rotas da academia
+	// deixaram de existir; o secretário e a academia só consultam (GET /notas, GET /faltas).
 
 	// ── Serviços extras ─────────────────────────────────────────────────────
 	exige(ServicosExtrasVer,

@@ -100,6 +100,12 @@ func (e *Estudante) Apply(event DomainEvent) error {
 		return e.applyNotasRegistradas(event)
 	case "NotaCorrigida":
 		return e.applyNotaCorrigida(event)
+	case "NotaRemovida":
+		return e.applyNotaRemovida(event)
+	case "AvaliacaoFinalRecalculada":
+		return e.applyAvaliacaoFinalRecalculada(event)
+	case "FaltaRemovida":
+		return e.applyFaltaRemovida(event)
 	case "FundamentalRetomado":
 		return e.applyFundamentalEmAndamento(event)
 	case "FundamentalInterrompido":

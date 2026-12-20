@@ -55,6 +55,7 @@ func (p *FaltasProjection) Handle(event db.Event) error {
 	handlers := map[string]func(db.Event) error{
 		"FaltasRegistradas": p.handleFaltasRegistradas,
 		"FaltaCorrigida":    p.handleFaltaCorrigida,
+		"FaltaRemovida":     p.handleFaltaRemovida,
 	}
 	if handler, ok := handlers[event.EventType]; ok {
 		utils.Debugf("[DEBUG] [faltas] Processando %s: %s", event.EventType, event.EventID)
@@ -77,7 +78,7 @@ func (p *FaltasProjection) Rebuild() error {
 			event_version, payload, metadata, occurred_at, recorded_at,
 			ledger_hash, previous_hash
 		FROM spuri_ledger
-		WHERE event_type IN ('FaltasRegistradas', 'FaltaCorrigida')
+		WHERE event_type IN ('FaltasRegistradas', 'FaltaCorrigida', 'FaltaRemovida')
 		ORDER BY id ASC
 	`)
 	if err != nil {
@@ -201,6 +202,24 @@ func (p *FaltasProjection) handleFaltaCorrigida(event db.Event) error {
 	}
 	if rows, _ := result.RowsAffected(); rows != 1 {
 		return fmt.Errorf("handleFaltaCorrigida: falta original %s não encontrada", payload.FaltaAnteriorID)
+	}
+	return nil
+}
+
+// handleFaltaRemovida tira a falta da projeção (Plano 2, Parte 2).
+func (p *FaltasProjection) handleFaltaRemovida(event db.Event) error {
+	var payload struct {
+		FaltaID string `json:"FaltaID"`
+	}
+	if err := json.Unmarshal(event.Payload, &payload); err != nil {
+		return fmt.Errorf("handleFaltaRemovida: parse error: %w", err)
+	}
+	result, err := p.client.DB().Exec(`DELETE FROM projection_faltas WHERE id=$1`, payload.FaltaID)
+	if err != nil {
+		return fmt.Errorf("handleFaltaRemovida: exec error: %w", err)
+	}
+	if rows, _ := result.RowsAffected(); rows != 1 {
+		return fmt.Errorf("handleFaltaRemovida: falta %s não encontrada", payload.FaltaID)
 	}
 	return nil
 }

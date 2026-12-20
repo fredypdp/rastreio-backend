@@ -248,8 +248,10 @@ func aplicarSecretario(c *gin.Context, client *db.Client, claims *Claims, method
 // ── Professor ───────────────────────────────────────────────────────────────
 
 func aplicarProfessor(c *gin.Context, client *db.Client, claims *Claims, fullPath string) bool {
-	// Só as rotas /professor/* (e as de conta, tratadas antes).
-	if !strings.HasPrefix(fullPath, "/professor/") {
+	// Só as rotas /professor/* (e as de conta, tratadas antes) e o acompanhamento dos
+	// próprios lotes (/jobs: cada conta só enxerga os jobs que ela mesma criou; o
+	// professor lança notas e faltas em lote por /professor/notas/async e /professor/faltas/async).
+	if !strings.HasPrefix(fullPath, "/professor/") && fullPath != "/jobs" && !strings.HasPrefix(fullPath, "/jobs/") {
 		responderPortaNegada(c, http.StatusForbidden, CodigoRotaForaDoPerfil,
 			"esta ação não está disponível para o perfil de professor.", nil)
 		return false

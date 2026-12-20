@@ -133,8 +133,9 @@ func TestContas01SecretarioTrabalhaEmNomeDaAcademiaSoComAsPermissoesConcedidas(t
 		{http.MethodPut, "/academia/dados", "ACAO_RESERVADA_A_ACADEMIA"},
 		{http.MethodPut, "/academia/nivel-escolar", "ACAO_RESERVADA_A_ACADEMIA"},
 		{http.MethodGet, "/academia/permissoes", "ACAO_RESERVADA_A_ACADEMIA"},
-		{http.MethodPost, "/academia/notas-aluno", "ACAO_NAO_PERMITIDA_AO_SECRETARIO"},
-		{http.MethodPost, "/academia/faltas-aluno", "ACAO_NAO_PERMITIDA_AO_SECRETARIO"},
+		// Plano 2, Parte 2: lançar notas e faltas só pelo professor; a rota do secretário/academia não existe mais.
+		{http.MethodPost, "/professor/notas", "ROTA_FORA_DO_PERFIL"},
+		{http.MethodPost, "/professor/faltas", "ROTA_FORA_DO_PERFIL"},
 		{http.MethodGet, "/admin/sistema/configuracoes", "ROTA_FORA_DO_PERFIL"},
 	} {
 		code, resp := statusDe(t, fx, tc.metodo, tc.caminho, tokenSec, map[string]any{})
@@ -396,9 +397,9 @@ func TestContas06ProfessorTemVinculosEVeSoAsSuasTurmas(t *testing.T) {
 			t.Errorf("GET %s como professor: esperava 403 ROTA_FORA_DO_PERFIL, recebi %d %v", caminho, code, resp)
 		}
 	}
-	// Lançar nota/falta continua fora (Parte 11).
-	if code, _ := statusDe(t, fx, http.MethodPost, "/academia/notas-aluno", tokenA, map[string]any{}); code != http.StatusForbidden {
-		t.Fatalf("professor não lança nota pela rota da academia: %d", code)
+	// Plano 2, Parte 2: a rota de lançamento da academia deixou de existir (o lançamento é por /professor/notas e /professor/faltas).
+	if code, _ := statusDe(t, fx, http.MethodPost, "/academia/notas-aluno", tokenA, map[string]any{}); code != http.StatusNotFound {
+		t.Fatalf("a rota de lançamento da academia não deveria existir: %d", code)
 	}
 
 	// Trocar o professor da turma: dá a disciplina ao Beta e o Alfa perde o acesso.

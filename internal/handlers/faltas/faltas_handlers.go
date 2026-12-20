@@ -11,7 +11,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"spuri/internal/db"
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/middleware"
@@ -54,12 +53,16 @@ func rejeitarCamposImutaveisFalta(c *gin.Context, campos ...string) bool {
 }
 
 // ============================================================================
-// POST /academia/faltas-aluno
+// POST /professor/faltas  (e itens do lote POST /professor/faltas/async)
 // ============================================================================
 
+// RegistrarFaltas lança faltas. Plano 2, Parte 2: só o professor vinculado à
+// turma + matéria do estudante lança; a academia e o secretário apenas consultam.
 func RegistrarFaltas(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
-
+	lanc, ok := apoio.ProfessorComoLancador(c)
+	if !ok {
+		return
+	}
 	var req struct {
 		CodigoEstudante      string     `json:"codigo_estudante"       binding:"required"`
 		Data                 utils.Date `json:"data"                binding:"required"`
@@ -81,12 +84,8 @@ func RegistrarFaltas(c *gin.Context) {
 		return
 	}
 
-	academiaProj := apoio.GetAcademiaProjection(c)
-	academiaDTO, err := academiaProj.GetByID(userID)
-	if err != nil || academiaDTO == nil {
-		utils.RespondWithNotFoundError(c, "academia")
-		return
-	}
+	// Academia em que o professor leciona (já validada como ativa)
+	academiaDTO := lanc.Academia
 
 	// Ano letivo obrigatório — bloqueia registro se a academia não tiver configurado
 	anoLectivo, err := apoio.ResolverAnoLetivoAcademia(academiaDTO.AnoLetivo, academiaDTO.CodigoAcademia)
@@ -127,6 +126,14 @@ func RegistrarFaltas(c *gin.Context) {
 	materiaDTO, _ := materiasProj.GetByID(materiaID)
 	if materiaDTO == nil || materiaDTO.CodigoAcademia != academiaDTO.CodigoAcademia {
 		utils.RespondWithForbiddenError(c, "materia não pertence a esta academia")
+		return
+	}
+	// Plano 2, Parte 2: o professor só lança onde tem vínculo (turma + matéria) com o estudante.
+	if leciona, err := apoio.ProfessorLecionaAoEstudante(c, lanc, req.CodigoEstudante, materiaID, anoLectivo); err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	} else if !leciona {
+		utils.RespondWithForbiddenError(c, apoio.MensagemProfessorNaoLeciona)
 		return
 	}
 
@@ -199,7 +206,7 @@ func RegistrarFaltas(c *gin.Context) {
 		materiaID,
 		req.Quantidade,
 		req.Observacao,
-		userID,
+		lanc.AutorID,
 		periodosValidos,
 		aggregates.MaxQuantidadeFaltasPadrao,
 		req.SumarioID, sumarioTitulo,
@@ -209,15 +216,12 @@ func RegistrarFaltas(c *gin.Context) {
 		return
 	}
 
-	audit := db.AuditContext{
-		UserID:   userID.String(),
-		UserType: "academia",
-		IP:       c.ClientIP(),
-	}
-	if err := repository.SaveWithAudit(estudante, audit); err != nil {
+	if err := repository.SaveWithAudit(estudante, lanc.Auditoria); err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
+
+	lanc.MarcarRecalculo(c, req.CodigoEstudante, "falta_lancada")
 
 	log.Printf("Faltas registradas: %s - %d em %s (ano_academico=%s)",
 		req.CodigoEstudante, req.Quantidade, materiaDTO.Nome, anoAcademico)
@@ -233,11 +237,16 @@ func RegistrarFaltas(c *gin.Context) {
 	})
 }
 
+// CorrigirFalta — PATCH /professor/faltas/:id: só o professor com vínculo ATIVO na
+// turma + matéria do estudante corrige.
 func CorrigirFalta(c *gin.Context) {
+	lanc, ok := apoio.ProfessorComoLancador(c)
+	if !ok {
+		return
+	}
 	if rejeitarCamposImutaveisFalta(c, "periodo") {
 		return
 	}
-	userID, _ := middleware.GetUserID(c)
 	faltaID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		utils.RespondWithValidationError(c, fmt.Errorf("id da falta inválido"))
@@ -270,11 +279,7 @@ func CorrigirFalta(c *gin.Context) {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
-	academia, err := apoio.GetAcademiaProjection(c).GetByID(userID)
-	if err != nil || academia == nil {
-		utils.RespondWithNotFoundError(c, "academia")
-		return
-	}
+	academia := lanc.Academia
 	falta, err := apoio.GetFaltasProjection(c).GetByID(faltaID.String())
 	if err != nil || falta == nil {
 		utils.RespondWithNotFoundError(c, "falta")
@@ -304,6 +309,13 @@ func CorrigirFalta(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
+	if leciona, err := apoio.ProfessorLecionaAoEstudante(c, lanc, falta.CodigoEstudante, materiaID, falta.AnoLectivo); err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	} else if !leciona {
+		utils.RespondWithForbiddenError(c, apoio.MensagemProfessorNaoLeciona)
+		return
+	}
 	var novoSumarioTitulo *string
 	if sumarioIDPresente {
 		sumario, err := apoio.GetSumariosProjection(c).GetByID(*req.SumarioID)
@@ -317,14 +329,15 @@ func CorrigirFalta(c *gin.Context) {
 		}
 		novoSumarioTitulo = &sumario.SumarioTitulo
 	}
-	if err := estudante.CorrigirFalta(faltaID, academia.CodigoAcademia, falta.AnoLectivo, falta.Periodo, falta.Data.Time, materiaID, req.Quantidade, req.Observacao, req.Motivo, userID, aggregates.MaxQuantidadeFaltasPadrao, sumarioIDPresente, req.SumarioID, novoSumarioTitulo); err != nil {
+	if err := estudante.CorrigirFalta(faltaID, academia.CodigoAcademia, falta.AnoLectivo, falta.Periodo, falta.Data.Time, materiaID, req.Quantidade, req.Observacao, req.Motivo, lanc.AutorID, aggregates.MaxQuantidadeFaltasPadrao, sumarioIDPresente, req.SumarioID, novoSumarioTitulo); err != nil {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
-	if err := apoio.GetRepository(c).SaveWithAudit(estudante, db.AuditContext{UserID: userID.String(), UserType: "academia", IP: c.ClientIP()}); err != nil {
+	if err := apoio.GetRepository(c).SaveWithAudit(estudante, lanc.Auditoria); err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
+	lanc.MarcarRecalculo(c, falta.CodigoEstudante, "falta_corrigida")
 	c.JSON(http.StatusOK, gin.H{"message": "falta corrigida com sucesso", "id": faltaID})
 }
 
@@ -438,10 +451,11 @@ func GetFaltasEstudante(c *gin.Context) {
 	})
 }
 
+// DesvincularSumarioFalta — PUT /professor/faltas/:id/desvincular-sumario: é uma
+// correção de falta, então vale a mesma regra de vínculo do professor.
 func DesvincularSumarioFalta(c *gin.Context) {
-	userID, ok := middleware.GetUserID(c)
+	lanc, ok := apoio.ProfessorComoLancador(c)
 	if !ok {
-		utils.RespondWithUnauthorizedError(c)
 		return
 	}
 	id, err := uuid.Parse(c.Param("id"))
@@ -454,8 +468,8 @@ func DesvincularSumarioFalta(c *gin.Context) {
 		utils.RespondWithNotFoundError(c, "falta")
 		return
 	}
-	a, err := apoio.GetAcademiaProjection(c).GetByID(userID)
-	if err != nil || a == nil || f.CodigoAcademia != a.CodigoAcademia {
+	a := lanc.Academia
+	if f.CodigoAcademia != a.CodigoAcademia {
 		utils.RespondWithForbiddenError(c, "falta não pertence a esta academia")
 		return
 	}
@@ -483,13 +497,94 @@ func DesvincularSumarioFalta(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	if err := e.CorrigirFalta(id, a.CodigoAcademia, f.AnoLectivo, f.Periodo, f.Data.Time, mid, f.Quantidade, f.Observacao, "Sumário desvinculado via endpoint dedicado", userID, aggregates.MaxQuantidadeFaltasPadrao, true, nil, nil); err != nil {
+	if leciona, err := apoio.ProfessorLecionaAoEstudante(c, lanc, f.CodigoEstudante, mid, f.AnoLectivo); err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	} else if !leciona {
+		utils.RespondWithForbiddenError(c, apoio.MensagemProfessorNaoLeciona)
+		return
+	}
+	if err := e.CorrigirFalta(id, a.CodigoAcademia, f.AnoLectivo, f.Periodo, f.Data.Time, mid, f.Quantidade, f.Observacao, "Sumário desvinculado via endpoint dedicado", lanc.AutorID, aggregates.MaxQuantidadeFaltasPadrao, true, nil, nil); err != nil {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
-	if err := apoio.GetRepository(c).SaveWithAudit(e, db.AuditContext{UserID: userID.String(), UserType: "academia", IP: c.ClientIP()}); err != nil {
+	if err := apoio.GetRepository(c).SaveWithAudit(e, lanc.Auditoria); err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "sumário desvinculado com sucesso", "id": id})
+}
+
+// RemoverFalta — DELETE /professor/faltas/:id, corpo {"motivo": "..."}.
+// Plano 2, Parte 2: só o professor com vínculo ATIVO na turma + matéria remove. A falta
+// sai da projeção; o evento FaltasRegistradas original fica no ledger e a remoção grava
+// um evento FaltaRemovida com motivo e autor.
+func RemoverFalta(c *gin.Context) {
+	lanc, ok := apoio.ProfessorComoLancador(c)
+	if !ok {
+		return
+	}
+	faltaID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		utils.RespondWithValidationError(c, fmt.Errorf("id da falta inválido"))
+		return
+	}
+	var req struct {
+		Motivo string `json:"motivo" binding:"required"`
+	}
+	if err := apoio.DecodeStrictJSON(c, &req); err != nil {
+		utils.RespondWithValidationError(c, err)
+		return
+	}
+	if strings.TrimSpace(req.Motivo) == "" {
+		utils.RespondWithValidationError(c, fmt.Errorf("motivo da remoção é obrigatório"))
+		return
+	}
+	academia := lanc.Academia
+	falta, err := apoio.GetFaltasProjection(c).GetByID(faltaID.String())
+	if err != nil || falta == nil {
+		utils.RespondWithNotFoundError(c, "falta")
+		return
+	}
+	if falta.CodigoAcademia != academia.CodigoAcademia {
+		utils.RespondWithForbiddenError(c, "falta não pertence a esta academia")
+		return
+	}
+	estudanteDTO, err := apoio.GetEstudanteProjection(c).GetByCodigo(falta.CodigoEstudante)
+	if err != nil || estudanteDTO == nil {
+		utils.RespondWithNotFoundError(c, "estudante")
+		return
+	}
+	agg, err := apoio.GetRepository(c).Load(estudanteDTO.ID, "Estudante")
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
+	estudante, ok := agg.(*aggregates.Estudante)
+	if !ok {
+		utils.RespondWithInternalError(c, fmt.Errorf("tipo de aggregate inesperado"))
+		return
+	}
+	materiaID, err := uuid.Parse(falta.MateriaDisciplinarID)
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
+	if leciona, err := apoio.ProfessorLecionaAoEstudante(c, lanc, falta.CodigoEstudante, materiaID, falta.AnoLectivo); err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	} else if !leciona {
+		utils.RespondWithForbiddenError(c, apoio.MensagemProfessorNaoLeciona)
+		return
+	}
+	if err := estudante.RemoverFalta(faltaID, academia.CodigoAcademia, falta.AnoLectivo, falta.Periodo, falta.Data.Time, materiaID, falta.Quantidade, req.Motivo, lanc.AutorID); err != nil {
+		utils.RespondWithValidationError(c, err)
+		return
+	}
+	if err := apoio.GetRepository(c).SaveWithAudit(estudante, lanc.Auditoria); err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
+	lanc.MarcarRecalculo(c, falta.CodigoEstudante, "falta_removida")
+	c.JSON(http.StatusOK, gin.H{"message": "falta removida com sucesso", "id": faltaID})
 }

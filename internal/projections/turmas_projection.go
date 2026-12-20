@@ -74,6 +74,9 @@ func (p *TurmasProjection) Handle(event db.Event) error {
 	case "AvaliacaoFinalEscolar", "AvaliacaoFinalSuperior":
 		log.Printf("[DEBUG] [turmas] Processando %s: %s", event.EventType, event.EventID)
 		return p.handleAvaliacaoFinalAnoAcademico(event)
+	case "AvaliacaoFinalRecalculada":
+		log.Printf("[DEBUG] [turmas] Processando %s: %s", event.EventType, event.EventID)
+		return p.handleAvaliacaoFinalRecalculada(event)
 	}
 	return nil
 }
@@ -108,6 +111,87 @@ func academiaUUIDDoAtor(a db.AuditContext) string {
 		}
 	}
 	return ""
+}
+
+// handleAvaliacaoFinalRecalculada desfaz a colocação em turmas da progressão anterior (sai das turmas do
+// ano seguinte, volta às turmas de origem) e aplica a progressão da cadeia nova (Plano 2, Parte 2).
+// Só o ensino escolar mexe em turmas; no superior o efeito é nulo.
+func (p *TurmasProjection) handleAvaliacaoFinalRecalculada(event db.Event) error {
+	var ev struct {
+		CodigoEstudante            string            `json:"codigo_estudante"`
+		CodigoAcademia             string            `json:"codigo_academia"`
+		AnoLectivo                 string            `json:"ano_lectivo"`
+		TipoEnsino                 string            `json:"nivel"`
+		ProgressaoAnteriorAplicada bool              `json:"progressao_anterior_aplicada"`
+		TurmasRestaurar            []string          `json:"turmas_restaurar"`
+		TurmasDestinoRemover       []string          `json:"turmas_destino_remover"`
+		Novas                      []json.RawMessage `json:"novas"`
+	}
+	if err := json.Unmarshal(event.Payload, &ev); err != nil {
+		return fmt.Errorf("parse error AvaliacaoFinalRecalculada em turmas: %w", err)
+	}
+	if ev.TipoEnsino == "superior" {
+		return nil
+	}
+	if ev.ProgressaoAnteriorAplicada {
+		ator := atorDoEvento(event)
+		academia := academiaUUIDDoAtor(ator)
+		motivo := fmt.Sprintf("recálculo da avaliação final (evento %s)", event.EventID)
+		err := p.client.ComAuditoria(context.Background(), ator, func(tx *sqlx.Tx, aud *db.Auditor) error {
+			ctx := context.Background()
+			for _, codigo := range ev.TurmasDestinoRemover {
+				if _, err := tx.ExecContext(ctx, `
+					UPDATE projection_turmas
+					SET estudantes = COALESCE((SELECT jsonb_agg(val) FROM (SELECT jsonb_array_elements_text(estudantes::jsonb) AS val) sub WHERE val != $1), '[]'::jsonb),
+					    version = version + 1, updated_at = CURRENT_TIMESTAMP
+					WHERE codigo_academia = $2 AND codigo_turma = $3`, ev.CodigoEstudante, ev.CodigoAcademia, codigo); err != nil {
+					return err
+				}
+				if err := aud.Registrar(ctx, db.EntradaAuditoria{
+					EntidadeTipo: "Turma", EntidadeID: codigo, AcademiaID: academia, Acao: "EstudanteRemovidoDeTurmaPorRecalculo",
+					Depois: map[string]any{"codigo_estudante": ev.CodigoEstudante, "codigo_academia": ev.CodigoAcademia}, Motivo: motivo,
+				}); err != nil {
+					return err
+				}
+			}
+			for _, codigo := range ev.TurmasRestaurar {
+				if _, err := tx.ExecContext(ctx, `
+					UPDATE projection_turmas
+					SET estudantes = CASE
+					        WHEN EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(estudantes::jsonb, '[]'::jsonb)) AS v(val) WHERE v.val = $1) THEN estudantes
+					        ELSE COALESCE(estudantes::jsonb, '[]'::jsonb) || to_jsonb($1::text)
+					    END,
+					    historico_estudantes_ano_letivo = CASE
+					        WHEN COALESCE(NULLIF($4, ''), '') = '' OR NOT (COALESCE(historico_estudantes_ano_letivo, '{}'::jsonb) ? $4) THEN historico_estudantes_ano_letivo
+					        ELSE jsonb_set(historico_estudantes_ano_letivo, ARRAY[$4]::text[],
+					            COALESCE((SELECT jsonb_agg(val) FROM (SELECT jsonb_array_elements_text(historico_estudantes_ano_letivo -> $4) AS val) h WHERE val != $1), '[]'::jsonb))
+					    END,
+					    version = version + 1, updated_at = CURRENT_TIMESTAMP
+					WHERE codigo_academia = $2 AND codigo_turma = $3`, ev.CodigoEstudante, ev.CodigoAcademia, codigo, ev.AnoLectivo); err != nil {
+					return err
+				}
+				if err := aud.Registrar(ctx, db.EntradaAuditoria{
+					EntidadeTipo: "Turma", EntidadeID: codigo, AcademiaID: academia, Acao: "EstudanteRestauradoNaTurmaPorRecalculo",
+					Depois: map[string]any{"codigo_estudante": ev.CodigoEstudante, "codigo_academia": ev.CodigoAcademia}, Motivo: motivo,
+				}); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return fmt.Errorf("desfazer colocação em turmas no recálculo: %w", err)
+		}
+	}
+	for _, raw := range ev.Novas {
+		sintetico := event
+		sintetico.EventType = "AvaliacaoFinalEscolar"
+		sintetico.Payload = raw
+		if err := p.handleAvaliacaoFinalAnoAcademico(sintetico); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (p *TurmasProjection) handleAvaliacaoFinalAnoAcademico(event db.Event) error {

@@ -65,7 +65,7 @@ func TestReadAndValidateJSONArrayBody(t *testing.T) {
 
 			w := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(w)
-			req := httptest.NewRequest(http.MethodPost, "/academia/notas-aluno/async", strings.NewReader(tt.body))
+			req := httptest.NewRequest(http.MethodPost, "/professor/notas/async", strings.NewReader(tt.body))
 			c.Request = req
 
 			payload, gotCount, err := apoio.ReadAndValidateJSONArrayBody(c, tt.maxItems)

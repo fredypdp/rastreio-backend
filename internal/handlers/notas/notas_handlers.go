@@ -18,12 +18,20 @@ import (
 )
 
 // ============================================================================
-// POST /academia/notas-aluno
+// POST /professor/notas  (e itens do lote POST /professor/notas/async)
 // ============================================================================
 
+// RegistrarNota lança uma nota. Plano 2, Parte 2: só o professor vinculado à
+// turma + matéria do estudante lança; a academia e o secretário apenas consultam.
 func RegistrarNota(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	lanc, ok := apoio.ProfessorComoLancador(c)
+	if !ok {
+		return
+	}
+	registrarNota(c, lanc)
+}
 
+func registrarNota(c *gin.Context, lanc *apoio.Lancador) {
 	var req struct {
 		CodigoEstudante      string  `json:"codigo_estudante"       binding:"required"`
 		Periodo              string  `json:"periodo"                binding:"required"`
@@ -48,13 +56,8 @@ func RegistrarNota(c *gin.Context) {
 
 	utils.Debugf("[nota-debug] payload recebido: estudante=%s materia_id=%s tipo=%s categoria=%s periodo=%q", req.CodigoEstudante, req.MateriaDisciplinarID, req.Tipo, req.Categoria, req.Periodo)
 
-	// Academia autenticada
-	academiaProj := apoio.GetAcademiaProjection(c)
-	academiaDTO, err := academiaProj.GetByID(userID)
-	if err != nil || academiaDTO == nil {
-		utils.RespondWithNotFoundError(c, "academia")
-		return
-	}
+	// Academia em que o professor leciona (já validada como ativa)
+	academiaDTO := lanc.Academia
 
 	// Ano letivo obrigatório — bloqueia registro se a academia não tiver configurado
 	anoLectivo, err := apoio.ResolverAnoLetivoAcademia(academiaDTO.AnoLetivo, academiaDTO.CodigoAcademia)
@@ -111,6 +114,14 @@ func RegistrarNota(c *gin.Context) {
 	materiaDTO, _ := materiasProj.GetByID(materiaID)
 	if materiaDTO == nil || materiaDTO.CodigoAcademia != academiaDTO.CodigoAcademia {
 		utils.RespondWithForbiddenError(c, "materia nao pertence a esta academia")
+		return
+	}
+	// Plano 2, Parte 2: o professor só lança onde tem vínculo (turma + matéria) com o estudante.
+	if leciona, err := apoio.ProfessorLecionaAoEstudante(c, lanc, req.CodigoEstudante, materiaID, anoLectivo); err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	} else if !leciona {
+		utils.RespondWithForbiddenError(c, apoio.MensagemProfessorNaoLeciona)
 		return
 	}
 
@@ -197,7 +208,7 @@ func RegistrarNota(c *gin.Context) {
 		req.Observacao,
 		categoriasAdicionais,
 		periodosValidos,
-		userID,
+		lanc.AutorID,
 		apoio.LimiteNotaPorAnoAcademico(anoAcademico),
 	)
 	if err != nil {
@@ -228,15 +239,12 @@ func RegistrarNota(c *gin.Context) {
 		return
 	}
 
-	audit := db.AuditContext{
-		UserID:   userID.String(),
-		UserType: "academia",
-		IP:       c.ClientIP(),
-	}
-	if err := repository.SaveWithAudit(estudante, audit); err != nil {
+	if err := repository.SaveWithAudit(estudante, lanc.Auditoria); err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
+
+	lanc.MarcarRecalculo(c, req.CodigoEstudante, "nota_lancada")
 
 	log.Printf("Nota registrada: estudante=%s tipo=%s categoria=%s materia=%s", req.CodigoEstudante, req.Tipo, req.Categoria, materiaDTO.Nome)
 
@@ -255,8 +263,13 @@ func RegistrarNota(c *gin.Context) {
 }
 
 // CorrigirNota emits a compensating event; it never mutates the original ledger record.
+// PATCH /professor/notas/:id — só o professor com vínculo ATIVO na turma + matéria
+// do estudante corrige (se o professor sai, o novo vínculo passa a poder corrigir).
 func CorrigirNota(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
+	lanc, ok := apoio.ProfessorComoLancador(c)
+	if !ok {
+		return
+	}
 	notaID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		utils.RespondWithValidationError(c, fmt.Errorf("id da nota inválido"))
@@ -279,11 +292,7 @@ func CorrigirNota(c *gin.Context) {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
-	academia, err := apoio.GetAcademiaProjection(c).GetByID(userID)
-	if err != nil || academia == nil {
-		utils.RespondWithNotFoundError(c, "academia")
-		return
-	}
+	academia := lanc.Academia
 	nota, err := apoio.GetNotasProjection(c).GetNotaByID(notaID)
 	if err != nil || nota == nil {
 		utils.RespondWithNotFoundError(c, "nota")
@@ -313,7 +322,14 @@ func CorrigirNota(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	if err := estudante.CorrigirNota(notaID, academia.CodigoAcademia, nota.AnoLectivo, nota.Periodo, materiaID, nota.Tipo, nota.Categoria, req.Nota, req.Observacao, req.Motivo, userID, apoio.LimiteNotaPorAnoAcademico(nota.AnoAcademico)); err != nil {
+	if leciona, err := apoio.ProfessorLecionaAoEstudante(c, lanc, nota.CodigoEstudante, materiaID, nota.AnoLectivo); err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	} else if !leciona {
+		utils.RespondWithForbiddenError(c, apoio.MensagemProfessorNaoLeciona)
+		return
+	}
+	if err := estudante.CorrigirNota(notaID, academia.CodigoAcademia, nota.AnoLectivo, nota.Periodo, materiaID, nota.Tipo, nota.Categoria, req.Nota, req.Observacao, req.Motivo, lanc.AutorID, apoio.LimiteNotaPorAnoAcademico(nota.AnoAcademico)); err != nil {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
@@ -321,10 +337,11 @@ func CorrigirNota(c *gin.Context) {
 		utils.RespondWithInternalError(c, fmt.Errorf("erro ao recalcular avaliação final: %w", err))
 		return
 	}
-	if err := apoio.GetRepository(c).SaveWithAudit(estudante, db.AuditContext{UserID: userID.String(), UserType: "academia", IP: c.ClientIP()}); err != nil {
+	if err := apoio.GetRepository(c).SaveWithAudit(estudante, lanc.Auditoria); err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
+	lanc.MarcarRecalculo(c, nota.CodigoEstudante, "nota_corrigida")
 	c.JSON(http.StatusOK, gin.H{"message": "nota corrigida com sucesso", "id": notaID})
 }
 
@@ -692,3 +709,102 @@ func validarNota(nota float64) error {
 
 // NOTE: utils é importado via utils "spuri/internal/utils"
 var _ = utils.RespondWithValidationError
+
+// RemoverNota — DELETE /professor/notas/:id, corpo {"motivo": "..."}.
+// Plano 2, Parte 2: só o professor com vínculo ATIVO na turma + matéria remove. A nota
+// sai da projeção; o evento NotasRegistradas original fica no ledger e a remoção grava
+// um evento NotaRemovida com motivo e autor (histórico nunca é apagado).
+func RemoverNota(c *gin.Context) {
+	lanc, ok := apoio.ProfessorComoLancador(c)
+	if !ok {
+		return
+	}
+	notaID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		utils.RespondWithValidationError(c, fmt.Errorf("id da nota inválido"))
+		return
+	}
+	var req struct {
+		Motivo string `json:"motivo" binding:"required"`
+	}
+	if err := apoio.DecodeStrictJSON(c, &req); err != nil {
+		utils.RespondWithValidationError(c, err)
+		return
+	}
+	if strings.TrimSpace(req.Motivo) == "" {
+		utils.RespondWithValidationError(c, fmt.Errorf("motivo da remoção é obrigatório"))
+		return
+	}
+	academia := lanc.Academia
+	nota, err := apoio.GetNotasProjection(c).GetNotaByID(notaID)
+	if err != nil || nota == nil {
+		utils.RespondWithNotFoundError(c, "nota")
+		return
+	}
+	if nota.CodigoAcademia != academia.CodigoAcademia {
+		utils.RespondWithForbiddenError(c, "nota não pertence a esta academia")
+		return
+	}
+	estudanteDTO, err := apoio.GetEstudanteProjection(c).GetByCodigo(nota.CodigoEstudante)
+	if err != nil || estudanteDTO == nil {
+		utils.RespondWithNotFoundError(c, "estudante")
+		return
+	}
+	agg, err := apoio.GetRepository(c).Load(estudanteDTO.ID, "Estudante")
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
+	estudante, ok := agg.(*aggregates.Estudante)
+	if !ok {
+		utils.RespondWithInternalError(c, fmt.Errorf("tipo de aggregate inesperado"))
+		return
+	}
+	materiaID, err := uuid.Parse(nota.MateriaDisciplinarID)
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
+	if leciona, err := apoio.ProfessorLecionaAoEstudante(c, lanc, nota.CodigoEstudante, materiaID, nota.AnoLectivo); err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	} else if !leciona {
+		utils.RespondWithForbiddenError(c, apoio.MensagemProfessorNaoLeciona)
+		return
+	}
+	if err := estudante.RemoverNota(notaID, academia.CodigoAcademia, nota.AnoLectivo, nota.Periodo, materiaID, nota.Tipo, nota.Categoria, nota.Nota, req.Motivo, lanc.AutorID); err != nil {
+		utils.RespondWithValidationError(c, err)
+		return
+	}
+	if err := apoio.GetRepository(c).SaveWithAudit(estudante, lanc.Auditoria); err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
+	lanc.MarcarRecalculo(c, nota.CodigoEstudante, "nota_removida")
+	c.JSON(http.StatusOK, gin.H{"message": "nota removida com sucesso", "id": notaID})
+}
+
+// ListarCategoriasNotaDoProfessor — GET /professor/categorias-nota. As categorias que o professor pode usar ao
+// lançar notas: as fixas do sistema na escola e as configuradas pela academia no ensino superior.
+func ListarCategoriasNotaDoProfessor(c *gin.Context) {
+	lanc, ok := apoio.ProfessorComoLancador(c)
+	if !ok {
+		return
+	}
+	academiaDTO := lanc.Academia
+	if academiaDTO.Nivel == "escola" {
+		categorias := apoio.CategoriasEscolaresFixasDaAcademia(c, academiaDTO)
+		c.JSON(http.StatusOK, gin.H{"categorias": categorias, "total": len(categorias)})
+		return
+	}
+	if academiaDTO.Nivel != "superior" {
+		utils.RespondWithValidationError(c, fmt.Errorf("nivel da academia inválido para consulta de categorias de nota"))
+		return
+	}
+	categorias, err := apoio.GetCategoriasNotaProjection(c).ListarPorAcademia(academiaDTO.CodigoAcademia)
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"categorias": categorias, "total": len(categorias)})
+}

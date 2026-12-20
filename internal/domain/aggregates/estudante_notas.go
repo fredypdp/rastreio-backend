@@ -71,6 +71,28 @@ type NotaCorrigidaEvent struct {
 func (e *NotaCorrigidaEvent) GetPayload() interface{} { return e }
 func (e *NotaCorrigidaEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
 
+// NotaRemovidaEvent registra que uma nota lançada foi REMOVIDA pelo professor
+// (Plano 2, Parte 2). O evento NotasRegistradas original continua no ledger
+// (histórico nunca é apagado, regra 7); a projeção deixa de exibir a nota e a
+// chave fica livre para um novo lançamento.
+type NotaRemovidaEvent struct {
+	BaseEvent
+	NotaID               uuid.UUID
+	CodigoAcademia       string
+	AnoLectivo           string
+	Periodo              string
+	MateriaDisciplinarID uuid.UUID
+	Tipo                 string
+	Categoria            string
+	NotaAnterior         float64
+	Motivo               string
+	RemovidoPor          uuid.UUID
+	RemovidoEm           time.Time
+}
+
+func (e *NotaRemovidaEvent) GetPayload() interface{} { return e }
+func (e *NotaRemovidaEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
+
 // ============================================================================
 // Validações internas
 // ============================================================================
@@ -229,6 +251,32 @@ func (e *Estudante) CorrigirNota(notaAnteriorID uuid.UUID, codigoAcademia, anoLe
 	return e.Apply(event)
 }
 
+// RemoverNota emite NotaRemovida. O motivo é obrigatório e a nota tem de existir
+// (chave registrada e ainda não removida) no estudante.
+func (e *Estudante) RemoverNota(notaID uuid.UUID, codigoAcademia, anoLectivo, periodo string, materiaID uuid.UUID, tipo, categoria string, notaAnterior float64, motivo string, removidoPor uuid.UUID) error {
+	if e.CodigoAcademia == nil || *e.CodigoAcademia != codigoAcademia {
+		return fmt.Errorf("estudante não pertence a esta academia")
+	}
+	if notaID == uuid.Nil {
+		return fmt.Errorf("id da nota inválido")
+	}
+	if strings.TrimSpace(motivo) == "" {
+		return fmt.Errorf("motivo da remoção é obrigatório")
+	}
+	chave := chaveNota(codigoAcademia, anoLectivo, periodo, materiaID, tipo, categoria)
+	if e.NotasRegistradasPorChave == nil || !e.NotasRegistradasPorChave[chave] {
+		return fmt.Errorf("nota original não encontrada para remoção")
+	}
+	event := &NotaRemovidaEvent{
+		BaseEvent: BaseEvent{EventType: "NotaRemovida", AggregateID: e.ID},
+		NotaID:    notaID, CodigoAcademia: codigoAcademia, AnoLectivo: anoLectivo, Periodo: periodo,
+		MateriaDisciplinarID: materiaID, Tipo: tipo, Categoria: categoria, NotaAnterior: notaAnterior,
+		Motivo: strings.TrimSpace(motivo), RemovidoPor: removidoPor, RemovidoEm: time.Now(),
+	}
+	e.RaiseEvent(event)
+	return e.Apply(event)
+}
+
 // ============================================================================
 // Apply handlers
 // ============================================================================
@@ -255,3 +303,19 @@ func (e *Estudante) applyNotasRegistradas(event DomainEvent) error {
 }
 
 func (e *Estudante) applyNotaCorrigida(event DomainEvent) error { return nil }
+
+// applyNotaRemovida libera a chave: a nota deixa de existir e pode ser lançada de novo.
+func (e *Estudante) applyNotaRemovida(event DomainEvent) error {
+	data, err := json.Marshal(event.GetPayload())
+	if err != nil {
+		return fmt.Errorf("applyNotaRemovida: marshal error: %w", err)
+	}
+	var ev NotaRemovidaEvent
+	if err := json.Unmarshal(data, &ev); err != nil {
+		return fmt.Errorf("applyNotaRemovida: unmarshal error: %w", err)
+	}
+	if e.NotasRegistradasPorChave != nil {
+		delete(e.NotasRegistradasPorChave, chaveNota(ev.CodigoAcademia, ev.AnoLectivo, ev.Periodo, ev.MateriaDisciplinarID, ev.Tipo, ev.Categoria))
+	}
+	return nil
+}

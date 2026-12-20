@@ -158,6 +158,10 @@ var validEventTypes = map[string]bool{
 	// /academia/faltas-aluno/{id} retornar 500 sempre.
 	"NotaCorrigida":  true,
 	"FaltaCorrigida": true,
+	// Plano 2, Parte 2.
+	"NotaRemovida":              true,
+	"FaltaRemovida":             true,
+	"AvaliacaoFinalRecalculada": true,
 	// ── Solicitação de Alteração de NIF da Academia (Tarefas 81-82) ────────────
 	// SolicitacaoAlteracaoNIFAcademiaCriada/Aprovada/Reprovada são emitidos por
 	// aggregates.SolicitacaoAlteracaoNIFAcademia (solicitacao_alteracao_nif_academia.go)

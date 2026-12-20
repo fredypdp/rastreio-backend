@@ -89,8 +89,6 @@ func TestRegrasDeRotaSaoCoerentes(t *testing.T) {
 		"POST /academia/secretarios":              Reservada,
 		"DELETE /academia/secretarios/:id":        Reservada,
 		"PUT /academia/dados":                     Reservada,
-		"POST /academia/notas-aluno":              Negada,
-		"POST /academia/faltas-aluno":             Negada,
 		"POST /financeiro/mensalidades/pagamento": Negada,
 		"GET /academia/sumarios":                  ExigePermissao,
 	}

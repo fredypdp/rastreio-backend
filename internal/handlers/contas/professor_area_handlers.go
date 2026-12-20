@@ -64,7 +64,7 @@ func ListarMeusVinculos(c *gin.Context) {
 		return
 	}
 	rows, err := apoio.GetDbClient(c).DB().Query(`
-		SELECT v.id, v.codigo_turma, v.materia_id, COALESCE(m.nome,''), COALESCE(t.nivel,''), COALESCE(t.turno,''), COALESCE(t.status,'')
+		SELECT v.id, v.codigo_turma, v.materia_id, COALESCE(m.nome,''), COALESCE(t.nivel,''), COALESCE(t.turno,''), COALESCE(t.status,''), COALESCE(m.periodo,''), COALESCE(m.type,'')
 		  FROM projection_professor_vinculos v
 		  LEFT JOIN projection_materias m ON m.id = v.materia_id
 		  LEFT JOIN projection_turmas t ON t.codigo_turma = v.codigo_turma AND t.codigo_academia = v.codigo_academia
@@ -78,12 +78,12 @@ func ListarMeusVinculos(c *gin.Context) {
 	saida := []gin.H{}
 	for rows.Next() {
 		var id, materiaID uuid.UUID
-		var turma, materia, nivel, turno, status string
-		if err := rows.Scan(&id, &turma, &materiaID, &materia, &nivel, &turno, &status); err != nil {
+		var turma, materia, nivel, turno, status, periodoMateria, tipoMateria string
+		if err := rows.Scan(&id, &turma, &materiaID, &materia, &nivel, &turno, &status, &periodoMateria, &tipoMateria); err != nil {
 			utils.RespondWithInternalError(c, err)
 			return
 		}
-		saida = append(saida, gin.H{"id": id, "codigo_turma": turma, "materia_id": materiaID, "materia_nome": materia, "nivel": nivel, "turno": turno, "status_turma": status})
+		saida = append(saida, gin.H{"id": id, "codigo_turma": turma, "materia_id": materiaID, "materia_nome": materia, "nivel": nivel, "turno": turno, "status_turma": status, "materia_periodo": periodoMateria, "materia_tipo": tipoMateria})
 	}
 	c.JSON(http.StatusOK, gin.H{"data": saida, "total": len(saida)})
 }
@@ -95,7 +95,7 @@ func ListarMinhasTurmas(c *gin.Context) {
 		return
 	}
 	rows, err := apoio.GetDbClient(c).DB().Query(`
-		SELECT t.codigo_turma, t.nivel, t.turno, t.status, COALESCE(array_length(t.estudantes,1),0)
+		SELECT t.codigo_turma, t.nivel, t.turno, t.status, COALESCE(jsonb_array_length(COALESCE(t.estudantes, '[]'::jsonb)),0)
 		  FROM projection_turmas t
 		 WHERE (t.codigo_academia, t.codigo_turma) IN (
 		       SELECT codigo_academia, codigo_turma FROM projection_professor_vinculos

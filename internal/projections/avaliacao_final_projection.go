@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 type AvaliacaoFinalProjection struct {
@@ -59,6 +60,9 @@ func (p *AvaliacaoFinalProjection) Handle(event db.Event) error {
 	if event.EventType == "AvaliacaoFinalEscolar" || event.EventType == "AvaliacaoFinalSuperior" {
 		return p.handleAvaliacaoFinal(event)
 	}
+	if event.EventType == "AvaliacaoFinalRecalculada" {
+		return p.handleAvaliacaoFinalRecalculada(event)
+	}
 	return nil
 }
 
@@ -75,7 +79,7 @@ func (p *AvaliacaoFinalProjection) Rebuild() error {
 			event_version, payload, metadata, occurred_at, recorded_at,
 			ledger_hash, previous_hash
 		FROM spuri_ledger
-		WHERE aggregate_type = 'Estudante' AND event_type IN ('AvaliacaoFinalEscolar','AvaliacaoFinalSuperior')
+		WHERE aggregate_type = 'Estudante' AND event_type IN ('AvaliacaoFinalEscolar','AvaliacaoFinalSuperior','AvaliacaoFinalRecalculada')
 		ORDER BY id ASC
 	`)
 	if err != nil {
@@ -153,6 +157,10 @@ func (p *AvaliacaoFinalProjection) handleAvaliacaoFinal(event db.Event) error {
 	if err != nil {
 		return fmt.Errorf("upsert avaliacao_final: %w", err)
 	}
+	// Turmas de onde o estudante saiu (o recálculo precisa delas para desfazer a progressão).
+	if _, err := p.client.DB().Exec(`UPDATE projection_avaliacao_final SET codigos_turmas_removidas = COALESCE($2::jsonb -> 'codigos_turmas_removidas', '[]'::jsonb) WHERE event_id = $1 AND jsonb_typeof($2::jsonb -> 'codigos_turmas_removidas') = 'array'`, event.EventID, string(event.Payload)); err != nil {
+		return fmt.Errorf("gravar turmas removidas da avaliação: %w", err)
+	}
 	if payload.AprovadoComPendencia && len(payload.PendenciasGeradas) > 0 {
 		if err := p.registrarPendenciasGeradas(event.EventID, payload); err != nil {
 			return err
@@ -160,6 +168,70 @@ func (p *AvaliacaoFinalProjection) handleAvaliacaoFinal(event db.Event) error {
 	}
 	log.Printf("[avaliacao_final] Avaliação registrada — estudante=%s tipo=%s aprovado=%v",
 		payload.CodigoEstudante, payload.TipoEnsino, payload.Aprovado)
+	return nil
+}
+
+// handleAvaliacaoFinalRecalculada troca a cadeia de avaliações anterior pela nova (Plano 2, Parte 2).
+// As linhas antigas saem (o evento original continua no ledger) e as novas entram como se fossem o
+// primeiro cálculo, guardando o resultado anterior e o motivo.
+func (p *AvaliacaoFinalProjection) handleAvaliacaoFinalRecalculada(event db.Event) error {
+	var ev struct {
+		CodigoEstudante string `json:"codigo_estudante"`
+		CodigoAcademia  string `json:"codigo_academia"`
+		Motivo          string `json:"motivo"`
+		Anteriores      []struct {
+			ID        uuid.UUID `json:"id"`
+			Aprovado  bool      `json:"aprovado"`
+			NotaFinal float64   `json:"nota_final"`
+			Type      string    `json:"type"`
+		} `json:"anteriores"`
+		Novas []json.RawMessage `json:"novas"`
+	}
+	if err := json.Unmarshal(event.Payload, &ev); err != nil {
+		return fmt.Errorf("parse AvaliacaoFinalRecalculada: %w", err)
+	}
+	ids := make([]string, 0, len(ev.Anteriores))
+	anterior := map[string]struct {
+		Aprovado  bool
+		NotaFinal float64
+	}{}
+	for _, a := range ev.Anteriores {
+		ids = append(ids, a.ID.String())
+		anterior[a.Type] = struct {
+			Aprovado  bool
+			NotaFinal float64
+		}{a.Aprovado, a.NotaFinal}
+	}
+	if _, err := p.client.DB().Exec(`DELETE FROM projection_materias_pendentes WHERE avaliacao_final_event_id::text = ANY($1) AND pendente = TRUE`, pq.Array(ids)); err != nil {
+		return fmt.Errorf("remover pendências da cadeia anterior: %w", err)
+	}
+	if _, err := p.client.DB().Exec(`DELETE FROM projection_avaliacao_final WHERE event_id::text = ANY($1)`, pq.Array(ids)); err != nil {
+		return fmt.Errorf("remover avaliações da cadeia anterior: %w", err)
+	}
+	for _, raw := range ev.Novas {
+		var id struct {
+			ID   uuid.UUID `json:"id"`
+			Type string    `json:"type"`
+		}
+		if err := json.Unmarshal(raw, &id); err != nil {
+			return fmt.Errorf("parse avaliação nova do recálculo: %w", err)
+		}
+		sintetico := event
+		sintetico.EventID = id.ID
+		sintetico.Payload = raw
+		if err := p.handleAvaliacaoFinal(sintetico); err != nil {
+			return err
+		}
+		ant, tinha := anterior[id.Type]
+		if tinha {
+			if _, err := p.client.DB().Exec(`UPDATE projection_avaliacao_final SET recalculada_em = $2, nota_final_anterior = $3, aprovado_anterior = $4, motivo_recalculo = $5 WHERE event_id = $1`,
+				id.ID, event.OccurredAt, ant.NotaFinal, ant.Aprovado, ev.Motivo); err != nil {
+				return fmt.Errorf("marcar avaliação recalculada: %w", err)
+			}
+		} else if _, err := p.client.DB().Exec(`UPDATE projection_avaliacao_final SET recalculada_em = $2, motivo_recalculo = $3 WHERE event_id = $1`, id.ID, event.OccurredAt, ev.Motivo); err != nil {
+			return fmt.Errorf("marcar avaliação recalculada: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -389,6 +461,11 @@ type AvaliacaoFinalDTO struct {
 	PendenciasGeradas       json.RawMessage `json:"pendencias_geradas,omitempty"`
 	RegisteredAt            time.Time       `json:"registered_at"`
 	Version                 int             `json:"version"`
+	// Recálculo (Plano 2, Parte 2): preenchidos só quando a avaliação foi refeita por mudança de nota ou falta.
+	RecalculadaEm     *time.Time `json:"recalculada_em,omitempty"`
+	NotaFinalAnterior *float64   `json:"nota_final_anterior,omitempty"`
+	AprovadoAnterior  *bool      `json:"aprovado_anterior,omitempty"`
+	MotivoRecalculo   *string    `json:"motivo_recalculo,omitempty"`
 }
 
 type AvaliacaoFinalFilters struct {
@@ -402,7 +479,7 @@ type AvaliacaoFinalFilters struct {
 const avaliacaoFinalCols = `
 	id, event_id, codigo_estudante, codigo_academia,
 	ano_lectivo, tipo_ensino, ano_academico_atual, proximo_ano_academico,
-	aprovado, observacao, type, nota_final, nota_minima_aprovacao, regra_avaliacao_final_id, formula_snapshot, aplica_se_reprovado_em_type, semestre_atual, proximo_semestre_atual, ano_superior_antes, ano_superior_depois, resultados_materias, aprovado_com_pendencia, pendencias_geradas, registered_at, version
+	aprovado, observacao, type, nota_final, nota_minima_aprovacao, regra_avaliacao_final_id, formula_snapshot, aplica_se_reprovado_em_type, semestre_atual, proximo_semestre_atual, ano_superior_antes, ano_superior_depois, resultados_materias, aprovado_com_pendencia, pendencias_geradas, registered_at, version, recalculada_em, nota_final_anterior, aprovado_anterior, motivo_recalculo
 `
 
 func (p *AvaliacaoFinalProjection) ExistsByEstudanteAnoLetivoNivel(codigoEstudante, codigoAcademia, anoLectivo, tipoEnsino, anoAcademicoAtual string) (bool, error) {
@@ -618,7 +695,7 @@ func scanAvaliacoes(rows *sql.Rows) ([]AvaliacaoFinalDTO, error) {
 		if err := rows.Scan(
 			&dto.ID, &dto.EventID, &dto.CodigoEstudante, &dto.CodigoAcademia,
 			&dto.AnoLectivo, &dto.TipoEnsino, &dto.AnoAcademicoAtual, &dto.ProximoAnoAcademico,
-			&dto.Aprovado, &dto.Observacao, &dto.Type, &dto.NotaFinal, &dto.NotaMinimaAprovacao, &dto.RegraAvaliacaoFinalID, &dto.FormulaSnapshot, &dto.AplicaSeReprovadoEmType, &dto.SemestreAtual, &dto.ProximoSemestreAtual, &dto.AnoSuperiorAntes, &dto.AnoSuperiorDepois, &dto.ResultadosMaterias, &dto.AprovadoComPendencia, &dto.PendenciasGeradas, &dto.RegisteredAt, &dto.Version,
+			&dto.Aprovado, &dto.Observacao, &dto.Type, &dto.NotaFinal, &dto.NotaMinimaAprovacao, &dto.RegraAvaliacaoFinalID, &dto.FormulaSnapshot, &dto.AplicaSeReprovadoEmType, &dto.SemestreAtual, &dto.ProximoSemestreAtual, &dto.AnoSuperiorAntes, &dto.AnoSuperiorDepois, &dto.ResultadosMaterias, &dto.AprovadoComPendencia, &dto.PendenciasGeradas, &dto.RegisteredAt, &dto.Version, &dto.RecalculadaEm, &dto.NotaFinalAnterior, &dto.AprovadoAnterior, &dto.MotivoRecalculo,
 		); err != nil {
 			continue
 		}
@@ -636,7 +713,7 @@ func (p *AvaliacaoFinalProjection) ExistsByEstudanteAnoLetivoNivelType(codigoEst
 func (p *AvaliacaoFinalProjection) GetResultadoByType(codigoEstudante, codigoAcademia, anoLectivo, tipoEnsino, anoAcademicoAtual, avaliacaoType string) (*AvaliacaoFinalDTO, error) {
 	row := p.client.DB().QueryRow(`SELECT `+avaliacaoFinalCols+` FROM projection_avaliacao_final WHERE codigo_estudante=$1 AND codigo_academia=$2 AND ano_lectivo=$3 AND tipo_ensino=$4 AND ano_academico_atual=$5 AND type=$6 ORDER BY registered_at DESC LIMIT 1`, codigoEstudante, codigoAcademia, anoLectivo, tipoEnsino, anoAcademicoAtual, avaliacaoType)
 	var dto AvaliacaoFinalDTO
-	if err := row.Scan(&dto.ID, &dto.EventID, &dto.CodigoEstudante, &dto.CodigoAcademia, &dto.AnoLectivo, &dto.TipoEnsino, &dto.AnoAcademicoAtual, &dto.ProximoAnoAcademico, &dto.Aprovado, &dto.Observacao, &dto.Type, &dto.NotaFinal, &dto.NotaMinimaAprovacao, &dto.RegraAvaliacaoFinalID, &dto.FormulaSnapshot, &dto.AplicaSeReprovadoEmType, &dto.SemestreAtual, &dto.ProximoSemestreAtual, &dto.AnoSuperiorAntes, &dto.AnoSuperiorDepois, &dto.ResultadosMaterias, &dto.AprovadoComPendencia, &dto.PendenciasGeradas, &dto.RegisteredAt, &dto.Version); err != nil {
+	if err := row.Scan(&dto.ID, &dto.EventID, &dto.CodigoEstudante, &dto.CodigoAcademia, &dto.AnoLectivo, &dto.TipoEnsino, &dto.AnoAcademicoAtual, &dto.ProximoAnoAcademico, &dto.Aprovado, &dto.Observacao, &dto.Type, &dto.NotaFinal, &dto.NotaMinimaAprovacao, &dto.RegraAvaliacaoFinalID, &dto.FormulaSnapshot, &dto.AplicaSeReprovadoEmType, &dto.SemestreAtual, &dto.ProximoSemestreAtual, &dto.AnoSuperiorAntes, &dto.AnoSuperiorDepois, &dto.ResultadosMaterias, &dto.AprovadoComPendencia, &dto.PendenciasGeradas, &dto.RegisteredAt, &dto.Version, &dto.RecalculadaEm, &dto.NotaFinalAnterior, &dto.AprovadoAnterior, &dto.MotivoRecalculo); err != nil {
 		return nil, err
 	}
 	return &dto, nil

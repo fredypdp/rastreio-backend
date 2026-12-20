@@ -9,6 +9,7 @@ Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano
 **Sincronização de 2026-12-17:** back-end `main` @ `5f8a8e9` (Tarefa 150, API 7.4.0) e front-end `main` @ `87ac444` (Tarefa 53), por clonagem. Entraram as **Partes 27, 29 e 28** (criadas em 2026-12-14 pela Tarefa 150 como Partes 11, 12 e 13; **renumeradas** porque aqui as Partes 11 a 26 já estavam em uso) e o **Estado da Parte 17** passou a Parcial (botões de anular e cancelar desabilitados no front-end pela Tarefa 53). O que a Tarefa 150 e a 53 citam como "Parte 11", "Parte 12" e "Parte 13 do Plano 2" são as Partes **27, 28 e 29** deste arquivo. Não foram executados testes nesta sincronização; a leitura foi do plano, do commit e do documento da Tarefa 150.
 
 **Atualização de 2026-12-19 (Tarefa 152 no back-end, API 7.6.0; Tarefa 55 no front-end):** implementada a **Parte 30** (demonstração gratuita só para quem não paga) e, do Plano 1, a **Parte 28 em parte** (reenvio de credenciais de secretário, professor e encarregado). A **Parte 15** ganha o botão **"Reenviar credenciais"** do encarregado (a rota já existe). Nasce a **Parte 31** (credenciais do secretário por e-mail também no cadastro).
+**Atualização de 2026-12-19:** a **Parte 2** está **implementada ✅** (back-end Tarefa 153, API 8.0.0; front-end Tarefa 56). Os repositórios foram reconferidos em `main` @ `677c10b` (back-end) e `25ddce0` (front-end) antes de começar.
 
 **Atualização de 2026-12-18 (Tarefa 151 no back-end, API 7.5.0; Tarefa 54 no front-end):** entregues **em parte** as Partes **14** (manifesto único de páginas, barra e guard derivados dele, estados "ativo / em consulta / oculto" do módulo, componente de passo a passo) e **29** (pendências da Tarefa 53 que não dependem de navegador). **Criada a Parte 30** (urgente): a demonstração gratuita não pode estar habilitada quando a academia tem plano ou módulo pago em curso. O que não foi possível validar, e o que ficou para depois, está no Estado de cada Parte. Base: back-end `main` @ `8e8f8f2` e front-end `main` @ `87ac444`.
 
@@ -34,8 +35,9 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 
 | Fase | Parte | O que é | Depende de | Estado | Tarefa |
 |---|---|---|---|---|---|
-| **1 — Notas e avaliação final do superior (antes da primeira instituição)** | 2 | Notas e faltas só por professores + recálculo da avaliação final *(antiga 13)* | Parte 4 do Plano 1 | Pendente | |
+| **1 — Notas e avaliação final do superior (antes da primeira instituição)** | 2 | Notas e faltas só por professores + recálculo da avaliação final *(antiga 13)* | Parte 4 do Plano 1 | **Implementado ✅** (back-end Tarefa 153; front-end Tarefa 56) | |
 | | 3 | Avaliação final do ensino superior fixa no código *(antiga 14)* | Parte 2 do Plano 1; Parte 2 | Pendente | |
+| | 32 | Mostrar o recálculo da avaliação final nas telas (resultado anterior, motivo e aviso) *(criada em 2026-12-20)* | Parte 2 (feita); Parte 3 (as telas do superior mudam com ela) | Pendente | |
 | **2 — Urgências e fundações do painel** | 11 | Cache do painel com invalidação por aviso do servidor *(urgente)* | — | Pendente | |
 | | 30 | **Urgente:** demonstração gratuita não pode estar habilitada quando a academia tem plano ou módulo pago em curso | Parte 9 do Plano 1 (feita) | Implementado | 152 (back) · 55 (front) |
 | | 12 | Terminologia e textos (Disciplina e Cadeira; "sistema de gestão"; frase da assinatura) | — | Pendente | |
@@ -78,7 +80,7 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 
 **Atenção, ordem a confirmar:** em 2026-12-12 as **Partes 2 e 3** já estavam decididas como a próxima tarefa, e a **Parte 1** e a **Parte 10** como as primeiras do plano. Agora as **Partes 2 e 3 abrem o plano** (a primeira instituição real entra em pouco tempo), o cache e as fundações vêm logo a seguir por serem urgentes para o início de uso, e a Comunidade foi para o fim porque está bloqueada pelo preço. Se você prefere outra ordem, é só trocar as fases; as dependências acima não mudam.
 
-**Numeração:** as Partes 2 a 9 foram as Partes 13 a 20 do Plano 1 (13→2, 14→3, 15→4, 16→5, 17→6, 18→7, 19→8, 20→9). A Parte 10 foi criada em 2026-12-06; as Partes 11 a 26 foram criadas em 2026-12-15; as Partes 27, 28 e 29 foram pedidas em 2026-12-14 (Tarefa 150, que as chamou de 11, 12 e 13) e renumeradas em 2026-12-17. Tarefas e commits anteriores a 2026-12-05 citam os números antigos.
+**Numeração:** as Partes 2 a 9 foram as Partes 13 a 20 do Plano 1 (13→2, 14→3, 15→4, 16→5, 17→6, 18→7, 19→8, 20→9). A Parte 10 foi criada em 2026-12-06; as Partes 11 a 26 foram criadas em 2026-12-15; as Partes 27, 28 e 29 foram pedidas em 2026-12-14 (Tarefa 150, que as chamou de 11, 12 e 13) e renumeradas em 2026-12-17; a Parte 30 foi criada em 2026-12-18, a Parte 31 em 2026-12-19 (Tarefa 152) e a **Parte 32 em 2026-12-20**. Tarefas e commits anteriores a 2026-12-05 citam os números antigos.
 
 ---
 
@@ -143,9 +145,9 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 *A primeira instituição real (ensino superior) entra em pouco tempo e hoje só há dados de demonstração e teste. Estas duas Partes mexem em notas, faltas e avaliação final, e ficam mais baratas antes do uso real (regra 23). A Parte 3 vai junto da 2.*
 
-### Parte 2 — Notas e faltas só por professores + recálculo da avaliação final   *(antiga Parte 13 do Plano 1)*
+### Parte 2 — Notas e faltas só por professores + recálculo da avaliação final ✅   *(antiga Parte 13 do Plano 1)*
 
-**Estado:** Pendente · **Depende de:** Parte 4 do Plano 1
+**Estado:** Implementado ✅ em 2026-12-19 (back-end: Tarefa 152, API 8.0.0; front-end: Tarefa 55) · **Depende de:** Parte 4 do Plano 1
 
 **Já existe**
 - Hoje **só a academia** lança e corrige (`/academia/notas-aluno`, `/faltas-aluno`, `PATCH` e rotas `/async`). O **secretário já está impedido** de lançar (rota `Negada` em `internal/permissoes/rotas.go`, Tarefa 130). O professor já tem **rotas próprias de consulta** (`/professor/*`), filtradas pelos vínculos turma + matéria, mas ainda **não lança** nada.
@@ -158,26 +160,39 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - Lançar, corrigir e remover: **só o professor vinculado** à turma+disciplina. Academia e secretário apenas consultam. Os caminhos de escrita da academia (inclusive `/async`) são removidos ou fechados.
 - Cada nota/falta guarda **quem lançou**. Se o professor sai, a academia/secretário reatribui o vínculo e o novo professor passa a poder corrigir.
 
-**Recálculo da avaliação final (a implementar)**
-- Nota lançada ou corrigida → o resultado final é **recalculado**.
+**Recálculo da avaliação final ✅ (implementado; decisões de 2026-12-18)**
+- **Vale para o ensino escolar e para o superior** (o mesmo código; no superior o que volta é o semestre e o ano superior, e as turmas não são tocadas).
+- O recálculo é **refazer tudo, como no primeiro cálculo da avaliação final**: a cadeia de avaliações é refeita pelas regras (a regra raiz e, enquanto reprovar, a que se aplica à reprovação anterior, como o exame de recurso, desde que a nota que a desperta exista). Se o resultado novo basta para passar, o estudante fica **aprovado direto** e um exame de recurso que já existia é anulado; se obriga ao exame de recurso, o estudante é **colocado lá**.
+- Se o **aprovado/reprovado mudar**, o estudante volta ao estado anterior à progressão (ano, semestre, estado e turmas de origem) e a progressão nova é aplicada. Um único evento `AvaliacaoFinalRecalculada` troca a cadeia (guarda as avaliações anteriores, as novas, o motivo e o autor); os eventos antigos ficam no ledger.
+- Nota lançada, corrigida ou **removida** → o resultado final é **recalculado**.
 - Falta adicionada, alterada ou removida → recalcula **somente se a academia ativou a reprovação por faltas**.
 - Só recalcula **enquanto o ano letivo do registro está em andamento** para a academia (`FinalizarAnoLetivoAcademia` ainda não aconteceu). Depois, o resultado fica fechado.
 - Como o ledger é imutável, o recálculo grava um **novo evento** com valor anterior, novo valor e motivo. Dois professores ao mesmo tempo: o resultado reflete sempre os dados atuais.
 - O recálculo **nunca grava nota**. A nota zerada por faltas continua sendo só leitura em memória: o evento de recálculo guarda o resultado novo e o motivo, e as notas registradas ficam como o professor lançou. Se as faltas deixarem de ultrapassar o limite, o recálculo volta a usar a nota original.
 
 **Entregas**
-- [ ] Rotas de professor para lançar/corrigir/remover notas e faltas (inclusive em lote)
-- [ ] Escrita da academia/secretário nessas rotas removida
-- [ ] Autor registrado em cada nota/falta
-- [ ] Recálculo ao corrigir nota e ao mudar falta, dentro do ano letivo, com evento de histórico
-- [ ] Testes: dentro e fora do período; falta com e sem reprovação por faltas
-- [ ] Teste de integração: com o limite de faltas excedido, o cálculo usa 0, mas `projection_notas` (nota, version, event_id, valor_anterior) e a contagem de eventos `NotasRegistradas`/`NotaCorrigida` no `spuri_ledger` ficam idênticos antes e depois; ao subir o limite, o cálculo volta a usar a nota original. Provar o teste desfazendo a regra (fazer o cálculo gravar 0 e ver o teste cair)
-- [ ] Mesmo teste depois do recálculo (faltas adicionadas, alteradas e removidas)
-- [ ] Eliminar o código morto da avaliação final manual, sem substituto (sem rota 410, sem stub, sem alias): `RegistrarAvaliacaoFinal` e `validarNotasParaAprovacao` (`internal/handlers/avaliacoes/avaliacao_final_handler.go`); `RegistrarAvaliacaoFinalBatch` (`batch_handlers.go`, arquivo inteiro); `RegistrarAvaliacaoFinalBatchAsync` (`async_batch_handlers.go`, arquivo inteiro); `JobTypeRegistrarAvaliacaoFinalBatch` (`internal/jobs/job.go`); `getRegraAvaliacaoFinal` e `carregarNotasFormula` (`avaliacao_final_regras.go`). **Manter** o resto de `avaliacao_final_handler.go` (`ListarAvaliacoes`, `GetAvaliacoesFinaisEstudante`, `ListarAprovacoes`, `ListarReprovacoes` e os filtros), o método `Estudante.RegistrarAvaliacaoFinal` do agregado (o cálculo automático o usa) e os eventos antigos do ledger
-- [ ] Prova de que nada mudou para quem usa a API depois da eliminação: lista de rotas registrada idêntica antes e depois; `go build`, `go vet` e `go test ./...` limpos
-- [ ] Atualizar o `Manual avaliacao final ensino superior.md` (nota de auditoria no início, achado do código morto e item 3.1): marcar como removido
-- [ ] Front-end: telas do professor; academia só consulta
-- [ ] Documentação da API atualizada
+- [x] ✅ Rotas de professor para lançar/corrigir/remover notas e faltas (inclusive em lote)
+- [x] ✅ Escrita da academia/secretário nessas rotas removida
+- [x] ✅ Autor registrado em cada nota/falta
+- [x] ✅ Remover nota e falta: eventos `NotaRemovida` e `FaltaRemovida` (o evento original fica no ledger), com motivo e autor
+- [x] ✅ Recálculo ao lançar, corrigir ou remover nota e ao lançar, corrigir ou remover falta, dentro do ano letivo, com evento de histórico (`AvaliacaoFinalRecalculada`, valor anterior, novo e motivo), para o escolar e o superior; fila durável e worker que espera as projeções
+- [x] ✅ Testes: escolar (aprovado → reprovado → recurso → aprovado direto → recurso reprovado → remover a nota do recurso), faltas corrigidas e removidas, superior; idempotência; reconstrução das projeções a partir do ledger; estado do agregado recarregado do ledger
+- [x] ✅ Teste de integração: com o limite de faltas excedido, o cálculo usa 0, mas `projection_notas` (nota, version, event_id, valor_anterior) e a contagem de eventos `NotasRegistradas`/`NotaCorrigida` no `spuri_ledger` ficam idênticos antes e depois; ao subir o limite, o cálculo volta a usar a nota original; provado por mutação
+- [x] ✅ Mesmo teste depois do recálculo (faltas corrigidas e removidas): as notas registradas ficam idênticas
+- [x] ✅ Eliminar o código morto da avaliação final manual, sem substituto (sem rota 410, sem stub, sem alias): `RegistrarAvaliacaoFinal` e `validarNotasParaAprovacao`; `RegistrarAvaliacaoFinalBatch`; `RegistrarAvaliacaoFinalBatchAsync`; `JobTypeRegistrarAvaliacaoFinalBatch`; `getRegraAvaliacaoFinal`; `carregarNotasFormula`
+- [x] ✅ Prova de que nada mudou para quem usa a API depois da eliminação: lista de rotas registrada idêntica antes e depois (370 rotas); `go build`, `go vet` e `go test ./...` limpos, salvo a falha antiga de `TestGetAdminsParaNotificarNovaAcademiaFiltraPorPermissao`
+- [x] ✅ Atualizar o `Manual avaliacao final ensino superior.md`: marcar como removido
+- [x] ✅ Front-end: telas do professor (lançar por tabela e por planilha, corrigir, remover); academia só consulta (Tarefa 56)
+- [x] ✅ Documentação da API atualizada (versão 8.0.0)
+- [x] ✅ Correção de defeitos antigos encontrados: `GET /professor/turmas` respondia 500; `projection_avaliacao_final` só aceitava uma avaliação por estudante e ano letivo (impedia a cadeia normal → exame de recurso; migração 160)
+
+**Achados e decisões de implementação (2026-12-19)**
+- O professor continua podendo corrigir notas e faltas de um estudante que **já saiu da turma** por aprovação: o vínculo vale também para quem **esteve** na turma durante o ano letivo do registro (histórico da turma).
+- A turma de destino da progressão não ficava gravada: o recálculo usa as turmas de origem guardadas na avaliação (`codigos_turmas_removidas`) e grava no evento as turmas a restaurar e a esvaziar.
+- Falta que muda o resultado só tem efeito se a academia ativou a reprovação por faltas; sem ela o recálculo refaz o mesmo resultado e não grava evento.
+- Lançar falta **nova** de um ano já encerrado para o estudante (que mudou de ano) segue recusado pela regra antiga ("estudante está no ano acadêmico X, fora da matéria"); corrigir e remover continuam valendo.
+- A leitura do recálculo espera as projeções de notas e faltas alcançarem o ledger (fila `recalculo_avaliacao_final_pendente`, worker a cada 3 s; depois de 2 minutos processa mesmo assim).
+- O **lançamento em massa por planilha Excel foi mantido e passou da academia para o professor** (decisão de 2026-12-19): `/professor/lancar-notas` e `/professor/lancar-faltas`, com o modelo preparado para as turmas e matérias dos vínculos dele (`GET /professor/sumarios` para o sumário opcional das faltas). A academia deixou de ter essas páginas. Além da planilha, o professor lança por tabela na própria turma.
 
 ---
 
@@ -210,6 +225,30 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - [ ] Documentação da API atualizada
 
 **Como entra cada academia:** sempre que uma instituição de ensino superior for integrada, **você entrega as regras de avaliação dela** e isso habilita o recurso (cada mecanismo é uma tarefa pequena). A entrada pendente agora é a da **primeira instituição**: você me entrega a guia de avaliação dela (a configuração que existir no banco é só de demonstração).
+
+
+### Parte 32 — Mostrar o recálculo da avaliação final nas telas   *(criada em 2026-12-20)*
+
+**Estado:** Pendente · **Depende de:** Parte 2 (feita) · **Convém depois da Parte 3**, porque as telas de avaliação do superior mudam com ela e não vale a pena mexer nelas duas vezes
+
+**Já existe (Parte 2, Tarefa 152):** quando uma nota ou falta muda, a avaliação final é refeita sozinha e a API **já devolve** em cada avaliação os campos `recalculada_em`, `nota_final_anterior`, `aprovado_anterior` e `motivo_recalculo` (em `GET /avaliacoes`, `/aprovacoes`, `/reprovacoes` e `/avaliacoes-estudante/:codigo`). **Nenhuma tela mostra esses campos.** O professor só vê a mensagem "a avaliação final é recalculada" ao gravar. Quem consulta a avaliação (academia, secretário, estudante, encarregado) não tem como saber que o resultado mudou nem por quê.
+
+**Regras**
+- Toda avaliação que foi recalculada mostra, **junto do resultado**, um selo "Recalculada" com a data e uma linha "Antes: *aprovado/reprovado*, nota *X*. Agora: *aprovado/reprovado*, nota *Y*", mais o motivo (`motivo_recalculo`) em texto legível. Avaliação nunca recalculada não mostra nada disso.
+- Vale para o **escolar e o superior**, e para todos os perfis que já veem a avaliação final: academia, secretário (com a permissão que já tem), professor da turma, estudante e encarregado do educando. Cada perfil continua vendo só o que já via; esta Parte não abre dado novo.
+- Quando o resultado **mudou de aprovado para reprovado (ou o contrário)**, o selo fica em destaque (a progressão do estudante também mudou) e a tela do estudante mostra o aviso "O seu resultado foi atualizado porque uma nota ou falta foi alterada". Quando só a nota mudou e o resultado é o mesmo, o selo é discreto.
+- A **lista de avaliações** ganha o filtro "Só recalculadas" e a coluna/ícone do selo; a exportação, se existir, leva a nota anterior e o motivo.
+- Se o exame de recurso foi **anulado** pelo recálculo (o estudante passou direto), a tela explica "O exame de recurso deixou de ser necessário" em vez de apenas sumir. Isso pede da API a lista das avaliações anuladas ou o motivo no registro da avaliação que ficou; **a decidir na Tarefa** (a opção mais simples é gravar no `motivo_recalculo` a frase pronta, o que já acontece: o motivo descreve a cadeia anterior e a nova).
+- O recálculo é feito em segundos, em segundo plano: a tela mostra "Avaliação final em atualização…" quando houver recálculo pendente do estudante (**sugestão**: um campo `recalculo_pendente` na consulta de avaliações do estudante, lido de `recalculo_avaliacao_final_pendente`). Pode ser cortada se a atualização automática da tela bastar.
+- Textos pelo glossário da Parte 12 (Disciplina e Cadeira; sistema de gestão); sem preço e sem dado de outra academia (regras 21 e 22).
+
+**Entregas**
+- [ ] Componente único do selo e do "antes e depois", usado por todas as telas de avaliação
+- [ ] Telas: avaliações da academia, aprovações, reprovações, avaliações do estudante (academia e área do estudante), área do encarregado, e a consulta do professor
+- [ ] Aviso ao estudante quando o resultado mudou; filtro "Só recalculadas"
+- [ ] Campo opcional `recalculo_pendente` na API (se mantido) e documentação da API atualizada
+- [ ] Testes de tela (com e sem recálculo; mudou o resultado e não mudou) e de API (o campo novo)
+- [ ] Texto da página "Ajuda" (Parte 26) sobre o recálculo, quando a Parte 26 existir
 
 ---
 
@@ -273,7 +312,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 **Entregas**
 - [x] Back-end: a regra e o `code` (`demonstracao_indisponivel_com_plano_pago`) na ativação da demonstração, dentro da trava, e a linha na `Documentação da API.md` (7.6.0) (Tarefa 152)
 - [x] Testes de integração (PostgreSQL real): academia sem nada pode; com módulo pago vigente não pode (plataforma e manual, qualquer módulo); com pago vencido ou cancelado pode; já usou a demonstração não pode; a demonstração não volta depois da compra; dois pedidos ao mesmo tempo; compra e pedido simultâneos; o `Ativar` espera a trava da demonstração (Tarefa 152, `DemonstracaoParte30…`, com reversão: sem a trava o teste de concorrência falha na 1ª rodada)
-- [x] Front-end: aviso para quem já paga (não aparece "já usada") e tratamento do `409` (Tarefa 55)
+- [x] Front-end: aviso para quem já paga (não aparece "já usada") e tratamento do `409` (Tarefa 56)
 - [x] `CLAUDE.md` do back-end (a regra) e Plano 1, Parte 9 (uma linha)
 
 **Resultado (Tarefa 152, 2026-12-19).** `demonstracao` em `GET /academia/modulos` ganhou `plano_pago_em_curso` e `motivo_indisponivel` (`ja_usada` | `plano_pago_em_curso` | `""`); `disponivel = !usada && !plano_pago`. Se a academia já usou **e** paga, vale `ja_usada` (o fato mais específico). O `Ativar` (confirmação de pagamento) passou a tomar também a trava `demonstracao:<codigo>`; as travas são tomadas em ordem alfabética, sem risco de deadlock. **Academias que já estão com demonstração e plano pago ao mesmo tempo:** não há correção de dados nesta tarefa (não tenho acesso ao banco de produção); a consulta de leitura para listá-las está no documento da tarefa. Sem migration.
@@ -1087,4 +1126,5 @@ Preencher a cada entrega.
 | 2026-12-17 | 17 (parcial) | — | 53 | O front-end desabilitou os botões de anular e cancelar cobrança, com aviso de revisão; o Estado da Parte 17 passa a Parcial até a definição das regras (Parte 28). Back-end sem mudança |
 | 2026-12-18 | 14 e 29 (parciais); 30 (nova) | 151 | 54 | Back-end (API 7.5.0, sem migration): estado do módulo ganha `situacao` (ativo, consulta, oculto); a consulta de módulo **nunca usado** passa a ser recusada (exceto o guia de configuração inicial); contrato das permissões do secretário gerado do catálogo. Front-end: manifesto único de páginas (barra, guard, módulo e rota inicial derivados dele), `Assistente` e o provedor em duas etapas, Vitest com 60 testes, itens de tela da Parte 29. Validado: `tsc`, ESLint sem avisos novos, build, testes do front; no back-end, PostgreSQL real e a suíte do `cmd/server` (ver a Tarefa 151). Não validado: navegador (visual, escuro, celular) e front com back-end real. **Criada a Parte 30** (urgente): demonstração gratuita só para quem não tem plano pago em curso |
 | 2026-12-19 | 30 (implementada); 15 (botão registrado) | 152 | 55 | Back-end (API 7.6.0, sem migration): demonstração só para quem não paga (409 `demonstracao_indisponivel_com_plano_pago`, `disponivel`, `plano_pago_em_curso`, `motivo_indisponivel`; o `Ativar` toma a mesma trava); reenvio de credenciais de secretário, professor e encarregado (Plano 1, Parte 28, em parte). Front-end: ver o documento da Tarefa 55. Nasce a Parte 31 (pedido em 2026-12-19) |
+| 2026-12-20 | 32 (nova); 2 (implementada ✅) | 153 | 56 | Pedido de 2026-12-19: **criada a Parte 32** (mostrar o recálculo da avaliação final nas telas, Fase 1, depois da Parte 3). Ajuste na Parte 2: o lançamento por planilha (notas e faltas) **não foi removido**: passou da academia para o professor (`/professor/lancar-notas` e `/professor/lancar-faltas`, com `GET /professor/sumarios`). Só plano nesta linha para a Parte 32; a Parte 2 está implementada (API 8.0.0) |
 | | | | | |

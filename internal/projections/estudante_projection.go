@@ -93,6 +93,8 @@ func (p *EstudanteProjection) Handle(event db.Event) error {
 		return p.handleCursoAlterado(event)
 	case "AvaliacaoFinalEscolar", "AvaliacaoFinalSuperior":
 		return p.handleAvaliacaoFinalAnoAcademico(event)
+	case "AvaliacaoFinalRecalculada":
+		return p.handleAvaliacaoFinalRecalculada(event)
 	case "NotasRegistradas", "FaltasRegistradas":
 		return p.handleVersionOnly(event)
 	}
@@ -831,6 +833,55 @@ func (p *EstudanteProjection) handleCursoAlterado(event db.Event) error {
 	default:
 		return fmt.Errorf("handleCursoAlterado: TipoEnsino inválido: %q", payload.TipoEnsino)
 	}
+}
+
+// handleAvaliacaoFinalRecalculada desfaz a progressão da cadeia anterior (se ela tinha aprovado o
+// estudante) e aplica o resultado da cadeia nova como se fosse o primeiro cálculo (Plano 2, Parte 2).
+func (p *EstudanteProjection) handleAvaliacaoFinalRecalculada(event db.Event) error {
+	var ev struct {
+		TipoEnsino                 string `json:"nivel"`
+		ProgressaoAnteriorAplicada bool   `json:"progressao_anterior_aplicada"`
+		EstadoAntes                struct {
+			AnoAcademico  string  `json:"ano_academico"`
+			SemestreAtual *int    `json:"semestre_atual"`
+			AnoSuperior   *string `json:"ano_superior"`
+		} `json:"estado_antes"`
+		Novas []json.RawMessage `json:"novas"`
+	}
+	if err := json.Unmarshal(event.Payload, &ev); err != nil {
+		return fmt.Errorf("handleAvaliacaoFinalRecalculada: parse error: %w", err)
+	}
+	if ev.ProgressaoAnteriorAplicada {
+		var err error
+		switch ev.TipoEnsino {
+		case "fundamental":
+			_, err = p.client.DB().Exec(`UPDATE projection_estudantes SET ano_escolar_fundamental = $1, status_escolar_fundamental = 'em_andamento', version = $2, updated_at = CURRENT_TIMESTAMP, last_event_id = $3 WHERE id = $4`,
+				ev.EstadoAntes.AnoAcademico, event.EventVersion, event.EventID, event.AggregateID)
+		case "medio":
+			_, err = p.client.DB().Exec(`UPDATE projection_estudantes SET ano_escolar_medio = $1, status_escolar_medio = 'em_andamento', version = $2, updated_at = CURRENT_TIMESTAMP, last_event_id = $3 WHERE id = $4`,
+				ev.EstadoAntes.AnoAcademico, event.EventVersion, event.EventID, event.AggregateID)
+		case "superior":
+			_, err = p.client.DB().Exec(`UPDATE projection_estudantes SET semestre_atual = $1, ano_superior = $2, status_superior = 'em_andamento', version = $3, updated_at = CURRENT_TIMESTAMP, last_event_id = $4 WHERE id = $5`,
+				ev.EstadoAntes.SemestreAtual, ev.EstadoAntes.AnoSuperior, event.EventVersion, event.EventID, event.AggregateID)
+		default:
+			err = fmt.Errorf("TipoEnsino inválido: %q", ev.TipoEnsino)
+		}
+		if err != nil {
+			return fmt.Errorf("handleAvaliacaoFinalRecalculada: reverter progressão: %w", err)
+		}
+	}
+	for _, raw := range ev.Novas {
+		sintetico := event
+		sintetico.EventType = "AvaliacaoFinalEscolar"
+		if ev.TipoEnsino == "superior" {
+			sintetico.EventType = "AvaliacaoFinalSuperior"
+		}
+		sintetico.Payload = raw
+		if err := p.handleAvaliacaoFinalAnoAcademico(sintetico); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (p *EstudanteProjection) handleAvaliacaoFinalAnoAcademico(event db.Event) error {

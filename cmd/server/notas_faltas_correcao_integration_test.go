@@ -42,6 +42,11 @@ type registrosCorrecaoFixture struct {
 	faltaID             string
 	token               string
 	tokenOutra          string
+	// Plano 2, Parte 2: só o professor lança, corrige e remove notas e faltas.
+	professorID      uuid.UUID
+	tokenProf        string // professor com vínculo (turma + as duas matérias) com os dois estudantes
+	tokenProfOutra   string // professor da OUTRA academia, sem vínculos
+	tokenProfSemVinc string // professor da mesma academia, sem nenhum vínculo
 }
 
 func setupRegistrosCorrecaoIntegration(t *testing.T) *registrosCorrecaoFixture {
@@ -187,10 +192,67 @@ func setupRegistrosCorrecaoIntegration(t *testing.T) *registrosCorrecaoFixture {
 		t.Fatalf("gerar token da outra academia: %v", err)
 	}
 
+	// Professor com vínculo: uma turma da academia com os dois estudantes e as duas matérias.
+	turma, err := cadastros.NovaTurma("PL1", academia.CodigoAcademia, "1_ano_fundamental", nil, "manha", nil)
+	if err != nil {
+		t.Fatalf("montar turma do professor: %v", err)
+	}
+	if err := cadastros.NovoTurmasRepo(client).Criar(context.Background(), auditAcademia, turma); err != nil {
+		t.Fatalf("criar turma do professor: %v", err)
+	}
+	if _, err := client.DB().Exec(`UPDATE projection_turmas SET estudantes = jsonb_build_array($1::text, $2::text) WHERE codigo_turma = $3 AND codigo_academia = $4`,
+		codigoAluno, codigoAlunoSuperior, turma.CodigoTurma, academia.CodigoAcademia); err != nil {
+		t.Fatalf("pôr estudantes na turma: %v", err)
+	}
+	professorID := criarContaProfessorDireta(t, client, academia, sequence, 1)
+	for _, m := range []uuid.UUID{materiaID, materiaSuperiorID} {
+		vincularProfessorDireto(t, client, professorID, academia.CodigoAcademia, turma.CodigoTurma, m)
+	}
+	profOutra := criarContaProfessorDireta(t, client, outraAcademia, sequence, 2)
+	profSemVinc := criarContaProfessorDireta(t, client, academia, sequence, 3)
+	tokenProf, err := middleware.GenerateToken(professorID, "professor")
+	if err != nil {
+		t.Fatalf("token do professor: %v", err)
+	}
+	tokenProfOutra, err := middleware.GenerateToken(profOutra, "professor")
+	if err != nil {
+		t.Fatalf("token do professor da outra academia: %v", err)
+	}
+	tokenProfSemVinc, err := middleware.GenerateToken(profSemVinc, "professor")
+	if err != nil {
+		t.Fatalf("token do professor sem vínculo: %v", err)
+	}
+
 	return &registrosCorrecaoFixture{
 		client: client, repository: repository, router: setupRouter(), academia: academia, outraAcademia: outraAcademia,
 		estudante: estudante, codigoAluno: codigoAluno, materiaID: materiaID, codigoAlunoSuperior: codigoAlunoSuperior, materiaSuperiorID: materiaSuperiorID, notaID: notaID, faltaID: faltaID,
 		token: token, tokenOutra: tokenOutra,
+		professorID: professorID, tokenProf: tokenProf, tokenProfOutra: tokenProfOutra, tokenProfSemVinc: tokenProfSemVinc,
+	}
+}
+
+// criarContaProfessorDireta grava a conta do professor direto na tabela de registro (contas de
+// pessoa são CRUD: sem evento no ledger) e devolve o id.
+func criarContaProfessorDireta(t *testing.T, client *db.Client, academia *aggregates.Academia, sequence int64, n int) uuid.UUID {
+	t.Helper()
+	id := uuid.New()
+	codigo := fmt.Sprintf("PR%06d", (sequence+int64(n)*7919)%1_000_000)
+	telefone := fmt.Sprintf("9%08d", (sequence+int64(n)*104729)%100_000_000)
+	if _, err := client.DB().Exec(`
+		INSERT INTO projection_contas_pessoa (id, tipo, codigo, nome, genero, data_nascimento, telefone, status, academia_id, codigo_academia, created_at)
+		VALUES ($1, 'professor', $2, $3, 'masculino', '1985-02-03', $4, 'ativo', $5, $6, NOW())`,
+		id, codigo, fmt.Sprintf("Professor %d", n), telefone, academia.ID, academia.CodigoAcademia); err != nil {
+		t.Fatalf("criar professor: %v", err)
+	}
+	return id
+}
+
+func vincularProfessorDireto(t *testing.T, client *db.Client, professorID uuid.UUID, codigoAcademia, codigoTurma string, materiaID uuid.UUID) {
+	t.Helper()
+	if _, err := client.DB().Exec(`
+		INSERT INTO projection_professor_vinculos (id, professor_id, codigo_academia, codigo_turma, materia_id, atribuido_em)
+		VALUES ($1, $2, $3, $4, $5, NOW())`, uuid.New(), professorID, codigoAcademia, codigoTurma, materiaID); err != nil {
+		t.Fatalf("vincular professor: %v", err)
 	}
 }
 
@@ -232,14 +294,14 @@ func TestHTTPIntegrationCorrigirNotaEFalta(t *testing.T) {
 		name, token, path, body string
 		status                  int
 	}{
-		{"nota de outra academia", fx.tokenOutra, "/academia/notas-aluno/" + fx.notaID.String(), `{"nota":7,"motivo":"ajuste"}`, http.StatusForbidden},
-		{"falta de outra academia", fx.tokenOutra, "/academia/faltas-aluno/" + fx.faltaID, `{"quantidade":1,"motivo":"ajuste"}`, http.StatusForbidden},
-		{"nota sem motivo", fx.token, "/academia/notas-aluno/" + fx.notaID.String(), `{"nota":7}`, http.StatusBadRequest},
-		{"falta sem motivo", fx.token, "/academia/faltas-aluno/" + fx.faltaID, `{"quantidade":1}`, http.StatusBadRequest},
-		{"nota inexistente", fx.token, "/academia/notas-aluno/" + uuid.NewString(), `{"nota":7,"motivo":"ajuste"}`, http.StatusNotFound},
-		{"falta inexistente", fx.token, "/academia/faltas-aluno/" + uuid.NewString(), `{"quantidade":1,"motivo":"ajuste"}`, http.StatusNotFound},
-		{"nota acima do teto", fx.token, "/academia/notas-aluno/" + fx.notaID.String(), `{"nota":11,"motivo":"ajuste"}`, http.StatusBadRequest},
-		{"falta acima do teto", fx.token, "/academia/faltas-aluno/" + fx.faltaID, `{"quantidade":101,"motivo":"ajuste"}`, http.StatusBadRequest},
+		{"nota de outra academia", fx.tokenProfOutra, "/professor/notas/" + fx.notaID.String(), `{"nota":7,"motivo":"ajuste"}`, http.StatusForbidden},
+		{"falta de outra academia", fx.tokenProfOutra, "/professor/faltas/" + fx.faltaID, `{"quantidade":1,"motivo":"ajuste"}`, http.StatusForbidden},
+		{"nota sem motivo", fx.tokenProf, "/professor/notas/" + fx.notaID.String(), `{"nota":7}`, http.StatusBadRequest},
+		{"falta sem motivo", fx.tokenProf, "/professor/faltas/" + fx.faltaID, `{"quantidade":1}`, http.StatusBadRequest},
+		{"nota inexistente", fx.tokenProf, "/professor/notas/" + uuid.NewString(), `{"nota":7,"motivo":"ajuste"}`, http.StatusNotFound},
+		{"falta inexistente", fx.tokenProf, "/professor/faltas/" + uuid.NewString(), `{"quantidade":1,"motivo":"ajuste"}`, http.StatusNotFound},
+		{"nota acima do teto", fx.tokenProf, "/professor/notas/" + fx.notaID.String(), `{"nota":11,"motivo":"ajuste"}`, http.StatusBadRequest},
+		{"falta acima do teto", fx.tokenProf, "/professor/faltas/" + fx.faltaID, `{"quantidade":101,"motivo":"ajuste"}`, http.StatusBadRequest},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if w := requestCorrecao(fx.router, tc.token, http.MethodPatch, tc.path, tc.body); w.Code != tc.status {
@@ -248,10 +310,10 @@ func TestHTTPIntegrationCorrigirNotaEFalta(t *testing.T) {
 		})
 	}
 
-	if w := requestCorrecao(fx.router, fx.token, http.MethodPatch, "/academia/notas-aluno/"+fx.notaID.String(), `{"nota":7.5,"motivo":"correção de lançamento"}`); w.Code != http.StatusOK {
+	if w := requestCorrecao(fx.router, fx.tokenProf, http.MethodPatch, "/professor/notas/"+fx.notaID.String(), `{"nota":7.5,"motivo":"correção de lançamento"}`); w.Code != http.StatusOK {
 		t.Fatalf("corrigir nota status = %d: %s", w.Code, w.Body.String())
 	}
-	if w := requestCorrecao(fx.router, fx.token, http.MethodPatch, "/academia/faltas-aluno/"+fx.faltaID, `{"quantidade":1,"motivo":"correção de chamada"}`); w.Code != http.StatusOK {
+	if w := requestCorrecao(fx.router, fx.tokenProf, http.MethodPatch, "/professor/faltas/"+fx.faltaID, `{"quantidade":1,"motivo":"correção de chamada"}`); w.Code != http.StatusOK {
 		t.Fatalf("corrigir falta status = %d: %s", w.Code, w.Body.String())
 	}
 	if err := projections.NewNotasProjection(fx.client).Rebuild(); err != nil {
@@ -271,7 +333,7 @@ func TestHTTPIntegrationCorrigirNotaEFalta(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Fatalf("listar %s status = %d: %s", tc.campo, w.Code, w.Body.String())
 		}
-		assertRespostaContemAuditoriaCorrecao(t, w.Body.Bytes(), tc.campo, fx.academia.ID.String())
+		assertRespostaContemAuditoriaCorrecao(t, w.Body.Bytes(), tc.campo, fx.academia.ID.String(), fx.professorID.String())
 	}
 }
 
@@ -303,7 +365,7 @@ func TestHTTPIntegrationCorrigirNotaRecalculaAvaliacaoFinal(t *testing.T) {
 		t.Fatalf("buscar nota despertadora: %v", err)
 	}
 
-	if w := requestCorrecao(fx.router, fx.token, http.MethodPatch, "/academia/notas-aluno/"+notaDespertadora.String(), `{"nota":4,"motivo":"revisão da prova trimestral"}`); w.Code != http.StatusOK {
+	if w := requestCorrecao(fx.router, fx.tokenProf, http.MethodPatch, "/professor/notas/"+notaDespertadora.String(), `{"nota":4,"motivo":"revisão da prova trimestral"}`); w.Code != http.StatusOK {
 		t.Fatalf("corrigir nota despertadora status = %d: %s", w.Code, w.Body.String())
 	}
 
@@ -326,10 +388,10 @@ func TestIntegrationRebuildNotasEFaltasMantemRegistrosCorrigidos(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	fx := setupRegistrosCorrecaoIntegration(t)
 
-	if w := requestCorrecao(fx.router, fx.token, http.MethodPatch, "/academia/notas-aluno/"+fx.notaID.String(), `{"nota":7.5,"motivo":"ajuste para validar rebuild"}`); w.Code != http.StatusOK {
+	if w := requestCorrecao(fx.router, fx.tokenProf, http.MethodPatch, "/professor/notas/"+fx.notaID.String(), `{"nota":7.5,"motivo":"ajuste para validar rebuild"}`); w.Code != http.StatusOK {
 		t.Fatalf("corrigir nota status = %d: %s", w.Code, w.Body.String())
 	}
-	if w := requestCorrecao(fx.router, fx.token, http.MethodPatch, "/academia/faltas-aluno/"+fx.faltaID, `{"quantidade":1,"motivo":"ajuste para validar rebuild"}`); w.Code != http.StatusOK {
+	if w := requestCorrecao(fx.router, fx.tokenProf, http.MethodPatch, "/professor/faltas/"+fx.faltaID, `{"quantidade":1,"motivo":"ajuste para validar rebuild"}`); w.Code != http.StatusOK {
 		t.Fatalf("corrigir falta status = %d: %s", w.Code, w.Body.String())
 	}
 
@@ -407,7 +469,7 @@ func snapshotRegistrosCorrigidos(t *testing.T, client *db.Client, notaID uuid.UU
 	return state
 }
 
-func assertRespostaContemAuditoriaCorrecao(t *testing.T, body []byte, campo, academiaID string) {
+func assertRespostaContemAuditoriaCorrecao(t *testing.T, body []byte, campo, academiaID, professorID string) {
 	t.Helper()
 	var envelope map[string]json.RawMessage
 	if err := json.Unmarshal(body, &envelope); err != nil {
@@ -418,7 +480,7 @@ func assertRespostaContemAuditoriaCorrecao(t *testing.T, body []byte, campo, aca
 		t.Fatalf("decodificar campo %s da resposta: %v; body=%s", campo, err, body)
 	}
 	for _, registro := range registros {
-		if registro["corrigido_por"] == academiaID && registro["registrado_por"] == academiaID && registro["motivo_correcao"] != nil {
+		if registro["corrigido_por"] == professorID && registro["registrado_por"] == academiaID && registro["motivo_correcao"] != nil {
 			return
 		}
 	}
@@ -428,7 +490,7 @@ func assertRespostaContemAuditoriaCorrecao(t *testing.T, body []byte, campo, aca
 func registrarFaltaCorrecao(t *testing.T, fx *registrosCorrecaoFixture, codigo, periodo string, materia uuid.UUID, data string) *httptest.ResponseRecorder {
 	t.Helper()
 	body := fmt.Sprintf(`{"codigo_estudante":"%s","data":"%s","periodo":"%s","materia_disciplinar_id":"%s","quantidade":1}`, codigo, data, periodo, materia)
-	return requestCorrecao(fx.router, fx.token, http.MethodPost, "/academia/faltas-aluno", body)
+	return requestCorrecao(fx.router, fx.tokenProf, http.MethodPost, "/professor/faltas", body)
 }
 
 func TestFaltasPeriodo02EscolarComPeriodoInvalidoRetorna400(t *testing.T) {
@@ -443,7 +505,7 @@ func TestFaltasPeriodo03EscolarSemPeriodoRetorna400(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	fx := setupRegistrosCorrecaoIntegration(t)
 	body := fmt.Sprintf(`{"codigo_estudante":"%s","data":"2026-02-12","materia_disciplinar_id":"%s","quantidade":1}`, fx.codigoAluno, fx.materiaID)
-	w := requestCorrecao(fx.router, fx.token, http.MethodPost, "/academia/faltas-aluno", body)
+	w := requestCorrecao(fx.router, fx.tokenProf, http.MethodPost, "/professor/faltas", body)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "periodo") {
 		t.Fatalf("status=%d %s", w.Code, w.Body.String())
 	}
@@ -467,7 +529,7 @@ func TestFaltasPeriodo05SuperiorComPeriodoDiferenteDaMateriaRetorna400(t *testin
 func TestFaltasPeriodo06PatchComPeriodoNoCorpoRejeitaCampoLegado(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	fx := setupRegistrosCorrecaoIntegration(t)
-	w := requestCorrecao(fx.router, fx.token, http.MethodPatch, "/academia/faltas-aluno/"+fx.faltaID, `{"quantidade":1,"motivo":"ajuste","periodo":"2_trimestre"}`)
+	w := requestCorrecao(fx.router, fx.tokenProf, http.MethodPatch, "/professor/faltas/"+fx.faltaID, `{"quantidade":1,"motivo":"ajuste","periodo":"2_trimestre"}`)
 	if w.Code < 400 || !strings.Contains(w.Body.String(), "periodo") {
 		t.Fatalf("status=%d %s", w.Code, w.Body.String())
 	}
@@ -475,7 +537,7 @@ func TestFaltasPeriodo06PatchComPeriodoNoCorpoRejeitaCampoLegado(t *testing.T) {
 func TestFaltasPeriodo07PatchSemPeriodoPreservaPeriodoOriginal(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	fx := setupRegistrosCorrecaoIntegration(t)
-	w := requestCorrecao(fx.router, fx.token, http.MethodPatch, "/academia/faltas-aluno/"+fx.faltaID, `{"quantidade":1,"motivo":"ajuste sem periodo"}`)
+	w := requestCorrecao(fx.router, fx.tokenProf, http.MethodPatch, "/professor/faltas/"+fx.faltaID, `{"quantidade":1,"motivo":"ajuste sem periodo"}`)
 	if w.Code != http.StatusOK {
 		t.Fatalf("status=%d %s", w.Code, w.Body.String())
 	}
@@ -577,7 +639,7 @@ func TestFaltasPeriodo15HistoricaSemPeriodoListavelECorrigivel(t *testing.T) {
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"periodo":""`) {
 		t.Fatalf("list status=%d %s", w.Code, w.Body.String())
 	}
-	w = requestCorrecao(fx.router, fx.token, http.MethodPatch, "/academia/faltas-aluno/"+fx.faltaID, `{"quantidade":1,"motivo":"ajuste historico"}`)
+	w = requestCorrecao(fx.router, fx.tokenProf, http.MethodPatch, "/professor/faltas/"+fx.faltaID, `{"quantidade":1,"motivo":"ajuste historico"}`)
 	if w.Code != http.StatusOK {
 		t.Fatalf("patch status=%d %s", w.Code, w.Body.String())
 	}

@@ -115,6 +115,9 @@ var EventosEventSourcingAprovados = setDe(
 	// ── Notas, faltas e resultados ──
 	"NotasRegistradas", "FaltasRegistradas", "FaltaRegistrada",
 	"NotaCorrigida", "FaltaCorrigida",
+	// Plano 2, Parte 2: remover uma nota/falta (o evento original fica) e recalcular a
+	// avaliação final quando a nota muda o resultado (guarda valor anterior, novo e motivo).
+	"NotaRemovida", "FaltaRemovida", "AvaliacaoFinalRecalculada",
 	"AvaliacaoFinalEscolar", "AvaliacaoFinalSuperior",
 
 	// ── Estudante: identidade, vínculo e trajetória ──

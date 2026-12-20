@@ -17,7 +17,7 @@ import (
 // (cmd/server/main.go) é uma string fixa, mantida manualmente, separada da
 // lista real de rotas. Quando uma rota nova passa a usar um método HTTP que
 // ainda não constava nessa string (foi o caso de PATCH em
-// /academia/notas-aluno/:id e /academia/faltas-aluno/:id), a chamada direta
+// /professor/notas/:id e /professor/faltas/:id), a chamada direta
 // via curl/Postman continua funcionando normalmente — só o navegador, que faz
 // preflight OPTIONS antes de métodos não "simples", passa a bloquear a
 // requisição real com o erro:
@@ -43,7 +43,7 @@ func TestCORSPreflightAllowsAllRegisteredHTTPMethods(t *testing.T) {
 		t.Fatal("nenhuma rota registrada em setupRouter(); não é possível validar o CORS")
 	}
 
-	req := httptest.NewRequest(http.MethodOptions, "/academia/faltas-aluno/00000000-0000-0000-0000-000000000000", nil)
+	req := httptest.NewRequest(http.MethodOptions, "/professor/faltas/00000000-0000-0000-0000-000000000000", nil)
 	req.Header.Set("Origin", "https://spuri-teste.vercel.app")
 	req.Header.Set("Access-Control-Request-Method", "PATCH")
 	req.Header.Set("Access-Control-Request-Headers", "authorization, content-type")
@@ -83,8 +83,8 @@ func TestCORSPreflightFaltasAlunoAndNotasAlunoAllowPatch(t *testing.T) {
 	router := setupRouter()
 
 	paths := []string{
-		"/academia/notas-aluno/00000000-0000-0000-0000-000000000000",
-		"/academia/faltas-aluno/00000000-0000-0000-0000-000000000000",
+		"/professor/notas/00000000-0000-0000-0000-000000000000",
+		"/professor/faltas/00000000-0000-0000-0000-000000000000",
 	}
 
 	for _, path := range paths {

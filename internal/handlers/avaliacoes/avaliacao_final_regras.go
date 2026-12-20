@@ -730,35 +730,6 @@ func mesmosAnosAcademicos(a, b []string) bool {
 	return true
 }
 
-func getRegraAvaliacaoFinal(c *gin.Context, codigoAcademia, tipoEnsino, anoAcademico, typ string) (*apoio.RegraAvaliacaoFinalDTO, error) {
-	if typ == "" {
-		typ = "normal"
-	}
-	if regra := apoio.RegraAvaliacaoFinalEscolarFixa(codigoAcademia, tipoEnsino, anoAcademico, typ, nil, ""); regra != nil {
-		return regra, nil
-	}
-	rows, err := apoio.GetDbClient(c).DB().Query(`SELECT id,codigo_academia,type,nome,descricao,nivel,anos_academicos,nota_minima_aprovacao,categorias_envolvidas,formula,aplica_se_reprovado_em_type,materias_aplicaveis,limite_materias_pendentes,status,version,nota_despertadora FROM projection_regras_avaliacao_final WHERE codigo_academia=$1 AND nivel=$2 AND type=$3 AND status='ativo' AND (($2 <> 'fundamental' AND $2 <> 'medio') OR ($2 = 'fundamental' AND anos_academicos ? $4) OR ($2 = 'medio' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(anos_academicos) e(v) WHERE split_part(e.v, '|', 2) = $4)))`, codigoAcademia, tipoEnsino, typ, anoAcademico)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var found *apoio.RegraAvaliacaoFinalDTO
-	for rows.Next() {
-		r, err := apoio.ScanRegra(rows)
-		if err != nil {
-			return nil, err
-		}
-		if found != nil {
-			return nil, fmt.Errorf("mais de uma regra ativa aplicável")
-		}
-		found = &r
-	}
-	if found == nil {
-		return nil, fmt.Errorf("nenhuma regra ativa de avaliação final encontrada para type=%s nivel=%s ano=%s", typ, tipoEnsino, anoAcademico)
-	}
-	return found, nil
-}
-
 func uuidStrings(ids []uuid.UUID) []string {
 	out := make([]string, 0, len(ids))
 	for _, id := range ids {
@@ -1029,27 +1000,6 @@ func formulaContemPeriodo(n *apoio.FormulaAST, periodoAtual string) bool {
 		return n.Periodo == periodoAtual
 	}
 	return formulaContemPeriodo(n.Left, periodoAtual) || formulaContemPeriodo(n.Right, periodoAtual)
-}
-
-func carregarNotasFormula(c *gin.Context, codigoEstudante, codigoAcademia, anoLectivo string, categorias []string) (map[string]map[string][]float64, error) {
-	rows, err := apoio.GetDbClient(c).DB().Query(`SELECT categoria,periodo,nota FROM projection_notas WHERE codigo_estudante=$1 AND codigo_academia=$2 AND ano_lectivo=$3 AND categoria=ANY($4)`, codigoEstudante, codigoAcademia, anoLectivo, pq.Array(categorias))
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]map[string][]float64{}
-	for rows.Next() {
-		var cat, per string
-		var nota float64
-		if err := rows.Scan(&cat, &per, &nota); err != nil {
-			return nil, err
-		}
-		if out[cat] == nil {
-			out[cat] = map[string][]float64{}
-		}
-		out[cat][per] = append(out[cat][per], nota)
-	}
-	return out, rows.Err()
 }
 
 func _sqlNoRows(err error) bool { return err == sql.ErrNoRows }

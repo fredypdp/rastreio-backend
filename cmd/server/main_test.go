@@ -248,12 +248,14 @@ func TestNotasAndFaltasExposeApenasRotasSuportadas(t *testing.T) {
 		method string
 		path   string
 	}{
-		{http.MethodPost, "/academia/notas-aluno"},
-		{http.MethodPost, "/academia/notas-aluno/async"},
-		{http.MethodPost, "/academia/faltas-aluno"},
-		{http.MethodPost, "/academia/faltas-aluno/async"},
-		{http.MethodPatch, "/academia/notas-aluno/00000000-0000-0000-0000-000000000000"},
-		{http.MethodPatch, "/academia/faltas-aluno/00000000-0000-0000-0000-000000000000"},
+		// Plano 2, Parte 2: lançar e corrigir é só do professor.
+		{http.MethodPost, "/professor/notas"},
+		{http.MethodPost, "/professor/notas/async"},
+		{http.MethodPost, "/professor/faltas"},
+		{http.MethodPost, "/professor/faltas/async"},
+		{http.MethodPatch, "/professor/notas/00000000-0000-0000-0000-000000000000"},
+		{http.MethodPatch, "/professor/faltas/00000000-0000-0000-0000-000000000000"},
+		{http.MethodPut, "/professor/faltas/00000000-0000-0000-0000-000000000000/desvincular-sumario"},
 		{http.MethodGet, "/notas"},
 		{http.MethodGet, "/faltas"},
 		{http.MethodGet, "/notas-estudante/ABC1234"},
@@ -273,6 +275,14 @@ func TestNotasAndFaltasExposeApenasRotasSuportadas(t *testing.T) {
 		method string
 		path   string
 	}{
+		// Plano 2, Parte 2: a escrita da academia (e do secretário) foi fechada, sem rota 410.
+		{http.MethodPost, "/academia/notas-aluno"},
+		{http.MethodPost, "/academia/notas-aluno/async"},
+		{http.MethodPost, "/academia/faltas-aluno"},
+		{http.MethodPost, "/academia/faltas-aluno/async"},
+		{http.MethodPatch, "/academia/notas-aluno/00000000-0000-0000-0000-000000000000"},
+		{http.MethodPatch, "/academia/faltas-aluno/00000000-0000-0000-0000-000000000000"},
+		{http.MethodPut, "/academia/faltas-aluno/00000000-0000-0000-0000-000000000000/desvincular-sumario"},
 		{http.MethodPut, "/academia/notas-aluno"},
 		{http.MethodPatch, "/academia/notas-aluno"},
 		{http.MethodDelete, "/academia/notas-aluno"},

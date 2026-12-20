@@ -58,6 +58,25 @@ type FaltaCorrigidaEvent struct {
 func (e *FaltaCorrigidaEvent) GetPayload() interface{} { return e }
 func (e *FaltaCorrigidaEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
 
+// FaltaRemovidaEvent registra que uma falta lançada foi REMOVIDA pelo professor
+// (Plano 2, Parte 2). O evento FaltasRegistradas original continua no ledger.
+type FaltaRemovidaEvent struct {
+	BaseEvent
+	FaltaID              uuid.UUID
+	CodigoAcademia       string
+	AnoLectivo           string
+	Periodo              string
+	Data                 time.Time
+	MateriaDisciplinarID uuid.UUID
+	QuantidadeAnterior   int
+	Motivo               string
+	RemovidoPor          uuid.UUID
+	RemovidoEm           time.Time
+}
+
+func (e *FaltaRemovidaEvent) GetPayload() interface{} { return e }
+func (e *FaltaRemovidaEvent) ToJSON() ([]byte, error) { return json.Marshal(e) }
+
 // ============================================================================
 // Helpers internos
 // ============================================================================
@@ -180,6 +199,49 @@ func (e *Estudante) CorrigirFalta(faltaAnteriorID uuid.UUID, codigoAcademia, ano
 	return e.Apply(event)
 }
 
+// RemoverFalta emite FaltaRemovida. O motivo é obrigatório e a falta tem de existir.
+func (e *Estudante) RemoverFalta(faltaID uuid.UUID, codigoAcademia, anoLectivo, periodo string, data time.Time, materiaID uuid.UUID, quantidadeAnterior int, motivo string, removidoPor uuid.UUID) error {
+	if e.CodigoAcademia == nil || *e.CodigoAcademia != codigoAcademia {
+		return fmt.Errorf("estudante não pertence a esta academia")
+	}
+	if faltaID == uuid.Nil {
+		return fmt.Errorf("id da falta inválido")
+	}
+	if strings.TrimSpace(motivo) == "" {
+		return fmt.Errorf("motivo da remoção é obrigatório")
+	}
+	if e.localizarChaveFalta(codigoAcademia, anoLectivo, periodo, data, materiaID) == "" {
+		return fmt.Errorf("falta original não encontrada para remoção")
+	}
+	event := &FaltaRemovidaEvent{
+		BaseEvent: BaseEvent{EventType: "FaltaRemovida", AggregateID: e.ID},
+		FaltaID:   faltaID, CodigoAcademia: codigoAcademia, AnoLectivo: anoLectivo, Periodo: periodo, Data: data,
+		MateriaDisciplinarID: materiaID, QuantidadeAnterior: quantidadeAnterior,
+		Motivo: strings.TrimSpace(motivo), RemovidoPor: removidoPor, RemovidoEm: time.Now(),
+	}
+	e.RaiseEvent(event)
+	return e.Apply(event)
+}
+
+// localizarChaveFalta devolve a chave registrada da falta (com o fallback das faltas
+// anteriores à Tarefa 34, indexadas com periodo vazio), ou "" se não existir.
+func (e *Estudante) localizarChaveFalta(codigoAcademia, anoLectivo, periodo string, data time.Time, materiaID uuid.UUID) string {
+	if e.FaltasRegistradasPorChave == nil {
+		return ""
+	}
+	chave := chaveFalta(e.CodigoEstudante, codigoAcademia, anoLectivo, periodo, data, materiaID)
+	if e.FaltasRegistradasPorChave[chave] {
+		return chave
+	}
+	if periodo != "" {
+		legado := chaveFalta(e.CodigoEstudante, codigoAcademia, anoLectivo, "", data, materiaID)
+		if e.FaltasRegistradasPorChave[legado] {
+			return legado
+		}
+	}
+	return ""
+}
+
 // ============================================================================
 // Apply handlers
 // ============================================================================
@@ -208,3 +270,19 @@ func (e *Estudante) applyFaltasRegistradas(event DomainEvent) error {
 }
 
 func (e *Estudante) applyFaltaCorrigida(event DomainEvent) error { return nil }
+
+// applyFaltaRemovida libera a chave: a falta deixa de existir e pode ser lançada de novo.
+func (e *Estudante) applyFaltaRemovida(event DomainEvent) error {
+	data, err := json.Marshal(event.GetPayload())
+	if err != nil {
+		return fmt.Errorf("applyFaltaRemovida: marshal error: %w", err)
+	}
+	var ev FaltaRemovidaEvent
+	if err := json.Unmarshal(data, &ev); err != nil {
+		return fmt.Errorf("applyFaltaRemovida: unmarshal error: %w", err)
+	}
+	if chave := e.localizarChaveFalta(ev.CodigoAcademia, ev.AnoLectivo, ev.Periodo, ev.Data, ev.MateriaDisciplinarID); chave != "" {
+		delete(e.FaltasRegistradasPorChave, chave)
+	}
+	return nil
+}

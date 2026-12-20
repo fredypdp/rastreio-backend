@@ -55,6 +55,7 @@ func (p *NotasProjection) Handle(event db.Event) error {
 	handlers := map[string]func(db.Event) error{
 		"NotasRegistradas": p.handleNotasRegistradas,
 		"NotaCorrigida":    p.handleNotaCorrigida,
+		"NotaRemovida":     p.handleNotaRemovida,
 	}
 	if handler, ok := handlers[event.EventType]; ok {
 		utils.Debugf("[DEBUG] [notas] Processando %s: %s", event.EventType, event.EventID)
@@ -78,7 +79,7 @@ func (p *NotasProjection) Rebuild() error {
 			event_version, payload, metadata, occurred_at, recorded_at,
 			ledger_hash, previous_hash
 		FROM spuri_ledger
-		WHERE event_type IN ('NotasRegistradas', 'NotaCorrigida')
+		WHERE event_type IN ('NotasRegistradas', 'NotaCorrigida', 'NotaRemovida')
 		ORDER BY id ASC
 	`)
 	if err != nil {
@@ -193,6 +194,25 @@ func (p *NotasProjection) handleNotaCorrigida(event db.Event) error {
 	}
 	if rows, _ := result.RowsAffected(); rows != 1 {
 		return fmt.Errorf("handleNotaCorrigida: nota original %s não encontrada", payload.NotaAnteriorID)
+	}
+	return nil
+}
+
+// handleNotaRemovida tira a nota da projeção (Plano 2, Parte 2). O evento original
+// continua no ledger; o rebuild repete registro -> remoção na mesma ordem.
+func (p *NotasProjection) handleNotaRemovida(event db.Event) error {
+	var payload struct {
+		NotaID uuid.UUID `json:"NotaID"`
+	}
+	if err := json.Unmarshal(event.Payload, &payload); err != nil {
+		return fmt.Errorf("handleNotaRemovida: parse error: %w", err)
+	}
+	result, err := p.client.DB().Exec(`DELETE FROM projection_notas WHERE id=$1`, payload.NotaID)
+	if err != nil {
+		return fmt.Errorf("handleNotaRemovida: exec error: %w", err)
+	}
+	if rows, _ := result.RowsAffected(); rows != 1 {
+		return fmt.Errorf("handleNotaRemovida: nota %s não encontrada", payload.NotaID)
 	}
 	return nil
 }

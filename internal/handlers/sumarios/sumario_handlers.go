@@ -315,3 +315,40 @@ func resolverCodigoAcademiaSumarios(c *gin.Context, userID uuid.UUID) (string, e
 	}
 	return a.CodigoAcademia, nil
 }
+
+// ListarSumariosDoProfessor — GET /professor/sumarios?materia_id=&periodo=&ano_academico=. Os sumários que o professor
+// pode ligar às faltas que lança: só os de matérias a que ele tem vínculo ativo (materia_id é obrigatório).
+func ListarSumariosDoProfessor(c *gin.Context) {
+	lanc, ok := apoio.ProfessorComoLancador(c)
+	if !ok {
+		return
+	}
+	materiaIDTexto := c.Query("materia_id")
+	materiaID, err := uuid.Parse(materiaIDTexto)
+	if err != nil {
+		utils.RespondWithValidationError(c, fmt.Errorf("materia_id é obrigatório e deve ser um UUID válido"))
+		return
+	}
+	tem, err := apoio.ProfessorTemVinculoComMateria(c, lanc, materiaID)
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
+	if !tem {
+		utils.RespondWithForbiddenError(c, "você não leciona esta matéria")
+		return
+	}
+	var periodo, anoAcademico *string
+	if v := c.Query("periodo"); v != "" {
+		periodo = &v
+	}
+	if v := c.Query("ano_academico"); v != "" {
+		anoAcademico = &v
+	}
+	sumarios, err := apoio.GetSumariosProjection(c).GetByAcademia(lanc.Academia.CodigoAcademia, &materiaIDTexto, periodo, anoAcademico)
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"sumarios": sumarios})
+}

@@ -379,19 +379,66 @@ func executarRegraAvaliacaoFinalAutomatica(
 	regra RegraAvaliacaoFinalDTO,
 	overlay *NotaFormulaOverlay,
 ) (gin.H, bool, error) {
-	formulaExecucao := regra.Formula
-	materiasAplicaveis, err := materiasAplicaveisAvaliacaoFinal(c, codigoAcademia, tipoEnsino, anoAcademicoAtual, regra, estudanteDTO)
+	params, err := ConstruirAvaliacaoFinal(c, estudanteDTO, codigoAcademia, anoLectivo, tipoEnsino, anoAcademicoAtual, regra, overlay, nil)
 	if err != nil {
 		return nil, false, err
 	}
+	if err := estudante.RegistrarAvaliacaoFinalParametros(*params); err != nil {
+		if strings.Contains(err.Error(), "já registrada") {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+
+	resultado := gin.H{
+		"type":                   regra.Type,
+		"aprovado":               params.Aprovado,
+		"nota_final":             params.NotaFinal,
+		"nota_minima_aprovacao":  regra.NotaMinimaAprovacao,
+		"proximo_ano_academico":  params.ProximoAnoAcademico,
+		"resultados_materias":    params.ResultadosMaterias,
+		"aprovado_com_pendencia": params.AprovadoComPendencia,
+		"pendencias_geradas":     params.PendenciasGeradas,
+	}
+	if regra.NotaDespertadora != nil && strings.TrimSpace(*regra.NotaDespertadora) != "" {
+		resultado["nota_despertadora"] = strings.TrimSpace(*regra.NotaDespertadora)
+	}
+	if overlay != nil {
+		resultado["categoria_despertada"] = overlay.Categoria
+		resultado["materia_despertadora_id"] = overlay.MateriaID
+	}
+	if params.MotivoProgressao != nil {
+		resultado["motivo_progressao"] = *params.MotivoProgressao
+		resultado["sem_oferta_do_proximo_ano_academico_na_academia"] = true
+	}
+	return resultado, true, nil
+}
+
+// ConstruirAvaliacaoFinal calcula uma avaliação final (resultado por matéria, nota final, progressão)
+// SEM gravar nada. É o mesmo cálculo do primeiro lançamento e do recálculo (Plano 2, Parte 2).
+// turmasOverride, quando não nulo, substitui as turmas atuais do estudante no campo "turmas removidas"
+// (no recálculo as turmas atuais podem ser as do ano seguinte, e as de origem é que contam).
+func ConstruirAvaliacaoFinal(
+	c *gin.Context,
+	estudanteDTO *projections.EstudanteDTO,
+	codigoAcademia, anoLectivo, tipoEnsino, anoAcademicoAtual string,
+	regra RegraAvaliacaoFinalDTO,
+	overlay *NotaFormulaOverlay,
+	turmasOverride []string,
+) (*aggregates.ParametrosAvaliacaoFinal, error) {
+	formulaExecucao := regra.Formula
+	materiasAplicaveis, err := materiasAplicaveisAvaliacaoFinal(c, codigoAcademia, tipoEnsino, anoAcademicoAtual, regra, estudanteDTO)
+	if err != nil {
+		return nil, err
+	}
 	if len(materiasAplicaveis) == 0 {
-		return nil, false, fmt.Errorf("nenhuma matéria aplicável encontrada para avaliação final")
+		return nil, fmt.Errorf("nenhuma matéria aplicável encontrada para avaliação final")
 	}
 	resultadosMaterias, notaFinal, aprovado, aprovadoComPendencia, pendenciasGeradas, err := CalcularResultadoMateriasAvaliacaoFinal(
 		c, estudanteDTO.CodigoEstudante, codigoAcademia, anoLectivo, tipoEnsino, anoAcademicoAtual, regra, materiasAplicaveis, overlay,
 	)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 
 	var cursoMedioUUID, cursoSuperiorUUID *uuid.UUID
@@ -407,7 +454,7 @@ func executarRegraAvaliacaoFinalAutomatica(
 	}
 
 	if err := ValidarNivelAtualDoEstudante(estudanteDTO, tipoEnsino, anoAcademicoAtual); err != nil {
-		return nil, false, err
+		return nil, err
 	}
 
 	var proximoAnoAcademico *string
@@ -434,71 +481,45 @@ func executarRegraAvaliacaoFinalAutomatica(
 		proximoAnoAcademico = anoSuperiorDepois
 	}
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 
-	turmasAtuais := BuscarTurmasDoEstudante(c, estudanteDTO.CodigoEstudante, codigoAcademia)
+	turmasAtuais := turmasOverride
+	if turmasAtuais == nil {
+		turmasAtuais = BuscarTurmasDoEstudante(c, estudanteDTO.CodigoEstudante, codigoAcademia)
+	}
 	var turmaAtual *string
 	if len(turmasAtuais) > 0 {
 		turmaAtual = &turmasAtuais[0]
 	}
-
-	if err := estudante.RegistrarAvaliacaoFinal(
-		codigoAcademia,
-		anoLectivo,
-		tipoEnsino,
-		anoAcademicoAtual,
-		proximoAnoAcademico,
-		turmaAtual,
-		turmasAtuais,
-		aprovado,
-		nil,
-		regra.Type,
-		notaFinal,
-		regra.NotaMinimaAprovacao,
-		&regra.ID,
-		formulaExecucao,
-		regra.AplicaSeReprovadoEmType,
-		CursoSnapshotAvaliacaoFinal(tipoEnsino, cursoMedioUUID, cursoSuperiorUUID),
-		motivoProgressao,
-		resultadosMaterias,
-		aprovadoComPendencia,
-		pendenciasGeradas,
-		aggregates.AvaliacaoFinalSuperiorProgressao{
+	regraID := regra.ID
+	return &aggregates.ParametrosAvaliacaoFinal{
+		CodigoAcademia:          codigoAcademia,
+		AnoLectivo:              anoLectivo,
+		TipoEnsino:              tipoEnsino,
+		AnoAcademicoAtual:       anoAcademicoAtual,
+		ProximoAnoAcademico:     proximoAnoAcademico,
+		CodigoTurma:             turmaAtual,
+		CodigosTurmasRemovidas:  turmasAtuais,
+		Aprovado:                aprovado,
+		Type:                    regra.Type,
+		NotaFinal:               notaFinal,
+		NotaMinimaAprovacao:     regra.NotaMinimaAprovacao,
+		RegraAvaliacaoFinalID:   &regraID,
+		FormulaSnapshot:         formulaExecucao,
+		AplicaSeReprovadoEmType: regra.AplicaSeReprovadoEmType,
+		CursoIDSnapshot:         CursoSnapshotAvaliacaoFinal(tipoEnsino, cursoMedioUUID, cursoSuperiorUUID),
+		MotivoProgressao:        motivoProgressao,
+		ResultadosMaterias:      resultadosMaterias,
+		AprovadoComPendencia:    aprovadoComPendencia,
+		PendenciasGeradas:       pendenciasGeradas,
+		Progressao: aggregates.AvaliacaoFinalSuperiorProgressao{
 			SemestreAtualAvaliado: semestreAvaliado,
 			ProximoSemestreAtual:  proximoSemestre,
 			AnoSuperiorAntes:      anoSuperiorAntes,
 			AnoSuperiorDepois:     anoSuperiorDepois,
 		},
-	); err != nil {
-		if strings.Contains(err.Error(), "já registrada") {
-			return nil, false, nil
-		}
-		return nil, false, err
-	}
-
-	resultado := gin.H{
-		"type":                   regra.Type,
-		"aprovado":               aprovado,
-		"nota_final":             notaFinal,
-		"nota_minima_aprovacao":  regra.NotaMinimaAprovacao,
-		"proximo_ano_academico":  proximoAnoAcademico,
-		"resultados_materias":    resultadosMaterias,
-		"aprovado_com_pendencia": aprovadoComPendencia,
-		"pendencias_geradas":     pendenciasGeradas,
-	}
-	if regra.NotaDespertadora != nil && strings.TrimSpace(*regra.NotaDespertadora) != "" {
-		resultado["nota_despertadora"] = strings.TrimSpace(*regra.NotaDespertadora)
-	}
-	if overlay != nil {
-		resultado["categoria_despertada"] = overlay.Categoria
-		resultado["materia_despertadora_id"] = overlay.MateriaID
-	}
-	if motivoProgressao != nil {
-		resultado["motivo_progressao"] = *motivoProgressao
-		resultado["sem_oferta_do_proximo_ano_academico_na_academia"] = true
-	}
-	return resultado, true, nil
+	}, nil
 }
 
 func CursoSnapshotAvaliacaoFinal(tipoEnsino string, cursoMedioUUID, cursoSuperiorUUID *uuid.UUID) *uuid.UUID {
@@ -561,12 +582,17 @@ func CalcularResultadoMateriasAvaliacaoFinal(
 	overlay *NotaFormulaOverlay,
 ) ([]aggregates.ResultadoMateriaAvaliacaoFinal, float64, bool, bool, []aggregates.MateriaPendenteGerada, error) {
 	if regra.Fixed && regra.AplicaSeReprovadoEmType != nil {
-		prev, err := GetAvaliacaoFinalProjection(c).GetResultadoByType(codigoEstudante, codigoAcademia, anoLectivo, tipoEnsino, anoAcademicoAtual, *regra.AplicaSeReprovadoEmType)
-		if err != nil || prev == nil {
-			return nil, 0, false, false, nil, fmt.Errorf("avaliação '%s' exige reprovação anterior em '%s'", regra.Type, *regra.AplicaSeReprovadoEmType)
-		}
 		var anteriores []aggregates.ResultadoMateriaAvaliacaoFinal
-		_ = json.Unmarshal(prev.ResultadosMaterias, &anteriores)
+		if ov, ok := resultadoAnteriorOverride(c, *regra.AplicaSeReprovadoEmType); ok {
+			// Recálculo: o resultado anterior da cadeia NOVA ainda não está na projeção.
+			anteriores = ov
+		} else {
+			prev, err := GetAvaliacaoFinalProjection(c).GetResultadoByType(codigoEstudante, codigoAcademia, anoLectivo, tipoEnsino, anoAcademicoAtual, *regra.AplicaSeReprovadoEmType)
+			if err != nil || prev == nil {
+				return nil, 0, false, false, nil, fmt.Errorf("avaliação '%s' exige reprovação anterior em '%s'", regra.Type, *regra.AplicaSeReprovadoEmType)
+			}
+			_ = json.Unmarshal(prev.ResultadosMaterias, &anteriores)
+		}
 		reprovadas := map[uuid.UUID]bool{}
 		for _, r := range anteriores {
 			if !r.Aprovado {
