@@ -4,6 +4,8 @@ Atualizado em 2026-12-19. Este plano e o `Plano de Atualizações 1.md` são **p
 
 Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano de cursos técnicos, antiga 16) já tem itens implementados (Tarefas 116, 117 e 134).
 
+**Atualização de 2026-12-22 (só plano):** a **Parte 11** foi dividida em etapas (11-1 a 11-6), a começar pelo canal único de requisições no front-end. Entraram a **Fase 0 — Correções imediatas** (**Parte 33**: «Cancelar» que aprova solicitações, bloqueio e novos nomes da interrupção, desvinculação e revinculação; **Parte 34**: entidade e referência no pagamento por referência e documentação de finanças) e as **Partes 35** (limite de faltas sem teto e passo opcional no Guia), **36** (página de provedores e adesão à Intelize), **37** (integração com a Intelize) e **38** (regras de situação acadêmica por instituição). Base conferida: back-end `main` @ `12ebc53` e front-end `main` @ `52ade5b`, por leitura do código; **nada foi executado**.
+
 **Base lida em 2026-12-15:** back-end `main` @ `f42a677` (Tarefa 149) e front-end `main` @ `165a8b9` (Tarefa 52), por clonagem dos repositórios `rastreio-backend` e `rastreio-frontend`. Tudo o que aparece como "já existe" nas Partes novas foi conferido nesse código; o que não foi conferido está dito.
 
 **Sincronização de 2026-12-17:** back-end `main` @ `5f8a8e9` (Tarefa 150, API 7.4.0) e front-end `main` @ `87ac444` (Tarefa 53), por clonagem. Entraram as **Partes 27, 29 e 28** (criadas em 2026-12-14 pela Tarefa 150 como Partes 11, 12 e 13; **renumeradas** porque aqui as Partes 11 a 26 já estavam em uso) e o **Estado da Parte 17** passou a Parcial (botões de anular e cancelar desabilitados no front-end pela Tarefa 53). O que a Tarefa 150 e a 53 citam como "Parte 11", "Parte 12" e "Parte 13 do Plano 2" são as Partes **27, 28 e 29** deste arquivo. Não foram executados testes nesta sincronização; a leitura foi do plano, do commit e do documento da Tarefa 150.
@@ -35,8 +37,11 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 
 | Fase | Parte | O que é | Depende de | Estado | Tarefa |
 |---|---|---|---|---|---|
+| **0 — Correções imediatas** | 33 | Situação acadêmica: corrigir o «Cancelar» que aprova, bloquear as ações e dar nomes completos *(urgente)* | — | Pendente | |
+| | 34 | Pagamento por referência: entidade e referência sempre devolvidas, guardadas e mostradas; documentação de finanças *(urgente)* | Parte 8 do Plano 1 (feita) | Pendente | |
 | **1 — Notas e avaliação final do superior (antes da primeira instituição)** | 2 | Notas e faltas só por professores + recálculo da avaliação final *(antiga 13)* | Parte 4 do Plano 1 | **Implementado ✅** (back-end Tarefa 153; front-end Tarefa 56) | |
 | | 3 | Avaliação final do ensino superior fixa no código *(antiga 14)* | Parte 2 do Plano 1; Parte 2 | Pendente | |
+| | 35 | Limite de faltas sem teto e passo opcional no Guia de Configuração | Tarefa 117 (feita) | Pendente | |
 | | 32 | Mostrar o recálculo da avaliação final nas telas (resultado anterior, motivo e aviso) *(criada em 2026-12-20)* | Parte 2 (feita); Parte 3 (as telas do superior mudam com ela) | Pendente | |
 | **2 — Urgências e fundações do painel** | 11 | Cache do painel com invalidação por aviso do servidor *(urgente)* | — | Pendente | |
 | | 30 | **Urgente:** demonstração gratuita não pode estar habilitada quando a academia tem plano ou módulo pago em curso | Parte 9 do Plano 1 (feita) | Implementado | 152 (back) · 55 (front) |
@@ -48,8 +53,10 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 15 | Página "Encarregados" | 9 (correção), 13 | Pendente | |
 | | 31 | Credenciais do secretário por e-mail também no cadastro *(canal padrão dos usuários administrativos)* | Tarefa 152 (feita); relacionada com a 24 | Pendente | |
 | | 27 | Remoção total do suporte a upload e armazenamento de documento do NIF (o NIF fica só como código no campo) | Tarefas 149, 150 e 53 (feitas) | Pendente | |
-| **4 — Finanças e facturação** | 10 | Complemento da Parte 11 do Plano 1: bloquear a data de início na atribuição manual (só front-end) | Parte 11 do Plano 1 (feita) | Pendente | |
-| | 16 | Uma referência de pagamento por cobrança e provedor | Parte 8 do Plano 1 (feita) | Pendente | |
+| **4 — Finanças e facturação** | 36 | Página de provedores: ordem Intelize, AppyPay, PayPay; passo a passo em cartões; adesão à Intelize | — | Pendente | |
+| | 37 | Integração com a Intelize como provedor | Partes 34 e 36; respostas e credenciais da Intelize | Pendente | |
+| | 10 | Complemento da Parte 11 do Plano 1: bloquear a data de início na atribuição manual (só front-end) | Parte 11 do Plano 1 (feita) | Pendente | |
+| | 16 | Uma referência de pagamento por cobrança e provedor | Parte 8 do Plano 1 (feita); Parte 34 | Pendente | |
 | | 17 | Pagamentos a resolver manualmente; revisão das regras de anular, cancelar e reativar | 16 | Parcial | 53 (front) |
 | | 18 | Prazo do plano contratado: conferência e testes | Partes 9 a 11 do Plano 1 (feitas) | Pendente | |
 | | 19 | Factura e recibo no lugar da FR | Parte 12 do Plano 1 (feita) | Pendente | |
@@ -65,22 +72,24 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 4 | Horários das turmas *(antiga 15)* | Parte 4 do Plano 1 | Pendente | |
 | | 6 | Material de apoio *(antiga 17)* | Partes 4 e 9 do Plano 1 | Pendente | |
 | | 7 | Refazer matrícula *(antiga 18)* | Parte 8 do Plano 1; Parte 2 | Pendente | |
+| | 38 | Regras de interrupção, desvinculação e revinculação por instituição, no código *(sugestão)* | Parte 33; normas da instituição | Pendente | |
 | **7 — Comunidade e ajuda** | 1 | Módulo Comunidade: Eventos | Partes 4 e 9 do Plano 1; preço do módulo | Pendente | |
 | | 26 | Guia de regras e processos na página "Ajuda" | 12, 14 (versão inicial); cada Parte a atualiza | Pendente | |
 
 ## Ordem de execução e por quê
 
-1. **Fase 1 — antes da primeira instituição começar.** A primeira instituição real (ensino superior) entra em pouco tempo. As **Partes 2 e 3** mexem em notas, faltas e avaliação final; feitas **antes** do uso real só há dados de demonstração e teste, e depois toda mudança precisa migrar dados reais (regra 23). A **Parte 2** primeiro e a **Parte 3** junto dela (a limpeza da configuração de avaliação final por academia é a mesma tarefa, e a 3 espera a 2). No Plano 1, a Parte 24 depende da **Parte 2 deste plano**.
-2. **Fase 2.** O cache (11) vem **primeiro** por ser urgente para o início de uso e porque toda tela nova que nasce depois já deve usar a camada de cache. A terminologia (12) vem cedo para as telas novas já saírem com os termos certos; ambas mexem muito no front-end, então **uma tarefa por vez** nele. A regra de vínculo (13, back-end) e o manifesto de páginas (14, front-end) podem andar em paralelo; a Parte 15 precisa da 13. **A Parte 30 (urgente) abre a fase, antes até do cache:** é uma regra de negócio do back-end, pequena, que impede a demonstração gratuita em academia que já paga.
+0. **Fase 0 — antes de tudo.** A **Parte 33** corrige um defeito que **aprova** pedidos quando a pessoa cancela. A **Parte 34** repõe o pagamento por referência, que sem a entidade e a referência não funciona. A 33 é pequena e só de front-end: vai primeiro.
+1. **Fase 1 — antes da primeira instituição começar.** A primeira instituição real (ensino superior) entra em pouco tempo. As **Partes 2 e 3** mexem em notas, faltas e avaliação final; feitas **antes** do uso real só há dados de demonstração e teste, e depois toda mudança precisa migrar dados reais (regra 23). A **Parte 2** primeiro e a **Parte 3** junto dela (a limpeza da configuração de avaliação final por academia é a mesma tarefa, e a 3 espera a 2). No Plano 1, a Parte 24 depende da **Parte 2 deste plano**. A **Parte 35** é pequena e entra depois da 3: a instituição define o limite de faltas quando prepara o ano letivo.
+2. **Fase 2.** O cache (11) vem **primeiro** por ser urgente para o início de uso e porque toda tela nova que nasce depois já deve usar a camada de cache. A terminologia (12) vem cedo para as telas novas já saírem com os termos certos; ambas mexem muito no front-end, então **uma tarefa por vez** nele. A regra de vínculo (13, back-end) e o manifesto de páginas (14, front-end) podem andar em paralelo; a Parte 15 precisa da 13. **A Parte 30 (urgente) abre a fase, antes até do cache:** é uma regra de negócio do back-end, pequena, que impede a demonstração gratuita em academia que já paga. A Parte 11 anda por etapas: a **11-1** (canal único no front-end) pode começar já e não muda comportamento.
 3. **Fase 3.** A **correção urgente da Parte 9** (BI do encarregado passa para a conta dele) abre a fase e é pré-requisito do NIF do pagador (Parte 20) e da página de Encarregados (15). Depois, a 15 e o resto da Parte 9 (passaporte). A **Parte 31** (credenciais do secretário por e-mail no cadastro) é pequena e independente: pode entrar a qualquer momento da fase; se a **Parte 24** for feita antes, ela entrega a escolha de canal e a 31 só a usa.
-4. **Fase 4.** Primeiro o que reduz conflito e erro (10, 16, 17, 18); depois a facturação em ordem de dependência: **19 (sequência FT→RC) → 20 (NIF) → 21 (isenção e catálogo)**; as **multas (22)** por último, porque precisam da reserva de dívida (16), do catálogo de cobranças (21) e de um executor de tarefas agendadas.
+4. **Fase 4.** A **Parte 36** abre a fase: a adesão à Intelize demora em média de 1 a 3 meses, por isso o passo a passo deve chegar cedo às instituições; a **37** (integração) corre enquanto elas esperam as credenciais. Depois, primeiro o que reduz conflito e erro (10, 16, 17, 18); depois a facturação em ordem de dependência: **19 (sequência FT→RC) → 20 (NIF) → 21 (isenção e catálogo)**; as **multas (22)** por último, porque precisam da reserva de dívida (16), do catálogo de cobranças (21) e de um executor de tarefas agendadas.
 5. **Fase 5.** A Parte 23 (eliminar serviço) pode andar em qualquer momento depois da Fase 2. As Partes 24 e 25 pertencem às notificações do Plano 1: a **24 espera a Parte 21 do Plano 1** (ou se junta a ela); a **25 não espera** e usa o envio de e-mail existente.
 6. **Fase 6.** **5 e 8** (já liberadas), **4**, **6** e, por último, a **7**, que espera a Parte 2 (Fase 1).
 7. **Fase 7.** A Comunidade (1) está **bloqueada** pela definição do preço e do plano do módulo; sem plano contratável ela não pode ser entregue. O guia de Ajuda (26) pode sair numa primeira versão antes, e é atualizado por todas as outras.
 
 **Atenção, ordem a confirmar:** em 2026-12-12 as **Partes 2 e 3** já estavam decididas como a próxima tarefa, e a **Parte 1** e a **Parte 10** como as primeiras do plano. Agora as **Partes 2 e 3 abrem o plano** (a primeira instituição real entra em pouco tempo), o cache e as fundações vêm logo a seguir por serem urgentes para o início de uso, e a Comunidade foi para o fim porque está bloqueada pelo preço. Se você prefere outra ordem, é só trocar as fases; as dependências acima não mudam.
 
-**Numeração:** as Partes 2 a 9 foram as Partes 13 a 20 do Plano 1 (13→2, 14→3, 15→4, 16→5, 17→6, 18→7, 19→8, 20→9). A Parte 10 foi criada em 2026-12-06; as Partes 11 a 26 foram criadas em 2026-12-15; as Partes 27, 28 e 29 foram pedidas em 2026-12-14 (Tarefa 150, que as chamou de 11, 12 e 13) e renumeradas em 2026-12-17; a Parte 30 foi criada em 2026-12-18, a Parte 31 em 2026-12-19 (Tarefa 152) e a **Parte 32 em 2026-12-20**. Tarefas e commits anteriores a 2026-12-05 citam os números antigos.
+**Numeração:** as Partes 2 a 9 foram as Partes 13 a 20 do Plano 1 (13→2, 14→3, 15→4, 16→5, 17→6, 18→7, 19→8, 20→9). A Parte 10 foi criada em 2026-12-06; as Partes 11 a 26 foram criadas em 2026-12-15; as Partes 27, 28 e 29 foram pedidas em 2026-12-14 (Tarefa 150, que as chamou de 11, 12 e 13) e renumeradas em 2026-12-17; a Parte 30 foi criada em 2026-12-18, a Parte 31 em 2026-12-19 (Tarefa 152) e a **Parte 32 em 2026-12-20**; as Partes 33 a 38 foram criadas em 2026-12-22. Tarefas e commits anteriores a 2026-12-05 citam os números antigos.
 
 ---
 
@@ -90,6 +99,10 @@ Cada Parte, quando for implementada, atualiza na **mesma entrega** o que está a
 
 | Quando esta Parte for implementada | O que muda no Plano 1, no código e nos `CLAUDE.md` |
 |---|---|
+| 33 (situação acadêmica) | `CLAUDE.md` do front-end (ações desativadas, ao lado da regra 21); `Documentação da API.md` só se o servidor passar a recusar |
+| 34 (referência) | `Documentação da API.md` (seção 19 e versão); `CLAUDE.md` do back-end (5.6); Plano 1, Partes 6 e 8 |
+| 35 (limite de faltas) | `Documentação da API.md` (configuração de faltas e `configuracao-status`); `CLAUDE.md` do front-end (passo opcional no Guia) |
+| 36 e 37 (provedores) | Plano 1, Parte 6 (provedores); `CLAUDE.md` dos dois repositórios; `Documentação da API.md` |
 | 11 (cache) | Regra 24 nova; `CLAUDE.md` dos dois repositórios (cache e teste-guarda); o front-end deixa de chamar a API a cada abertura |
 | 12 (termos) | Terminologia nos dois `CLAUDE.md`, na `Documentação da API.md` e na landing (SEO, Tarefa 48) |
 | 13 (vínculo e referência) | Regras 21 e 22 novas, **acrescentadas às regras transversais do Plano 1** (a regra 2 passa a remeter à 21); `CLAUDE.md` do back-end (isolamento por período); envoltório do ledger |
@@ -129,6 +142,20 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 ---
 
+## Interpretações adotadas em 2026-12-22
+
+| Item do pedido | Leitura adotada | Parte |
+|---|---|---|
+| "Mesmos bloqueios do cancelamento de cobrança" | Botões sem clique, aviso e uma constante única para reativar; o back-end não muda (como na Tarefa 53) | 33 |
+| Alcance do bloqueio | O recurso inteiro: o estudante não cria o pedido e a academia e o secretário não aprovam nem reprovam. A aba "Edição de dados" continua ativa | 33 |
+| Nomes das três ações | "Interrupção do percurso académico", "Desvinculação académica" e "Revinculação académica" | 33 |
+| "Documentação" de finanças que só fala da AppyPay | A seção 19 da `Documentação da API.md` | 34 |
+| "Período (semestre)" | O limite vale para o período da academia (trimestre na escola, semestre no superior) | 35 |
+| "Remover o limite de 500" | Sem teto de negócio; o servidor continua a exigir um inteiro a partir de 1 que caiba na coluna | 35 |
+| Intelize na página antes de estar integrada | Aparece em primeiro, só com o passo a passo e marcada como "Integração em preparação" | 36 |
+
+---
+
 
 ## Módulo Comunidade no catálogo
 
@@ -138,6 +165,68 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - **Catálogo:** quando este plano for executado, o módulo entra no catálogo da Parte 9 do Plano 1, por código (módulos não são criados por administradores).
 - **Bloqueio:** o mesmo dos outros módulos. Com `comunidade` inativo, o middleware do back-end bloqueia só as **ações** e a **consulta continua**; o front permite navegar e mostra o aviso (CTA) com o botão para a página de assinatura do módulo (Parte 9 do Plano 1).
 
+
+---
+
+# Fase 0 — Correções imediatas
+
+*Defeitos que afetam o uso de hoje: passam à frente das outras fases.*
+
+
+### Parte 33 — Situação acadêmica: «Cancelar» que aprova, bloqueio e nomes   *(urgente; criada em 2026-12-22)*
+
+**Estado:** Pendente · **Depende de:** nada · **Só front-end**
+
+**Já existe (conferido em 2026-12-22, front-end `main` @ `52ade5b`):**
+- **Defeito aberto.** Em `/solicitacoes`, a função `decidir` (`solicitacoes/PageContent.tsx`, linha 252) pede a observação com `window.prompt` e só para o caso de reprovar quando a pessoa carrega em "Cancelar". Ao **aprovar** uma interrupção, desvinculação ou revinculação, "Cancelar" **aprova o pedido na mesma**. Uma correção foi feita e testada numa sessão anterior, mas **não está no `main`**. Até ser publicada, quem usa esta tela deve ser avisado.
+- O bloqueio das cobranças (Tarefa 53) é a constante `ACOES_DE_COBRANCA_ATIVAS` (`lib/regras-em-revisao.ts`) e o componente `AvisoRegrasEmRevisao`; o back-end não mudou.
+- O estudante cria os três pedidos em `/estudante/solicitacoes-status/*`; a academia decide nas rotas `interromper/percurso-academico`, `desvincular` e `revincular` de `/academia/estudante/:codigo`.
+
+**Regras**
+- **Correção do defeito:** cancelar **nunca** decide nada. O `window.prompt` sai; aprovar e reprovar passam a uma **subtela** de confirmação (regra 17 do `CLAUDE.md` do front-end), com "Cancelar" e "Confirmar" separados. O pedido só é enviado no "Confirmar".
+- **Bloqueio, igual ao das cobranças:** botões visíveis e sem clique, com o aviso, controlados por uma constante própria (ex.: `ACOES_DE_SITUACAO_ACADEMICA_ATIVAS = false`), separada da das cobranças. Vale para **criar** o pedido (estudante) e para **aprovar e reprovar** (academia e secretário). As funções que enviam conferem a constante, não só o botão.
+- **Aviso:** "Estamos revendo as melhores regras para a interrupção, a desvinculação e a revinculação académica. Esses recursos serão montados seguindo as normas e os processos da instituição. Por isso estas ações estão temporariamente desativadas."
+- **Nomes:** "Interrupção do percurso académico", "Desvinculação académica" e "Revinculação académica", em abas, seletor, tabela, confirmações e mensagens, definidos num só lugar.
+- Os pedidos já feitos continuam visíveis e **pendentes**; nada é apagado nem decidido sozinho. A aba "Edição de dados" não muda.
+- **Textos que apontam para estas ações** passam a dizer que estão temporariamente indisponíveis: a "Zona de Perigo" do perfil (o estudante vinculado tem de se desvincular antes de apagar a conta) e a faixa da conta desvinculada (manda pedir a revinculação).
+
+**Entregas**
+- [ ] **Primeiro:** correção do "Cancelar", com teste que falha sem a correção
+- [ ] Constante, aviso adaptado e botões sem clique (estudante, academia, secretário), com teste
+- [ ] Novos nomes; textos do perfil e da conta desvinculada
+- [ ] Corrigir o comentário de `lib/regras-em-revisao.ts`, que aponta para a "Parte 12" (hoje é a Parte 28)
+- [ ] `CLAUDE.md` do front-end
+
+---
+
+
+### Parte 34 — Pagamento por referência: entidade e referência   *(urgente; criada em 2026-12-22)*
+
+**Estado:** Pendente · **Depende de:** Parte 8 do Plano 1 (feita) · **Base de:** Partes 16 e 37
+
+**Já existe (conferido em 2026-12-22 por leitura, back-end `main` @ `12ebc53` e front-end `main` @ `52ade5b`):**
+- **PayPay:** a criação devolve `response.entity_id` e `response.reference_id`, e a tela mostra os dois logo após gerar (`ReferenciaPagamento`, em `financeiroShared.tsx`).
+- **AppyPay:** a resposta passa em bruto. A documentação dela mostra um bloco `reference` (`entity`, `referenceNumber`, `dueDate`), na criação provavelmente dentro de `responseStatus` (**a confirmar** em teste). A tela só reconhece os nomes do PayPay, por isso mostra o **JSON cru**.
+- **Risco de perda (lido no código, não reproduzido):** a consulta e a reconciliação **substituem** `payload["response"]` pela resposta da consulta (`internal/finance/servico.go`, `aplicarConsulta`). O `trade_query` documentado do PayPay **não traz** `entity_id` nem `reference_id`, e uma referência nova é consultada a cada 15 minutos na primeira hora. Os dois campos devem desaparecer da cobrança na primeira consulta.
+- A entidade e a referência só aparecem **no momento de gerar** (mensalidade e serviço extra); o histórico de cobranças (`CobrancaResumo`) não as devolve. Quem fecha a tela não as volta a ver.
+
+**Regras**
+- Toda cobrança REF tem um **bloco igual em todos os provedores**: `referencia` com `entidade`, `numero` e `valido_ate` quando o provedor o der (nomes **sugeridos**). O `response` bruto continua como está.
+- O bloco é gravado em **campo próprio** e **nunca** é apagado nem substituído por resposta sem esses dados (consulta, webhook, reconciliação, cancelamento).
+- É devolvido na criação, na repetição do pedido, no detalhe e no histórico de cobranças, mensalidades, serviços e módulos, só a quem já pode ver a cobrança.
+- **Sem entidade e número, a cobrança não se apresenta como pronta:** no envio assíncrono a tela diz que a referência está a ser gerada; nos outros casos é um erro claro. **Nunca** JSON cru ao pagador.
+- A tela mostra entidade, referência, valor e validade, com botão de copiar, **sempre que a cobrança estiver pendente**.
+- **Cobranças já criadas:** recuperar os dois campos do evento de criação no ledger, que guarda a resposta original. A tarefa lista as que não der para recuperar.
+- **Intelize:** cumpre o mesmo bloco na Parte 37.
+- **Documentação:** a seção 19 da `Documentação da API.md` ainda diz que só a AppyPay está implementada e que o PayPay está previsto. Passa a descrever os dois (credenciais, métodos, ambiente, webhooks, cancelamento, referência) e a Intelize como prevista.
+
+**Entregas**
+- [ ] Teste que reproduz a perda (criar REF no PayPay, consultar, ler a referência) e a correção
+- [ ] Bloco `referencia` para PayPay e AppyPay, incluindo o caminho assíncrono e o webhook
+- [ ] Recuperação das cobranças existentes
+- [ ] Devolução em todas as consultas e tela do pagador (também depois de reabrir)
+- [ ] Uma referência gerada e **paga de ponta a ponta** no ambiente de teste da AppyPay e do PayPay (precisa das credenciais de teste)
+- [ ] Seção 19 da documentação atualizada
 
 ---
 
@@ -227,6 +316,26 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 **Como entra cada academia:** sempre que uma instituição de ensino superior for integrada, **você entrega as regras de avaliação dela** e isso habilita o recurso (cada mecanismo é uma tarefa pequena). A entrada pendente agora é a da **primeira instituição**: você me entrega a guia de avaliação dela (a configuração que existir no banco é só de demonstração).
 
 
+### Parte 35 — Limite de faltas sem teto e passo opcional no Guia   *(criada em 2026-12-22)*
+
+**Estado:** Pendente · **Depende de:** Tarefa 117 (feita)
+
+**Já existe (conferido em 2026-12-22):** o teto de **500** está em quatro lugares: `MaxLimiteFaltasPorPeriodo` (`internal/cadastros/faltas_configuracao.go`), o `CHECK` da migration 130, `LIMITE_MAX` (`ConfiguracaoFaltas.tsx`) e a `Documentação da API.md`. A página `/faltas/configuracoes` já define o limite e a reprovação por faltas. O Guia de Configuração (`useAcademiaConfiguracaoStatus.ts`) **não tem** esse passo, e cada passo só abre quando todos os anteriores estão concluídos.
+
+**Regras**
+- **A academia escolhe o limite:** sai o teto de 500. Continua obrigatório ser um inteiro a partir de 1; um número maior do que a coluna suporta recebe `400`, nunca `500`. O limite de 500 estudantes da demonstração é outra coisa e não muda.
+- **Novo passo, logo depois de "Definir ano letivo":** "Configurar o limite de faltas", com o selo **Opcional**, para definir o limite por período (trimestre ou semestre, conforme a academia) e a reprovação por faltas. Leva a `/faltas/configuracoes`.
+- **O passo opcional não bloqueia os seguintes**, não conta no "X de Y passos", nunca é o "Próximo passo" e fica marcado como concluído quando há limite definido.
+- O estado do passo vem do servidor (`GET /academia/configuracao-status`), como os outros. Com o módulo Gestão Académica inativo, vale o bloqueio que a página já tem.
+
+**Entregas**
+- [ ] Migration nova que troca o `CHECK` por "a partir de 1"; validação e testes no back-end
+- [ ] Tela sem teto e `Documentação da API.md`
+- [ ] Passo opcional no `configuracao-status`, no Guia e no resumo do painel, com teste de que não bloqueia os seguintes
+
+---
+
+
 ### Parte 32 — Mostrar o recálculo da avaliação final nas telas   *(criada em 2026-12-20)*
 
 **Estado:** Pendente · **Depende de:** Parte 2 (feita) · **Convém depois da Parte 3**, porque as telas de avaliação do superior mudam com ela e não vale a pena mexer nelas duas vezes
@@ -265,6 +374,8 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 **Já existe (conferido em 2026-12-15, front-end `main` @ `165a8b9`):** nenhum cache de dados. Cada abertura de página chama a API de novo; o `package.json` não tem SWR nem React Query, e o armazenamento do navegador só guarda rascunhos de formulário (`massaDraft`, `notasDraft`, `faltasDraft`) e o tema. No back-end, nenhuma resposta traz validador (`ETag`) nem versão de dado.
 
+**Conferido de novo em 2026-12-22 (front-end `main` @ `52ade5b`):** o canal central **já existe em boa parte**: `lib/api/client.ts` (`api.get/post/…` e `fetchApiBlob`) e os serviços por área, que os componentes importam (ex.: `consultasService.listarEstudantes`). Ficam **fora** dele: `TurmasPainel.tsx` (linha 103), `NotificationDropdown.tsx` (linhas 254 e 314), `testes/PageContent.tsx` (linha 656) e `estudantes/cadastrar/massaApi.ts` (usa `api` fora de `lib/api/`). `lib/utils/email.ts` chama uma rota do próprio Next e fica como está.
+
 **O modelo da sua ideia:** chama-se **cache com invalidação por eventos** (*event-driven cache invalidation*, ou *push invalidation*): o front-end guarda a resposta junto de uma **versão**, e **só volta a perguntar quando o servidor avisa que a versão mudou**. A versão "de rede" do mesmo princípio é o **cache condicional** (`ETag` + `If-None-Match`, resposta `304`): ela ainda faz a pergunta, mas o servidor responde pela versão, sem tocar no banco. As duas se combinam (regra 4).
 
 **Regras**
@@ -281,14 +392,32 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 11. **Não se cria cache de respostas no servidor** (a memória do Render é a mais cara): o servidor guarda só os contadores. Cache de dado estático e comum (por exemplo, o catálogo de módulos) é opcional e decidido na tarefa.
 12. **Medir antes e depois:** número de consultas ao banco por tela e horas de computação do NeonDB. Critério de aceite: abrir de novo uma lista já consultada, sem escrita no meio, **não chama a API**; depois de uma escrita feita por **outro** usuário, a lista se atualiza sozinha na próxima abertura.
 
-**Entregas**
+**Etapas** *(nesta ordem; cada uma cabe numa tarefa)*
+
+**11-1 — Canal único de requisições (front-end).** Pode começar já; **não muda o comportamento**.
+- Toda requisição ao back-end (leitura, escrita, arquivo e fluxo de eventos) passa por **uma só função** em `src/lib/api/`, que trata endereço, token, educando escolhido, erros e sessão. Os serviços por área usam-na.
+- O componente **pede o dado e espera a resposta**, sem saber se veio da API ou do cache. Não monta URL, não chama `fetch` e não passa token.
+- A leitura já nasce identificada por uma **chave** (recurso, filtros, usuário e educando), que a 11-4 usa sem tocar nos componentes.
+- Quem precisa de dado fresco (botão "Atualizar") pede-o por uma opção da mesma função.
+- Teste-guarda: o build reprova `fetch` ou `api.` fora de `src/lib/api/`.
+- [ ] Função única e serviços a usá-la · [ ] Os pontos de fora movidos para o canal · [ ] Teste-guarda e `CLAUDE.md` do front-end
+
+**11-2 — Chaves e versões (back-end).** Depende de: nada.
 - [ ] Registro das chaves de dados e contadores em memória, com identificador de arranque
-- [ ] Declaração das chaves em toda rota de escrita + teste-guarda (regra 24)
-- [ ] Canal de aviso ao front-end (e o cabeçalho de versões como reserva)
-- [ ] Camada de cache no front-end (`src/lib/api/`): chave, versão, validade, limpeza ao sair
-- [ ] Datas de validade nos dados que dependem do relógio
+- [ ] Declaração das chaves em toda rota de escrita, mais webhooks e tarefas, e teste-guarda (regra 24)
+
+**11-3 — Aviso ao front-end.** Depende de: 11-1 e 11-2.
+- [ ] Canal de aviso (e o cabeçalho de versões como reserva)
+
+**11-4 — Cache no canal único (front-end).** Depende de: 11-1, 11-2 e 11-3. **Não se liga o cache antes do aviso**, senão mostra dado velho.
+- [ ] Chave, versão, validade e limpeza ao sair; o que a regra 10 exclui lê sempre do servidor
+
+**11-5 — Dados que mudam com o tempo.** Depende de: 11-4.
+- [ ] Datas de validade (`valido_ate`) nos dados que dependem do relógio
+
+**11-6 — Prova e medição.** Depende de: 11-4 e 11-5.
 - [ ] Testes: escrita por outro usuário invalida; webhook e tarefa agendada invalidam; reinício revalida; sair apaga
-- [ ] Medição das consultas ao banco por tela, antes e depois
+- [ ] Medição das consultas ao banco por tela, antes (medir **antes da 11-4**) e depois
 - [ ] Documentação da API atualizada e regra 24 no `CLAUDE.md` dos dois repositórios
 
 ---
@@ -576,6 +705,74 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 
 *Primeiro o que reduz conflitos de pagamento; depois a facturação (FT e RC, NIF, isenção); as multas por último.*
 
+### Parte 36 — Página de provedores: ordem, passo a passo e adesão à Intelize   *(criada em 2026-12-22)*
+
+**Estado:** Pendente · **Depende de:** nada · **Relacionada:** Parte 14 (processos em etapas)
+
+**Já existe (conferido em 2026-12-22, `ProvedorPagamentoPainel.tsx`):** o catálogo vem em ordem alfabética (AppyPay, PayPay). A adesão é a "Nota para Adesão ao Serviço", uma lista de texto corrido; só a AppyPay tem orientações próprias.
+
+**Regras**
+- Ordem, em toda lista de provedores: **Intelize, AppyPay, PayPay**, definida num só lugar.
+- O passo a passo passa a **cartões numerados em sequência**, com os requisitos num cartão de conferência. Visual cuidado e sóbrio, o mesmo para os três, bom no celular e no modo escuro.
+- **Intelize** aparece como "Integração em preparação": mostra o passo a passo, sem "Configurar credenciais" nem "Definir como ativo", até a Parte 37.
+- **O texto da Intelize não muda em nada.** Os blocos abaixo são copiados como estão, identificados como "Texto da Intelize" (ele diz "nós"). Títulos de cartão são nossos e não substituem nem resumem o texto.
+- AppyPay mantém as orientações de hoje, em cartões. PayPay mostra os passos gerais até haver texto próprio.
+
+**Texto da Intelize: como aderir**
+
+```text
+1- Para esses dois meios de pagamento, os serviços seriam os pagamentos por sector(Referências) e o GPO(express).
+2-Ambas soluções têm um custo de 0,004 pelo valor transacionado mensalmente.
+3-Requisitos necessários:
+Alvará comercial
+Certidão comercial
+BI do proprietário/representante legal.
+NIF da empresa.
+*Conta bancária empresa e não particular.
+4-O passo a passo:
+4.1 O cliente envia a documentação solicitada para a Intelize e nós mandamos os contratos para que vocês assinem e mandem de volta para nós.
+4.2 O cliente vai ao banco e informa que quer passar a utilizar os serviços referidos anteriormente e lá mesmo no banco vai preencher 2 formulários(1 para cada serviço),conforme a orientação do gestor de conta e vai informar ao banco que o Facilitador tecnológico para pagamentos ou o PST, será a Intelize.
+4.3 Uma vez preenchidos os formulários, o banco dará seguimento ao processo, enviando uma carta à Emis solicitando estes serviços pela empresa sua cliente.
+Depois disso, o cliente só vai aguardar que lhe sejam disponibilizadas as credenciais (o que leva em média de 1-3 meses).
+```
+
+**Texto da Intelize: quem envia as credenciais**
+
+```text
+As credenciais são sempre enviadas pela Emis, o nosso trabalho é apenas pegar as credenciais fazer a devida parametrização para que vcs estejam cadastrados no multicaixa express ou que apareçam como entidade.
+```
+
+**Entregas**
+- [ ] Ordem dos provedores
+- [ ] Passo a passo em cartões (Intelize, AppyPay, PayPay)
+- [ ] Teste que compara o texto mostrado da Intelize com o desta Parte, caractere a caractere
+
+---
+
+
+### Parte 37 — Integração com a Intelize como provedor   *(criada em 2026-12-22)*
+
+**Estado:** Pendente · **Depende de:** Partes 34 e 36, das respostas da Intelize e de credenciais (que a EMIS envia, em média de 1 a 3 meses)
+
+**Já existe:** a interface `Provedor` está preparada para um provedor novo (`internal/finance/provedor.go`). Há documentação guardada em `docs/Integrações/Intelize Pagamentos - Documentação.md`: autenticação por Bearer token; `POST /auth/referencias` devolve `entidade_cliente` e `num_referencia`; a consulta é `GET /auth/pagamentos/referencia/{num_referencia}`. **Não documenta** webhooks, o endereço de produção, a emissão do token nem o GPO (Express).
+
+**Regras**
+- **Referência primeiro;** o GPO (Express) entra quando houver documentação.
+- A entidade e a referência cumprem o bloco da Parte 34.
+- Nos pagamentos e facturas (`tipo_de_registro` 1 e 3) o `num_referencia` é enviado por nós: **único** por entidade, inclusive em pedidos simultâneos.
+- **Valor exato** (**sugestão, a confirmar**): factura (`tipo_de_registro` 3) com `montante_minimo` e `montante_maximo` iguais ao valor cobrado. O exemplo da documentação tem o mínimo maior que o máximo: confirmar formato e unidade.
+- Sem webhook confirmado, o estado vem da **consulta**, pela reconciliação que já existe; o webhook entra se a Intelize o tiver.
+- Token cifrado, nunca devolvido nem registrado em log.
+
+**Entregas**
+- [ ] Respostas da Intelize às perguntas em aberto
+- [ ] `provedor_intelize.go`, credenciais e reconciliação, com servidor simulado nos testes
+- [ ] Referência gerada e paga com credenciais reais ou de teste; só então ativar na página
+- [ ] `Documentação da API.md` e `CLAUDE.md`
+
+---
+
+
 ### Parte 10 — Complemento da Parte 11 do Plano 1: bloquear a data de início na atribuição manual (só front-end)
 
 **Estado:** Pendente · **Depende de:** Parte 11 do Plano 1 (Tarefas 143 e 47). **Prioridade:** abre a Fase 4 (o pedido de 2026-12-06 era "logo depois da Parte 1", que agora está bloqueada pelo preço); não depende de nenhuma das outras Partes.
@@ -600,7 +797,7 @@ Hoje a tela `/configuracoes/pagamentos-manuais` deixa o campo "Data de início" 
 
 ### Parte 16 — Uma referência de pagamento por cobrança e provedor
 
-**Estado:** Pendente · **Depende de:** Parte 8 do Plano 1 (feita)
+**Estado:** Pendente · **Depende de:** Parte 8 do Plano 1 (feita) e Parte 34 deste plano (sem a referência guardada não há o que devolver)
 
 **Já existe (conferido em 2026-12-15):** a **reserva de dívida** (Plano 1, Parte 8, Garantia 3; `internal/finance/divida_reserva.go`, tabela `financeiro_dividas_reservas`). Uma dívida (estudante + item + período) **nunca tem duas cobranças abertas**, nem com pedidos simultâneos. **Mas o segundo pedido é recusado** (`ErrCobrancaEmAberto`: "esta dívida já possui cobrança em aberto"; `mensalidade.go`, linha 389): o estudante que tenta gerar a referência de novo **não recebe a primeira**, recebe erro. A reserva cobre mensalidades e inscrições de serviço (as chaves `m|…` e `s|…` de `chavesDivida`); **módulos, excedente e pacotes de SMS** (academia→Spuri) não foram conferidos e ficam para a tarefa.
 
@@ -1005,6 +1202,22 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 ---
 
 
+### Parte 38 — Interrupção, desvinculação e revinculação por normas da instituição *(sugestão; criada em 2026-12-22)*
+
+**Estado:** Pendente · **Depende de:** Parte 33 e das normas e processos de cada instituição
+
+**Regras**
+- Seguem o desenho da avaliação final do superior (Parte 3): a instituição entrega as normas e o **mecanismo dela fica no código**, ligado por identificador estável, sem configuração pela academia.
+- Academia sem mecanismo: os recursos continuam desativados, com o aviso da Parte 33.
+- Com o mecanismo publicado, os botões são reativados para essa academia, e o **servidor** aplica as regras e recusa o que elas não permitem.
+
+**Entregas**
+- [ ] Receber as normas da primeira instituição
+- [ ] Contrato do mecanismo, implementação, testes e reativação por academia
+
+---
+
+
 # Fase 7 — Comunidade e ajuda
 
 *A Comunidade está bloqueada pelo preço do módulo; a Ajuda documenta o que as outras Partes entregam.*
@@ -1077,6 +1290,18 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 13. **Termos (12):** a palavra "plataforma" sozinha também sai, ou só "plataforma de gestão"?
 14. **Barra lateral (14):** uma academia que só usou a **demonstração** e gravou dados continua podendo consultar esses dados depois de ela acabar? Assumi que sim.
 
+15. **Situação acadêmica (33):** o bloqueio fica só na tela, como o das cobranças (adotado), ou o **servidor** também deve recusar? Só na tela, a API continua a aceitar.
+16. **Efeitos do bloqueio (33):** enquanto durar, o estudante vinculado não consegue apagar a própria conta, o desvinculado não consegue voltar e a academia não liberta vaga por desvinculação. Aceita? (Adotado: sim.)
+17. **Provedores (36):** há um passo a passo de adesão do **PayPay**? E o "0,004" da Intelize corresponde a 0,4%? (O texto fica como está; é só para saber.)
+18. **Credenciais de teste** da AppyPay e do PayPay (34).
+
+**Perguntas ainda por fazer à Intelize (37).** Ela respondeu quem envia as credenciais, mas **não respondeu sobre os webhooks**.
+- Têm webhooks que avisem o nosso sistema do estado de um pagamento em tempo real?
+- Qual é o endereço de produção, há ambiente de teste, e como se obtém e renova o token?
+- Há documentação da API do GPO (Express)?
+- Que formato e que intervalo deve ter o `num_referencia`, e como se fixa o valor exato de uma referência?
+- Como se cancela uma referência ainda não paga?
+
 
 ## Dúvidas em aberto sobre o PayPay (Parte 6 do Plano 1)
 
@@ -1127,4 +1352,5 @@ Preencher a cada entrega.
 | 2026-12-18 | 14 e 29 (parciais); 30 (nova) | 151 | 54 | Back-end (API 7.5.0, sem migration): estado do módulo ganha `situacao` (ativo, consulta, oculto); a consulta de módulo **nunca usado** passa a ser recusada (exceto o guia de configuração inicial); contrato das permissões do secretário gerado do catálogo. Front-end: manifesto único de páginas (barra, guard, módulo e rota inicial derivados dele), `Assistente` e o provedor em duas etapas, Vitest com 60 testes, itens de tela da Parte 29. Validado: `tsc`, ESLint sem avisos novos, build, testes do front; no back-end, PostgreSQL real e a suíte do `cmd/server` (ver a Tarefa 151). Não validado: navegador (visual, escuro, celular) e front com back-end real. **Criada a Parte 30** (urgente): demonstração gratuita só para quem não tem plano pago em curso |
 | 2026-12-19 | 30 (implementada); 15 (botão registrado) | 152 | 55 | Back-end (API 7.6.0, sem migration): demonstração só para quem não paga (409 `demonstracao_indisponivel_com_plano_pago`, `disponivel`, `plano_pago_em_curso`, `motivo_indisponivel`; o `Ativar` toma a mesma trava); reenvio de credenciais de secretário, professor e encarregado (Plano 1, Parte 28, em parte). Front-end: ver o documento da Tarefa 55. Nasce a Parte 31 (pedido em 2026-12-19) |
 | 2026-12-20 | 32 (nova); 2 (implementada ✅) | 153 | 56 | Pedido de 2026-12-19: **criada a Parte 32** (mostrar o recálculo da avaliação final nas telas, Fase 1, depois da Parte 3). Ajuste na Parte 2: o lançamento por planilha (notas e faltas) **não foi removido**: passou da academia para o professor (`/professor/lancar-notas` e `/professor/lancar-faltas`, com `GET /professor/sumarios`). Só plano nesta linha para a Parte 32; a Parte 2 está implementada (API 8.0.0) |
+| 2026-12-22 | 11 (dividida); 33 a 38 (novas) | — | — | Só plano. Criada a Fase 0 (Partes 33 e 34). Achados por leitura do código em `12ebc53` e `52ade5b`: o "Cancelar" que aprova continua no `main`; a referência do PayPay deve perder-se na primeira consulta (não reproduzido); a AppyPay mostra JSON cru; a seção 19 da API está desatualizada |
 | | | | | |
