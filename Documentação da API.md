@@ -1,8 +1,8 @@
 ---
-modificado: 20-12-2026 09:00
+modificado: 22-12-2026 18:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 8.0.0
+Versão atual: 8.1.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **8.1.0** | 154 | **Termos do sistema, acesso por período de vínculo e envoltório da academia** (Partes 12 e 13 do Plano 2). **Sem rota removida nem campo renomeado.** (1) Todo texto devolvido pela API (`message` e `details[].message` de erro, mensagens de sucesso de matérias, rótulos do catálogo de permissões `GET /academia/permissoes`) usa **Disciplina** (escola) ou **Cadeira** (ensino superior) pelo nível da academia da requisição (o secretário recebe o termo da academia dele); sem academia (administrador) usa **Disciplina/Cadeira**; campos e rotas seguem `materia`. (2) `GET /academia/encarregados/buscar`: `encarregado.total_educandos` conta **só os educandos da academia que consulta** (antes somava todas as academias). (3) `GET /financeiro/cobrancas/estudante/:codigo` e `/financeiro/mensalidades/estudante/:codigo`: a academia que **já teve** o estudante vinculado (período encerrado) volta a consultar as cobranças que ela emitiu, mesmo sem ter posto o estudante numa turma. (4) Eventos novos do ledger e linhas novas de `auditoria_crud` levam o **envoltório** (academia, ator, conta, sujeito, partes e vínculo): `metadata.envoltorio` e `auditoria_crud.envoltorio`; as linhas anteriores ficam sem envoltório e com o mesmo hash. (5) Migration 161: `auditoria_crud.envoltorio` e tabela `vinculos_conta_academia` (períodos do professor e do secretário, com preenchimento dos existentes). |
 | **8.0.0** | 153 | **Notas e faltas só por professores** (Parte 2 do Plano 2). **Rotas removidas (breaking, respondem 404):** `POST /academia/notas-aluno`, `PATCH /academia/notas-aluno/:id`, `POST /academia/notas-aluno/async`, `POST /academia/faltas-aluno`, `PATCH /academia/faltas-aluno/:id`, `PUT /academia/faltas-aluno/:id/desvincular-sumario`, `POST /academia/faltas-aluno/async`. **Rotas novas:** `POST /professor/notas`, `PATCH /professor/notas/:id`, `DELETE /professor/notas/:id`, `POST /professor/notas/async`, `POST /professor/faltas`, `PATCH /professor/faltas/:id`, `DELETE /professor/faltas/:id`, `PUT /professor/faltas/:id/desvincular-sumario`, `POST /professor/faltas/async`, `GET /professor/categorias-nota`, `GET /professor/sumarios`; o professor também acompanha os seus lotes em `/jobs`. A escrita exige vínculo ativo turma + matéria com o estudante. **Recálculo da avaliação final** (escolar e superior) quando uma nota ou falta muda. `GET /professor/turmas` deixou de responder 500. |
 | **7.6.0** | 152 | **Reenvio de credenciais de secretário, professor e encarregado** (Parte 28 do Plano 1) e **demonstração só para quem não paga** (Parte 30 do Plano 2). **Rotas novas, só acrescentadas:** `POST /secretarios/:id/credenciais/reenviar`, `POST /professores/:id/credenciais/reenviar`, `POST /encarregados/:id/credenciais/reenviar` (logo após o reenvio do estudante, nesta documentação). **Muda comportamento (sem remover campo):** `POST /academia/modulos/demonstracao` passa a recusar com `409` e `code: "demonstracao_indisponivel_com_plano_pago"` a academia que tem plano ou módulo **pago** em curso; em `GET /academia/modulos`, `demonstracao.disponivel` passa a ser `false` com plano pago em curso e a resposta ganha `demonstracao.plano_pago_em_curso` (boolean) e `demonstracao.motivo_indisponivel` (`"ja_usada"`, `"plano_pago_em_curso"` ou `""`). A confirmação de um pagamento passa a tomar a mesma trava da ativação da demonstração. Sem migration. |
 | **7.5.0** | 151 | **Situação do módulo para a academia** (Parte 14 do Plano 2). O estado de cada módulo (`GET /academia/modulos`, `GET /academia/modulos/ativos`, catálogo) ganha o campo `situacao`: `ativo`, `consulta` (a academia já teve período do módulo, de qualquer origem, inclusive demonstração e cancelado) ou `oculto` (nunca teve). **Mudança de comportamento:** a **consulta** (GET/HEAD) de um módulo `oculto` passa a ser recusada com 403 `modulo_inativo`, como a ação; a exceção é `GET /academia/configuracao-status` (guia de configuração inicial). Módulo `consulta` continua como antes (consulta passa, ação recusada). Sem migration. |
@@ -140,6 +141,15 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 | **4.0.0** | 130 e 131 | **Incompatível.** Três novos tipos de login (`secretario`, `professor`, `encarregado`). O cadastro de estudante do nível escolar passa a exigir o encarregado (bloco `encarregado`, ou os campos `encarregado_*`). `PUT /estudante/encarregado/telefone` removida. O telefone das credenciais de estudante do nível escolar é sempre o do encarregado (sem queda para o do estudante). Reenvio de credenciais pelo admin (`adm` ou `fpp`) só para estudante sem nenhuma academia. |
 | 3.1.0 | 129 | Acrescenta as configurações do sistema editáveis por administradores (seção 16.7). A versão não tinha sido atualizada na entrega da Tarefa 129 e foi corrigida na entrega seguinte. |
 | 3.0.1 | — | Estado anterior à correção acima. |
+
+### Termos de exibição (Plano 2, Parte 12)
+
+O sistema escreve **Disciplina** nas escolas e **Cadeira** no ensino superior, no lugar de "matéria" / "matéria disciplinar", e **"sistema de gestão"** no lugar de "plataforma de gestão". O termo vem do **nível da academia** da requisição (`escola` ou `superior`); sem academia no contexto (administradores): **Disciplina/Cadeira** (plural: Disciplinas/Cadeiras). É só exibição: **nomes de campo, rotas e identificadores não mudam** (`materia_id`, `/academia/materia`, `materias`). Vale para `message` e `details[].message` das respostas de erro, para as mensagens de sucesso de matérias e para os rótulos de `GET /academia/permissoes`. Quem consome a API **não deve** interpretar o texto de uma mensagem: o contrato são os campos e os códigos.
+
+### Acesso por período de vínculo e envoltório do fato (Plano 2, Parte 13; regras 21 e 22)
+
+- **Regra 21.** A academia só acessa os dados de uma pessoa (estudante, encarregado, professor, secretário) nos intervalos em que ela esteve vinculada a ela e no que foi registrado com o código dela. **O secretário tem o mesmo limite da academia em nome de quem trabalha** (mesmo status, mesmo `tipo_acesso`, mesmo recorte de dados). Administradores ficam fora por papel e são auditados. Estudante: períodos de `projection_estudante_vinculos` (`SemAcesso`, `AcessoAnterior` com perfil reduzido, `AcessoAtual`); encarregado: interseção dos períodos encarregado↔educando e educando↔academia; professor e secretário: períodos de `vinculos_conta_academia` (um por vínculo; reativar a conta abre outro). Cobranças e documentos fiscais que a academia emitiu seguem visíveis a ela depois da saída do estudante (item b: registrados com o código dela); turmas, verificação de integridade, reenvio de credenciais, documentos do estudante e ações de escrita sobre o estudante são só da academia **atual**.
+- **Regra 22.** Todo fato novo registra o **envoltório**: `academia` (código), `ator` e `conta` (`tipo`, `id`), `sujeito` (`tipo`, `id`), `partes` (`estudante`, `encarregado`, `professor`, `secretario`) e `vinculo` (`tipo`, `id`, `desde`, quando existir). Vai em `metadata.envoltorio` no ledger e em `auditoria_crud.envoltorio` (JSONB, protegido pelo hash encadeado; chave de segredo é recusada). Eventos e linhas anteriores à versão 8.1.0 **não se reescrevem**: ficam sem envoltório e com o mesmo hash.
 
 ---
 
@@ -9847,7 +9857,7 @@ Troca o encarregado de um estudante do nível escolar (vínculo antigo encerrado
 
 ### 28.4 `GET /academia/encarregados/buscar?telefone=&email=`
 
-Confirma se o encarregado já existe antes do cadastro. **Proteção**: academia, ou secretário com `estudantes.cadastrar`. **Response 200:** `{ "data": { "encontrado": false } }` ou `{ "data": { "encontrado": true, "encarregado": { id, nome, telefone_mascarado, total_educandos, status } } }`.
+Confirma se o encarregado já existe antes do cadastro. **Proteção**: academia, ou secretário com `estudantes.cadastrar`. **Response 200:** `{ "data": { "encontrado": false } }` ou `{ "data": { "encontrado": true, "encarregado": { id, nome, telefone_mascarado, total_educandos, status } } }`. **`total_educandos` conta só os educandos que, agora, estão vinculados à academia que consulta** (regra 21; um educando de outra academia não é informação dela).
 
 ### 28.5 Rotas do próprio encarregado
 

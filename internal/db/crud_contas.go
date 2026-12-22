@@ -267,7 +267,11 @@ func (s armazenamentoConta) Efeito(ctx context.Context, tx *sqlx.Tx, agg aggrega
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'ativo',$9,$10,$11,$12,$13,CURRENT_TIMESTAMP,1)`,
 			id, e.Tipo, e.Codigo, e.Nome, e.Genero, e.DataNascimento, e.Email, e.Telefone,
 			ptrUUIDParaSQL(e.AcademiaID), codAcademia, pq.Array(perms), ptrUUIDParaSQL(e.CriadoPor), e.CreatedAt)
-		return err
+		if err != nil {
+			return err
+		}
+		// Regra 21: abre o período de vínculo do professor ou secretário.
+		return abrirVinculoContaTx(ctx, tx, id, e.Tipo, e.CodigoAcademia, e.CreatedAt)
 
 	case *aggregates.ContaPessoaDadosAtualizadosEvent:
 		if e.Email != nil {
@@ -292,16 +296,28 @@ func (s armazenamentoConta) Efeito(ctx context.Context, tx *sqlx.Tx, agg aggrega
 			 WHERE id = $7`, e.Nome, e.Genero, e.DataNascimento, e.Email, e.Telefone, e.TelefoneAlterado, id))
 
 	case *aggregates.ContaPessoaAtivadaEvent:
-		return exigeLinha(tx.ExecContext(ctx, `UPDATE `+tabelaContasPessoa+` SET status = 'ativo', version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND status <> 'deletado'`, id))
+		if err := exigeLinha(tx.ExecContext(ctx, `UPDATE `+tabelaContasPessoa+` SET status = 'ativo', version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND status <> 'deletado'`, id)); err != nil {
+			return err
+		}
+		// Regra 21: reativar abre um novo período.
+		return reabrirVinculoContaTx(ctx, tx, id, time.Now())
 
 	case *aggregates.ContaPessoaDesativadaEvent:
-		return exigeLinha(tx.ExecContext(ctx, `UPDATE `+tabelaContasPessoa+` SET status = 'inativo', version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND status <> 'deletado'`, id))
+		if err := exigeLinha(tx.ExecContext(ctx, `UPDATE `+tabelaContasPessoa+` SET status = 'inativo', version = version + 1, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND status <> 'deletado'`, id)); err != nil {
+			return err
+		}
+		// Regra 21: o período de vínculo termina.
+		return fecharVinculoContaTx(ctx, tx, id, time.Now(), MotivoVinculoContaDesativada)
 
 	case *aggregates.ContaPessoaDeletadaEvent:
 		if err := exigeLinha(tx.ExecContext(ctx, `
 			UPDATE `+tabelaContasPessoa+` SET status = 'deletado', deleted_at = $1, deletado_por = $2,
 				version = version + 1, updated_at = CURRENT_TIMESTAMP
 			 WHERE id = $3 AND status <> 'deletado'`, e.DeletedAt, ptrUUIDParaSQL(e.DeletadoPor), id)); err != nil {
+			return err
+		}
+		// Regra 21: o período de vínculo termina com a eliminação.
+		if err := fecharVinculoContaTx(ctx, tx, id, e.DeletedAt, MotivoVinculoContaEliminada); err != nil {
 			return err
 		}
 		// Eliminar o professor encerra os vínculos; eliminar o encarregado, os educandos.

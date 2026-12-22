@@ -14,6 +14,8 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
 	"github.com/lib/pq"
+
+	"spuri/internal/termos"
 )
 
 type ErrorResponse struct {
@@ -38,6 +40,22 @@ type LoggedError struct {
 	Error     error
 }
 
+// aplicarGlossario aplica a terminologia do sistema (Parte 12: Disciplina ou
+// Cadeira, pelo nível da academia) ao que a API devolve. O log guarda o texto
+// original.
+func aplicarGlossario(c *gin.Context, userMessage string, details []ValidationDetail) (string, []ValidationDetail) {
+	userMessage = termos.Para(c, userMessage)
+	if len(details) == 0 {
+		return userMessage, details
+	}
+	novos := make([]ValidationDetail, len(details))
+	for i, d := range details {
+		d.Message = termos.Para(c, d.Message)
+		novos[i] = d
+	}
+	return userMessage, novos
+}
+
 func RespondWithError(c *gin.Context, statusCode int, userMessage string, err error) {
 	requestID := getOrCreateRequestID(c)
 	details := extractValidationDetails(err)
@@ -54,6 +72,7 @@ func RespondWithError(c *gin.Context, statusCode int, userMessage string, err er
 		Error:     err,
 	})
 
+	userMessage, details = aplicarGlossario(c, userMessage, details)
 	c.JSON(statusCode, ErrorResponse{
 		Error:     getErrorType(statusCode),
 		Message:   userMessage,
@@ -78,6 +97,7 @@ func RespondWithErrorData(c *gin.Context, statusCode int, userMessage string, er
 		Error:     err,
 	})
 
+	userMessage, details = aplicarGlossario(c, userMessage, details)
 	response := gin.H{
 		"error":      getErrorType(statusCode),
 		"message":    userMessage,
@@ -111,6 +131,7 @@ func RespondWithDetailedError(c *gin.Context, statusCode int, userMessage string
 		Error:     err,
 	})
 
+	userMessage, details = aplicarGlossario(c, userMessage, details)
 	c.JSON(statusCode, ErrorResponse{
 		Error:     getErrorType(statusCode),
 		Message:   userMessage,

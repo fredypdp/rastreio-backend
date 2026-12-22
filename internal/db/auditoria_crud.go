@@ -75,10 +75,19 @@ type EntradaAuditoria struct {
 	EntidadeTipo string // ex.: "Curso" — obrigatório
 	EntidadeID   string // id da entidade alterada — obrigatório
 	AcademiaID   string // academia dona do dado (vazio = não se aplica)
-	Acao         string // ex.: "CursoDadosAtualizados" — obrigatório
-	Antes        any    // estado anterior (nil em criação); serializado em JSON
-	Depois       any    // estado novo (nil em eliminação); serializado em JSON
-	Motivo       string // opcional (ex.: motivo de desativação)
+	// CodigoAcademia (regra 22, opcional) é o código da academia quando quem
+	// chama já o sabe. Evita a consulta que o envoltório faria por AcademiaID
+	// (e que, numa transação serializável, pode criar um conflito falso quando
+	// a academia acabou de ser gravada em outra transação).
+	CodigoAcademia string
+	Acao           string // ex.: "CursoDadosAtualizados" — obrigatório
+	Antes          any    // estado anterior (nil em criação); serializado em JSON
+	Depois         any    // estado novo (nil em eliminação); serializado em JSON
+	Motivo         string // opcional (ex.: motivo de desativação)
+	// Partes (regra 22, opcional) são as pessoas envolvidas além de quem agiu e
+	// da própria entidade, por papel (PapelEstudante, PapelEncarregado,
+	// PapelProfessor, PapelSecretario). Nunca segredo nem hash.
+	Partes map[string]string
 }
 
 // Auditor grava auditoria dentro de uma transação já aberta. É criado por
@@ -125,15 +134,25 @@ func (a *Auditor) Registrar(ctx context.Context, e EntradaAuditoria) error {
 		executorID, executorTipo = a.executor.ID, a.executor.Tipo
 	}
 
+	// Regra 22: o envoltório entra na mesma linha (e no hash).
+	env, err := a.envoltorioDaAuditoria(ctx, e)
+	if err != nil {
+		return fmt.Errorf("auditoria: envoltório: %w", err)
+	}
+	envoltorio, err := jsonEnvoltorio(env)
+	if err != nil {
+		return fmt.Errorf("auditoria: envoltório: %w", err)
+	}
+
 	_, err = a.tx.ExecContext(ctx, `
 		INSERT INTO auditoria_crud
 			(entidade_tipo, entidade_id, academia_id, acao,
 			 conta_id, conta_tipo, executor_id, executor_tipo, ip,
-			 antes, depois, motivo, sequencia, hash)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 0, '')`,
+			 antes, depois, motivo, envoltorio, sequencia, hash)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0, '')`,
 		e.EntidadeTipo, e.EntidadeID, academia, e.Acao,
 		a.audit.UserID, a.audit.UserType, executorID, executorTipo, a.audit.IP,
-		antes, depois, e.Motivo,
+		antes, depois, e.Motivo, envoltorio,
 	)
 	if err != nil {
 		return fmt.Errorf("auditoria: gravar: %w", err)

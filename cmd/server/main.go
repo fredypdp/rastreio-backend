@@ -48,6 +48,7 @@ import (
 	"spuri/internal/services"
 	"spuri/internal/storage"
 	"spuri/internal/sysconfig"
+	"spuri/internal/termos"
 	"spuri/internal/utils"
 )
 
@@ -132,6 +133,7 @@ func initDB() error {
 		return err
 	}
 	repository = db.NewAggregateRepository(dbClient)
+	registrarResolvedorDeTermos(dbClient)
 	apoio.FinanceiroService = finance.NewService(dbClient)
 	if err := dbClient.Health(); err != nil {
 		return err
@@ -1070,4 +1072,14 @@ func detalheIntegridade(r db.ResultadoVerificacaoAuditoria) string {
 		return q.EntidadeTipo + "/" + q.EntidadeID + ": " + q.Mensagem
 	}
 	return "todas as cadeias íntegras"
+}
+
+// registrarResolvedorDeTermos liga o glossário da Parte 12 ao banco: o termo
+// (Disciplina ou Cadeira) vem do nível da academia da requisição.
+func registrarResolvedorDeTermos(client *db.Client) {
+	termos.RegistrarResolvedor(func(codigoAcademia string) (string, error) {
+		var nivel string
+		err := client.DB().QueryRow(`SELECT nivel FROM projection_academias WHERE codigo_academia = $1`, codigoAcademia).Scan(&nivel)
+		return nivel, err
+	})
 }

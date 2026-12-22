@@ -332,6 +332,11 @@ func academiaPossuiVinculoMensalidade(c *gin.Context, codigoEstudante, codigoAca
 		SELECT EXISTS (
 			SELECT 1 FROM projection_estudantes WHERE codigo_estudante=$1 AND codigo_academia=$2
 			UNION ALL
+			-- Regra 21: quem JÁ teve o estudante vinculado (período encerrado) segue
+			-- vendo as cobranças que emitiu com o código dela (a rota as filtra por
+			-- academia); a academia sem vínculo nenhum continua barrada.
+			SELECT 1 FROM projection_estudante_vinculos WHERE codigo_estudante=$1 AND codigo_academia=$2
+			UNION ALL
 			SELECT 1 FROM projection_turmas t
 			WHERE t.codigo_academia=$2
 			  AND (t.estudantes ? $1 OR EXISTS (SELECT 1 FROM jsonb_each(t.historico_estudantes_ano_letivo) h WHERE h.value ? $1))

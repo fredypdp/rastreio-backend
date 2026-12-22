@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -23,6 +24,20 @@ type AggregateRepository struct {
 	// substituída (secretário agindo como a academia, encarregado como o
 	// educando). Vai para o metadata de cada evento gravado com SaveWithAudit.
 	ator *AtorAuditoria
+	// academia é o código da academia em cujo nome a requisição age (a conta
+	// da academia, o secretário ou o professor dela). Vai para o envoltório da
+	// regra 22 de cada evento gravado com SaveWithAudit.
+	academia string
+}
+
+// ComAcademia devolve uma cópia do repositório que grava o código da academia
+// da requisição no envoltório (regra 22) de todo evento. Código vazio devolve o
+// próprio repositório.
+func (r *AggregateRepository) ComAcademia(codigo string) *AggregateRepository {
+	if strings.TrimSpace(codigo) == "" {
+		return r
+	}
+	return &AggregateRepository{eventStore: r.eventStore, factory: r.factory, ctx: r.ctx, ator: r.ator, academia: strings.TrimSpace(codigo)}
 }
 
 // AtorAuditoria identifica a pessoa por trás de uma ação feita "em nome de"
@@ -39,7 +54,7 @@ func (r *AggregateRepository) ComAtor(id, tipo string) *AggregateRepository {
 	if id == "" || tipo == "" {
 		return r
 	}
-	return &AggregateRepository{eventStore: r.eventStore, factory: r.factory, ctx: r.ctx, ator: &AtorAuditoria{ID: id, Tipo: tipo}}
+	return &AggregateRepository{eventStore: r.eventStore, factory: r.factory, ctx: r.ctx, ator: &AtorAuditoria{ID: id, Tipo: tipo}, academia: r.academia}
 }
 
 // AuditContext carrega informações do usuário que está realizando a operação.
@@ -89,6 +104,7 @@ func (r *AggregateRepository) WithContext(ctx context.Context) *AggregateReposit
 		factory:    r.factory,
 		ctx:        ctx,
 		ator:       r.ator,
+		academia:   r.academia,
 	}
 }
 
@@ -312,7 +328,7 @@ func (r *AggregateRepository) saveWithAuditOnce(aggregate aggregates.Aggregate, 
 	}
 
 	for i, domainEvent := range uncommittedEvents {
-		dbEvent, err := r.dbEventWithAudit(domainEvent, aggregate.GetType(), currentVersion+i+1, audit)
+		dbEvent, err := r.dbEventWithAudit(r.ctx, tx, domainEvent, aggregate.GetType(), currentVersion+i+1, audit)
 		if err != nil {
 			return fmt.Errorf("erro ao converter evento: %w", err)
 		}
@@ -398,7 +414,7 @@ func (r *AggregateRepository) saveManyWithAuditOnce(audit AuditContext, aggs []a
 			}
 		}
 		for i, domainEvent := range eventos {
-			dbEvent, err := r.dbEventWithAudit(domainEvent, a.GetType(), currentVersion+i+1, audit)
+			dbEvent, err := r.dbEventWithAudit(r.ctx, tx, domainEvent, a.GetType(), currentVersion+i+1, audit)
 			if err != nil {
 				return fmt.Errorf("erro ao converter evento: %w", err)
 			}
@@ -634,6 +650,8 @@ func (r *AggregateRepository) dbEvent(
 }
 
 func (r *AggregateRepository) dbEventWithAudit(
+	ctx context.Context,
+	q consultaDeVinculo,
 	domainEvent aggregates.DomainEvent,
 	aggregateType string,
 	version int,
@@ -654,6 +672,12 @@ func (r *AggregateRepository) dbEventWithAudit(
 		metadata["ator_id"] = r.ator.ID
 		metadata["ator_tipo"] = r.ator.Tipo
 	}
+	// Regra 22: academia, ator, sujeito, partes e vínculo do fato.
+	envoltorio, err := r.envoltorioDoEvento(ctx, q, aggregateType, domainEvent.GetAggregateID(), payloadJSON, audit)
+	if err != nil {
+		return nil, fmt.Errorf("erro ao montar o envoltório do evento %s: %w", domainEvent.GetEventType(), err)
+	}
+	metadata["envoltorio"] = envoltorio
 	metadataJSON, err := json.Marshal(metadata)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao serializar metadata de auditoria do evento %s: %w", domainEvent.GetEventType(), err)

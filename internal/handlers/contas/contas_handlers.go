@@ -5,6 +5,7 @@ package contas
 import (
 	"fmt"
 	"net/http"
+	"spuri/internal/termos"
 	"strings"
 	"time"
 
@@ -131,7 +132,13 @@ type pedidoSecretario struct {
 
 // ListarPermissoes — GET /academia/permissoes: catálogo para a tela de criação.
 func ListarPermissoes(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"data": permissoes.Catalogo})
+	// Parte 12: os rótulos falam "Disciplina" ou "Cadeira" conforme o nível da academia.
+	catalogo := make([]permissoes.Permissao, len(permissoes.Catalogo))
+	for i, p := range permissoes.Catalogo {
+		p.Rotulo, p.Descricao, p.Grupo = termos.Para(c, p.Rotulo), termos.Para(c, p.Descricao), termos.Para(c, p.Grupo)
+		catalogo[i] = p
+	}
+	c.JSON(http.StatusOK, gin.H{"data": catalogo})
 }
 
 // CriarSecretario — POST /academia/secretarios

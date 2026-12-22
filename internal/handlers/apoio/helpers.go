@@ -25,6 +25,13 @@ import (
 func GetRepository(c *gin.Context) *db.AggregateRepository {
 	repo, _ := c.Get("repository")
 	r := repo.(*db.AggregateRepository)
+	// Regra 22: o envoltório de todo evento leva o código da academia em nome de
+	// quem a requisição age (a academia, o secretário ou o professor dela).
+	if cod, ok := c.Get("codigo_academia"); ok {
+		if codigo, _ := cod.(string); codigo != "" {
+			r = r.ComAcademia(codigo)
+		}
+	}
 	// Parte 4: quando o secretário age como a academia (ou o encarregado como o
 	// educando), a auditoria de TODO evento grava quem realmente agiu.
 	if id, tipo, ok := middleware.GetAtor(c); ok {

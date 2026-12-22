@@ -21,8 +21,8 @@ Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano
 
 - Valem as **regras 1 a 20 do Plano 1** ("Regras que valem para todas as partes"), em especial: o back-end decide (regra 1), todo recurso declara o módulo que o protege (regra 11), o preço por número de estudantes conta só estudantes ativos vinculados à academia (regra 15) e a persistência segue a regra 17 (os eventos da Comunidade ficam em CRUD, não em event sourcing).
 - **Regras novas deste plano**, que valem também para o Plano 1 e entram no `CLAUDE.md` de cada repositório na primeira entrega que as tocar:
-  - **Regra 21 — Acesso por período de vínculo** (Parte 13).
-  - **Regra 22 — Todo fato registra a academia e as partes envolvidas** (Parte 13).
+  - **Regra 21 — Acesso por período de vínculo** (Parte 13, implementada ✅ na Tarefa 154; no `CLAUDE.md` do back-end).
+  - **Regra 22 — Todo fato registra a academia e as partes envolvidas** (Parte 13, implementada ✅ na Tarefa 154; no `CLAUDE.md` do back-end).
   - **Regra 23 — A primeira instituição real (ensino superior) entra em pouco tempo (2026-12-15): nenhuma mudança de estrutura perde dado.** Migrations **preservam e migram** os dados existentes. Antes de a primeira instituição começar só há dados de demonstração e teste, e essa é a janela mais barata para mudar estrutura (por isso as Partes 2 e 3 vão primeiro). "Sem academias, sem migração e sem legado", que várias Partes diziam, **deixou de valer para dados**; continua valendo para **código morto** (não se mantém rota nem campo que ninguém usa mais, depois de migrar).
   - **Regra 24 — Toda rota de escrita declara as chaves de cache que invalida** (Parte 11).
 - Tarefas, enumeração, documentos de tarefa, ordem de deploy e atualização deste arquivo seguem o mesmo método do Plano 1 ("Como acompanhar o andamento").
@@ -45,8 +45,8 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 32 | Mostrar o recálculo da avaliação final nas telas (resultado anterior, motivo e aviso) *(criada em 2026-12-20)* | Parte 2 (feita); Parte 3 (as telas do superior mudam com ela) | Pendente | |
 | **2 — Urgências e fundações do painel** | 11 | Cache do painel com invalidação por aviso do servidor *(urgente)* | — | Pendente | |
 | | 30 | **Urgente:** demonstração gratuita não pode estar habilitada quando a academia tem plano ou módulo pago em curso | Parte 9 do Plano 1 (feita) | Implementado | 152 (back) · 55 (front) |
-| | 12 | Terminologia e textos (Disciplina e Cadeira; "sistema de gestão"; frase da assinatura) | — | Pendente | |
-| | 13 | Acesso por período de vínculo (regra 21) e referência da academia em todo registro (regra 22) | — | Pendente | |
+| | 12 | Terminologia e textos (Disciplina e Cadeira; "sistema de gestão"; frase da assinatura) | — | Implementado ✅ (2026-12-22) | 154 (back) · 57 (front) |
+| | 13 | Acesso por período de vínculo (regra 21) e referência da academia em todo registro (regra 22) | — | Implementado ✅ (2026-12-22) | 154 (back) |
 | | 14 | Navegação por manifesto de páginas e processos em etapas (passo a passo) | — | Parcial (2026-12-18) | |
 | | 29 | Pendências da Tarefa 53 (front-end): revisão visual, modais que sobraram, ajustes de tela e testes automatizados | Tarefa 53 (feita) | Parcial (2026-12-18) | |
 | **3 — Contas e cadastros** | 9 | Documento de identificação alternativo: passaporte *(antiga 20)*; **a correção do encarregado vai primeiro** | Partes 4 e 5 e 2B-5 do Plano 1 (feitas) | Pendente | |
@@ -448,9 +448,11 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 ---
 
-### Parte 12 — Terminologia e textos do sistema
+### Parte 12 — Terminologia e textos do sistema ✅
 
-**Estado:** Pendente · **Depende de:** nada · **Dica de ordem:** vem cedo para que as telas novas já nasçam com os termos certos; mexe em muitos arquivos do front-end, então entra **uma tarefa por vez** no front-end.
+**Estado:** Implementado ✅ em 2026-12-22 (back-end: Tarefa 154, API 8.1.0; front-end: Tarefa 57) · **Depende de:** nada · **Dica de ordem (cumprida):** vem cedo para que as telas novas já nasçam com os termos certos; mexe em muitos arquivos do front-end, então entra **uma tarefa por vez** no front-end.
+
+**Como ficou:** um glossário único em cada repositório. **Back-end:** `internal/termos` aplicado pelos responders de erro, pelo catálogo de permissões e pelas mensagens de sucesso, com o nível da academia da requisição (o secretário recebe o termo da academia dele). **Front-end:** `lib/termos.ts` e o hook `useTermos` (nível vindo do perfil; sem academia, "Disciplina/Cadeira"); a troca nas telas foi feita por *codemod* sobre a árvore do TypeScript (só texto visível: identificadores, rotas e dados interpolados não mudam). Teste-guarda nos dois repositórios. "Plataforma de gestão" não existia no back-end; no front-end saiu da landing, dos metadados, do JSON-LD, da imagem de compartilhamento e do `llms.txt`. A palavra "plataforma" sozinha **não** mudou (**a confirmar**, como o plano dizia). E-mails, SMS e PDFs: varredura do código não achou nenhum texto com os termos antigos. Foram removidas do `/assinatura` a frase citada (o prazo que se soma ao período em curso e a proteção do preço) e, em "Regras de cobrança", a frase "Se o preço mudar depois, o período já contratado não muda".
 
 **Já existe (conferido em 2026-12-15):**
 - "Plataforma de gestão acadêmica" aparece na landing (`LandingContent.tsx`, `LandingJsonLd.tsx`, `data/landing.ts`), no `page.tsx` (descrição e palavras-chave) e na imagem de compartilhamento (`opengraph-image.tsx`).
@@ -465,19 +467,21 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - **Teste-guarda (sugestão):** o build reprova se "matéria disciplinar" ou "plataforma de gestão" voltarem em texto visível (com lista de exceções para identificadores).
 
 **Entregas**
-- [ ] "Sistema de gestão…" na landing, metadados, JSON-LD, imagem de compartilhamento e FAQ
-- [ ] "Disciplina" / "Cadeira" por nível da academia em todas as telas
-- [ ] Textos devolvidos pela API (mensagens, e-mails, SMS, PDFs) com o mesmo critério
-- [ ] Frase removida de `ModuloAssinaturaPainel.tsx` e textos de `/assinatura` revistos
-- [ ] Teste-guarda dos termos
-- [ ] `Documentação da API.md` e os dois `CLAUDE.md` (termos) atualizados
+- [x] "Sistema de gestão…" na landing, metadados, JSON-LD, imagem de compartilhamento e FAQ
+- [x] "Disciplina" / "Cadeira" por nível da academia em todas as telas
+- [x] Textos devolvidos pela API (mensagens, e-mails, SMS, PDFs) com o mesmo critério
+- [x] Frase removida de `ModuloAssinaturaPainel.tsx` e textos de `/assinatura` revistos
+- [x] Teste-guarda dos termos
+- [x] `Documentação da API.md` e os dois `CLAUDE.md` (termos) atualizados
 
 ---
 
 
-### Parte 13 — Acesso por período de vínculo e referência da academia em todo registro
+### Parte 13 — Acesso por período de vínculo e referência da academia em todo registro ✅
 
-**Estado:** Pendente · **Depende de:** nada · **Base de:** Parte 15, e do que mais consulta dados de pessoas
+**Estado:** Implementado ✅ em 2026-12-22 (back-end: Tarefa 154, API 8.1.0, migration 161) · **Depende de:** nada · **Base de:** Parte 15, e do que mais consulta dados de pessoas
+
+**Como ficou (decisões aprovadas em 2026-12-22):** histórico de vínculo de professor e secretário guardado (`vinculos_conta_academia`, com os períodos já existentes migrados); envoltório no `metadata` do ledger e em `auditoria_crud.envoltorio` (protegido pelo hash; as linhas antigas mantêm o hash); busca de encarregado conta só os educandos da academia que consulta; cobranças e documentos fiscais seguem visíveis à academia que os emitiu depois da saída do estudante (o controle de acesso passou a usar o histórico de vínculos); documentos do estudante só para a academia atual; **sem colunas novas** nas tabelas de notas, faltas e cobranças (já têm o código da academia; as demais partes ficam no envoltório). **O secretário tem o mesmo limite da academia** (pedido de 2026-12-22), provado por teste. Para as Partes 15, 19 e 22: `AcessoDaAcademiaAoEncarregado` e `AcessoDaAcademiaAConta` estão prontos em `internal/handlers/apoio/acesso_pessoas.go`. O mapa das rotas por estudante, medido de verdade, está no documento da Tarefa 154.
 
 **Duas regras novas** (valem para os dois planos e entram na seção "Regras" do `CLAUDE.md` do back-end na primeira entrega desta Parte):
 
@@ -502,12 +506,12 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - Cada Parte futura que criar uma consulta de pessoa declara como aplica a regra 21 (entra no modelo de tarefa).
 
 **Entregas**
-- [ ] Regras 21 e 22 escritas no `CLAUDE.md` e nas regras transversais do plano
-- [ ] Mapa completo das rotas e consultas, com a decisão de cada lacuna
-- [ ] Envoltório da regra 22 no ledger e na `auditoria_crud` (e nas colunas CRUD necessárias), com preenchimento do que for derivável
-- [ ] Aplicação da regra 21 ao encarregado, ao professor e ao secretário, e às lacunas 3 e 4
-- [ ] Testes-guarda (por tipo de pessoa) e testes de período
-- [ ] `Documentação da API.md` (versão) e `CLAUDE.md` atualizados
+- [x] Regras 21 e 22 escritas no `CLAUDE.md` e nas regras transversais do plano
+- [x] Mapa completo das rotas e consultas, com a decisão de cada lacuna
+- [x] Envoltório da regra 22 no ledger e na `auditoria_crud` (e nas colunas CRUD necessárias), com preenchimento do que for derivável
+- [x] Aplicação da regra 21 ao encarregado, ao professor e ao secretário, e às lacunas 3 e 4
+- [x] Testes-guarda (por tipo de pessoa) e testes de período
+- [x] `Documentação da API.md` (versão) e `CLAUDE.md` atualizados
 
 ---
 
@@ -1353,4 +1357,5 @@ Preencher a cada entrega.
 | 2026-12-19 | 30 (implementada); 15 (botão registrado) | 152 | 55 | Back-end (API 7.6.0, sem migration): demonstração só para quem não paga (409 `demonstracao_indisponivel_com_plano_pago`, `disponivel`, `plano_pago_em_curso`, `motivo_indisponivel`; o `Ativar` toma a mesma trava); reenvio de credenciais de secretário, professor e encarregado (Plano 1, Parte 28, em parte). Front-end: ver o documento da Tarefa 55. Nasce a Parte 31 (pedido em 2026-12-19) |
 | 2026-12-20 | 32 (nova); 2 (implementada ✅) | 153 | 56 | Pedido de 2026-12-19: **criada a Parte 32** (mostrar o recálculo da avaliação final nas telas, Fase 1, depois da Parte 3). Ajuste na Parte 2: o lançamento por planilha (notas e faltas) **não foi removido**: passou da academia para o professor (`/professor/lancar-notas` e `/professor/lancar-faltas`, com `GET /professor/sumarios`). Só plano nesta linha para a Parte 32; a Parte 2 está implementada (API 8.0.0) |
 | 2026-12-22 | 11 (dividida); 33 a 38 (novas) | — | — | Só plano. Criada a Fase 0 (Partes 33 e 34). Achados por leitura do código em `12ebc53` e `52ade5b`: o "Cancelar" que aprova continua no `main`; a referência do PayPay deve perder-se na primeira consulta (não reproduzido); a AppyPay mostra JSON cru; a seção 19 da API está desatualizada |
+| 2026-12-22 | 12 e 13 (implementadas ✅) | 154 | 57 | Partes 12 e 13 feitas. **Parte 12:** glossário Disciplina/Cadeira pelo nível da academia em todo texto da API e do front-end, "sistema de gestão", frases do `/assinatura` removidas, teste-guarda nos dois repositórios. **Parte 13:** regras 21 e 22 no `CLAUDE.md`; envoltório (academia, ator, conta, sujeito, partes, vínculo) no ledger e na `auditoria_crud`; histórico de vínculo de professor e secretário; regra 21 para encarregado; busca de encarregado e acesso às cobranças próprias corrigidos; secretário com o mesmo limite da academia (provado). Migration 161, API 8.1.0. Achado: a referência a "Parte 12" em `lib/regras-em-revisao.ts` e na regra 21 do `CLAUDE.md` do front-end é a Parte 28 (fica para a Parte 33) |
 | | | | | |

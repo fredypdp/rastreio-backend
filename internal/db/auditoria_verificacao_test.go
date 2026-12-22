@@ -78,6 +78,16 @@ func TestMigration147IdempotenteEMantemAsCadeiasValidas(t *testing.T) {
 	if _, err := client.DB().Exec(string(bruto)); err != nil {
 		t.Fatalf("rodar a migration 147 de novo: %v", err)
 	}
+	// A 147 redefine a função de hash de 16 argumentos; a 161 (envoltório da
+	// regra 22) a substitui pela de 17. As migrations rodam em sequência, então
+	// a reaplicação também (e a 161 tem de ser idempotente).
+	brutoEnvoltorio, err := os.ReadFile("migrations/161_envoltorio_regra22_vinculos_conta_academia.sql")
+	if err != nil {
+		t.Fatalf("ler a migration 161: %v", err)
+	}
+	if _, err := client.DB().Exec(string(brutoEnvoltorio)); err != nil {
+		t.Fatalf("rodar a migration 161 de novo: %v", err)
+	}
 	ok, msg, err := client.VerificarCadeiaAuditoria(ctx, "TesteMigracao147", id)
 	if err != nil || !ok {
 		t.Fatalf("cadeia deveria seguir válida: ok=%v msg=%q err=%v", ok, msg, err)

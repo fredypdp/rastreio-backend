@@ -63,6 +63,7 @@ func setupTurmaVinculoIntegration(t *testing.T) *turmaVinculoFixture {
 	oldDB, oldRepo, oldPM := dbClient, repository, projManager
 	dbClient = client
 	repository = db.NewAggregateRepository(client)
+	registrarResolvedorDeTermos(client)
 	projManager = projections.NewManager(client)
 	projManager.RegisterProjection("anos_letivos_academia", projections.NewAnoLetivoAcademiaProjection(client))
 	projManager.RegisterProjection("estudantes", projections.NewEstudanteProjection(client))

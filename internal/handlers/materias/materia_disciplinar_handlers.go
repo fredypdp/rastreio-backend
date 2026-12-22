@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"spuri/internal/termos"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -162,7 +163,7 @@ func CriarMateria(c *gin.Context) {
 		data["pendencia_nivel_conclusao"] = materia.PendenciaNivelConclusao
 	}
 	c.JSON(http.StatusCreated, gin.H{
-		"message": "materia criada com sucesso",
+		"message": termos.Para(c, "materia criada com sucesso"),
 		"data":    data,
 	})
 }
@@ -254,7 +255,7 @@ func AtivarMateria(c *gin.Context) {
 		apoio.RespondErroCadastro(c, err, "materia")
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "materia ativada com sucesso", "nome": materia.Nome})
+	c.JSON(http.StatusOK, gin.H{"message": termos.Para(c, "materia ativada com sucesso"), "nome": materia.Nome})
 }
 
 // ============================================================================
@@ -298,7 +299,7 @@ func DesativarMateria(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"message": "materia desativada com sucesso",
+		"message": termos.Para(c, "materia desativada com sucesso"),
 		"nome":    materia.Nome,
 	})
 }
@@ -524,7 +525,7 @@ func DeletarMateria(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
-		"message": "materia deletada com sucesso",
+		"message": termos.Para(c, "materia deletada com sucesso"),
 		"nome":    materia.Nome,
 	})
 }

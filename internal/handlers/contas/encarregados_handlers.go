@@ -57,12 +57,22 @@ func BuscarEncarregado(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"data": gin.H{"encontrado": false}})
 		return
 	}
-	educandos, _ := apoio.GetContasProjection(c).EducandosDoEncarregado(enc.ID)
+	// Regra 21: a academia só conta os educandos que são DELA. O total de outra
+	// academia não é informação dela (antes somava todas).
+	ac, ok := academiaDaRequisicao(c)
+	if !ok {
+		return
+	}
+	educandos, err := apoio.EducandosAtuaisDaAcademia(c.Request.Context(), apoio.GetDbClient(c).DB(), enc.ID, ac.Codigo)
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{
 		"encontrado": true,
 		"encarregado": gin.H{
 			"id": enc.ID, "nome": enc.Nome, "telefone_mascarado": mascararTelefone(enc.Telefone),
-			"total_educandos": len(educandos), "status": enc.Status,
+			"total_educandos": educandos, "status": enc.Status,
 		},
 	}})
 }

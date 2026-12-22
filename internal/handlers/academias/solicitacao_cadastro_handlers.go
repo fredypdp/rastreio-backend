@@ -487,7 +487,7 @@ func AprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 			}
 		}
 		return aud.Registrar(ctx, db.EntradaAuditoria{
-			EntidadeTipo: entidadeSolicitacaoCadastro, EntidadeID: atual.ID.String(), AcademiaID: academia.ID.String(),
+			EntidadeTipo: entidadeSolicitacaoCadastro, EntidadeID: atual.ID.String(), AcademiaID: academia.ID.String(), CodigoAcademia: codigoAcademia,
 			Acao: "SolicitacaoCadastroAcademiaAprovada", Antes: map[string]any{"status": solicitacaoPendente},
 			Depois: map[string]any{"status": solicitacaoAprovada, "codigo_academia": codigoAcademia},
 		})

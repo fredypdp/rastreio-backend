@@ -85,7 +85,7 @@ var Catalogo = []Permissao{
 
 	{CursosGerir, "Gerir cursos", "Criar, editar, ativar, desativar e eliminar cursos.", "Cursos", nil},
 
-	{MateriasVer, "Consultar matérias", "Ver as matérias disciplinares.", "Matérias", nil},
+	{MateriasVer, "Consultar matérias", "Ver as matérias.", "Matérias", nil},
 	{MateriasGerir, "Gerir matérias", "Criar, editar, ativar, desativar e eliminar matérias.", "Matérias", []string{MateriasVer}},
 
 	{SumariosVer, "Consultar sumários", "Ver os sumários de aula.", "Sumários", nil},

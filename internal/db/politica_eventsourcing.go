@@ -325,6 +325,8 @@ var TabelasCRUD = []string{
 	TabelaEstudanteCadastro,
 	// Parte 12: facturação (emissores e credenciais Ulemo, documentos fiscais, envios de e-mail).
 	"facturacao_emissores", "facturacao_documentos", "facturacao_envios_email",
+	// Parte 13 (regra 21): períodos de vínculo do professor e do secretário com a academia.
+	TabelaVinculosConta,
 }
 
 const (
