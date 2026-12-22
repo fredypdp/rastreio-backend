@@ -81,6 +81,10 @@ type CampoCredencial struct {
 	// Multilinha pede um campo de texto maior (chaves RSA, por exemplo). É só
 	// uma dica de apresentação; a validação continua a ser do provedor.
 	Multilinha bool `json:"multilinha,omitempty"`
+	// Prefixo, quando existe, é como o valor TEM de começar. Serve só para o
+	// frontend avisar logo na etapa de credenciais; quem decide é sempre a
+	// validação do provedor (Plano 2, Parte 14).
+	Prefixo string `json:"prefixo,omitempty"`
 }
 
 // RotaWebhook liga um sub-caminho de /webhooks/<slug>/ a um método canônico.

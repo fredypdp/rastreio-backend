@@ -357,8 +357,8 @@ func (p *appyPayProvider) Campos() []CampoCredencial {
 	return []CampoCredencial{
 		{Chave: "client_id", Rotulo: "Client ID", Obrigatorio: true},
 		{Chave: "client_secret", Rotulo: "Client Secret", Obrigatorio: true, Secreto: true},
-		{Chave: "gpo_method", Rotulo: "Método de pagamento GPO", Obrigatorio: true, Ajuda: "Começa por GPO_ (ex.: GPO_xxxxxxxx-xxxx)"},
-		{Chave: "ref_method", Rotulo: "Método de pagamento REF", Obrigatorio: true, Ajuda: "Começa por REF_ (ex.: REF_xxxx)"},
+		{Chave: "gpo_method", Rotulo: "Método de pagamento GPO", Obrigatorio: true, Ajuda: "Começa por GPO_ (ex.: GPO_xxxxxxxx-xxxx)", Prefixo: "GPO_"},
+		{Chave: "ref_method", Rotulo: "Método de pagamento REF", Obrigatorio: true, Ajuda: "Começa por REF_ (ex.: REF_xxxx)", Prefixo: "REF_"},
 	}
 }
 

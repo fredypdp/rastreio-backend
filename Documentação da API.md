@@ -2,7 +2,7 @@
 modificado: 22-12-2026 18:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 8.1.0
+Versão atual: 8.2.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **8.2.0** | 155 | **Prefixo esperado nos campos de credencial do provedor** (Parte 14 do Plano 2). `GET /financeiro/provedores` (seção 19.27) ganha, em cada item de `campos_credenciais`, o campo **opcional** `prefixo` (ex.: `"GPO_"` e `"REF_"` no AppyPay), omitido quando o campo não tem prefixo. É só um aviso antecipado para o ecrã validar a etapa de credenciais; **quem decide continua a ser a validação do provedor** no `POST`/`PUT` das credenciais. Compatível: só acrescenta. Sem migration. |
 | **8.1.0** | 154 | **Termos do sistema, acesso por período de vínculo e envoltório da academia** (Partes 12 e 13 do Plano 2). **Sem rota removida nem campo renomeado.** (1) Todo texto devolvido pela API (`message` e `details[].message` de erro, mensagens de sucesso de matérias, rótulos do catálogo de permissões `GET /academia/permissoes`) usa **Disciplina** (escola) ou **Cadeira** (ensino superior) pelo nível da academia da requisição (o secretário recebe o termo da academia dele); sem academia (administrador) usa **Disciplina/Cadeira**; campos e rotas seguem `materia`. (2) `GET /academia/encarregados/buscar`: `encarregado.total_educandos` conta **só os educandos da academia que consulta** (antes somava todas as academias). (3) `GET /financeiro/cobrancas/estudante/:codigo` e `/financeiro/mensalidades/estudante/:codigo`: a academia que **já teve** o estudante vinculado (período encerrado) volta a consultar as cobranças que ela emitiu, mesmo sem ter posto o estudante numa turma. (4) Eventos novos do ledger e linhas novas de `auditoria_crud` levam o **envoltório** (academia, ator, conta, sujeito, partes e vínculo): `metadata.envoltorio` e `auditoria_crud.envoltorio`; as linhas anteriores ficam sem envoltório e com o mesmo hash. (5) Migration 161: `auditoria_crud.envoltorio` e tabela `vinculos_conta_academia` (períodos do professor e do secretário, com preenchimento dos existentes). |
 | **8.0.0** | 153 | **Notas e faltas só por professores** (Parte 2 do Plano 2). **Rotas removidas (breaking, respondem 404):** `POST /academia/notas-aluno`, `PATCH /academia/notas-aluno/:id`, `POST /academia/notas-aluno/async`, `POST /academia/faltas-aluno`, `PATCH /academia/faltas-aluno/:id`, `PUT /academia/faltas-aluno/:id/desvincular-sumario`, `POST /academia/faltas-aluno/async`. **Rotas novas:** `POST /professor/notas`, `PATCH /professor/notas/:id`, `DELETE /professor/notas/:id`, `POST /professor/notas/async`, `POST /professor/faltas`, `PATCH /professor/faltas/:id`, `DELETE /professor/faltas/:id`, `PUT /professor/faltas/:id/desvincular-sumario`, `POST /professor/faltas/async`, `GET /professor/categorias-nota`, `GET /professor/sumarios`; o professor também acompanha os seus lotes em `/jobs`. A escrita exige vínculo ativo turma + matéria com o estudante. **Recálculo da avaliação final** (escolar e superior) quando uma nota ou falta muda. `GET /professor/turmas` deixou de responder 500. |
 | **7.6.0** | 152 | **Reenvio de credenciais de secretário, professor e encarregado** (Parte 28 do Plano 1) e **demonstração só para quem não paga** (Parte 30 do Plano 2). **Rotas novas, só acrescentadas:** `POST /secretarios/:id/credenciais/reenviar`, `POST /professores/:id/credenciais/reenviar`, `POST /encarregados/:id/credenciais/reenviar` (logo após o reenvio do estudante, nesta documentação). **Muda comportamento (sem remover campo):** `POST /academia/modulos/demonstracao` passa a recusar com `409` e `code: "demonstracao_indisponivel_com_plano_pago"` a academia que tem plano ou módulo **pago** em curso; em `GET /academia/modulos`, `demonstracao.disponivel` passa a ser `false` com plano pago em curso e a resposta ganha `demonstracao.plano_pago_em_curso` (boolean) e `demonstracao.motivo_indisponivel` (`"ja_usada"`, `"plano_pago_em_curso"` ou `""`). A confirmação de um pagamento passa a tomar a mesma trava da ativação da demonstração. Sem migration. |
@@ -8891,8 +8892,8 @@ Quando `metodo_pagamento` é `GPO_QR`, `cobranca` inclui `qrCodeArr` em base64.
     "campos_credenciais": [
       { "chave": "client_id", "rotulo": "Client ID", "obrigatorio": true, "secreto": false },
       { "chave": "client_secret", "rotulo": "Client Secret", "obrigatorio": true, "secreto": true },
-      { "chave": "gpo_method", "rotulo": "Método de pagamento GPO", "obrigatorio": true, "secreto": false, "ajuda": "Começa por GPO_ (ex.: GPO_xxxxxxxx-xxxx)" },
-      { "chave": "ref_method", "rotulo": "Método de pagamento REF", "obrigatorio": true, "secreto": false, "ajuda": "Começa por REF_ (ex.: REF_xxxx)" }
+      { "chave": "gpo_method", "rotulo": "Método de pagamento GPO", "obrigatorio": true, "secreto": false, "ajuda": "Começa por GPO_ (ex.: GPO_xxxxxxxx-xxxx)", "prefixo": "GPO_" },
+      { "chave": "ref_method", "rotulo": "Método de pagamento REF", "obrigatorio": true, "secreto": false, "ajuda": "Começa por REF_ (ex.: REF_xxxx)", "prefixo": "REF_" }
     ],
     "usa_segredo_webhook": true,
     "cabecalho_webhook": "X-Spuri-Webhook-Secret",
