@@ -108,12 +108,11 @@ func TestReconstrucaoRealPreservaTabelasCRUD(t *testing.T) {
 	if err := cadastros.NovoDocumentosExtraRepo(client).Criar(ctx, audit, documento); err != nil {
 		t.Fatalf("criar documento extra: %v", err)
 	}
-	categoria, err := cadastros.NovaCategoriaNota(academia.CodigoAcademia, "prova rebuild", "Prova rebuild", nil, []string{"1_ano_superior"}, academia.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := cadastros.NovoCategoriasNotaRepo(client).Adicionar(ctx, audit, categoria); err != nil {
-		t.Fatalf("criar categoria de nota: %v", err)
+	// Tabela histórica de categorias (sem escrita desde que passaram a fixas no código):
+	// o rebuild continua sem poder apagá-la.
+	categoria := struct{ ID uuid.UUID }{ID: uuid.New()}
+	if _, err := client.DB().Exec(`INSERT INTO projection_categorias_nota (id, codigo_academia, codigo, nome, anos_academicos, status, version) VALUES ($1, $2, 'prova_rebuild', 'Prova rebuild', '["1_ano_superior"]'::jsonb, 'ativo', 1)`, categoria.ID, academia.CodigoAcademia); err != nil {
+		t.Fatalf("inserir categoria de nota histórica: %v", err)
 	}
 	adminCfg := uuid.New()
 	auditCfg := db.AuditContext{UserID: adminCfg.String(), UserType: "admin", IP: "127.0.0.1"}

@@ -138,14 +138,12 @@ func alterarAnosFundamental(c *gin.Context, academiaDTO *projections.AcademiaDTO
 }
 
 type dependenciasAnoFundamental struct {
-	EstudantesAtivos           int
-	MateriasAtivas             int
-	CategoriasNotaAtivas       int
-	RegrasAvaliacaoFinalAtivas int
+	EstudantesAtivos int
+	MateriasAtivas   int
 }
 
 func (d dependenciasAnoFundamental) total() int {
-	return d.EstudantesAtivos + d.MateriasAtivas + d.CategoriasNotaAtivas + d.RegrasAvaliacaoFinalAtivas
+	return d.EstudantesAtivos + d.MateriasAtivas
 }
 
 func (d dependenciasAnoFundamental) resumo() string {
@@ -155,12 +153,6 @@ func (d dependenciasAnoFundamental) resumo() string {
 	}
 	if d.MateriasAtivas > 0 {
 		partes = append(partes, fmt.Sprintf("%d matéria(s) ativa(s)", d.MateriasAtivas))
-	}
-	if d.CategoriasNotaAtivas > 0 {
-		partes = append(partes, fmt.Sprintf("%d categoria(s) de nota ativa(s)", d.CategoriasNotaAtivas))
-	}
-	if d.RegrasAvaliacaoFinalAtivas > 0 {
-		partes = append(partes, fmt.Sprintf("%d regra(s) de avaliação final ativa(s)", d.RegrasAvaliacaoFinalAtivas))
 	}
 	return strings.Join(partes, ", ")
 }
@@ -199,25 +191,6 @@ func contarDependenciasAtivasAnosFundamental(c *gin.Context, codigoAcademia stri
 		   AND deleted_at IS NULL
 		   AND EXISTS (SELECT 1 FROM unnest($2::text[]) AS ano WHERE anos_academicos ? ano)
 	`, codigoAcademia, pq.Array(anos)).Scan(&deps.MateriasAtivas); err != nil {
-		return deps, err
-	}
-	if err := db.QueryRow(`
-		SELECT COUNT(*)
-		  FROM projection_categorias_nota
-		 WHERE codigo_academia = $1
-		   AND status = 'ativo'
-		   AND EXISTS (SELECT 1 FROM unnest($2::text[]) AS ano WHERE anos_academicos ? ano)
-	`, codigoAcademia, pq.Array(anos)).Scan(&deps.CategoriasNotaAtivas); err != nil {
-		return deps, err
-	}
-	if err := db.QueryRow(`
-		SELECT COUNT(*)
-		  FROM projection_regras_avaliacao_final
-		 WHERE codigo_academia = $1
-		   AND nivel = 'fundamental'
-		   AND status = 'ativo'
-		   AND EXISTS (SELECT 1 FROM unnest($2::text[]) AS ano WHERE anos_academicos ? ano)
-	`, codigoAcademia, pq.Array(anos)).Scan(&deps.RegrasAvaliacaoFinalAtivas); err != nil {
 		return deps, err
 	}
 	return deps, nil

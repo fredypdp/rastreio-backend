@@ -238,15 +238,13 @@ func TestGuiaAvaliacaoFinalSuperiorSubstituiDownloadEAdmin(t *testing.T) {
 		t.Fatalf("não-PDF foi aceito")
 	}
 
-	// O passo do guia de configuração acompanha o envio.
+	// A guia tem página própria: já não é passo do Guia de Configuração.
 	_, st := statusDe(t, fx, http.MethodGet, "/academia/configuracao-status", fx.token, nil)
-	passo := func() map[string]any {
-		s, _ := dataMap(st)["steps"].(map[string]any)
-		g, _ := s["guia-avaliacao-final"].(map[string]any)
-		return g
-	}
-	if passo()["completed"] != false {
-		t.Fatalf("antes do envio o passo está pendente: %v", st)
+	passos, _ := dataMap(st)["steps"].(map[string]any)
+	for _, removido := range []string{"guia-avaliacao-final", "categorias-superiores", "regras-superiores"} {
+		if _, existe := passos[removido]; existe {
+			t.Fatalf("o passo %q devia ter sido removido: %v", removido, st)
+		}
 	}
 
 	rec := postGuia(t, fx, fx.token, "Guia ISP.pdf", "application/pdf", pdfV1)
@@ -268,10 +266,6 @@ func TestGuiaAvaliacaoFinalSuperiorSubstituiDownloadEAdmin(t *testing.T) {
 	var enviadosNaAuditoria int
 	if err := fx.client.DB().QueryRow(`SELECT COUNT(*) FROM auditoria_crud WHERE entidade_tipo = 'GuiaAvaliacaoFinal' AND acao IN ('GuiaAvaliacaoFinalEnviado','GuiaAvaliacaoFinalSubstituido') AND academia_id = $1`, fx.academia.ID).Scan(&enviadosNaAuditoria); err != nil || enviadosNaAuditoria != 2 {
 		t.Fatalf("cada envio fica na auditoria: %d (%v)", enviadosNaAuditoria, err)
-	}
-	_, st = statusDe(t, fx, http.MethodGet, "/academia/configuracao-status", fx.token, nil)
-	if passo()["completed"] != true || numero(passo()["versao"]) != 2 {
-		t.Fatalf("depois do envio o passo está concluído: %v", st)
 	}
 
 	_, info := statusDe(t, fx, http.MethodGet, "/academia/avaliacao-final/guia", fx.token, nil)

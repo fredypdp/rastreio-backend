@@ -66,7 +66,7 @@ func TestIntegrationConfiguracaoFaltasPutEGet(t *testing.T) {
 	invalidos := []map[string]any{
 		{"reprovacao_por_faltas": true},
 		{"limite_faltas_por_periodo": 0},
-		{"limite_faltas_por_periodo": 501},
+		{"limite_faltas_por_periodo": int64(math.MaxInt32) + 1}, // maior que a coluna: 400, nunca 500
 		{"limite_faltas_por_periodo": -3, "reprovacao_por_faltas": true},
 	}
 	for _, body := range invalidos {
@@ -115,6 +115,7 @@ func TestIntegrationConfiguracaoFaltasPutEGet(t *testing.T) {
 	if err != nil || len(linhas) != 2 {
 		t.Fatalf("os dois PUTs válidos devem virar 2 linhas de auditoria: %d %v", len(linhas), err)
 	}
+
 	if linhas[1].Acao != "ConfiguracaoFaltasDefinida" || !strings.Contains(string(linhas[0].Antes), `"limite_faltas_por_periodo": 5`) && !strings.Contains(string(linhas[0].Antes), `"limite_faltas_por_periodo":5`) {
 		t.Fatalf("a segunda auditoria deveria guardar o estado anterior: %s", string(linhas[0].Antes))
 	}
@@ -128,6 +129,15 @@ func TestIntegrationConfiguracaoFaltasPutEGet(t *testing.T) {
 	DefinirConfiguracaoFaltas(ctx)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PUT remover limite: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Sem teto de negócio: valores acima do antigo máximo de 500 são aceites.
+	for _, limite := range []int{501, math.MaxInt32} {
+		ctx, rec = ctxConfigFaltas(client, academiaID, http.MethodPut, map[string]any{"limite_faltas_por_periodo": limite})
+		DefinirConfiguracaoFaltas(ctx)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("PUT limite %d: %d %s", limite, rec.Code, rec.Body.String())
+		}
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 
 	"spuri/internal/db"
 	"spuri/internal/domain/aggregates"
+	"spuri/internal/projections"
 )
 
 // Plano 2, Parte 2 — recálculo da avaliação final.
@@ -162,20 +163,20 @@ func cadeiasIguais(antes []avaliacaoDaCadeia, depois []aggregates.ParametrosAval
 	return true
 }
 
-func descreverCadeiaAnterior(antes []avaliacaoDaCadeia) string {
+func descreverCadeiaAnterior(antes []avaliacaoDaCadeia) []string {
 	partes := make([]string, 0, len(antes))
 	for _, a := range antes {
 		partes = append(partes, fmt.Sprintf("%s %s (%.2f)", a.Type, aprovadoTexto(a.Aprovado), a.NotaFinal))
 	}
-	return strings.Join(partes, " → ")
+	return partes
 }
 
-func descreverCadeiaNova(depois []aggregates.ParametrosAvaliacaoFinal) string {
+func descreverCadeiaNova(depois []aggregates.ParametrosAvaliacaoFinal) []string {
 	partes := make([]string, 0, len(depois))
 	for _, d := range depois {
 		partes = append(partes, fmt.Sprintf("%s %s (%.2f)", d.Type, aprovadoTexto(d.Aprovado), d.NotaFinal))
 	}
-	return strings.Join(partes, " → ")
+	return partes
 }
 
 func aprovadoTexto(aprovado bool) string {
@@ -354,7 +355,7 @@ func RecalcularAvaliacaoFinalDoEstudante(c *gin.Context, codigoEstudante, codigo
 		return &ResultadoRecalculo{Ignorado: "o resultado não mudou"}, nil
 	}
 
-	motivo := fmt.Sprintf("Recálculo automático (%s): %s → %s", gatilho, descreverCadeiaAnterior(cadeia), descreverCadeiaNova(novas))
+	motivo := projections.MontarMotivoRecalculo(gatilho, descreverCadeiaAnterior(cadeia), descreverCadeiaNova(novas))
 	anteriores := make([]aggregates.AvaliacaoFinalAnterior, 0, len(cadeia))
 	for _, a := range cadeia {
 		ant := aggregates.AvaliacaoFinalAnterior{ID: a.EventID, Type: a.Type, Aprovado: a.Aprovado, NotaFinal: a.NotaFinal}

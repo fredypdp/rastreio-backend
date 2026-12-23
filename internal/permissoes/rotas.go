@@ -160,15 +160,11 @@ func init() {
 	exige(FaltasConfigurar, "PUT /academia/faltas/configuracao")
 	exige(AvaliacoesVer,
 		"GET /avaliacoes", "GET /aprovacoes", "GET /reprovacoes", "GET /avaliacoes-estudante/:codigo",
-		"GET /academia/avaliacao-final/regras",
 		"GET /academia/avaliacao-final/guia", "GET /academia/avaliacao-final/guia/download",
+		"GET /academia/avaliacao-final/disponibilidade",
 	)
 	exige(AvaliacoesConfigurar,
 		"POST /academia/avaliacao-final/guia",
-		"POST /academia/avaliacao-final/regras", "PUT /academia/avaliacao-final/regras/:id",
-		"DELETE /academia/avaliacao-final/regras/:id",
-		"POST /academia/categorias-nota", "DELETE /academia/categorias-nota/:codigo",
-		"POST /academia/categorias-nota/async", "DELETE /academia/categorias-nota/async",
 	)
 	// Lançar e corrigir notas e faltas é só do professor (Plano 2, Parte 2): as rotas da academia
 	// deixaram de existir; o secretário e a academia só consultam (GET /notas, GET /faltas).

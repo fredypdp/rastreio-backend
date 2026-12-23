@@ -1,8 +1,8 @@
 ---
-modificado: 22-12-2026 20:00
+modificado: 23-12-2026 12:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 8.3.0
+Versão atual: 9.0.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **9.0.0** | 157 | **Avaliação final do superior fixa no código** (Parte 3 do Plano 2), **breaking**. Removidas (404): `POST`/`GET`/`PUT`/`DELETE /academia/avaliacao-final/regras`, `POST`/`DELETE /academia/categorias-nota` e os `/async`. `configuracao-status` deixa de devolver `guia-avaliacao-final`, `categorias-superiores` e `regras-superiores`. Novas: `GET /academia/avaliacao-final/disponibilidade` e `GET /dominis/avaliacao-final/sem-mecanismo`. **Limite de faltas sem teto de 500** e passo opcional `limite-faltas` (Parte 35, migration `163`). **Recálculo visível** (Parte 32): `recalculo_pendente`, `so_recalculadas`, `avaliacoes_anuladas` e novo formato de `motivo_recalculo` |
 | **8.3.0** | 156 | **Pagamento por referência** (Parte 34 do Plano 2), **compatível**: só acrescenta. Toda cobrança `REF` passa a ter o bloco `referencia` (`entidade`, `numero`, `valido_ate`), igual em todos os provedores, devolvido na criação, na repetição, no detalhe, no cancelamento, no histórico e nos pedidos de módulos; `referencia_situacao` (`a_gerar` ou `indisponivel`) e `valor` no resultado da cobrança. Corrigido: a consulta, o webhook, a reconciliação e o cancelamento já não apagam a entidade e a referência; o aviso assíncrono da AppyPay já não faz descartar o aviso de pagamento. Migration `162` recupera as cobranças antigas (seção 19.32) |
 | **8.2.0** | 155 | **Prefixo esperado nos campos de credencial do provedor** (Parte 14 do Plano 2). `GET /financeiro/provedores` (seção 19.27) ganha, em cada item de `campos_credenciais`, o campo **opcional** `prefixo` (ex.: `"GPO_"` e `"REF_"` no AppyPay), omitido quando o campo não tem prefixo. É só um aviso antecipado para o ecrã validar a etapa de credenciais; **quem decide continua a ser a validação do provedor** no `POST`/`PUT` das credenciais. Compatível: só acrescenta. Sem migration. |
 | **8.1.0** | 154 | **Termos do sistema, acesso por período de vínculo e envoltório da academia** (Partes 12 e 13 do Plano 2). **Sem rota removida nem campo renomeado.** (1) Todo texto devolvido pela API (`message` e `details[].message` de erro, mensagens de sucesso de matérias, rótulos do catálogo de permissões `GET /academia/permissoes`) usa **Disciplina** (escola) ou **Cadeira** (ensino superior) pelo nível da academia da requisição (o secretário recebe o termo da academia dele); sem academia (administrador) usa **Disciplina/Cadeira**; campos e rotas seguem `materia`. (2) `GET /academia/encarregados/buscar`: `encarregado.total_educandos` conta **só os educandos da academia que consulta** (antes somava todas as academias). (3) `GET /financeiro/cobrancas/estudante/:codigo` e `/financeiro/mensalidades/estudante/:codigo`: a academia que **já teve** o estudante vinculado (período encerrado) volta a consultar as cobranças que ela emitiu, mesmo sem ter posto o estudante numa turma. (4) Eventos novos do ledger e linhas novas de `auditoria_crud` levam o **envoltório** (academia, ator, conta, sujeito, partes e vínculo): `metadata.envoltorio` e `auditoria_crud.envoltorio`; as linhas anteriores ficam sem envoltório e com o mesmo hash. (5) Migration 161: `auditoria_crud.envoltorio` e tabela `vinculos_conta_academia` (períodos do professor e do secretário, com preenchimento dos existentes). |
@@ -186,7 +187,7 @@ type JobEventType = 'job_enqueued' | 'job_progress' | 'job_done' | 'job_failed'
 **Categorias de nota:**
 
 - Escolas (`nivel="escola"`) usam categorias fixas do sistema por ano acadêmico; podem consultá-las por `GET /academia/categorias-nota`, mas não podem criar/remover categorias.
-- Academias superiores (`nivel="superior"`) continuam usando categorias configuráveis; toda categoria usada para lançar nota, montar fórmula ou validar regra superior deve ser cadastrada explicitamente pela academia.
+- Academias superiores (`nivel="superior"`) usam quatro categorias fixas em todos os semestres (`pp1`, `pp2`, `exame_final`, `exame_recurso`), mais as que o mecanismo de avaliação da instituição acrescentar. Não há cadastro de categorias.
 
 ```typescript
 type CategoriaNotaEscolarFixaCodigo =
@@ -426,23 +427,23 @@ interface NotaDTO {
 
 ---
 
-### 2.10 Categoria de Nota (ensino superior)
+### 2.10 Categoria de Nota
 
 ```typescript
 interface CategoriaNotaDTO {
-  id: string
   codigo_academia: string
   codigo: string
   nome: string
-  descricao?: string
-  anos_academicos: string[]
-  adicionado_por?: string  // UUID
-  created_at: string
-  version: number
+  descricao: string
+  anos_academicos: string[]   // superior: sempre vazio (vale para todos os semestres)
+  source: "system"
+  fixed: true
+  readonly: true
+  status: "ativo"
 }
 ```
 
-Usado em: `GET /academia/categorias-nota`. O `status` é interno da projeção e não é exposto no DTO público; a rota lista apenas categorias ativas.
+Usado em: `GET /academia/categorias-nota`, `GET /estudante/categorias-nota` e `GET /professor/categorias-nota`.
 
 ---
 
@@ -2285,14 +2286,7 @@ Retorna detalhes de uma academia pelo código.
 
 ### 6.3 Categorias de Nota
 
-As rotas desta secção gerem as categorias de nota usadas no lançamento de notas. Academias superiores usam categorias configuráveis para lançar notas, compor fórmulas de avaliação final e validar `nota_despertadora` em regras raízes. Escolas (`nivel="escola"`) usam categorias fixas do sistema, por ano acadêmico, e podem consultá-las por `GET /academia/categorias-nota`, mas não podem configurá-las por endpoint.
-
-**Escopo funcional da secção:**
-
-- Categoria de nota configurável pertence sempre a uma única academia superior; categoria escolar fixa pertence ao modelo do sistema e é exposta no escopo da escola consultada.
-- O identificador público da categoria é `codigo`; ele é o valor usado no campo `categoria` de notas e nas fórmulas/regras de avaliação final.
-- Categorias removidas deixam de aparecer nas consultas e deixam de poder ser usadas em novos lançamentos/configurações.
-- Cada rota abaixo possui escopo próprio de request, response, autorização, regras de negócio e erros.
+As categorias de nota são **fixas no código** e só se consultam. No escolar dependem do ano acadêmico; no superior são `pp1`, `pp2`, `exame_final` e `exame_recurso` em todos os semestres, mais as do mecanismo da instituição (seção 15.2). O `codigo` é o valor do campo `categoria` das notas.
 
 ---
 
@@ -2306,7 +2300,7 @@ Lista as categorias de nota da academia resolvida: configuráveis no ensino supe
 
 **Autorização por tipo de usuário:**
 
-- **Academia autenticada:** consulta automaticamente as categorias da própria academia, desde que esteja ativa. Se for escola, recebe categorias fixas; se for superior, recebe categorias configuráveis ativas.
+- **Academia autenticada:** consulta automaticamente as categorias da própria academia, desde que esteja ativa. Se for escola, recebe categorias fixas; se for superior, recebe as categorias fixas (e as do mecanismo).
 - **Estudante autenticado:** consulta as categorias da academia à qual pertence ou já pertenceu. Para consultar uma academia diferente da atual, deve informar `codigo_academia`; o backend autoriza a consulta se existir vínculo atual na projeção ou vínculo histórico no ledger de eventos do estudante.
 - **Admin autenticado:** deve informar `codigo_academia` na query string para escolher a academia consultada.
 
@@ -2344,28 +2338,18 @@ Para escolas, a resposta usa o mesmo envelope e retorna categorias fixas com met
 ```json
 {
   "categorias": [
-    {
-      "codigo_academia": "ESC-001",
-      "codigo": "nota_professor",
-      "nome": "Nota do professor/Avaliação contínua",
-      "anos_academicos": ["1_ano_fundamental"],
-      "source": "system",
-      "fixed": true,
-      "readonly": true,
-      "status": "ativo"
-    }
+    { "codigo_academia": "ACA-001", "codigo": "pp1", "nome": "Prova Parcelar 1", "descricao": "", "anos_academicos": [], "source": "system", "fixed": true, "readonly": true, "status": "ativo" }
   ],
-  "total": 1
+  "total": 4
 }
 ```
 
 **Regras de negócio:**
 
-- Para academias superiores, retorna apenas categorias configuráveis ativas da academia resolvida.
+- Para academias superiores, retorna as quatro categorias fixas e as adicionais do mecanismo, com `anos_academicos` vazio.
 - Para escolas, retorna categorias fixas do sistema aplicáveis aos anos acadêmicos cadastrados na escola e aos cursos médios ativos quando houver diferenciação por modelo.
-- A resposta de categorias configuráveis não expõe `status`; a filtragem por ativo/inativo é interna da projeção.
 - Para estudante, a consulta pode usar vínculo atual ou vínculo histórico auditado no ledger.
-- Escolas não criam, editam nem removem categorias por endpoint; a rota GET é somente leitura.
+- Ninguém cria, edita nem remove categorias: a rota é somente leitura.
 
 **Erros comuns:**
 - `400` se o admin não informar `codigo_academia`.
@@ -2375,195 +2359,6 @@ Para escolas, a resposta usa o mesmo envelope e retorna categorias fixas com met
 - `404` se a academia ou estudante necessários para resolver o escopo não existirem.
 
 ---
-
-#### POST /academia/categorias-nota
-
-Cria uma categoria de nota configurável para a academia superior autenticada.
-
-**Proteção:** autenticado + academia ativa.
-
-**Escopo da rota:** escrita síncrona de uma categoria de nota em uma academia superior. A rota é exclusiva para o usuário da própria academia; admin e estudante não criam categorias por este endpoint.
-
-**Request body:**
-
-```json
-{
-  "codigo": "prova_parcelar_1",
-  "nome": "Prova Parcelar 1",
-  "descricao": "Primeira prova parcelar do semestre",
-  "anos_academicos": ["1_ano_superior", "2_ano_superior"]
-}
-```
-
-**Campos do request:**
-
-| Campo | Obrigatório | Tipo | Descrição |
-| --- | --- | --- | --- |
-| `codigo` | Sim | string | Código público da categoria. É normalizado para minúsculas; espaços viram `_`; são aceitos apenas letras minúsculas, números, espaços e `_`. |
-| `nome` | Sim | string | Nome/rótulo exibível da categoria. Não pode ser vazio após trim. |
-| `descricao` | Não | string | Descrição operacional da categoria. |
-| `anos_academicos` | Sim | string[] | Lista de anos acadêmicos nos quais a categoria pode ser usada. Não pode ser vazia nem conter valores vazios. |
-
-**Response 201:**
-
-```json
-{
-  "message": "categoria criada com sucesso",
-  "categoria": "prova_parcelar_1"
-}
-```
-
-**Regras de negócio:**
-
-- Apenas academias com `nivel="superior"` podem criar categorias configuráveis.
-- Escolas usam categorias fixas do modelo avaliativo do sistema e recebem erro de validação nesta rota.
-- O `codigo` deve ser único entre as categorias ativas da academia; a duplicidade é barrada dentro da transação de gravação, mesmo com duas requisições ao mesmo tempo. Recadastrar o código de uma categoria que foi removida a reativa com os dados novos.
-- `anos_academicos` é obrigatório para limitar onde a categoria pode ser usada em lançamentos de nota e regras de avaliação final.
-- A categoria é gravada direto na tabela, com a auditoria (`CategoriaNotaAdicionada`) na mesma transação; a leitura logo depois já a devolve.
-- O usuário autenticado da academia é registrado como `adicionado_por` para auditoria.
-
-**Erros comuns:**
-
-- `400` se faltar `codigo`, `nome` ou `anos_academicos`.
-- `400` se `codigo` tiver caracteres inválidos ou resultar vazio após normalização.
-- `400` se `nome` estiver vazio após trim.
-- `400` se `anos_academicos` estiver vazio ou contiver valores vazios.
-- `400` se a categoria já existir nesta academia.
-- `400` se a academia autenticada não for do ensino superior.
-- `403` se a academia autenticada estiver inativa.
-- `404` se a academia autenticada não existir na projeção.
-
----
-
-#### DELETE /academia/categorias-nota/:codigo
-
-Remove uma categoria de nota configurável da academia superior autenticada.
-
-**Proteção:** autenticado + academia ativa.
-
-**Escopo da rota:** remoção/inativação síncrona de uma categoria de nota da própria academia superior autenticada. A rota não remove categorias escolares fixas e não permite apagar categorias de outra academia.
-
-**Path params:**
-
-| Campo | Obrigatório | Exemplo | Descrição |
-| --- | --- | --- | --- |
-| `codigo` | Sim | `DELETE /academia/categorias-nota/prova_parcelar_1` | Código da categoria a remover. O backend aplica a mesma normalização do cadastro. |
-
-**Request:** sem payload.
-
-**Response 200:**
-
-```json
-{
-  "message": "categoria removida com sucesso",
-  "categoria": "prova_parcelar_1"
-}
-```
-
-**Regras de negócio:**
-
-- Apenas academias com `nivel="superior"` podem remover categorias configuráveis.
-- Escolas não removem categorias por esta rota porque suas categorias são fixas do sistema.
-- A categoria deve existir como ativa na academia.
-- A remoção marca a categoria como inativa, com a auditoria (`CategoriaNotaRemovida`) na mesma transação; ela deixa de ser listada nas consultas ativas.
-- O código removido deixa de estar disponível para novos lançamentos de nota e novas regras que validem categorias ativas.
-
-**Erros comuns:**
-
-- `400` se `codigo` estiver vazio ou inválido.
-- `400` se a categoria não existir nesta academia.
-- `400` se a academia autenticada não for do ensino superior.
-- `403` se a academia autenticada estiver inativa.
-- `404` se a academia autenticada não existir na projeção.
-
----
-
-#### POST /academia/categorias-nota/async
-
-Cria categorias de nota em lote por job assíncrono, usando o mesmo contrato de cada item de `POST /academia/categorias-nota`.
-
-**Proteção:** autenticado + academia ativa.
-
-**Escopo da rota:** enqueue de múltiplas criações de categoria para processamento em background. Cada item é validado com as mesmas regras da criação síncrona.
-
-**Request body:** array obrigatório com 1 a 500 itens.
-
-```json
-[
-  {
-    "codigo": "prova_parcelar_1",
-    "nome": "Prova Parcelar 1",
-    "descricao": "Primeira prova parcelar do semestre",
-    "anos_academicos": ["1_ano_superior"]
-  }
-]
-```
-
-**Response 202:**
-
-```json
-{
-  "message": "job criado com sucesso — use GET /jobs/:id ou GET /jobs/stream para acompanhar o progresso",
-  "job_id": "uuid",
-  "total_items": 1,
-  "status": "pending",
-  "poll_url": "/jobs/uuid",
-  "sse_url": "/jobs/stream"
-}
-```
-
-**Regras de negócio:**
-
-- O payload deve ser um array bruto; não use dupla serialização.
-- Cada item segue exatamente os campos e validações de `POST /academia/categorias-nota`.
-- O processamento individual reaproveita o handler síncrono; erros de um item ficam registrados no resultado do job.
-- O limite máximo é 500 itens por requisição.
-
----
-
-#### DELETE /academia/categorias-nota/async
-
-Remove categorias de nota em lote por job assíncrono.
-
-**Proteção:** autenticado + academia ativa.
-
-**Escopo da rota:** enqueue de múltiplas remoções de categoria para processamento em background. Cada item é validado com as mesmas regras da remoção síncrona.
-
-**Request body:** array obrigatório com 1 a 500 itens.
-
-```json
-[
-  { "codigo": "prova_parcelar_1" }
-]
-```
-
-**Campos por item:**
-
-| Campo | Obrigatório | Descrição |
-| --- | --- | --- |
-| `codigo` | Sim | Código da categoria a remover. |
-| `nome` | Não | Compatibilidade: se `codigo` vier vazio, o worker usa `nome` como fallback para o código. |
-
-**Response 202:**
-
-```json
-{
-  "message": "job criado com sucesso — use GET /jobs/:id ou GET /jobs/stream para acompanhar o progresso",
-  "job_id": "uuid",
-  "total_items": 1,
-  "status": "pending",
-  "poll_url": "/jobs/uuid",
-  "sse_url": "/jobs/stream"
-}
-```
-
-**Regras de negócio:**
-
-- O payload deve ser um array bruto; não use dupla serialização.
-- Cada item resolve `codigo` e chama a mesma regra de `DELETE /academia/categorias-nota/:codigo`.
-- O processamento individual reaproveita o handler síncrono; erros de um item ficam registrados no resultado do job.
-- O limite máximo é 500 itens por requisição.
-
 
 ### GET /academia/anos-academicos
 
@@ -5968,9 +5763,9 @@ Substitui a configuração de faltas da academia autenticada. Cada chamada váli
 
 **Regras de validação:**
 
-- `limite_faltas_por_periodo` é um inteiro de `1` a `500`; `null` (ou omitido) significa sem limite.
+- `limite_faltas_por_periodo` é um inteiro a partir de `1`, sem teto de negócio (o máximo técnico é `2147483647`); `null` (ou omitido) significa sem limite.
 - `reprovacao_por_faltas` só pode ser `true` se houver limite; caso contrário, `400` com `reprovacao_por_faltas exige limite_faltas_por_periodo definido`.
-- Limite fora do intervalo retorna `400` com `limite_faltas_por_periodo deve estar entre 1 e 500`.
+- Limite fora do intervalo retorna `400` com `limite_faltas_por_periodo deve estar entre 1 e 2147483647`.
 
 **Regra de cálculo (quando as duas opções estão definidas):** numa matéria e período, o total de faltas do estudante no ano letivo é somado; se `total > limite` (igual ao limite não ultrapassa), a avaliação final automática lê como `0` a nota do período indicada abaixo. As outras notas não são afetadas.
 
@@ -6014,7 +5809,9 @@ A avaliação final **é refeita sozinha** quando uma nota ou uma falta muda e o
 | Histórico | Um evento `AvaliacaoFinalRecalculada` (ledger) troca a cadeia de avaliações; os eventos antigos ficam. Cada avaliação recalculada devolve, nessas rotas, os campos `recalculada_em`, `nota_final_anterior`, `aprovado_anterior` e `motivo_recalculo` (ausentes quando nunca foi recalculada). |
 | Notas | O recálculo **nunca grava nota**: a nota zerada por faltas continua sendo só leitura em memória. |
 
-Campos novos em cada item de `GET /avaliacoes`, `GET /aprovacoes`, `GET /reprovacoes` e `GET /avaliacoes-estudante/:codigo`: `recalculada_em` (data), `nota_final_anterior` (número), `aprovado_anterior` (booleano), `motivo_recalculo` (texto, por exemplo `Recálculo automático (nota_corrigida): normal aprovado (8.00) → normal reprovado (3.33)`).
+Campos novos em cada item de `GET /avaliacoes`, `GET /aprovacoes`, `GET /reprovacoes` e `GET /avaliacoes-estudante/:codigo`: `recalculada_em` (data), `nota_final_anterior` (número), `aprovado_anterior` (booleano), `motivo_recalculo` (texto, por exemplo `Recálculo automático (nota_corrigida): antes: normal aprovado (8.00); agora: normal reprovado (3.33)`; registos anteriores à 9.0.0 trazem o formato sem `antes:`/`agora:`) e `avaliacoes_anuladas` (lista de `type` que existiam antes e deixaram de se aplicar, por exemplo `["exame_recurso"]`).
+
+`GET /avaliacoes-estudante/:codigo` e `GET /estudante/minhas-avaliacoes` devolvem também `recalculo_pendente` (booleano: há recálculo por processar; a academia só considera os seus). Todas as listas acima aceitam `so_recalculadas=true`.
 
 #### 15.1.1 Conceitos funcionais
 
@@ -6273,9 +6070,7 @@ Devem falhar com erro de validação ou bloqueio funcional:
 - `GET /avaliacoes` → registros de avaliação final, com filtros por `nivel`, ano letivo, ano/período acadêmico atual, turma, academia e `type`. O filtro legado `tipo_ensino` é rejeitado no handler atual.
 - `GET /aprovacoes` → apenas aprovados (`aprovado = TRUE`) com os mesmos filtros.
 - `GET /reprovacoes` → reprovações definitivas; reprovações intermediárias com descendente ativa posterior não aparecem como definitivas até a cadeia terminar.
-- `GET /academia/avaliacao-final/regras` → lista regras da academia autenticada.
-- `PUT /academia/avaliacao-final/regras/:id` → edita apenas campos seguros de apresentação/cálculo (`nome`, `descricao`, `nota_minima_aprovacao`, `formula`).
-- `DELETE /academia/avaliacao-final/regras/:id` → inativa a regra e suas dependentes em cascata.
+- `GET /academia/avaliacao-final/disponibilidade` → se a avaliação final está disponível para a instituição (seção 15.2).
 
 **Escopo por academia:** usuário autenticado como academia só consulta/gerencia dados da própria academia. Admin pode consultar de forma ampla com filtros.
 ### Regras de Negócio — Avaliação Final
@@ -6289,24 +6084,24 @@ Quando uma funcionalidade de correção/edição de notas for especificada no fu
 
 ### 15.2 Regras de Avaliação Final
 
-| Regra                                       | Detalhe                                    |
-| ------------------------------------------- | ------------------------------------------ |
-| Escolas usam avaliação fixa do sistema | Academias escolares não criam, editam nem removem regras configuráveis de avaliação final |
-| Superior usa regras configuráveis | Criação/edição/remoção de regra é permitida apenas para `nivel=superior` |
-| Aprovação exige notas presentes na fórmula | Cada referência `[categoria]` superior exige nota da categoria no período inferido; se faltar, a avaliação aguarda novo lançamento |
-| Observação não faz override de nota | `observacao` é apenas metadado; aprovação/reprovação vem de `nota_final >= nota_minima_aprovacao` |
-| Fundamental usa sequência fixa 1..9 | `1_ano_fundamental` até `9_ano_fundamental` |
-| Médio usa sequência do curso | Avança conforme `anos_academicos` do curso médio ativo vinculado |
-| Tipo de ensino é inferido no backend | Não deve ser enviado no payload da avaliação final |
-| Superior progride por semestre | `semestre_atual` define o período avaliado (`[n]_semestre`), aprovações intermediárias incrementam o semestre e `ano_superior = ceil(semestre_atual / 2)` |
-| Reprovação não altera o ano/status | Mantém nível atual e não finaliza ciclo |
-| Aprovação no último nível finaliza ciclo | Define o status do ciclo correspondente como `finalizado` |
-| Uma avaliação por type/ano letivo/nível | Idempotência via aggregate e projeção |
-| Ativação de regra dependente | Uma regra dependente inativa só pode ser ativada se o `type` apontado em `aplica_se_reprovado_em_type` estiver ativo |
-| Reativação com `type` conflitante | Regra inativa não pode ser ativada enquanto houver regra ativa com o mesmo `type`, `nivel` e escopo acadêmico sobreposto |
-| Aprovação escolar move para turma do próximo ano; reprovação escolar mantém na turma | Automático para fundamental/médio: o evento de avaliação final continua no ledger e seu efeito sobre as turmas (tabela de registro) é aplicado e auditado em `auditoria_crud` na mesma transação |
-| Avaliação superior não altera turmas | Turmas do superior são geridas separadamente |
+A avaliação final é **fixa no código** nos dois níveis. Ninguém cria, edita nem remove regras ou categorias.
 
+| Regra | Detalhe |
+| --- | --- |
+| Escolar | Padrão único para todas as escolas |
+| Superior | Cada instituição tem o seu **mecanismo** no código (`internal/avaliacaosuperior`), ligado pelo `codigo_academia` e feito a partir da guia de avaliação que ela enviou |
+| Instituição sem mecanismo | A avaliação final **não é calculada** e não há padrão alternativo. As notas continuam a ser lançadas; avaliações já gravadas ficam como estão e não são recalculadas |
+| Aprovação exige as notas da fórmula | Cada `[categoria]` exige nota no semestre da cadeira |
+| Aprovação | `nota_final >= nota_minima_aprovacao`; `observacao` não altera o resultado |
+| Superior progride por semestre | `ano_superior = ceil(semestre_atual / 2)`; reprovar mantém o nível; aprovar no último finaliza o ciclo |
+
+#### GET /academia/avaliacao-final/disponibilidade
+
+Academia e secretário com `avaliacoes.ver`. Resposta `200`: `{ "disponivel": true }` ou `{ "disponivel": false, "mensagem": "Avaliação final indisponível no momento." }`. Escolas recebem sempre `true`.
+
+#### GET /dominis/avaliacao-final/sem-mecanismo
+
+Qualquer administrador do Spuri. Resposta `200`: `{ "data": [ { "codigo_academia", "nome", "status" } ], "total" }` com as instituições superiores (não eliminadas) sem mecanismo.
 
 ### Progressão semestral do ensino superior na avaliação final
 
@@ -6320,7 +6115,7 @@ O cliente não envia `proximo_ano_academico`, `proximo_semestre_atual` nem resul
 
 ### Execução automática da avaliação final
 
-Não existe rota pública/registrada para executar avaliação final manualmente. Em `cmd/server/main.go`, o professor registra notas (`POST /professor/notas`) e a academia configura/lista regras (`POST /academia/avaliacao-final/regras`, `GET /academia/avaliacao-final/regras`); a avaliação final é disparada automaticamente pelo backend quando uma nota é registrada.
+Não existe rota pública/registrada para executar avaliação final manualmente. Em `cmd/server/main.go`, o professor registra notas (`POST /professor/notas`); a avaliação final é disparada automaticamente pelo backend quando uma nota é registrada.
 
 **Por que o cliente não envia `type` para executar avaliação final:**
 
@@ -6371,214 +6166,9 @@ Não existe rota pública/registrada para executar avaliação final manualmente
 ```
 
 ---
-### POST /academia/avaliacao-final/regras
-
-Cria uma regra ativa de avaliação final para a academia autenticada **somente no ensino superior**. Regras escolares (`fundamental`/`medio`) são fixas do sistema na versão 2.1.0 e não são configuráveis pela academia.
-
-**Proteção**: academia autenticada + `nivel="superior"`.
-
-**Request:**
-
-```json
-{
-  "type": "avaliacao_final",
-  "nome": "Avaliação final superior",
-  "descricao": "Média das avaliações do semestre",
-  "nivel": "superior",
-  "nota_minima_aprovacao": 10,
-  "formula": "([prova_parcelar_1]+[prova_parcelar_2])/2",
-  "limite_materias_pendentes": 2,
-  "nota_despertadora": "prova_parcelar_2",
-  "aplica_se_reprovado_em_type": null
-}
-```
-
-**Campos e validações:**
-
-- `type` — obrigatório. Identifica a etapa pública (`avaliacao_final`, `avaliacao_final_com_exame`, `avaliacao_final_com_recurso`, etc.). Aceita apenas letras, números, espaços e `_`; espaços são normalizados para `_` antes de persistir (ex.: `exame final` vira `exame_final`), e outros caracteres são rejeitados.
-- `nome` — obrigatório. Exemplos: `Avaliação final`, `Avaliação final (com exame)` ou `Avaliação final (com recurso)`.
-- `descricao` — opcional.
-- `nivel` — na versão 2.1.0, as rotas configuráveis aceitam apenas `superior`. Payloads com `fundamental` ou `medio` retornam erro porque regras escolares são fixas do sistema. O campo legado `tipo_ensino` não é aceito.
-- `anos_academicos` — rejeitado para `nivel="superior"`; escolas não configuram regras por esta rota.
-- `materias_aplicaveis` — opcional para Superior; usa itens `{curso_id, ano_academico, materias}`. IDs duplicados no mesmo item e itens duplicados por par curso+ano são inválidos. Escolas não configuram regras por esta rota.
-- `limite_materias_pendentes` — obrigatório para `nivel="superior"`; inteiro maior ou igual a zero.
-- `nota_minima_aprovacao` — obrigatório e maior que zero.
-- `categorias_envolvidas` — opcional. O backend extrai automaticamente as categorias usadas em `formula`. Se enviado, deve corresponder exatamente às categorias extraídas da fórmula, sem duplicatas, sobras ou omissões, e todas precisam estar ativas/configuradas pela academia para os anos da regra.
-- `formula` — obrigatório; deve ser uma string textual no modelo `formula_textual_v1`. O formato JSON em árvore antigo foi removido e não é aceito.
-- `nota_despertadora` — exclusivo de regra raiz. Quando informado, deve ser o `codigo` de uma categoria de nota ativa, não deletada, pertencente à academia autenticada e configurada para os anos/escopo da regra quando essa segmentação existir. O campo é opcional para compatibilidade: raiz sem `nota_despertadora` não dispara automaticamente por lançamento de nota.
-- `aplica_se_reprovado_em_type` — opcional para regra raiz; obrigatório para regras dependentes. Quando informado, passa pela mesma normalização de `type`, deve apontar para regra ativa existente na mesma academia/tipo de ensino, não pode ser igual ao próprio `type`, não pode criar ciclo e obriga a regra dependente a usar exatamente os mesmos `anos_academicos` da regra raiz da cadeia. Uma regra dependente inativa não pode ser ativada enquanto a regra da qual ela depende estiver inativa. Payload de dependente com `nota_despertadora` é rejeitado com erro de validação claro, pois dependentes são acionadas por reprovação ancestral.
-
-
-**Erro ao enviar `nota_despertadora` em regra descendente:**
-
-```json
-{
-  "error": "nota_despertadora é permitida apenas em regras raízes; regras descendentes são acionadas por reprovação na ancestral"
-}
-```
-
-**Unicidade e cadeia:**
-
-- Não pode existir outra regra ativa com o mesmo `type`, `nivel` e escopo sobreposto para a mesma academia: ano acadêmico no Fundamental e par `curso_id` + `ano_academico` no Médio. Ao criar ou editar uma regra, é permitido definir um `type` igual ao de uma regra inativa; porém essa regra inativa não poderá ser reativada enquanto existir uma regra ativa com o mesmo `type`, `nivel` e escopo sobreposto.
-- Para cada academia, `nivel` e escopo acadêmico, só pode haver uma regra raiz ativa. Regra raiz é a regra sem `aplica_se_reprovado_em_type`.
-- Regras dependentes formam uma cadeia de novas chances no Superior; elas precisam manter o mesmo escopo superior da raiz e só executam depois de reprovação no `type` apontado.
-- A regra é criada pelo backend com `status = "ativo"` e `version = 1`; esses campos não são enviados na criação.
-
-**Fórmula textual (`formula_textual_v1`):**
-
-A fórmula é uma expressão declarativa interpretada por parser próprio do backend, sem `eval`, sem JavaScript e sem execução dinâmica. O resultado numérico da expressão vira `nota_final`.
-
-- Referência de nota: `[categoria,periodo]`, por exemplo `[nota_escola,1_trimestre]` ou `[nota_exame,2_semestre]`. Em regras de `nivel="superior"`, a fórmula pode referenciar apenas `[categoria]` porque o período é inferido pela matéria avaliada.
-- Operadores permitidos: `+`, `-`, `*`, `/`.
-- Precedência: `*` e `/` são calculados antes de `+` e `-`. Use parênteses para deixar médias e pesos explícitos.
-- Constantes: números positivos ou zero com ponto decimal opcional, como `3`, `0.3` e `10.5`.
-- Espaços são opcionais e ignorados.
-- Períodos devem seguir os formatos validados pelo backend, como `1_trimestre`, `2_trimestre`, `3_trimestre` ou `[n]_semestre`.
-- Cada categoria referenciada precisa pertencer à academia e estar ativa/configurada para os anos da regra; `categorias_envolvidas` é persistido a partir da extração da fórmula.
-- Divisão por zero é bloqueada na validação quando o divisor é constante e também durante a execução.
-- Fórmulas com caracteres fora da gramática, chamadas de função, chaves JSON, strings, `@`, `;`, comandos SQL ou JavaScript são rejeitadas.
-- Se faltar nota para qualquer referência `[categoria,periodo]`, a avaliação fica aguardando novo lançamento.
-
-**Exemplos válidos:**
-
-```text
-([nota_escola,1_trimestre]+[nota_escola,2_trimestre]+[nota_escola,3_trimestre])/3
-([nota_escola,1_trimestre]*0.3)+([nota_escola,2_trimestre]*0.3)+([nota_exame,3_trimestre]*0.4)
-[nota_escola,1_trimestre]+[nota_professor,1_trimestre]
-```
-
-**Exemplos inválidos:**
-
-```text
-{ "op": "..." }                  # modelo JSON antigo removido
-[nota_escola]                     # falta período
-[nota_escola,1_trimestre]/0       # divisão por zero
-eval([nota_escola,1_trimestre])   # chamadas de função não são permitidas
-[nota_inexistente,1_trimestre]    # categoria fora da academia/anos da regra
-```
-
-**Response 201:**
-
-```json
-{
-  "message": "regra de avaliação final criada",
-  "id": "7e5f0b8d-8c7a-4b1a-9f4c-1f4cfd0c2f11"
-}
-```
-
----
-
-### GET /academia/avaliacao-final/regras
-
-Lista todas as regras de avaliação final da academia autenticada, ordenadas por criação decrescente.
-
-**Proteção**: academia autenticada.
-
-
-**Request:** sem payload
-**Response 200:**
-
-```json
-{
-  "regras": [
-    {
-      "id": "7e5f0b8d-8c7a-4b1a-9f4c-1f4cfd0c2f11",
-      "codigo_academia": "ACA001",
-      "type": "avaliacao_final",
-      "nome": "Avaliação final",
-      "descricao": "Média dos três trimestres",
-      "nivel": "fundamental",
-      "anos_academicos": ["3_ano_fundamental"],
-      "nota_minima_aprovacao": 10,
-      "categorias_envolvidas": ["nota_escola"],
-      "formula": "([nota_escola,1_trimestre]+[nota_escola,2_trimestre]+[nota_escola,3_trimestre])/3",
-      "nota_despertadora": "nota_escola",
-      "aplica_se_reprovado_em_type": null,
-      "materias_aplicaveis": [],
-      "limite_materias_pendentes": null,
-      "status": "ativo",
-      "version": 1
-    }
-  ],
-  "total": 1
-}
-```
-
----
-
-
-### PUT /academia/avaliacao-final/regras/:id
-
-Edita uma regra ativa de avaliação final da academia autenticada **somente no ensino superior**. Por segurança, a edição é limitada aos campos que não mudam o desenho da cadeia: `nome`, `descricao`, `nota_minima_aprovacao`, `formula` e, apenas em regra raiz, `nota_despertadora`. O backend recalcula `categorias_envolvidas` a partir da nova fórmula.
-
-**Proteção**: academia autenticada.
-
-**Request:**
-
-```json
-{
-  "nome": "Avaliação final atualizada",
-  "descricao": "Média ponderada atualizada",
-  "nota_minima_aprovacao": 10,
-  "formula": "([nota_escola,1_trimestre]*0.3)+([nota_escola,2_trimestre]*0.3)+([nota_exame,3_trimestre]*0.4)",
-  "nota_despertadora": "nota_exame"
-}
-```
-
-**Validações de segurança:**
-
-- O `id` precisa ser UUID válido e pertencer à academia autenticada.
-- A regra precisa estar `ativo`; regras inativas não são editadas.
-- `nome` é obrigatório e não pode ser vazio.
-- `nota_minima_aprovacao` precisa ser maior que zero.
-- `formula` passa pelo mesmo parser seguro da criação; categorias são extraídas da fórmula e precisam estar ativas/configuradas para os anos da regra.
-- Se `categorias_envolvidas` for enviado por compatibilidade, deve bater exatamente com as categorias da fórmula.
-- `nota_despertadora`, quando enviado em edição de raiz, é revalidado contra categorias ativas da academia; em edição de descendente, o campo é rejeitado.
-- Ao editar, `version` aumenta em 1 e `updated_at` é atualizado. Avaliações finais já registradas continuam preservadas porque carregam `formula_snapshot` e `regra_avaliacao_final_id`.
-
-**Response 200:**
-
-```json
-{
-  "message": "regra de avaliação final atualizada",
-  "id": "7e5f0b8d-8c7a-4b1a-9f4c-1f4cfd0c2f11"
-}
-```
-
----
-
-### DELETE /academia/avaliacao-final/regras/:id
-
-Inativa uma regra ativa de avaliação final da academia autenticada **somente no ensino superior**. A deleção é **lógica** (`status = "inativo"`), não física, para preservar histórico, auditoria e snapshots de avaliações já calculadas.
-
-**Proteção**: academia autenticada.
-
-**Comportamento em cadeia:**
-
-- Se a regra tiver dependentes, o backend inativa também todas as dependentes diretas e indiretas.
-- Essa cascata evita deixar regras órfãs apontando para um `type` inativo.
-- Depois da inativação em cascata, uma regra dependente não pode ser ativada se a regra indicada em `aplica_se_reprovado_em_type` continuar inativa.
-- Regra inativa cujo `type` conflite com outra regra ativa no mesmo `nivel` e escopo acadêmico sobreposto não pode ser ativada até que o conflito seja removido.
-- A operação não apaga avaliações finais já registradas em `projection_avaliacao_final`; elas continuam auditáveis.
-- Cada regra inativada recebe `version = version + 1` e `updated_at` novo.
-
-
-**Request:** sem payload
-**Response 200:**
-
-```json
-{
-  "message": "regra de avaliação final inativada com dependentes",
-  "id": "7e5f0b8d-8c7a-4b1a-9f4c-1f4cfd0c2f11",
-  "total_inativadas": 3
-}
-```
-
----
-
 ### Avaliação final por matéria e pendências
 
-A avaliação final automática calcula uma `nota_final` independente por matéria (`materia_id`) quando uma nota é lançada. O backend resolve o escopo da regra ativa, carrega somente as matérias aplicáveis ao estudante e filtra as notas por `materia_disciplinar_id`, em vez de usar uma massa única de notas do estudante.
+A avaliação final automática calcula uma `nota_final` independente por matéria (`materia_id`) quando uma nota é lançada. O backend resolve o escopo da regra (fixa no código), carrega somente as matérias aplicáveis ao estudante e filtra as notas por `materia_disciplinar_id`, em vez de usar uma massa única de notas do estudante.
 
 **Regras por nível:**
 
@@ -7800,7 +7390,7 @@ GET  /jobs/:id?results=true       →  { ... resultados por item ... }
 - Isso evita reprocessar itens que já deram certo.
 
 **Cobertura adicional em 1.0.9 (SSE padronizado em todas as respostas `/async` + novidades prévias):**
-- Academia: `PUT /academia/dados/async`, `POST /academia/categorias-nota/async`, `DELETE /academia/categorias-nota/async`.
+- Academia: `PUT /academia/dados/async` (as rotas em lote de categorias foram removidas na 9.0.0).
 - Cursos: `PUT /academia/curso/ativar|desativar|dados/async`, `DELETE /academia/curso/async`.
 - Matérias: `PUT /academia/materia/ativar|desativar|periodo|dados/async`, `DELETE /academia/materia/async`.
 - Turmas: `PUT /academia/turma/ativar|desativar|dados/async`, `DELETE /academia/turma/async`, `DELETE /academia/turma/estudante/async`.
@@ -7853,8 +7443,6 @@ Use `poll_url` (`GET /jobs/:id`) e/ou `sse_url` (`GET /jobs/stream`).
 |`POST /academia/turma/async`|igual ao `POST /academia/turma`|`202` (job criado)|200|
 |`POST /academia/turma/estudante/async`|igual ao `POST /academia/turma/:codigo/estudante`|`202` (job criado)|1000|
 |`PUT /academia/dados/async`|igual ao `PUT /academia/dados`|`202` (job criado)|200|
-|`POST /academia/categorias-nota/async`|igual ao `POST /academia/categorias-nota`|`202` (job criado)|500|
-|`DELETE /academia/categorias-nota/async`|igual ao `DELETE /academia/categorias-nota/:codigo` (`codigo` vai no item)|`202` (job criado)|500|
 |`PUT /academia/curso/ativar/async`|igual ao `PUT /academia/curso/:id/ativar` (`id` vai no item)|`202` (job criado)|500|
 |`PUT /academia/curso/desativar/async`|igual ao `PUT /academia/curso/:id/desativar` (`id` vai no item)|`202` (job criado)|500|
 |`PUT /academia/curso/dados/async`|igual ao `PUT /academia/curso/:id/dados` (`id` vai no item)|`202` (job criado)|500|
@@ -10257,7 +9845,7 @@ Guia: `{ id, codigo_academia, versao, nome_arquivo, tamanho_bytes, sha256, envia
 
 ### 31.3 Guia de configuração
 
-`GET /academia/configuracao-status` devolve, para o superior, `steps["guia-avaliacao-final"] = { completed, versao }` (`completed` com um guia enviado). `categorias-superiores` e `regras-superiores` continuam na resposta até a Parte 3 do Plano de Atualizações 2 remover a configuração.
+O guia tem página própria e **já não é passo** do Guia de Configuração. `GET /academia/configuracao-status` devolve, para escolas e superior, o passo opcional `steps["limite-faltas"] = { completed, opcional: true }` (`completed` quando há limite de faltas definido); ele não bloqueia outros passos.
 
 ### 31.4 Tabela
 

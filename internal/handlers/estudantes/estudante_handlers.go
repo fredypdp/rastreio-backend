@@ -1128,14 +1128,29 @@ func GetMinhasAvaliacoes(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
+	if c.Query("so_recalculadas") == "true" {
+		recalculadas := avaliacoes[:0]
+		for _, a := range avaliacoes {
+			if a.RecalculadaEm != nil {
+				recalculadas = append(recalculadas, a)
+			}
+		}
+		avaliacoes = recalculadas
+	}
+	pendente, err := avaliacaoProj.RecalculoPendente(estudante.CodigoEstudante, "")
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
 
 	avaliacoes, totalGeral, limit, offset := apoio.PaginarAvaliacoesFinais(c, avaliacoes)
 	c.JSON(http.StatusOK, gin.H{
-		"avaliacoes":  avaliacoes,
-		"total":       len(avaliacoes),
-		"total_geral": totalGeral,
-		"limit":       limit,
-		"offset":      offset,
+		"avaliacoes":         avaliacoes,
+		"recalculo_pendente": pendente,
+		"total":              len(avaliacoes),
+		"total_geral":        totalGeral,
+		"limit":              limit,
+		"offset":             offset,
 	})
 }
 

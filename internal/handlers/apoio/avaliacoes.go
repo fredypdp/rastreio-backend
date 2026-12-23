@@ -1,7 +1,6 @@
 package apoio
 
 import (
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -1038,75 +1037,6 @@ type RegraAvaliacaoFinalDTO struct {
 	Readonly                 bool                     `json:"readonly,omitempty"`
 }
 
-// UnmarshalJSON preserves the legacy public contract for fundamental rules
-// (anos_academicos as []string), while accepting the new medio contract
-// (items grouped by curso_id). Internally the medio scope is flattened as
-// "<curso_id>|<ano_academico>" so existing rule-chain and uniqueness helpers
-// can compare scopes deterministically until the projection is fully
-// decomposed into an auxiliary scope table.
-func (r *RegraAvaliacaoFinalDTO) UnmarshalJSON(b []byte) error {
-	type alias RegraAvaliacaoFinalDTO
-	var raw struct {
-		*alias
-		AnosAcademicos     json.RawMessage `json:"anos_academicos"`
-		MateriasAplicaveis json.RawMessage `json:"materias_aplicaveis"`
-	}
-	raw.alias = (*alias)(r)
-	if err := json.Unmarshal(b, &raw); err != nil {
-		return err
-	}
-	if len(raw.AnosAcademicos) > 0 && string(raw.AnosAcademicos) != "null" {
-		var anos []string
-		if err := json.Unmarshal(raw.AnosAcademicos, &anos); err == nil {
-			r.AnosAcademicos = anos
-		} else {
-			var porCurso []struct {
-				CursoID        string   `json:"curso_id"`
-				AnosAcademicos []string `json:"anos_academicos"`
-			}
-			if err := json.Unmarshal(raw.AnosAcademicos, &porCurso); err != nil {
-				return fmt.Errorf("anos_academicos deve ser array de strings para fundamental ou array de objetos por curso para medio")
-			}
-			r.AnosAcademicos = r.AnosAcademicos[:0]
-			cursosVistos := map[string]bool{}
-			for _, item := range porCurso {
-				cursoID := strings.TrimSpace(item.CursoID)
-				if cursoID == "" {
-					return fmt.Errorf("anos_academicos de médio exige curso_id")
-				}
-				if cursosVistos[cursoID] {
-					return fmt.Errorf("anos_academicos de médio não aceita dois itens para o mesmo curso_id: %s", cursoID)
-				}
-				cursosVistos[cursoID] = true
-				anosVistos := map[string]bool{}
-				for _, ano := range item.AnosAcademicos {
-					ano = strings.TrimSpace(ano)
-					if ano == "" {
-						return fmt.Errorf("anos_academicos de médio não pode conter ano vazio")
-					}
-					if anosVistos[ano] {
-						return fmt.Errorf("ano_academico duplicado em anos_academicos do curso_id %s: %s", cursoID, ano)
-					}
-					anosVistos[ano] = true
-					r.AnosAcademicos = append(r.AnosAcademicos, cursoID+"|"+ano)
-				}
-			}
-		}
-	}
-	if len(raw.MateriasAplicaveis) > 0 && string(raw.MateriasAplicaveis) != "null" {
-		var porEscopo []MateriaAplicavelEscopo
-		if err := json.Unmarshal(raw.MateriasAplicaveis, &porEscopo); err != nil {
-			return fmt.Errorf("materias_aplicaveis deve ser lista de objetos por escopo; lista simples global de IDs não é aceita")
-		}
-		r.MateriasAplicaveis = r.MateriasAplicaveis[:0]
-		r.MateriasAplicaveisEscopo = porEscopo
-		for _, item := range porEscopo {
-			r.MateriasAplicaveis = append(r.MateriasAplicaveis, item.Materias...)
-		}
-	}
-	return nil
-}
-
 func validarCadeiaAvaliacaoFinalAplicavel(regras []RegraAvaliacaoFinalDTO, codigoAcademia, tipoEnsino, anoAcademico string) error {
 	raizes := 0
 	tipos := map[string]bool{}
@@ -1133,79 +1063,18 @@ func validarCadeiaAvaliacaoFinalAplicavel(regras []RegraAvaliacaoFinalDTO, codig
 	return nil
 }
 
+// ListarRegrasAvaliacaoFinalAplicaveis devolve a cadeia de avaliação final. Os
+// dois níveis são fixos no código: o escolar é igual para todas as escolas; o
+// superior vem do mecanismo da academia (ver internal/avaliacaosuperior).
 func ListarRegrasAvaliacaoFinalAplicaveis(c *gin.Context, codigoAcademia, tipoEnsino, anoAcademico string, categoria *string, cursoID *string) ([]RegraAvaliacaoFinalDTO, error) {
-	if tipoEnsino == "fundamental" || tipoEnsino == "medio" {
-		// O modelo escolar é fixo do sistema. Mesmo quando a categoria informada não
-		// desperta uma regra fixa (por exemplo, nota_professor), não devemos cair
-		// para regras configuráveis/legadas da projeção, pois escolas não podem
-		// criar, editar, remover nem sobrescrever regras oficiais.
+	switch tipoEnsino {
+	case "fundamental", "medio":
 		return RegrasAvaliacaoFinalEscolaresFixas(c, codigoAcademia, tipoEnsino, anoAcademico, categoria, cursoID), nil
+	case "superior":
+		return RegrasAvaliacaoFinalSuperiores(codigoAcademia, anoAcademico, categoria), nil
+	default:
+		return nil, fmt.Errorf("tipo de ensino inválido para avaliação final: %s", tipoEnsino)
 	}
-	query := `SELECT id,codigo_academia,type,nome,descricao,nivel,anos_academicos,nota_minima_aprovacao,categorias_envolvidas,formula,aplica_se_reprovado_em_type,materias_aplicaveis,limite_materias_pendentes,status,version,nota_despertadora
-		FROM projection_regras_avaliacao_final
-		WHERE codigo_academia=$1
-		  AND nivel=$2
-		  AND status='ativo'
-		  AND (($2 <> 'fundamental' AND $2 <> 'medio') OR ($2 = 'fundamental' AND anos_academicos ? $3) OR ($2 = 'medio' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(anos_academicos) e(v) WHERE split_part(e.v, '|', 2) = $3)))`
-	args := []interface{}{codigoAcademia, tipoEnsino, anoAcademico}
-	if tipoEnsino == "medio" && cursoID != nil && strings.TrimSpace(*cursoID) != "" {
-		args = append(args, strings.TrimSpace(*cursoID)+"|"+strings.TrimSpace(anoAcademico))
-		query += fmt.Sprintf(" AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(anos_academicos) e(v) WHERE e.v = $%d)", len(args))
-	}
-	if categoria != nil && strings.TrimSpace(*categoria) != "" {
-		args = append(args, strings.TrimSpace(*categoria))
-		query += fmt.Sprintf(" AND ((aplica_se_reprovado_em_type IS NULL AND nota_despertadora = $%d) OR aplica_se_reprovado_em_type IS NOT NULL)", len(args))
-	}
-	query += ` ORDER BY CASE WHEN aplica_se_reprovado_em_type IS NULL THEN 0 ELSE 1 END, type`
-
-	rows, err := GetDbClient(c).DB().Query(query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := []RegraAvaliacaoFinalDTO{}
-	for rows.Next() {
-		r, err := ScanRegra(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, r)
-	}
-	return out, rows.Err()
-}
-
-type rowScanner interface {
-	Scan(dest ...interface{}) error
-}
-
-func ScanRegra(rows rowScanner) (RegraAvaliacaoFinalDTO, error) {
-	var r RegraAvaliacaoFinalDTO
-	var anos, cats, materiasAplicaveis []byte
-	var limitePendentes sql.NullInt64
-	var formula string
-	err := rows.Scan(&r.ID, &r.CodigoAcademia, &r.Type, &r.Nome, &r.Descricao, &r.Nivel, &anos, &r.NotaMinimaAprovacao, &cats, &formula, &r.AplicaSeReprovadoEmType, &materiasAplicaveis, &limitePendentes, &r.Status, &r.Version, &r.NotaDespertadora)
-	_ = json.Unmarshal(anos, &r.AnosAcademicos)
-	_ = json.Unmarshal(cats, &r.CategoriasEnvolvidas)
-	r.MateriasAplicaveis = uuidListFromJSON(materiasAplicaveis)
-	if limitePendentes.Valid {
-		v := int(limitePendentes.Int64)
-		r.LimiteMateriasPendentes = &v
-	}
-	r.Formula = formula
-	return r, err
-}
-
-func uuidListFromJSON(b []byte) []uuid.UUID {
-	var ss []string
-	_ = json.Unmarshal(b, &ss)
-	out := make([]uuid.UUID, 0, len(ss))
-	for _, s := range ss {
-		if id, err := uuid.Parse(s); err == nil {
-			out = append(out, id)
-		}
-	}
-	return out
 }
 
 type formulaASTKind int

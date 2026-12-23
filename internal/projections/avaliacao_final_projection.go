@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"spuri/internal/avaliacaosuperior"
 	"spuri/internal/db"
 	"strings"
 	"time"
@@ -466,6 +467,9 @@ type AvaliacaoFinalDTO struct {
 	NotaFinalAnterior *float64   `json:"nota_final_anterior,omitempty"`
 	AprovadoAnterior  *bool      `json:"aprovado_anterior,omitempty"`
 	MotivoRecalculo   *string    `json:"motivo_recalculo,omitempty"`
+	// AvaliacoesAnuladas são os types que existiam antes do recálculo e deixaram de se aplicar
+	// (ex.: exame_recurso quando o estudante passou a aprovar direto). Derivado do motivo.
+	AvaliacoesAnuladas []string `json:"avaliacoes_anuladas,omitempty"`
 }
 
 type AvaliacaoFinalFilters struct {
@@ -474,6 +478,7 @@ type AvaliacaoFinalFilters struct {
 	AnoAcademicoAtual *string
 	CodigoTurma       *string
 	Type              *string
+	SoRecalculadas    bool
 }
 
 const avaliacaoFinalCols = `
@@ -568,6 +573,9 @@ func (p *AvaliacaoFinalProjection) ListByFilters(codigoAcademiaEscopo *string, a
 	}
 	if filtros.Type != nil && *filtros.Type != "" {
 		add("avf.type = $%d", *filtros.Type)
+	}
+	if filtros.SoRecalculadas {
+		conditions = append(conditions, "avf.recalculada_em IS NOT NULL")
 	}
 	if aprovado != nil {
 		if *aprovado {
@@ -672,20 +680,19 @@ func (p *AvaliacaoFinalProjection) GetByEstudanteETipo(codigoEstudante, tipoEnsi
 	return scanAvaliacoes(rows)
 }
 
-// condicaoReprovacaoDefinitiva exclui reprovações intermediárias quando a
-// academia tem uma regra ativa posterior que se aplica aos reprovados naquele
-// type. Nesses casos, a reprovação só é definitiva após a última avaliação
-// dependente também reprovar.
+// condicaoReprovacaoDefinitiva exclui reprovações intermediárias quando o
+// mecanismo da academia superior tem uma avaliação seguinte para quem reprovou
+// naquele type. Os códigos vêm do código-fonte, nunca do pedido.
 func condicaoReprovacaoDefinitiva() string {
-	return `NOT EXISTS (
-		SELECT 1
-		FROM projection_regras_avaliacao_final raf
-		WHERE raf.codigo_academia = avf.codigo_academia
-		  AND raf.nivel = avf.tipo_ensino
-		  AND raf.status = 'ativo'
-		  AND raf.aplica_se_reprovado_em_type = avf.type
-		  AND (raf.nivel <> 'fundamental' OR raf.anos_academicos ? avf.ano_academico_atual)
-	)`
+	deps := avaliacaosuperior.Dependencias()
+	if len(deps) == 0 {
+		return "TRUE"
+	}
+	pares := make([]string, len(deps))
+	for i, d := range deps {
+		pares[i] = "(" + pq.QuoteLiteral(d.CodigoAcademia) + "," + pq.QuoteLiteral(d.Type) + ")"
+	}
+	return "NOT (avf.tipo_ensino = 'superior' AND (avf.codigo_academia, avf.type) IN (" + strings.Join(pares, ",") + "))"
 }
 
 func scanAvaliacoes(rows *sql.Rows) ([]AvaliacaoFinalDTO, error) {
@@ -698,6 +705,9 @@ func scanAvaliacoes(rows *sql.Rows) ([]AvaliacaoFinalDTO, error) {
 			&dto.Aprovado, &dto.Observacao, &dto.Type, &dto.NotaFinal, &dto.NotaMinimaAprovacao, &dto.RegraAvaliacaoFinalID, &dto.FormulaSnapshot, &dto.AplicaSeReprovadoEmType, &dto.SemestreAtual, &dto.ProximoSemestreAtual, &dto.AnoSuperiorAntes, &dto.AnoSuperiorDepois, &dto.ResultadosMaterias, &dto.AprovadoComPendencia, &dto.PendenciasGeradas, &dto.RegisteredAt, &dto.Version, &dto.RecalculadaEm, &dto.NotaFinalAnterior, &dto.AprovadoAnterior, &dto.MotivoRecalculo,
 		); err != nil {
 			continue
+		}
+		if dto.MotivoRecalculo != nil {
+			dto.AvaliacoesAnuladas = AvaliacoesAnuladasNoMotivo(*dto.MotivoRecalculo)
 		}
 		result = append(result, dto)
 	}

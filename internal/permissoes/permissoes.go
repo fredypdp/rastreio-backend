@@ -95,8 +95,8 @@ var Catalogo = []Permissao{
 	{FaltasVer, "Consultar faltas", "Ver as faltas lançadas pelos professores. Não permite lançar nem corrigir.", "Notas e faltas", nil},
 	{FaltasConfigurar, "Configurar o limite de faltas", "Definir o limite de faltas e a reprovação por faltas.", "Notas e faltas", []string{FaltasVer}},
 
-	{AvaliacoesVer, "Consultar avaliações finais", "Ver avaliações finais, aprovações, reprovações e as regras.", "Avaliações", nil},
-	{AvaliacoesConfigurar, "Configurar avaliações", "Criar, editar e eliminar regras de avaliação final e categorias de nota.", "Avaliações", []string{AvaliacoesVer}},
+	{AvaliacoesVer, "Consultar avaliações finais", "Ver avaliações finais, aprovações, reprovações e o guia de avaliação final.", "Avaliações", nil},
+	{AvaliacoesConfigurar, "Enviar o guia de avaliação", "Enviar o guia de avaliação final da instituição.", "Avaliações", []string{AvaliacoesVer}},
 
 	{ServicosExtrasVer, "Consultar serviços", "Ver o Transporte, as atividades, as inscrições e as pendências.", "Serviços extras", nil},
 	{ServicosExtrasGerir, "Configurar serviços", "Configurar o Transporte (rotas e veículos) e as atividades extracurriculares (horários e turmas).", "Serviços extras", []string{ServicosExtrasVer}},

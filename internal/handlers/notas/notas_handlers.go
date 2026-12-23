@@ -8,8 +8,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"spuri/internal/cadastros"
-	"spuri/internal/db"
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/middleware"
@@ -171,10 +169,10 @@ func registrarNota(c *gin.Context, lanc *apoio.Lancador) {
 		return
 	}
 
-	// Categorias disponíveis para o ano: no fluxo escolar vêm do padrão fixo do sistema;
-	// no superior continuam sendo categorias configuráveis da academia.
+	// Categorias fixas no código: no escolar pelo ano; no superior as quatro de base
+	// mais as do mecanismo da academia, válidas em todos os semestres.
 	modeloCursoMedio := apoio.ModeloCursoMedioDaMateria(c, materiaDTO)
-	categoriasAdicionais := carregarCategoriasDisponiveisParaAno(c, academiaDTO.CodigoAcademia, anoAcademico)
+	categoriasAdicionais := apoio.CodigosCategoriasSuperiores(academiaDTO.CodigoAcademia)
 	if req.Tipo == aggregates.TipoEscolar {
 		categoriasAdicionais = apoio.CodigosCategoriasEscolaresFixasParaAno(anoAcademico, modeloCursoMedio)
 	}
@@ -457,55 +455,6 @@ func GetNotasEstudante(c *gin.Context) {
 }
 
 // ============================================================================
-// POST /academia/categorias-nota
-// ============================================================================
-
-// CriarCategoriaNota cria uma categoria de nota configurável para o ensino superior.
-// Escolas usam o padrão avaliativo fixo do sistema e não podem manipular categorias.
-func CriarCategoriaNota(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
-
-	var req struct {
-		Codigo         string   `json:"codigo"           binding:"required"`
-		Nome           string   `json:"nome"             binding:"required"`
-		Descricao      *string  `json:"descricao"`
-		AnosAcademicos []string `json:"anos_academicos" binding:"required"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		utils.RespondWithValidationError(c, fmt.Errorf("codigo, nome e anos_academicos são obrigatorios"))
-		return
-	}
-
-	academiaProj := apoio.GetAcademiaProjection(c)
-	academiaDTO, err := academiaProj.GetByID(userID)
-	if err != nil || academiaDTO == nil {
-		utils.RespondWithNotFoundError(c, "academia")
-		return
-	}
-	if academiaDTO.Nivel != "superior" {
-		utils.RespondWithValidationError(c, fmt.Errorf("categorias de nota escolares são fixas do sistema; crie categorias apenas para ensino superior"))
-		return
-	}
-
-	categoria, err := cadastros.NovaCategoriaNota(academiaDTO.CodigoAcademia, req.Codigo, req.Nome, req.Descricao, req.AnosAcademicos, userID)
-	if err != nil {
-		responderErroCategoriaNota(c, err)
-		return
-	}
-	if err := cadastros.NovoCategoriasNotaRepo(apoio.GetDbClient(c)).Adicionar(c.Request.Context(), auditoriaCategoriaNota(c, userID), categoria); err != nil {
-		responderErroCategoriaNota(c, err)
-		return
-	}
-
-	log.Printf("Categoria de nota criada: %s (%s) para academia %s", req.Codigo, req.Nome, academiaDTO.CodigoAcademia)
-
-	c.JSON(http.StatusCreated, gin.H{
-		"message":   "categoria criada com sucesso",
-		"categoria": req.Codigo,
-	})
-}
-
-// ============================================================================
 // GET /academia/categorias-nota
 // ============================================================================
 
@@ -547,13 +496,7 @@ func ListarCategoriasNota(c *gin.Context) {
 		utils.RespondWithValidationError(c, fmt.Errorf("nivel da academia inválido para consulta de categorias de nota"))
 		return
 	}
-	categoriasProj := apoio.GetCategoriasNotaProjection(c)
-	categorias, err := categoriasProj.ListarPorAcademia(academiaDTO.CodigoAcademia)
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-
+	categorias := apoio.CategoriasSuperioresDaAcademia(academiaDTO.CodigoAcademia)
 	c.JSON(http.StatusOK, gin.H{
 		"categorias": categorias,
 		"total":      len(categorias),
@@ -627,76 +570,6 @@ func estudanteTeveVinculoComAcademia(c *gin.Context, estudanteID uuid.UUID, estu
 		)
 	`, estudanteID, codigoAcademia).Scan(&exists)
 	return exists, err
-}
-
-// auditoriaCategoriaNota monta o contexto de auditoria: a conta é a academia e,
-// quando um secretário age em nome dela, o executor é o secretário.
-func auditoriaCategoriaNota(c *gin.Context, academiaID uuid.UUID) db.AuditContext {
-	return db.AuditContext{UserID: academiaID.String(), UserType: "academia", IP: c.ClientIP(), Ator: apoio.AtorDaRequisicao(c)}
-}
-
-// responderErroCategoriaNota: violação de regra vira erro de validação; o resto
-// é falha interna.
-func responderErroCategoriaNota(c *gin.Context, err error) {
-	if regra, ok := cadastros.EhErroRegra(err); ok {
-		utils.RespondWithValidationError(c, regra.Err)
-		return
-	}
-	utils.RespondWithInternalError(c, err)
-}
-
-// DeletarCategoriaNota remove (inativa) uma categoria de nota adicional da academia.
-// Rota: DELETE /academia/categorias-nota/:codigo
-func DeletarCategoriaNota(c *gin.Context) {
-	userID, _ := middleware.GetUserID(c)
-	codigoCategoria := strings.TrimSpace(c.Param("codigo"))
-	if codigoCategoria == "" {
-		utils.RespondWithValidationError(c, fmt.Errorf("codigo da categoria é obrigatório"))
-		return
-	}
-
-	academiaProj := apoio.GetAcademiaProjection(c)
-	academiaDTO, err := academiaProj.GetByID(userID)
-	if err != nil || academiaDTO == nil {
-		utils.RespondWithNotFoundError(c, "academia")
-		return
-	}
-	if academiaDTO.Nivel != "superior" {
-		utils.RespondWithValidationError(c, fmt.Errorf("categorias de nota escolares são fixas do sistema e não podem ser removidas"))
-		return
-	}
-
-	if err := cadastros.NovoCategoriasNotaRepo(apoio.GetDbClient(c)).Remover(c.Request.Context(), auditoriaCategoriaNota(c, userID), academiaDTO.CodigoAcademia, codigoCategoria); err != nil {
-		responderErroCategoriaNota(c, err)
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"message":   "categoria removida com sucesso",
-		"categoria": codigoCategoria,
-	})
-}
-
-// carregarCategoriasDisponiveisParaAno retorna os códigos das categorias de nota
-// configuradas pela academia para o ano acadêmico informado. Categorias sem
-// anos_academicos ou sem correspondência com o ano são ignoradas, bloqueando o
-// registro no aggregate.
-func carregarCategoriasDisponiveisParaAno(c *gin.Context, codigoAcademia, anoAcademico string) []string {
-	categoriasProj := apoio.GetCategoriasNotaProjection(c)
-	categorias, err := categoriasProj.ListarPorAcademia(codigoAcademia)
-	if err != nil {
-		return []string{}
-	}
-	codigos := make([]string, 0, len(categorias))
-	for _, cat := range categorias {
-		for _, ano := range cat.AnosAcademicos {
-			if ano == anoAcademico {
-				codigos = append(codigos, cat.Codigo)
-				break
-			}
-		}
-	}
-	return codigos
 }
 
 // validarNota verifica se a nota é maior ou igual a 0.
@@ -785,7 +658,7 @@ func RemoverNota(c *gin.Context) {
 }
 
 // ListarCategoriasNotaDoProfessor — GET /professor/categorias-nota. As categorias que o professor pode usar ao
-// lançar notas: as fixas do sistema na escola e as configuradas pela academia no ensino superior.
+// lançar notas: as fixas do sistema na escola e, no superior, as quatro de base mais as do mecanismo.
 func ListarCategoriasNotaDoProfessor(c *gin.Context) {
 	lanc, ok := apoio.ProfessorComoLancador(c)
 	if !ok {
@@ -801,10 +674,6 @@ func ListarCategoriasNotaDoProfessor(c *gin.Context) {
 		utils.RespondWithValidationError(c, fmt.Errorf("nivel da academia inválido para consulta de categorias de nota"))
 		return
 	}
-	categorias, err := apoio.GetCategoriasNotaProjection(c).ListarPorAcademia(academiaDTO.CodigoAcademia)
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
+	categorias := apoio.CategoriasSuperioresDaAcademia(academiaDTO.CodigoAcademia)
 	c.JSON(http.StatusOK, gin.H{"categorias": categorias, "total": len(categorias)})
 }

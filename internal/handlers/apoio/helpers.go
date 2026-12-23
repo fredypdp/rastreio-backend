@@ -150,10 +150,6 @@ func GetTurmasProjection(c *gin.Context) *projections.TurmasProjection {
 	return projections.NewTurmasProjection(GetDbClient(c))
 }
 
-func GetCategoriasNotaProjection(c *gin.Context) *projections.CategoriasNotaProjection {
-	return projections.NewCategoriasNotaProjection(GetDbClient(c))
-}
-
 func GetEmailService(c *gin.Context) *services.EmailService {
 	return services.NewEmailService(GetDbClient(c).DB())
 }

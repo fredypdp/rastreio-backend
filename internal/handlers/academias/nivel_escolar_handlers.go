@@ -162,17 +162,14 @@ func AtualizarNivelEscolarAcademia(c *gin.Context) {
 }
 
 type dependenciasNivelEscolar struct {
-	EstudantesAtivos           int
-	TurmasAtivas               int
-	CursosAtivos               int
-	MateriasAtivas             int
-	CategoriasNotaAtivas       int
-	RegrasAvaliacaoFinalAtivas int
+	EstudantesAtivos int
+	TurmasAtivas     int
+	CursosAtivos     int
+	MateriasAtivas   int
 }
 
 func (d dependenciasNivelEscolar) total() int {
-	return d.EstudantesAtivos + d.TurmasAtivas + d.CursosAtivos + d.MateriasAtivas +
-		d.CategoriasNotaAtivas + d.RegrasAvaliacaoFinalAtivas
+	return d.EstudantesAtivos + d.TurmasAtivas + d.CursosAtivos + d.MateriasAtivas
 }
 
 func (d dependenciasNivelEscolar) resumo() string {
@@ -188,12 +185,6 @@ func (d dependenciasNivelEscolar) resumo() string {
 	}
 	if d.MateriasAtivas > 0 {
 		partes = append(partes, fmt.Sprintf("%d matéria(s) ativa(s)", d.MateriasAtivas))
-	}
-	if d.CategoriasNotaAtivas > 0 {
-		partes = append(partes, fmt.Sprintf("%d categoria(s) de nota ativa(s)", d.CategoriasNotaAtivas))
-	}
-	if d.RegrasAvaliacaoFinalAtivas > 0 {
-		partes = append(partes, fmt.Sprintf("%d regra(s) de avaliação final ativa(s)", d.RegrasAvaliacaoFinalAtivas))
 	}
 	return strings.Join(partes, ", ")
 }
@@ -240,21 +231,6 @@ func contarDependenciasNivelEscolar(c *gin.Context, codigoAcademia, dominio stri
 		SELECT COUNT(*) FROM projection_materias
 		 WHERE codigo_academia = $1 AND type = $2 AND status = 'ativo' AND deleted_at IS NULL
 	`, codigoAcademia, dominio).Scan(&deps.MateriasAtivas); err != nil {
-		return deps, err
-	}
-
-	if err := conn.QueryRow(`
-		SELECT COUNT(*) FROM projection_categorias_nota
-		 WHERE codigo_academia = $1 AND status = 'ativo'
-		   AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(anos_academicos) AS ano WHERE ano LIKE $2 ESCAPE '\')
-	`, codigoAcademia, sufixoNivel).Scan(&deps.CategoriasNotaAtivas); err != nil {
-		return deps, err
-	}
-
-	if err := conn.QueryRow(`
-		SELECT COUNT(*) FROM projection_regras_avaliacao_final
-		 WHERE codigo_academia = $1 AND nivel = $2 AND status = 'ativo'
-	`, codigoAcademia, dominio).Scan(&deps.RegrasAvaliacaoFinalAtivas); err != nil {
 		return deps, err
 	}
 

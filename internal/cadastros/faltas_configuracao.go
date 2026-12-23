@@ -3,6 +3,7 @@ package cadastros
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -14,8 +15,9 @@ import (
 
 const EntidadeConfiguracaoFaltas = "ConfiguracaoFaltas"
 
-// MaxLimiteFaltasPorPeriodo é o maior limite de faltas por período aceito.
-const MaxLimiteFaltasPorPeriodo = 500
+// MaxLimiteFaltasPorPeriodo é o maior número que a coluna INTEGER guarda. Não é
+// uma regra de negócio: a academia escolhe o limite que quiser.
+const MaxLimiteFaltasPorPeriodo = math.MaxInt32
 
 // ConfiguracaoFaltas guarda duas regras independentes da academia (Tarefa 135,
 // regra 17; era o agregado ConfiguracaoFaltas):

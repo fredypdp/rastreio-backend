@@ -103,6 +103,8 @@ func GetAvaliacoesFinaisEstudante(c *gin.Context) {
 		return
 	}
 
+	// Pendência de recálculo: a academia só sabe das suas.
+	academiaDoRecalculo := ""
 	if userType == "academia" {
 		academiaProj := apoio.GetAcademiaProjection(c)
 		academiaDTO, _ := academiaProj.GetByID(userID)
@@ -125,6 +127,7 @@ func GetAvaliacoesFinaisEstudante(c *gin.Context) {
 			utils.RespondWithForbiddenError(c, "Estudante não possui vínculo com esta academia")
 			return
 		}
+		academiaDoRecalculo = academiaDTO.CodigoAcademia
 	}
 
 	avaliacaoProj := apoio.GetAvaliacaoFinalProjection(c)
@@ -133,16 +136,30 @@ func GetAvaliacoesFinaisEstudante(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
+	filtros, err := parseFiltrosAvaliacaoFinal(c)
+	if err != nil {
+		utils.RespondWithValidationError(c, err)
+		return
+	}
+	if filtros.SoRecalculadas {
+		avaliacoes = filtrarAvaliacoesMemoria(avaliacoes, filtrosAvaliacaoFinal{SoRecalculadas: true})
+	}
+	pendente, err := avaliacaoProj.RecalculoPendente(codigoEstudante, academiaDoRecalculo)
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
 
 	avaliacoes, totalGeral, limit, offset := apoio.PaginarAvaliacoesFinais(c, avaliacoes)
 	c.JSON(http.StatusOK, gin.H{
-		"codigo_estudante": codigoEstudante,
-		"nome":             estudante.Nome,
-		"avaliacoes":       avaliacoes,
-		"total":            len(avaliacoes),
-		"total_geral":      totalGeral,
-		"limit":            limit,
-		"offset":           offset,
+		"codigo_estudante":   codigoEstudante,
+		"nome":               estudante.Nome,
+		"avaliacoes":         avaliacoes,
+		"recalculo_pendente": pendente,
+		"total":              len(avaliacoes),
+		"total_geral":        totalGeral,
+		"limit":              limit,
+		"offset":             offset,
 	})
 }
 
@@ -290,6 +307,7 @@ type filtrosAvaliacaoFinal struct {
 	CodigoTurma       *string
 	CodigoAcademia    *string
 	Type              *string
+	SoRecalculadas    bool
 }
 
 func parseFiltrosAvaliacaoFinal(c *gin.Context) (filtrosAvaliacaoFinal, error) {
@@ -307,6 +325,7 @@ func parseFiltrosAvaliacaoFinal(c *gin.Context) (filtrosAvaliacaoFinal, error) {
 		CodigoTurma:       parse("codigo_turma"),
 		CodigoAcademia:    parse("codigo_academia"),
 		Type:              parse("type"),
+		SoRecalculadas:    c.Query("so_recalculadas") == "true",
 	}
 	if parse("tipo_ensino") != nil {
 		return f, fmt.Errorf("campo legado tipo_ensino não é aceito; use nivel")
@@ -328,6 +347,7 @@ func (f filtrosAvaliacaoFinal) toProjectionFilters() projections.AvaliacaoFinalF
 		AnoAcademicoAtual: f.AnoAcademicoAtual,
 		CodigoTurma:       f.CodigoTurma,
 		Type:              f.Type,
+		SoRecalculadas:    f.SoRecalculadas,
 	}
 }
 
@@ -344,6 +364,9 @@ func filtrarAvaliacoesMemoria(in []projections.AvaliacaoFinalDTO, f filtrosAvali
 			continue
 		}
 		if f.Type != nil && a.Type != *f.Type {
+			continue
+		}
+		if f.SoRecalculadas && a.RecalculadaEm == nil {
 			continue
 		}
 		out = append(out, a)

@@ -247,10 +247,21 @@ func GetConfiguracaoStatusAcademia(c *gin.Context) {
 		estudantesCompleto = fundamentalOK && medioOK
 	}
 
+	// Passo opcional: nunca bloqueia os seguintes (o front não o conta no total).
+	var temLimiteFaltas bool
+	if err := apoio.GetDbClient(c).DB().QueryRow(`
+		SELECT EXISTS (SELECT 1 FROM projection_faltas_configuracao
+		                WHERE codigo_academia = $1 AND limite_faltas_por_periodo IS NOT NULL)`,
+		academiaDTO.CodigoAcademia).Scan(&temLimiteFaltas); err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
+
 	steps := gin.H{
-		"ano-letivo": gin.H{"completed": anoLetivoCompleto},
-		"materias":   gin.H{"completed": materiaComplete},
-		"turmas":     gin.H{"completed": turmaComplete},
+		"limite-faltas": gin.H{"completed": temLimiteFaltas, "opcional": true},
+		"ano-letivo":    gin.H{"completed": anoLetivoCompleto},
+		"materias":      gin.H{"completed": materiaComplete},
+		"turmas":        gin.H{"completed": turmaComplete},
 		"estudantes": gin.H{
 			"completed": estudantesCompleto,
 			"total":     totalEstudantes,
@@ -262,47 +273,6 @@ func GetConfiguracaoStatusAcademia(c *gin.Context) {
 		steps["cursos"] = gin.H{
 			"completed":    len(cursosAtivos) > 0,
 			"total_ativos": len(cursosAtivos),
-		}
-	}
-
-	if isSuperior {
-		categoriasAtivas, err := apoio.GetCategoriasNotaProjection(c).ListarPorAcademia(academiaDTO.CodigoAcademia)
-		if err != nil {
-			utils.RespondWithInternalError(c, err)
-			return
-		}
-		categoriasCompleto := hasCourseCoverage(func(_ projections.CursoDTO, year string) bool {
-			for _, cat := range categoriasAtivas {
-				if contemAno(cat.AnosAcademicos, year) {
-					return true
-				}
-			}
-			return false
-		}, false)
-
-		var totalRegrasAtivas int
-		if err := apoio.GetDbClient(c).DB().QueryRow(`
-			SELECT COUNT(*) FROM projection_regras_avaliacao_final
-			WHERE codigo_academia = $1 AND status = 'ativo'
-		`, academiaDTO.CodigoAcademia).Scan(&totalRegrasAtivas); err != nil {
-			utils.RespondWithInternalError(c, err)
-			return
-		}
-
-		// Tarefa 148: o passo do guia agora é o "guia-avaliacao-final" (PDF de leitura).
-		// "categorias-superiores" e "regras-superiores" continuam na resposta até a
-		// remoção da configuração (Partes 2 e 3 do Plano 2), mas o front deixou de usá-los.
-		var versaoGuia int
-		if err := apoio.GetDbClient(c).DB().QueryRow(`
-			SELECT COALESCE(MAX(versao), 0) FROM guias_avaliacao_final WHERE codigo_academia = $1`, academiaDTO.CodigoAcademia).Scan(&versaoGuia); err != nil {
-			utils.RespondWithInternalError(c, err)
-			return
-		}
-		steps["guia-avaliacao-final"] = gin.H{"completed": versaoGuia > 0, "versao": versaoGuia}
-		steps["categorias-superiores"] = gin.H{"completed": categoriasCompleto}
-		steps["regras-superiores"] = gin.H{
-			"completed":    totalRegrasAtivas > 0,
-			"total_ativas": totalRegrasAtivas,
 		}
 	}
 

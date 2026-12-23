@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"spuri/internal/avaliacaosuperior"
 	"strings"
 	"testing"
 	"time"
@@ -389,7 +390,7 @@ func TestRecalculoRefazAAvaliacaoFinalDesdeOPrimeiroCalculo(t *testing.T) {
 	}
 	if dtos, err := projections.NewAvaliacaoFinalProjection(fx.client).GetByEstudante(fx.codigoAluno); err != nil || len(dtos) != 1 ||
 		dtos[0].RecalculadaEm == nil || dtos[0].NotaFinalAnterior == nil || *dtos[0].NotaFinalAnterior != 8 || dtos[0].AprovadoAnterior == nil || !*dtos[0].AprovadoAnterior ||
-		dtos[0].MotivoRecalculo == nil || !strings.Contains(*dtos[0].MotivoRecalculo, "aprovado (8.00) → normal reprovado (3.33)") {
+		dtos[0].MotivoRecalculo == nil || !strings.Contains(*dtos[0].MotivoRecalculo, "antes: normal aprovado (8.00); agora: normal reprovado (3.33)") {
 		t.Fatalf("a API de avaliações deve expor o resultado anterior e o motivo do recálculo: %+v err=%v", dtos, err)
 	}
 	if fx.eventos(t, "AvaliacaoFinalRecalculada") != 1 || fx.eventos(t, "AvaliacaoFinalEscolar") != 1 {
@@ -515,8 +516,17 @@ func (fx *recalcFixture) fotoNotas(t *testing.T) string {
 	return out
 }
 
-// Ensino superior: o mesmo recálculo, com semestre em vez de ano e sem mexer em turmas.
-func TestRecalculoNoEnsinoSuperior(t *testing.T) {
+type superiorFixture struct {
+	fx       *recalcFixture
+	turma    string
+	lancar   func(categoria string, nota float64)
+	semestre func() int
+}
+
+// prepararSuperior cria uma academia superior com curso, cadeira, estudante e
+// professor. mecanismo nulo = instituição ainda sem avaliação final no código.
+func prepararSuperior(t *testing.T, mecanismo *avaliacaosuperior.Mecanismo) *superiorFixture {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	fx, auditAcademia, sequence := prepararBaseRecalculo(t, []string{"1_ano_fundamental"}) // academia criada como escolar e convertida em superior logo abaixo
 	client, academia := fx.client, fx.academia
@@ -542,17 +552,6 @@ func TestRecalculoNoEnsinoSuperior(t *testing.T) {
 	if err := cadastros.NovoMateriasRepo(client).Criar(context.Background(), auditAcademia, materia); err != nil {
 		t.Fatal(err)
 	}
-	for _, cat := range []string{"pp1", "pp2"} {
-		if _, err := client.DB().Exec(`INSERT INTO projection_categorias_nota (codigo_academia, codigo, nome, anos_academicos, status, version) VALUES ($1, $2, $2, '["1_ano_superior"]'::jsonb, 'ativo', 1)`, academia.CodigoAcademia, cat); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := client.DB().Exec(`
-		INSERT INTO projection_regras_avaliacao_final (id, codigo_academia, type, nome, nivel, anos_academicos, nota_minima_aprovacao, categorias_envolvidas, formula, materias_aplicaveis, limite_materias_pendentes, nota_despertadora, status, version)
-		VALUES ($1, $2, 'normal', 'Avaliação final', 'superior', '[]'::jsonb, 10, '["pp1","pp2"]'::jsonb, '(([pp1]+[pp2])/2)', '[]'::jsonb, 0, 'pp2', 'ativo', 1)`, uuid.New(), academia.CodigoAcademia); err != nil {
-		t.Fatal(err)
-	}
-
 	anoSup := "1_ano_superior"
 	codigoAluno := fmt.Sprintf("%07d", sequence%10_000_000)
 	tel := fmt.Sprintf("9%08d", sequence%100_000_000)
@@ -580,6 +579,9 @@ func TestRecalculoNoEnsinoSuperior(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if mecanismo != nil {
+		t.Cleanup(avaliacaosuperior.Registrar(academia.CodigoAcademia, *mecanismo))
+	}
 	fx.codigoAluno, fx.materiaID, fx.professorID, fx.tokenProf = codigoAluno, materia.ID, professorID, tokenProf
 	fx.processar(t)
 	if _, err := client.DB().Exec(`UPDATE projection_estudantes SET semestre_atual = 1 WHERE codigo_estudante = $1`, codigoAluno); err != nil {
@@ -601,6 +603,19 @@ func TestRecalculoNoEnsinoSuperior(t *testing.T) {
 		return int(s.Int64)
 	}
 
+	return &superiorFixture{fx: fx, turma: turma.CodigoTurma, lancar: lancar, semestre: semestre}
+}
+
+var regraNormalTeste = avaliacaosuperior.Regra{
+	Type: "normal", Nome: "Avaliação final", NotaMinimaAprovacao: 10,
+	CategoriasEnvolvidas: []string{"pp1", "pp2"}, Formula: "(([pp1]+[pp2])/2)", NotaDespertadora: "pp2",
+}
+
+// Ensino superior: o mesmo recálculo, com semestre em vez de ano e sem mexer em turmas.
+func TestRecalculoNoEnsinoSuperior(t *testing.T) {
+	sup := prepararSuperior(t, &avaliacaosuperior.Mecanismo{Regras: []avaliacaosuperior.Regra{regraNormalTeste}})
+	fx, lancar, semestre := sup.fx, sup.lancar, sup.semestre
+
 	// Primeiro cálculo: (14+16)/2 = 15 ≥ 10 → aprovado, passa para o 2º semestre.
 	lancar("pp1", 14)
 	lancar("pp2", 16)
@@ -611,7 +626,31 @@ func TestRecalculoNoEnsinoSuperior(t *testing.T) {
 
 	// Corrige a pp2 para 2: (14+2)/2 = 8 < 10 → reprovado, volta ao 1º semestre (e não toca em turmas).
 	fx.corrigir(t, "pp2", "1_semestre", 2)
+	tokenAcademia, err := middleware.GenerateToken(fx.academia.ID, "academia")
+	if err != nil {
+		t.Fatal(err)
+	}
+	consulta := func(query string) string {
+		t.Helper()
+		w := requestCorrecao(fx.router, tokenAcademia, http.MethodGet, "/avaliacoes-estudante/"+fx.codigoAluno+query, "")
+		if w.Code != http.StatusOK {
+			t.Fatalf("GET avaliacoes-estudante: %d %s", w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	if body := consulta(""); !strings.Contains(body, `"recalculo_pendente":true`) {
+		t.Fatalf("com a correção por processar há recálculo pendente: %s", body)
+	}
+	if body := consulta("?so_recalculadas=true"); !strings.Contains(body, `"total":0`) {
+		t.Fatalf("ainda nada foi recalculado: %s", body)
+	}
 	fx.recalcular(t)
+	if body := consulta("?so_recalculadas=true"); !strings.Contains(body, `"total":1`) || !strings.Contains(body, `"recalculo_pendente":false`) || !strings.Contains(body, "antes: normal aprovado") {
+		t.Fatalf("depois do recálculo: %s", body)
+	}
+	if w := requestCorrecao(fx.router, tokenAcademia, http.MethodGet, "/reprovacoes?so_recalculadas=true", ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), fx.codigoAluno) {
+		t.Fatalf("filtro nas listas: %d %s", w.Code, w.Body.String())
+	}
 	fx.exigirCadeia(t, linhaAvaliacao{Type: "normal", Aprovado: false})
 	if got := semestre(); got != 1 {
 		t.Fatalf("depois do recálculo o estudante deveria voltar ao 1º semestre, está no %d", got)
@@ -619,7 +658,7 @@ func TestRecalculoNoEnsinoSuperior(t *testing.T) {
 	if a := fx.agregado(t); a.SemestreAtual == nil || *a.SemestreAtual != 1 {
 		t.Fatalf("o agregado (replay do ledger) deveria estar no 1º semestre: %v", a.SemestreAtual)
 	}
-	if !fx.estaNaTurma(t, turma.CodigoTurma) {
+	if !fx.estaNaTurma(t, sup.turma) {
 		t.Fatal("no superior o recálculo não mexe em turmas")
 	}
 	if fx.eventos(t, "AvaliacaoFinalSuperior") != 1 || fx.eventos(t, "AvaliacaoFinalRecalculada") != 1 {
@@ -632,5 +671,101 @@ func TestRecalculoNoEnsinoSuperior(t *testing.T) {
 	fx.exigirCadeia(t, linhaAvaliacao{Type: "normal", Aprovado: true})
 	if got := semestre(); got != 2 {
 		t.Fatalf("aprovado de novo: esperava o 2º semestre, está no %d", got)
+	}
+}
+
+// Sem mecanismo no código a avaliação final não é calculada (nunca um padrão
+// silencioso), as categorias são só as quatro fixas e há aviso para todos.
+func TestSuperiorSemMecanismo(t *testing.T) {
+	sup := prepararSuperior(t, nil)
+	fx := sup.fx
+	sup.lancar("pp1", 14)
+	sup.lancar("pp2", 16)
+	fx.exigirCadeia(t)
+	if got := sup.semestre(); got != 1 {
+		t.Fatalf("sem mecanismo o estudante não progride: semestre %d", got)
+	}
+
+	codigo := fx.academia.CodigoAcademia
+	tokenAcademia, err := middleware.GenerateToken(fx.academia.ID, "academia")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ler := func(token, caminho string) string {
+		t.Helper()
+		w := requestCorrecao(fx.router, token, http.MethodGet, caminho, "")
+		if w.Code != http.StatusOK {
+			t.Fatalf("GET %s: %d %s", caminho, w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	for _, caminho := range []string{"/academia/categorias-nota", "/professor/categorias-nota"} {
+		token := tokenAcademia
+		if strings.HasPrefix(caminho, "/professor") {
+			token = fx.tokenProf
+		}
+		body := ler(token, caminho)
+		if !strings.Contains(body, `"total":4`) || !strings.Contains(body, `"exame_recurso"`) {
+			t.Fatalf("%s devia devolver as quatro fixas: %s", caminho, body)
+		}
+	}
+	body := ler(tokenAcademia, "/academia/avaliacao-final/disponibilidade")
+	if !strings.Contains(body, `"disponivel":false`) || !strings.Contains(body, "Avaliação final indisponível no momento.") {
+		t.Fatalf("disponibilidade: %s", body)
+	}
+	for _, rota := range [][2]string{{http.MethodPost, "/academia/categorias-nota"}, {http.MethodPost, "/academia/avaliacao-final/regras"}, {http.MethodGet, "/academia/avaliacao-final/regras"}} {
+		if w := requestCorrecao(fx.router, tokenAcademia, rota[0], rota[1], "{}"); w.Code != http.StatusNotFound {
+			t.Fatalf("%s %s devia ter sido removida: %d", rota[0], rota[1], w.Code)
+		}
+	}
+
+	admins := &turmaVinculoFixture{client: fx.client, repository: fx.repository}
+	criador := criarAdminCriador(t, admins)
+	adminID, _ := criarAdminParaTeste(t, admins, criador, "gerente", "SenhaDeTeste#123")
+	lista := ler(tokenDe(t, adminID, "admin"), "/dominis/avaliacao-final/sem-mecanismo")
+	if !strings.Contains(lista, codigo) {
+		t.Fatalf("a academia devia estar na lista dos admins: %s", lista)
+	}
+	remover := avaliacaosuperior.Registrar(codigo, avaliacaosuperior.Mecanismo{Regras: []avaliacaosuperior.Regra{regraNormalTeste}})
+	defer remover()
+	if lista := ler(tokenDe(t, adminID, "admin"), "/dominis/avaliacao-final/sem-mecanismo"); strings.Contains(lista, codigo) {
+		t.Fatalf("com mecanismo publicado o aviso some: %s", lista)
+	}
+	if body := ler(tokenAcademia, "/academia/avaliacao-final/disponibilidade"); !strings.Contains(body, `"disponivel":true`) {
+		t.Fatalf("disponibilidade com mecanismo: %s", body)
+	}
+}
+
+// Reprovação com avaliação seguinte no mecanismo não é definitiva até ao fim da
+// cadeia.
+func TestSuperiorReprovacaoSoEDefinitivaNoFimDaCadeia(t *testing.T) {
+	sup := prepararSuperior(t, &avaliacaosuperior.Mecanismo{Regras: []avaliacaosuperior.Regra{regraNormalTeste, {
+		Type: "exame_recurso", Nome: "Exame de recurso", NotaMinimaAprovacao: 10,
+		CategoriasEnvolvidas: []string{"exame_recurso"}, Formula: "[exame_recurso]",
+		NotaDespertadora: "exame_recurso", AplicaSeReprovadoEmType: "normal",
+	}}})
+	fx := sup.fx
+	tokenAcademia, err := middleware.GenerateToken(fx.academia.ID, "academia")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reprovacoes := func() string {
+		t.Helper()
+		w := requestCorrecao(fx.router, tokenAcademia, http.MethodGet, "/reprovacoes", "")
+		if w.Code != http.StatusOK {
+			t.Fatalf("GET /reprovacoes: %d %s", w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	sup.lancar("pp1", 5)
+	sup.lancar("pp2", 5)
+	fx.exigirCadeia(t, linhaAvaliacao{Type: "normal", Aprovado: false})
+	if body := reprovacoes(); strings.Contains(body, fx.codigoAluno) {
+		t.Fatalf("com recurso pendente a reprovação não é definitiva: %s", body)
+	}
+	sup.lancar("exame_recurso", 4)
+	fx.exigirCadeia(t, linhaAvaliacao{Type: "normal", Aprovado: false}, linhaAvaliacao{Type: "exame_recurso", Aprovado: false})
+	if body := reprovacoes(); !strings.Contains(body, fx.codigoAluno) || !strings.Contains(body, `"exame_recurso"`) {
+		t.Fatalf("no fim da cadeia a reprovação aparece: %s", body)
 	}
 }
