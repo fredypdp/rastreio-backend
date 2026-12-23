@@ -14,6 +14,7 @@ import (
 
 	"spuri/internal/db"
 	"spuri/internal/finance"
+	"spuri/internal/utils"
 )
 
 // Contratação paga (Parte 10). A academia paga o Spuri por um módulo ou pelo
@@ -121,7 +122,10 @@ type PagamentoView struct {
 	MerchantTransactionID string         `json:"merchant_transaction_id,omitempty"`
 	QRCode                string         `json:"qr_code,omitempty"`
 	Response              map[string]any `json:"response,omitempty"`
-	Mensagem              string         `json:"mensagem,omitempty"`
+	// Referencia/ReferenciaSituacao: entidade e número a pagar (Parte 34).
+	Referencia         *utils.ReferenciaPagamento `json:"referencia,omitempty"`
+	ReferenciaSituacao string                     `json:"referencia_situacao,omitempty"`
+	Mensagem           string                     `json:"mensagem,omitempty"`
 }
 
 // PedidoView é o pedido como a API o devolve.
@@ -150,7 +154,8 @@ func (p Pedido) aberto() bool {
 
 func pagamentoView(e finance.CobrancaModuloEstado) *PagamentoView {
 	v := &PagamentoView{CobrancaID: e.ID, Provedor: e.Provedor, Status: e.Status, Metodo: e.Metodo,
-		MerchantTransactionID: e.MerchantTransactionID, Response: e.Response, Mensagem: e.MensagemProvedor}
+		MerchantTransactionID: e.MerchantTransactionID, Response: e.Response, Mensagem: e.MensagemProvedor,
+		Referencia: e.Referencia, ReferenciaSituacao: e.ReferenciaSituacao}
 	if qr, ok := e.Response["qrCodeArr"].(string); ok {
 		v.QRCode = qr
 	}

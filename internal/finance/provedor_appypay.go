@@ -511,6 +511,10 @@ func (p *appyPayProvider) InterpretarWebhook(contentType string, corpo []byte) (
 	if err := json.Unmarshal(corpo, &payload); err != nil {
 		return "", nil, err
 	}
+	return identificadorDoWebhookAppyPay(payload)
+}
+
+func identificadorDoWebhookAppyPay(payload map[string]any) (string, map[string]any, error) {
 	for _, k := range []string{"id", "merchantTransactionId", "merchant_transaction_id"} {
 		if v, ok := payload[k].(string); ok && strings.TrimSpace(v) != "" {
 			return v, payload, nil
@@ -521,6 +525,19 @@ func (p *appyPayProvider) InterpretarWebhook(contentType string, corpo []byte) (
 
 func (p *appyPayProvider) ResultadoWebhook(payload map[string]any) (providerOutcome, string) {
 	return extractProviderOutcome(payload), responseID(payload)
+}
+
+// ChaveEventoWebhook: no envio assíncrono a AppyPay avisa primeiro que a
+// referência foi gerada e depois que foi paga, com o mesmo id. Só o aviso de
+// estado pendente recebe chave própria, para não consumir a do aviso que
+// quita. Os restantes continuam com o id, como antes.
+func (p *appyPayProvider) ChaveEventoWebhook(payload map[string]any) string {
+	id, _, err := identificadorDoWebhookAppyPay(payload)
+	estado := normalizeChargeStatus(extractProviderOutcome(payload).Status)
+	if err != nil || estado != EstadoCobrancaAguardandoPagamento {
+		return ""
+	}
+	return id + ":pendente"
 }
 
 // RespostaWebhook: a AppyPay só exige HTTP 2xx; corpo vazio.

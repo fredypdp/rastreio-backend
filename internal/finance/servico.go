@@ -150,6 +150,13 @@ type ChargeResult struct {
 	FonteProvedor    string         `json:"fonte_provedor,omitempty"`
 	CategoriaMotivo  string         `json:"categoria_motivo,omitempty"`
 	Response         map[string]any `json:"response,omitempty"`
+	// Referencia: entidade e número de uma cobrança por referência, iguais em
+	// todos os provedores (Parte 34). ReferenciaSituacao diz porque falta, numa
+	// cobrança pendente: "a_gerar" ou "indisponivel".
+	Referencia         *utils.ReferenciaPagamento `json:"referencia,omitempty"`
+	ReferenciaSituacao string                     `json:"referencia_situacao,omitempty"`
+	// Valor cobrado, para a tela mostrar quanto pagar junto da referência.
+	Valor float64 `json:"valor,omitempty"`
 	// Substituidas/AvisoSubstituicao (Parte 8): referências de OUTRO provedor
 	// que esta cobrança substituiu. O pagador é avisado para não pagar pela
 	// referência antiga. Só aparecem na resposta da geração.
@@ -189,13 +196,16 @@ type CobrancaResumo struct {
 	// comentário equivalente em ChargeResult, acima de CreateCharge. Mesma
 	// origem de dado (payload["codigo_provedor"] etc.), lida aqui para a
 	// listagem em vez de para uma única cobrança.
-	CodigoProvedor   *int    `json:"codigo_provedor,omitempty"`
-	MensagemProvedor string  `json:"mensagem_provedor,omitempty"`
-	FonteProvedor    string  `json:"fonte_provedor,omitempty"`
-	CategoriaMotivo  string  `json:"categoria_motivo,omitempty"`
-	Valor            float64 `json:"valor"`
-	Moeda            string  `json:"moeda,omitempty"`
-	Descricao        string  `json:"descricao,omitempty"`
+	CodigoProvedor   *int   `json:"codigo_provedor,omitempty"`
+	MensagemProvedor string `json:"mensagem_provedor,omitempty"`
+	FonteProvedor    string `json:"fonte_provedor,omitempty"`
+	CategoriaMotivo  string `json:"categoria_motivo,omitempty"`
+	// Referencia/ReferenciaSituacao: ver ChargeResult (Parte 34).
+	Referencia         *utils.ReferenciaPagamento `json:"referencia,omitempty"`
+	ReferenciaSituacao string                     `json:"referencia_situacao,omitempty"`
+	Valor              float64                    `json:"valor"`
+	Moeda              string                     `json:"moeda,omitempty"`
+	Descricao          string                     `json:"descricao,omitempty"`
 	// MensalidadesEmAberto é o subconjunto de Mensalidades cujo estado da
 	// obrigação (financeiro_mensalidade_obrigacoes_eventos, mesma regra de
 	// precedenciaEstado usada por estadoObrigacao/PendenciasSemCobranca)
@@ -378,6 +388,7 @@ func (s *Service) CreateCharge(ctx context.Context, in ChargeRequest, actorID, a
 	}
 	created := comCredencial(comProvedor(chargePayload(id, in, providerID, status, response), prov.ID()), credential)
 	applyProviderOutcome(created, outcome)
+	utils.AnotarReferencia(created, response)
 	if err = s.record(ctx, id, aggregates.CobrancaCriada, created, actorID, actorType, ip); err != nil {
 		return ChargeResult{}, err
 	}
@@ -387,6 +398,7 @@ func (s *Service) CreateCharge(ctx context.Context, in ChargeRequest, actorID, a
 		result.CodigoProvedor = &code
 	}
 	result.MensagemProvedor, result.FonteProvedor, result.CategoriaMotivo = outcome.Message, outcome.Source, outcome.Categoria
+	preencherReferencia(&result, created)
 	if isSuccessfulChargeStatus(status) {
 		_ = s.confirmMensalidadeCharge(ctx, id, actorID, actorType, ip)
 	}
@@ -498,6 +510,9 @@ func (s *Service) ConsultCharge(ctx context.Context, contexto, academia, identif
 	if err == nil && isSuccessfulChargeStatus(result.Status) {
 		_ = s.confirmMensalidadeCharge(ctx, row.ID, actorID, actorType, ip)
 	}
+	if err == nil {
+		s.completarReferencia(ctx, &result)
+	}
 	return result, err
 }
 
@@ -579,13 +594,16 @@ func (s *Service) cancelarCobrancaComMarcas(ctx context.Context, row chargeRow, 
 	payload["provider_charge_id"] = current.ProviderChargeID
 	payload["status"] = "cancelada"
 	payload["response"] = sanitize(current.Response)
+	utils.AnotarReferencia(payload, current.Response)
 	if motivo = strings.TrimSpace(motivo); motivo != "" {
 		payload["motivo"] = motivo
 	}
 	if err = s.record(ctx, row.ID, aggregates.CobrancaCancelada, payload, actorID, actorType, ip); err != nil {
 		return ChargeResult{}, err
 	}
-	return ChargeResult{ID: row.ID, ProviderChargeID: current.ProviderChargeID, MerchantTransactionID: row.Merchant, Status: "cancelada", Response: current.Response}, nil
+	out := ChargeResult{ID: row.ID, ProviderChargeID: current.ProviderChargeID, MerchantTransactionID: row.Merchant, Status: "cancelada", Response: current.Response}
+	preencherReferencia(&out, payload)
+	return out, nil
 }
 
 // fecharNoProvedor fecha a cobrança no provedor que a emitiu quando ele o
@@ -789,6 +807,8 @@ func scanCobrancaResumo(rows *sql.Rows) (CobrancaResumo, error) {
 	}
 	rawStatus, _ := payload["status"].(string)
 	dto.Status = normalizeChargeStatus(rawStatus)
+	dto.Referencia = utils.ReferenciaDoPayload(payload)
+	dto.ReferenciaSituacao = utils.SituacaoDaReferencia(payload, dto.Status == EstadoCobrancaAguardandoPagamento)
 	dto.Provedor = provedorDoPayloadCobranca(payload)
 	if codigo, ok := payload["codigo_provedor"].(float64); ok {
 		c := int(codigo)
@@ -1096,6 +1116,7 @@ func (s *Service) aplicarConsulta(ctx context.Context, row chargeRow, resp respo
 	payload["provider_charge_id"] = first(resp.ID, row.ProviderID)
 	payload["status"] = status
 	payload["response"] = sanitize(response)
+	utils.AnotarReferencia(payload, response)
 	comProvedor(payload, row.Provedor)
 	applyProviderOutcome(payload, outcome)
 	providerID := first(resp.ID, row.ProviderID)
@@ -1136,7 +1157,7 @@ func (s *Service) aplicarConsulta(ctx context.Context, row chargeRow, resp respo
 		result.Status = "cancelada"
 		return result, nil
 	}
-	if status != row.Status || providerID != row.ProviderID || !sameJSON(payload["response"], previousResponse) || divergenciaMudou(row.Payload, payload) {
+	if status != row.Status || providerID != row.ProviderID || !sameJSON(payload["response"], previousResponse) || !sameJSON(payload["referencia"], row.Payload["referencia"]) || divergenciaMudou(row.Payload, payload) {
 		if err = s.record(ctx, row.ID, aggregates.CobrancaConsultada, payload, actorID, actorType, ip); err != nil {
 			return ChargeResult{}, err
 		}
@@ -1272,6 +1293,17 @@ func (s *Service) AcceptWebhook(ctx context.Context, provedor, metodo, eventID s
 	// financeiro_cobrancas, deixando a cobrança "presa" em
 	// aguardando_pagamento até alguém consultá-la manualmente.
 	outcome, payloadProviderID := prov.ResultadoWebhook(payload)
+	// No envio assíncrono o provedor pode ainda não ter devolvido o seu id: a
+	// cobrança é então encontrada pelo identificador do comerciante.
+	cobranca := eventID
+	if _, e := s.loadChargeDoProvedor(ctx, prov.ID(), cobranca); e != nil {
+		for _, chave := range []string{"merchantTransactionId", "merchant_transaction_id"} {
+			if v, _ := payload[chave].(string); strings.TrimSpace(v) != "" {
+				cobranca = v
+				break
+			}
+		}
+	}
 	if outcome.Status != "" || outcome.HasCode {
 		normalized := normalizeChargeStatus(outcome.Status)
 		success := isSuccessfulChargeStatus(normalized)
@@ -1279,11 +1311,11 @@ func (s *Service) AcceptWebhook(ctx context.Context, provedor, metodo, eventID s
 		// cobrança continua definitiva, mas fica sinalizada "pago em
 		// duplicidade" (devolução a tratar), sem abater nenhuma outra dívida.
 		if success {
-			if marcada, loadErr := s.loadChargeDoProvedor(ctx, prov.ID(), eventID); loadErr == nil && marcada.Contexto == owner.ContextoTipo && marcada.Academia == owner.CodigoAcademia && cobrancaPagaExternamente(marcada) {
+			if marcada, loadErr := s.loadChargeDoProvedor(ctx, prov.ID(), cobranca); loadErr == nil && marcada.Contexto == owner.ContextoTipo && marcada.Academia == owner.CodigoAcademia && cobrancaPagaExternamente(marcada) {
 				_ = s.sinalizarPagamentoPosManual(ctx, marcada, actor, "sistema", "webhook")
 			}
 		}
-		if charge, loadErr := s.loadChargeDoProvedor(ctx, prov.ID(), eventID); loadErr == nil && charge.Contexto == owner.ContextoTipo && charge.Academia == owner.CodigoAcademia &&
+		if charge, loadErr := s.loadChargeDoProvedor(ctx, prov.ID(), cobranca); loadErr == nil && charge.Contexto == owner.ContextoTipo && charge.Academia == owner.CodigoAcademia &&
 			// Um webhook atrasado e não-bem-sucedido nunca sobrescreve uma
 			// cobrança que já chegou a um estado terminal (ex.: já paga, já
 			// cancelada) — só um sucesso tem tratamento de conflito próprio
@@ -1332,6 +1364,7 @@ func (s *Service) AcceptWebhook(ctx context.Context, provedor, metodo, eventID s
 			}
 			updated["provider_charge_id"] = first(payloadProviderID, charge.ProviderID)
 			updated["response"] = sanitize(payload)
+			utils.AnotarReferencia(updated, payload)
 			comProvedor(updated, prov.ID())
 			applyProviderOutcome(updated, outcome)
 			eventType := aggregates.CobrancaConsultada
@@ -1479,6 +1512,7 @@ func (s *Service) existingChargeResult(ctx context.Context, merchant, contexto, 
 	response, _ := row.Payload["response"].(map[string]any)
 	result := ChargeResult{ID: row.ID, Provedor: row.Provedor, ProviderChargeID: row.ProviderID, MerchantTransactionID: row.Merchant, Status: row.Status, Response: response}
 	applyPersistedProviderFields(&result, row.Payload)
+	preencherReferencia(&result, row.Payload)
 	return result, nil
 }
 
@@ -1502,6 +1536,21 @@ func qrCodeResultFromRow(row chargeRow, contexto, academia string) (QRCodeResult
 	chargeResult := ChargeResult{ID: row.ID, Provedor: row.Provedor, ProviderChargeID: row.ProviderID, MerchantTransactionID: row.Merchant, Status: row.Status, Response: response}
 	applyPersistedProviderFields(&chargeResult, row.Payload)
 	return QRCodeResult{ChargeResult: chargeResult, QRCodeArr: qr}, nil
+}
+
+// preencherReferencia copia para o resultado o bloco gravado na cobrança.
+func preencherReferencia(result *ChargeResult, payload map[string]any) {
+	result.Valor, _ = payload["amount"].(float64)
+	result.Referencia = utils.ReferenciaDoPayload(payload)
+	result.ReferenciaSituacao = utils.SituacaoDaReferencia(payload, result.Status == EstadoCobrancaAguardandoPagamento)
+}
+
+// completarReferencia relê a cobrança: a resposta viva de uma consulta não traz
+// necessariamente a entidade e a referência.
+func (s *Service) completarReferencia(ctx context.Context, result *ChargeResult) {
+	if row, err := s.loadChargeByID(ctx, result.ID); err == nil {
+		preencherReferencia(result, row.Payload)
+	}
 }
 
 func sameJSON(a, b any) bool {

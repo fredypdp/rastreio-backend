@@ -18,7 +18,7 @@ import (
 // Durante a demonstração gratuita a academia pode cadastrar estudantes e
 // encarregados, mas o Spuri não emite SMS por conta própria: as credenciais
 // ficam PENDENTES (tabela credenciais_envio_pendente, sem senha nem código,
-// regra 19) e só seguem quando a Gestão Académica está paga, a pedido da
+// regra 19) e só seguem quando a Gestão Acadêmica está paga, a pedido da
 // academia (POST /academia/credenciais-pendentes/enviar). No envio gera-se uma
 // senha temporária nova, como no reenvio de credenciais.
 
@@ -33,7 +33,7 @@ const (
 )
 
 // CredenciaisBloqueadasPelaDemonstracao diz se o envio de credenciais está
-// bloqueado para a academia: a Gestão Académica está ativa em um plano que
+// bloqueado para a academia: a Gestão Acadêmica está ativa em um plano que
 // exclui o envio (a demonstração). Erro de consulta => false (não bloqueia o
 // cadastro; o servidor continua a decidir pelo gate de módulos).
 func CredenciaisBloqueadasPelaDemonstracao(ctx context.Context, client *db.Client, codigoAcademia string) bool {

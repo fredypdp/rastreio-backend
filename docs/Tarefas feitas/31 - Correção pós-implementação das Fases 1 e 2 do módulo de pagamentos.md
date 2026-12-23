@@ -71,7 +71,7 @@ Verificar automaticamente, por teste, todos os cenários que a tarefa 27 já exi
 No mínimo, cobrir:
 
 1. **Resolução histórica de valor (Seção 6 da tarefa 27) — prioridade máxima:** configurar um valor para `6_ano_fundamental`, gerar/():simular um mês pendente nesse ano letivo, depois reconfigurar o valor para um novo preço; confirmar que o mês antigo continua a resolver para o preço antigo e que um mês com data de referência posterior à mudança resolve para o preço novo — reproduzindo exatamente o teste 6.3.4 da tarefa 27 (estudante paga, já depois da mudança de preço, um mês antigo ainda pendente: o valor cobrado é o preço antigo);
-2. progressão de ano académico entre dois anos letivos (`6_ano_fundamental` → `7_ano_fundamental`): mês pendente do ano letivo antigo resolve com a configuração do ano académico antigo, não do atual (teste 6.3.1 da tarefa 27);
+2. progressão de ano acadêmico entre dois anos letivos (`6_ano_fundamental` → `7_ano_fundamental`): mês pendente do ano letivo antigo resolve com a configuração do ano acadêmico antigo, não do atual (teste 6.3.1 da tarefa 27);
 3. mudança de curso entre anos letivos (médio/superior): mesmo princípio, aplicado a `curso_id` (teste 6.3.2 da tarefa 27) — ver também a Seção 3 desta tarefa antes de escrever este teste;
 4. transferência de estudante entre duas academias: pendência da academia anterior resolve com a configuração dessa academia, nunca com a da academia atual (teste 6.3.3 da tarefa 27);
 5. granularidade: configuração de mensalidade rejeitada para academia pública; configuração aceite para `curso_id`+ano no médio/superior e rejeitada sem `curso_id`; configuração rejeitada para ano/curso que a academia não oferece (testes 1.4 da tarefa 27);
@@ -110,7 +110,7 @@ Escrever um teste (`internal/domain/aggregates/turma_test.go` ou equivalente já
 
 ### 3.2 Adicionar a validação
 
-Se o teste do item 3.1 confirmar que a alteração é aceite hoje, adicionar a validação em `Turma.AtualizarDados`: rejeitar alteração de `nivel`/`curso_id` quando `historico_estudantes_ano_letivo` não estiver vazio, com mensagem de erro clara. `turno` e outros campos não relacionados à identidade académica da turma continuam livres para alteração.
+Se o teste do item 3.1 confirmar que a alteração é aceite hoje, adicionar a validação em `Turma.AtualizarDados`: rejeitar alteração de `nivel`/`curso_id` quando `historico_estudantes_ano_letivo` não estiver vazio, com mensagem de erro clara. `turno` e outros campos não relacionados à identidade acadêmica da turma continuam livres para alteração.
 
 ### 3.3 Testes obrigatórios
 

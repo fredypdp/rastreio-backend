@@ -17,7 +17,7 @@ import (
 //
 // O cadastro (individual e cada item do lote) só deixa passar enquanto os
 // estudantes ATIVOS vinculados à academia forem menos que o limite vigente da
-// Gestão Académica. A garantia é a reserva atómica de vaga
+// Gestão Acadêmica. A garantia é a reserva atómica de vaga
 // (modulos.Servico.ReservarVaga): dois cadastros ao mesmo tempo não passam do
 // limite. No lote, a pré-verificação recusa o lote INTEIRO e informa quantas
 // vagas restam; a reserva por item continua a ser a garantia final.

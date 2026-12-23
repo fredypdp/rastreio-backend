@@ -322,13 +322,13 @@ func contarAtivos(ctx context.Context, q consultante, codigo string) (int, error
 }
 
 // LimiteVigente é o limite de cadastro: o do período em curso da Gestão
-// Académica (contratado + excedentes pagos). Zero sem período (e na demonstração).
+// Acadêmica (contratado + excedentes pagos). Zero sem período (e na demonstração).
 func (s *Servico) LimiteVigente(ctx context.Context, codigo string) (int, error) {
 	e, err := s.Estado(ctx, codigo, GestaoAcademica)
 	return e.Limite, err
 }
 
-// LimiteAnterior é o limite do período mais recente da Gestão Académica que já
+// LimiteAnterior é o limite do período mais recente da Gestão Acadêmica que já
 // terminou (valor sugerido na renovação; visível à academia e ao FPP).
 func (s *Servico) LimiteAnterior(ctx context.Context, codigo string) (int, error) {
 	var n int
@@ -677,7 +677,7 @@ func (s *Servico) CancelarPeriodo(ctx context.Context, periodoID uuid.UUID, auto
 }
 
 // AtivarDemonstracao ativa, UMA ÚNICA VEZ por academia aprovada, a demonstração
-// gratuita (15 dias) de Gestão Académica e Finanças. Sem cobrança e sem recibo.
+// gratuita (15 dias) de Gestão Acadêmica e Finanças. Sem cobrança e sem recibo.
 func (s *Servico) AtivarDemonstracao(ctx context.Context, codigo string, autorID uuid.UUID, ip string) ([]Periodo, error) {
 	var status string
 	err := s.dbx().GetContext(ctx, &status, `SELECT status FROM projection_academias WHERE codigo_academia = $1`, codigo)

@@ -10,7 +10,7 @@
 
 ## Contexto
 
-Parte 9 do `Plano de Atualizações 1.md`: a academia passa a contratar **módulos** (Gestão Académica, Finanças, Facturação, Comunicação, Serviços), cada um com o seu prazo. Esta tarefa entrega o que a Parte 9 pede **sem a cobrança**: o catálogo no código, os preços editáveis pelo FPP, o cálculo de preço por limite e de excedente, o limite de cadastro de estudantes, a demonstração gratuita de 15 dias, os períodos de assinatura (com a função de ativação idempotente), o bloqueio por módulo em todas as rotas, a lista de módulos ativos e as credenciais de secretário e professor por e-mail durante a demonstração. A **contratação por pagamento**, o excedente pago e a ativação por pagamento confirmado são a Parte 10 (Tarefa 142); o cancelamento e a ativação manual pelo FPP com código são a Parte 11.
+Parte 9 do `Plano de Atualizações 1.md`: a academia passa a contratar **módulos** (Gestão Acadêmica, Finanças, Facturação, Comunicação, Serviços), cada um com o seu prazo. Esta tarefa entrega o que a Parte 9 pede **sem a cobrança**: o catálogo no código, os preços editáveis pelo FPP, o cálculo de preço por limite e de excedente, o limite de cadastro de estudantes, a demonstração gratuita de 15 dias, os períodos de assinatura (com a função de ativação idempotente), o bloqueio por módulo em todas as rotas, a lista de módulos ativos e as credenciais de secretário e professor por e-mail durante a demonstração. A **contratação por pagamento**, o excedente pago e a ativação por pagamento confirmado são a Parte 10 (Tarefa 142); o cancelamento e a ativação manual pelo FPP com código são a Parte 11.
 
 ## Decisões de design
 
@@ -31,7 +31,7 @@ Parte 9 do `Plano de Atualizações 1.md`: a academia passa a contratar **módul
 - **Rotas isentas** (a decisão pode ser revista na tabela `internal/modulos/rotas.go`): dados e documentos da própria academia, solicitações de NIF, gestão de secretários e permissões (conta e acesso), `DELETE /estudante/conta`, `/jobs/*` (incluindo `retry-failed`), `/encarregado/*`, remetentes de SMS, webhooks, `/admin` e `/dominis`.
 - **Recursos excluídos na demonstração:** `cadastro_estudantes` (`POST /academia/estudante/register`, `…/register/async`, `POST /estudantes/:codigo/credenciais/reenviar`) e `cadastro_encarregado` (`PUT /academia/estudante/:codigo/encarregado`). Como a demonstração tem limite 0, o recurso de estudantes já seria barrado pelo limite; fica declarado nos dois lugares.
 - **Estudante ativo** = vínculo atual (`status` `ativo` ou `pendente_documentos`) e pelo menos um status por nível em `em_andamento`. O limite barra o **cadastro**, não a reativação nem a revinculação de quem já existe.
-- **Demonstração:** só para academia **aprovada** (`status = ativo`), uma única vez por academia, Gestão Académica e Finanças juntas; secretário não a ativa.
+- **Demonstração:** só para academia **aprovada** (`status = ativo`), uma única vez por academia, Gestão Acadêmica e Finanças juntas; secretário não a ativa.
 - **Credenciais na demonstração:** o `email` passa a ser **obrigatório** ao criar secretário ou professor (recusado antes de gravar), porque sem SMS o e-mail é o único canal.
 - **Versão da API 6.0.0 (MAJOR)** pela regra do próprio documento: rota que passa a negar o que antes era permitido.
 

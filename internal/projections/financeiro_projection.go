@@ -10,6 +10,7 @@ import (
 	"github.com/lib/pq"
 	"spuri/internal/db"
 	"spuri/internal/domain/aggregates"
+	"spuri/internal/utils"
 )
 
 func (p *FinanceiroProjection) upsertMensalidadeCobrancas(chargeID uuid.UUID, academia string, payload map[string]any) error {
@@ -330,10 +331,25 @@ func (p *FinanceiroProjection) Handle(e db.Event) error {
 		if merchant == "" {
 			return fmt.Errorf("evento financeiro sem merchant_transaction_id")
 		}
+		// Parte 34: o bloco da referência nasce aqui também para eventos antigos
+		// (um rebuild recupera-o da resposta original) e, uma vez gravado, um
+		// evento sem ele nunca o apaga.
+		carga := e.Payload
+		if _, tem := v["referencia"]; !tem {
+			resposta, _ := v["response"].(map[string]any)
+			utils.AnotarReferencia(v, resposta)
+			if _, achou := v["referencia"]; achou {
+				b, err := json.Marshal(v)
+				if err != nil {
+					return err
+				}
+				carga = b
+			}
+		}
 		// O provedor é gravado na criação e nunca muda: é ele que garante que
 		// a cobrança continue sendo consultada/cancelada/confirmada pelo
 		// provedor que a emitiu mesmo depois de o contexto trocar de provedor.
-		_, err := p.client.DB().Exec(`INSERT INTO financeiro_cobrancas (id,provider_charge_id,merchant_transaction_id,contexto_tipo,codigo_academia,provedor,credencial_id,payload,emitida_em,updated_at) VALUES ($1,NULLIF($2,''),$3,$4,NULLIF($5,''),$6,$7,$8,$9,CURRENT_TIMESTAMP) ON CONFLICT (id) DO UPDATE SET provider_charge_id=COALESCE(EXCLUDED.provider_charge_id,financeiro_cobrancas.provider_charge_id),credencial_id=COALESCE(financeiro_cobrancas.credencial_id,EXCLUDED.credencial_id),emitida_em=COALESCE(financeiro_cobrancas.emitida_em,EXCLUDED.emitida_em),payload=EXCLUDED.payload,updated_at=CURRENT_TIMESTAMP`, e.AggregateID, provider, merchant, contexto, academia, provedorDoPayload(v), credencialDoPayload(v), e.Payload, e.OccurredAt)
+		_, err := p.client.DB().Exec(`INSERT INTO financeiro_cobrancas (id,provider_charge_id,merchant_transaction_id,contexto_tipo,codigo_academia,provedor,credencial_id,payload,emitida_em,updated_at) VALUES ($1,NULLIF($2,''),$3,$4,NULLIF($5,''),$6,$7,$8,$9,CURRENT_TIMESTAMP) ON CONFLICT (id) DO UPDATE SET provider_charge_id=COALESCE(EXCLUDED.provider_charge_id,financeiro_cobrancas.provider_charge_id),credencial_id=COALESCE(financeiro_cobrancas.credencial_id,EXCLUDED.credencial_id),emitida_em=COALESCE(financeiro_cobrancas.emitida_em,EXCLUDED.emitida_em),payload=CASE WHEN financeiro_cobrancas.payload ? 'referencia' AND NOT (EXCLUDED.payload ? 'referencia') THEN EXCLUDED.payload || jsonb_build_object('referencia',financeiro_cobrancas.payload->'referencia') ELSE EXCLUDED.payload END,updated_at=CURRENT_TIMESTAMP`, e.AggregateID, provider, merchant, contexto, academia, provedorDoPayload(v), credencialDoPayload(v), carga, e.OccurredAt)
 		if err != nil {
 			return err
 		}

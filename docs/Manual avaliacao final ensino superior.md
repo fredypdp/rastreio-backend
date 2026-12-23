@@ -99,7 +99,7 @@ if !aprovado && tipoEnsino != "fundamental" && regra.LimiteMateriasPendentes != 
 
 ### 1.7 Progressão semestral
 
-A progressão do superior **não** usa "ano académico" como fundamental/médio — usa `semestre_atual` (inteiro) no estudante:
+A progressão do superior **não** usa "ano acadêmico" como fundamental/médio — usa `semestre_atual` (inteiro) no estudante:
 
 - Aprovação num semestre intermédio: `semestre_atual++`, e `ano_superior = ceil(semestre_atual / 2)` é recalculado (`calcularProximoSemestreCurso`, `avaliacao_final_handler.go:1569`).
 - Aprovação no último semestre do curso: `status_superior` passa a `"finalizado"`, `semestre_atual` não avança mais.
@@ -188,7 +188,7 @@ Campos e onde são validados (`internal/handlers/materias/materia_disciplinar_ha
 | Campo | Obrigatório para superior | Regra de negócio |
 |---|---|---|
 | `periodo` | Sim | Deve pertencer a `curso.periodos` (linha 133). É o campo que **realmente** governa em que semestre a matéria é avaliada. |
-| `anos_academicos` | Sim | Não pode ser vazio (`validarAnosAcademicosMateria`), mas **não é validado contra `curso.anos_academicos`** — ver [3.4](#34-unificar-o-escopo-duplo-das-matérias-superiores). Só é usado para (a) inferir o "ano académico" ao lançar notas e (b) casar com `anos_academicos` da categoria de nota. |
+| `anos_academicos` | Sim | Não pode ser vazio (`validarAnosAcademicosMateria`), mas **não é validado contra `curso.anos_academicos`** — ver [3.4](#34-unificar-o-escopo-duplo-das-matérias-superiores). Só é usado para (a) inferir o "ano acadêmico" ao lançar notas e (b) casar com `anos_academicos` da categoria de nota. |
 | `pendencia_permitida` | Opcional, default `true` para superior | Só existe para `type="superior"` — escolar/médio rejeitam o campo (`materia_disciplinar.go:172`). |
 | `pendencia_nivel_conclusao` | Opcional | Deve ser um `"N_semestre"` pertencente a `curso.periodos` (`validarPendenciaNivelConclusao`). **Atenção:** ver secção 2.3 — este campo é aceite e guardado, mas actualmente não tem efeito nenhum na avaliação (nenhum código o lê fora da validação de criação/edição). |
 
@@ -308,7 +308,7 @@ POST /academia/categorias-nota
 
 Isto é uma inconsistência real de comportamento entre dois pontos do código que vale a pena entender antes de configurar:
 
-- **Ao lançar uma nota**, o backend *filtra* as categorias disponíveis pelo "ano académico" inferido do estudante/matéria (`carregarCategoriasDisponiveisParaAno`, `notas_handlers.go:770`) — aqui, `anos_academicos` da categoria **importa** e é comparado por igualdade de string.
+- **Ao lançar uma nota**, o backend *filtra* as categorias disponíveis pelo "ano acadêmico" inferido do estudante/matéria (`carregarCategoriasDisponiveisParaAno`, `notas_handlers.go:770`) — aqui, `anos_academicos` da categoria **importa** e é comparado por igualdade de string.
 - **Ao validar a fórmula de uma regra de avaliação final superior**, a função `validarCategoriasRegraAvaliacaoFinal` (`avaliacao_final_regras.go:1053`) recebe `anosAcademicos` da própria regra — que para superior é **sempre vazio**, porque regras superiores não aceitam esse campo (secção 2.1.4, ponto 2). Quando `len(anos) == 0`, o código cai neste ramo:
 
   ```go
@@ -353,7 +353,7 @@ Passo a passo, honesto quanto ao que cada campo realmente faz:
    - `true` (padrão para superior) → esta matéria pode ficar pendente se o estudante reprovar nela e o total de reprovações couber em `limite_materias_pendentes`.
    - `false` → reprovar nesta matéria **nunca** vira pendência; qualquer reprovação aqui reprova o semestre inteiro, mesmo que o `limite_materias_pendentes` da regra tivesse espaço de sobra. É o interruptor certo para matérias que a instituição considera "bloqueantes" (ex.: matérias de segurança/estágio obrigatório).
 2. **Defina `limite_materias_pendentes`** na regra raiz pensando no cenário realista mais permissivo que a instituição aceita — como não há hoje mecanismo de baixa nem de bloqueio por `pendencia_nivel_conclusao`, um limite generosamente alto acumula pendências que **não são automaticamente cobradas de volta** em nenhum momento do fluxo actual.
-3. **Não confie em `pendencia_nivel_conclusao` como controlo funcional ainda.** Preencha-o se quiser manter o dado para quando a regularização for implementada (ver secção 3.3), mas comunique à equipa académica que, por enquanto, ele é só metadado.
+3. **Não confie em `pendencia_nivel_conclusao` como controlo funcional ainda.** Preencha-o se quiser manter o dado para quando a regularização for implementada (ver secção 3.3), mas comunique à equipa acadêmica que, por enquanto, ele é só metadado.
 4. **Acompanhe pendências manualmente**, por agora, directamente na base de dados (`SELECT * FROM projection_materias_pendentes WHERE codigo_academia = $1 AND pendente = TRUE`) ou peça à equipa de desenvolvimento uma rota de consulta antes de depender operacionalmente deste mecanismo — ver recomendação [3.2](#32-fechar-o-ciclo-de-pendências-leitura--baixa).
 
 ---

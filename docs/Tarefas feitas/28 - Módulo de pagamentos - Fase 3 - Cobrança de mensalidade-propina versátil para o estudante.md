@@ -103,7 +103,7 @@ A partir de uma seleção válida (seção 2), gerar automaticamente, sem interv
 
 ## Regra de negócio
 
-- O valor da cobrança é a soma do valor **histórico** de cada mês selecionado — resolvido exatamente pela regra da Fase 2, Seção 6 (ano académico/curso e preço em vigor na data de referência de cada mês, nunca os valores atuais) — usando `roundAmount` (Fase 1) sobre o total. Esta fase não reimplementa nem simplifica essa resolução; reutiliza-a diretamente.
+- O valor da cobrança é a soma do valor **histórico** de cada mês selecionado — resolvido exatamente pela regra da Fase 2, Seção 6 (ano acadêmico/curso e preço em vigor na data de referência de cada mês, nunca os valores atuais) — usando `roundAmount` (Fase 1) sobre o total. Esta fase não reimplementa nem simplifica essa resolução; reutiliza-a diretamente.
 - Uma única cobrança AppyPay cobre todos os meses selecionados numa mesma seleção — não gerar uma cobrança por mês. O payload da cobrança deve conter, de forma auditável, a lista exata de `(ano_letivo, mês)` cobertos (ex.: no campo `description` legível e também estruturado em `paymentInfo`/campo próprio do payload gravado no ledger), para permitir a confirmação atômica da seção 4.
 - A cobrança é criada via `Service.CreateCharge` (REF/GPO) ou `Service.CreateGPOQRCode` (QR Code), com `ContextoTipo="academia"`, `CodigoAcademia` igual ao informado na seleção (seção 2.1) — a academia dona da pendência, que pode ser diferente da academia atual do estudante, ou mesmo a única com que ele já teve vínculo, se estiver sem vínculo ativo (seção 6) — ator/autor sendo o próprio estudante (registrar isso no evento, mesmo sendo uma ação "automática" do sistema em nome da academia).
 - Enquanto uma seleção anterior do mesmo estudante ainda não tiver sido concluída (paga, falhada ou cancelada), o estudante não deve conseguir iniciar uma nova seleção sobre os mesmos meses — evitar cobranças duplicadas para o mesmo mês pendente.
@@ -122,7 +122,7 @@ Antes de gerar uma nova cobrança para um mês, verificar se já existe uma cobr
 
 1. seleção de um mês gera uma cobrança de valor igual ao configurado para aquele mês;
 2. seleção de múltiplos meses gera uma única cobrança cujo valor é a soma exata dos meses selecionados (usando `roundAmount`);
-3. seleção incluindo um mês de um ano letivo anterior, já com ano académico/preço diferentes dos atuais → cobrança usa o valor histórico correto (Fase 2, Seção 6), não o valor/ano atual do estudante;
+3. seleção incluindo um mês de um ano letivo anterior, já com ano acadêmico/preço diferentes dos atuais → cobrança usa o valor histórico correto (Fase 2, Seção 6), não o valor/ano atual do estudante;
 4. tentar selecionar novamente um mês que já tem cobrança em aberto → rejeitado;
 5. falha na criação da cobrança na AppyPay (ex.: erro de rede) não deixa nenhum mês marcado como pago nem em estado inconsistente.
 
@@ -202,7 +202,7 @@ O único obstáculo real é outro: `finalizarVerificacaoStatusUsuario` bloqueia 
 1. O endpoint de seleção (seção 2.1) e o de geração de cobrança (seção 3) funcionam de forma idêntica para a academia atual e para academias anteriores — a única condição é existir uma pendência real (Fase 2) na combinação `(codigo_estudante, codigo_academia, ano_letivo, mês)` informada.
 2. A regra de sequência (seção 2, itens 2–4) aplica-se **por academia, de forma independente** — já coberto pela seção 2.
 3. Um estudante com `Status="inativo"` (sem nenhum vínculo ativo em academia alguma) deve conseguir autenticar-se, mas **exclusivamente para fins financeiros** — consultar e pagar pendências — permanecendo bloqueado de **todas** as demais rotas protegidas, exatamente como hoje. Esta é uma exceção estreita e específica ao bloqueio de login por status, não uma reabertura geral de acesso para estudantes inativos.
-4. Pagar uma pendência de uma academia anterior **não** reintegra o estudante nessa academia nem cria qualquer vínculo — reintegração continua a exigir exclusivamente o fluxo `Reintegrar` já existente, que é um processo académico separado, decidido pela academia, não uma consequência automática de um pagamento.
+4. Pagar uma pendência de uma academia anterior **não** reintegra o estudante nessa academia nem cria qualquer vínculo — reintegração continua a exigir exclusivamente o fluxo `Reintegrar` já existente, que é um processo acadêmico separado, decidido pela academia, não uma consequência automática de um pagamento.
 
 ## Escopo obrigatório
 

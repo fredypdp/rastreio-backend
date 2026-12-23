@@ -20,7 +20,7 @@ var (
 	ErrPlanoGratuito      = errors.New("a demonstração não tem preço nem é contratada")
 	ErrLimiteInvalido     = errors.New("o limite de estudantes deve ser um número inteiro maior que zero")
 	ErrPrecoAusente       = errors.New("preço vigente não encontrado")
-	ErrSemGestaoEmCurso   = errors.New("a Gestão Académica não tem período pago em curso: contrate um plano novo")
+	ErrSemGestaoEmCurso   = errors.New("a Gestão Acadêmica não tem período pago em curso: contrate um plano novo")
 	ErrQuantidadeInvalida = errors.New("a quantidade deve ser um número inteiro maior que zero")
 	ErrSemModuloCobravel  = errors.New("nenhum módulo com período pago em curso cobra por estudante")
 )
@@ -48,7 +48,7 @@ type Cotacao struct {
 }
 
 // ValorMensal é o valor de um mês do módulo para o limite N.
-//   - Gestão Académica: preço fixo se N ≤ 1.000; senão unitário × N.
+//   - Gestão Acadêmica: preço fixo se N ≤ 1.000; senão unitário × N.
 //   - Finanças e Serviços: unitário × N.
 func ValorMensal(m Modulo, limite int, p Precos) (valor float64, fixo, unitario *float64, err error) {
 	if !m.CobraPorEstudante {
@@ -150,7 +150,7 @@ type CotacaoExcedente struct {
 
 // CotarExcedente calcula, por módulo que cobra por estudante e tem período
 // PAGO em curso, preço unitário congelado × E × meses que faltam. Módulo cujo
-// período já terminou não cobra. Sem Gestão Académica paga em curso não há
+// período já terminou não cobra. Sem Gestão Acadêmica paga em curso não há
 // excedente; a demonstração não tem preço e não entra.
 func CotarExcedente(quantidade int, periodos []PeriodoEmCurso, agora time.Time) (CotacaoExcedente, error) {
 	if quantidade <= 0 {

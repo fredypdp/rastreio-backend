@@ -30,7 +30,7 @@ Isto expõe uma limitação real do sistema atual: **não existe hoje nenhum end
 | Item | Decisão | Resultado esperado |
 | --- | --- | --- |
 | Quem pode cobrar matrícula | Qualquer academia (pública ou privada) | Diferente das Fases 2/3, não há restrição por `Type` |
-| Granularidade do valor | Por nível/ano académico da academia (mesma granularidade da Fase 2: fundamental por ano; médio/superior por curso+ano) | Consistência entre as fases |
+| Granularidade do valor | Por nível/ano acadêmico da academia (mesma granularidade da Fase 2: fundamental por ano; médio/superior por curso+ano) | Consistência entre as fases |
 | Solicitação de matrícula | Continua gratuita | Nenhuma cobrança antes da aprovação |
 | Aprovação sem cobrança configurada | Fluxo atual inalterado — vínculo imediato | Retrocompatível com academias que não cobram matrícula |
 | Aprovação com cobrança configurada | Estudante **não** é vinculado imediatamente; solicitação entra em estado de pagamento pendente | Vínculo só ocorre após confirmação de pagamento |
@@ -44,7 +44,7 @@ Isto expõe uma limitação real do sistema atual: **não existe hoje nenhum end
 
 ## Objetivo
 
-Permitir que qualquer academia decida se cobra taxa de matrícula e, em caso afirmativo, quanto cobra por cada nível/ano académico que oferece, e qual(is) método(s) de pagamento disponibiliza para essa cobrança.
+Permitir que qualquer academia decida se cobra taxa de matrícula e, em caso afirmativo, quanto cobra por cada nível/ano acadêmico que oferece, e qual(is) método(s) de pagamento disponibiliza para essa cobrança.
 
 ## Regra de negócio
 

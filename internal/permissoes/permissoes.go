@@ -75,7 +75,7 @@ const (
 var Catalogo = []Permissao{
 	{EstudantesVer, "Consultar estudantes", "Ver a lista de estudantes, perfis, documentos, turmas e histórico.", "Estudantes", nil},
 	{EstudantesCadastrar, "Cadastrar e matricular estudantes", "Cadastro individual e em massa, completar documentos e documentos extra.", "Estudantes", []string{EstudantesVer}},
-	{EstudantesSituacao, "Decidir situação académica", "Aprovar ou reprovar pedidos de interrupção, desvinculação e revinculação.", "Estudantes", []string{EstudantesVer}},
+	{EstudantesSituacao, "Decidir situação acadêmica", "Aprovar ou reprovar pedidos de interrupção, desvinculação e revinculação.", "Estudantes", []string{EstudantesVer}},
 	{EstudantesDados, "Decidir edição de dados do estudante", "Aprovar ou reprovar pedidos de alteração de nome, BI e data de nascimento.", "Estudantes", []string{EstudantesVer}},
 	{EstudantesExcluir, "Excluir conta de estudante", "Eliminar a conta de um estudante cadastrado pela academia.", "Estudantes", []string{EstudantesVer}},
 	{EstudantesCredenciais, "Reenviar credenciais do estudante", "Gerar nova senha temporária e reenviar as credenciais por SMS.", "Estudantes", []string{EstudantesVer}},
@@ -108,7 +108,7 @@ var Catalogo = []Permissao{
 	{ComunicacaoVer, "Consultar mensagens", "Ver as mensagens enviadas pela academia.", "Comunicação", nil},
 	{ComunicacaoEnviar, "Enviar mensagens", "Enviar SMS em nome da academia.", "Comunicação", []string{ComunicacaoVer}},
 
-	{AnoLetivoGerir, "Gerir o ano letivo", "Definir o ano letivo, os anos académicos e finalizar o ano letivo.", "Ano letivo", nil},
+	{AnoLetivoGerir, "Gerir o ano letivo", "Definir o ano letivo, os anos acadêmicos e finalizar o ano letivo.", "Ano letivo", nil},
 
 	{ProfessoresVer, "Consultar professores", "Ver professores e os seus vínculos com turmas e disciplinas.", "Professores", nil},
 	{ProfessoresGerir, "Gerir professores", "Criar professores, atribuir e reatribuir vínculos, desativar e eliminar.", "Professores", []string{ProfessoresVer}},

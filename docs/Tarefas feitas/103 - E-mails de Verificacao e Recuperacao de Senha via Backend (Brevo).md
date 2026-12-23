@@ -224,7 +224,7 @@ var emailShellTemplate = template.Must(template.New("emailShell").Parse(`<!DOCTY
           <tr>
             <td class="spuri-footer spuri-px" style="background-color:{{.Gray50}}; padding: 26px 40px; text-align:center; border-top:1px solid {{.Gray100}}; border-radius:0 0 24px 24px;">
               <p class="spuri-brandname" style="margin:0 0 4px; font-family:{{.FontStack}}; font-size:13px; font-weight:600; color:{{.Navy}};">Spuri</p>
-              <p class="spuri-muted" style="margin:0 0 10px; font-family:{{.FontStack}}; font-size:12px; color:{{.Gray500}};">Confiança e eficiência na gestão académica.</p>
+              <p class="spuri-muted" style="margin:0 0 10px; font-family:{{.FontStack}}; font-size:12px; color:{{.Gray500}};">Confiança e eficiência na gestão acadêmica.</p>
               <p style="margin:0; font-family:{{.FontStack}}; font-size:12px;">
                 <a href="mailto:spuriartipan@gmail.com" style="color:{{.BrandBlue}} !important; text-decoration:none;">spuriartipan@gmail.com</a>
               </p>

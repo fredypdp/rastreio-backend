@@ -448,7 +448,7 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 	//
 	// Tarefa 148: na demonstração gratuita o cadastro é permitido, mas nada é enviado
 	// (o Spuri não emite SMS por conta própria): as credenciais ficam pendentes e a
-	// academia as envia depois, quando a Gestão Académica estiver paga.
+	// academia as envia depois, quando a Gestão Acadêmica estiver paga.
 	var credenciaisEncarregado *apoio.ResultadoCredenciais
 	var credenciais apoio.ResultadoCredenciais
 	if apoio.CredenciaisBloqueadasPelaDemonstracao(c.Request.Context(), client, academia.CodigoAcademia) {

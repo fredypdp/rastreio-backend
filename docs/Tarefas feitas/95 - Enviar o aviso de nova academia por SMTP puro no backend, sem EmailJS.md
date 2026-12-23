@@ -235,7 +235,7 @@ func buildMimeMessage(from, toEmail, toName, subject, textBody, htmlBody string)
 +      </td></tr>
 +      <tr><td style="background:#F9FAFB;padding:26px 40px;text-align:center;border-top:1px solid #F2F4F7;border-radius:0 0 24px 24px;">
 +        <p style="margin:0;font-size:13px;font-weight:600;color:#172741;">Spuri</p>
-+        <p style="margin:4px 0 0;font-size:12px;color:#667085;">Confiança e eficiência na gestão académica.</p>
++        <p style="margin:4px 0 0;font-size:12px;color:#667085;">Confiança e eficiência na gestão acadêmica.</p>
 +      </td></tr>
 +    </table>
 +  </td></tr></table>

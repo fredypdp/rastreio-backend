@@ -26,7 +26,7 @@ type Regra struct {
 	Consulta bool   // GET, HEAD ou POST declarado como consulta
 }
 
-// Gestão Académica: processos acadêmicos (e o que depende diretamente deles).
+// Gestão Acadêmica: processos acadêmicos (e o que depende diretamente deles).
 var rotasGestaoAcademica = []string{
 	"DELETE /academia/anos-academicos",
 	"DELETE /academia/avaliacao-final/regras/:id",

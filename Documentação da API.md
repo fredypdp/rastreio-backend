@@ -1,8 +1,8 @@
 ---
-modificado: 22-12-2026 18:00
+modificado: 22-12-2026 20:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 8.2.0
+Versão atual: 8.3.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -69,7 +69,7 @@ Versão atual: 8.2.0
 | **Secretário**    | Trabalha **em nome da academia**, só com as permissões que ela lhe concedeu (seção 26). |
 | **Professor**     | Consulta as turmas e matérias a que está vinculado (seção 27). |
 | **Encarregado**   | Responde pelos estudantes do nível escolar (educandos) (seção 28). |
-| **Estudante**     | Visualiza os próprios dados académicos.                            |
+| **Estudante**     | Visualiza os próprios dados acadêmicos.                            |
 
 ---
 
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **8.3.0** | 156 | **Pagamento por referência** (Parte 34 do Plano 2), **compatível**: só acrescenta. Toda cobrança `REF` passa a ter o bloco `referencia` (`entidade`, `numero`, `valido_ate`), igual em todos os provedores, devolvido na criação, na repetição, no detalhe, no cancelamento, no histórico e nos pedidos de módulos; `referencia_situacao` (`a_gerar` ou `indisponivel`) e `valor` no resultado da cobrança. Corrigido: a consulta, o webhook, a reconciliação e o cancelamento já não apagam a entidade e a referência; o aviso assíncrono da AppyPay já não faz descartar o aviso de pagamento. Migration `162` recupera as cobranças antigas (seção 19.32) |
 | **8.2.0** | 155 | **Prefixo esperado nos campos de credencial do provedor** (Parte 14 do Plano 2). `GET /financeiro/provedores` (seção 19.27) ganha, em cada item de `campos_credenciais`, o campo **opcional** `prefixo` (ex.: `"GPO_"` e `"REF_"` no AppyPay), omitido quando o campo não tem prefixo. É só um aviso antecipado para o ecrã validar a etapa de credenciais; **quem decide continua a ser a validação do provedor** no `POST`/`PUT` das credenciais. Compatível: só acrescenta. Sem migration. |
 | **8.1.0** | 154 | **Termos do sistema, acesso por período de vínculo e envoltório da academia** (Partes 12 e 13 do Plano 2). **Sem rota removida nem campo renomeado.** (1) Todo texto devolvido pela API (`message` e `details[].message` de erro, mensagens de sucesso de matérias, rótulos do catálogo de permissões `GET /academia/permissoes`) usa **Disciplina** (escola) ou **Cadeira** (ensino superior) pelo nível da academia da requisição (o secretário recebe o termo da academia dele); sem academia (administrador) usa **Disciplina/Cadeira**; campos e rotas seguem `materia`. (2) `GET /academia/encarregados/buscar`: `encarregado.total_educandos` conta **só os educandos da academia que consulta** (antes somava todas as academias). (3) `GET /financeiro/cobrancas/estudante/:codigo` e `/financeiro/mensalidades/estudante/:codigo`: a academia que **já teve** o estudante vinculado (período encerrado) volta a consultar as cobranças que ela emitiu, mesmo sem ter posto o estudante numa turma. (4) Eventos novos do ledger e linhas novas de `auditoria_crud` levam o **envoltório** (academia, ator, conta, sujeito, partes e vínculo): `metadata.envoltorio` e `auditoria_crud.envoltorio`; as linhas anteriores ficam sem envoltório e com o mesmo hash. (5) Migration 161: `auditoria_crud.envoltorio` e tabela `vinculos_conta_academia` (períodos do professor e do secretário, com preenchimento dos existentes). |
 | **8.0.0** | 153 | **Notas e faltas só por professores** (Parte 2 do Plano 2). **Rotas removidas (breaking, respondem 404):** `POST /academia/notas-aluno`, `PATCH /academia/notas-aluno/:id`, `POST /academia/notas-aluno/async`, `POST /academia/faltas-aluno`, `PATCH /academia/faltas-aluno/:id`, `PUT /academia/faltas-aluno/:id/desvincular-sumario`, `POST /academia/faltas-aluno/async`. **Rotas novas:** `POST /professor/notas`, `PATCH /professor/notas/:id`, `DELETE /professor/notas/:id`, `POST /professor/notas/async`, `POST /professor/faltas`, `PATCH /professor/faltas/:id`, `DELETE /professor/faltas/:id`, `PUT /professor/faltas/:id/desvincular-sumario`, `POST /professor/faltas/async`, `GET /professor/categorias-nota`, `GET /professor/sumarios`; o professor também acompanha os seus lotes em `/jobs`. A escrita exige vínculo ativo turma + matéria com o estudante. **Recálculo da avaliação final** (escolar e superior) quando uma nota ou falta muda. `GET /professor/turmas` deixou de responder 500. |
@@ -132,7 +133,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 | **7.0.1** | 144 | Correção, sem alterar o contrato. Parte 2B, entrega 2B-2: hash de senha, senha temporária, invalidação de sessões, 2FA e e-mail verificado passam a ficar na tabela `credenciais_conta`, gravada na mesma transação do comando e auditada em `auditoria_crud` (sem o hash), em vez de eventos no ledger. Rotas, campos, permissões e respostas são os mesmos. Efeito operacional: o admin FPP existente é obrigado a trocar a senha no primeiro acesso depois do deploy. |
 | **7.0.0** | 143 | **Incompatível.** Parte 11 (pagamento manual). (1) `motivo` passa a ser **obrigatório** em `POST /financeiro/cobrancas/:id/pago-externamente` e `POST /financeiro/mensalidades/obrigacoes/pago-externamente`, e o campo `observacao` **deixa de existir** (o texto vai em `motivo`, até 300 caracteres). Campos novos opcionais: `forma_pagamento`, `data_pagamento` e `valor` (conferência). (2) Rota nova `POST /financeiro/servicos-extras/obrigacao/pago-externamente` (lançamento de serviço extra sem cobrança). (3) Rotas novas só do FPP, sempre com código por e-mail: `GET /admin/modulos/pagamentos-manuais/pedidos`, `POST /admin/modulos/pagamentos-manuais/solicitacoes` e `POST /admin/modulos/pagamentos-manuais/solicitacoes/:id/confirmar` (seção 29.11). (4) Código de erro novo `409 pedido_nao_marcavel` e finalidade nova `pagamento_manual` do código por e-mail. Os módulos ativados à mão têm `origem: "manual"` nos períodos. Detalhes na seção 19 (Pagamento fora da plataforma) e na seção 29.11. |
 | **6.1.0** | 142 | Parte 10 (contratação paga de módulos e excedente), **compatível**: só acrescenta. Rotas novas (seção 29.10), todas reservadas à academia e isentas do bloqueio por módulo: `GET /academia/modulos/pagamento`, `POST /academia/modulos/contratacoes`, `POST /academia/modulos/excedente`, `GET /academia/modulos/pedidos`, `GET /academia/modulos/pedidos/:id` e `POST /academia/modulos/pedidos/:id/cancelar`. A cobrança sai no provedor ativo do Spuri (contexto `spuri`) e o módulo (ou o limite do excedente) só é ativado quando o pagamento é confirmado. Códigos de erro novos, só nas rotas novas: `pedido_pendente`, `pedido_ja_pago`, `pagamento_indisponivel`, `metodo_indisponivel`. Nenhuma rota existente mudou. |
-| **6.0.0** | 141 | **Incompatível.** Parte 9 (módulos e assinaturas). Toda ação (POST, PUT, PATCH, DELETE) das academias, secretários, professores, estudantes e encarregados passa a exigir o módulo ativo e responde `403` com `code` `modulo_inativo` (ou `recurso_indisponivel`) quando não está; a consulta (GET) continua. O cadastro de estudantes (individual e em lote) passa a respeitar o limite da Gestão Académica e responde `409` com `code` `limite_estudantes`. Rotas novas (seção 29): `GET /modulos/ativos`, `GET /academia/modulos`, `GET /academia/modulos/cotacao`, `GET /academia/modulos/excedente/cotacao`, `POST /academia/modulos/demonstracao`, `GET /admin/modulos/precos`, `GET /admin/modulos/precos/:chave/versoes`, `POST /admin/modulos/precos/alteracoes`, `POST /admin/modulos/precos/alteracoes/:id/confirmar`, `GET /admin/academias/:codigo/modulos`. Durante a demonstração gratuita, `POST /academia/secretarios` e `POST /academia/professores` exigem `email` e enviam as credenciais por e-mail (`credenciais.canal = "email"`). |
+| **6.0.0** | 141 | **Incompatível.** Parte 9 (módulos e assinaturas). Toda ação (POST, PUT, PATCH, DELETE) das academias, secretários, professores, estudantes e encarregados passa a exigir o módulo ativo e responde `403` com `code` `modulo_inativo` (ou `recurso_indisponivel`) quando não está; a consulta (GET) continua. O cadastro de estudantes (individual e em lote) passa a respeitar o limite da Gestão Acadêmica e responde `409` com `code` `limite_estudantes`. Rotas novas (seção 29): `GET /modulos/ativos`, `GET /academia/modulos`, `GET /academia/modulos/cotacao`, `GET /academia/modulos/excedente/cotacao`, `POST /academia/modulos/demonstracao`, `GET /admin/modulos/precos`, `GET /admin/modulos/precos/:chave/versoes`, `POST /admin/modulos/precos/alteracoes`, `POST /admin/modulos/precos/alteracoes/:id/confirmar`, `GET /admin/academias/:codigo/modulos`. Durante a demonstração gratuita, `POST /academia/secretarios` e `POST /academia/professores` exigem `email` e enviam as credenciais por e-mail (`credenciais.canal = "email"`). |
 | **5.1.0** | 140 | Parte 8 (validação do módulo financeiro). Acrescenta, sem remover nada: (1) **validador único de valor monetário** em toda entrada de dinheiro (`amount`, `minAmount`, `valor` da mensalidade, preços e taxa dos serviços): número finito, maior que zero, no máximo 2 casas decimais e no máximo `999999999999.99`; fora disso é recusado com `400` e nada é gravado (antes, um valor acima do limite só era recusado pelo banco depois de o evento já estar no ledger, e `valor` da mensalidade aceitava infinito); (2) **uma dívida nunca tem duas cobranças abertas**, mesmo com pedidos simultâneos (antes, 12 pedidos ao mesmo tempo geravam 10 cobranças; a restrição passa a ser do banco, migration 149); o pedido perdedor recebe a mesma recusa `já possui cobrança em aberto`; (3) **troca de provedor** (19.31): a cobrança pendente do outro provedor passa a ser **substituída também quando o provedor não sabe fechá-la (AppyPay)**, em vez de bloquear a nova; a resposta de geração ganha `cobranca.cobrancas_substituidas` e `cobranca.aviso_substituicao` (o estudante é avisado para não pagar pela referência antiga); (4) **pagamento tardio** de uma referência substituída é aplicado à dívida e a cobrança nova ainda aberta é cancelada; (5) **código de erro novo `409`** quando há pagamento em andamento (`há um pagamento em andamento para esta dívida; aguarde a confirmação antes de gerar outra referência`); a mensagem do `409` de cancelar/anular/reativar passa a dizer `pagamento em andamento (aguardando confirmação)`. (6) **corrigido:** uma consulta em que o provedor deixa de dizer sucesso (pendente, falhada, fechada) já não rebaixa uma cobrança **paga** para `aguardando_pagamento` (a mensalidade já ficava paga; a cobrança regredia). Comportamentos que mudam: com a AppyPay como provedor anterior, a cobrança nova deixa de ser recusada (era `já possui cobrança em aberto`); pagamento tardio em cobrança substituída deixa de gerar só `CobrancaConflitoPosCancelamento` e passa a quitar a dívida (cobranças canceladas por outro motivo continuam a gerar conflito). |
 | **5.0.1** | 138 e 139 | Correção, sem alterar o contrato das rotas. Documentos extra, categorias de nota e configurações do sistema passam a ser gravados direto na tabela, com a auditoria na mesma transação (`auditoria_crud`), em vez de passar pelo ledger; rotas, campos, permissões e respostas são os mesmos. Comportamentos que mudam: a leitura logo depois de gravar já devolve o dado novo; o rótulo repetido de documento extra passa a ser barrado pelo banco mesmo com duas requisições ao mesmo tempo (a resposta de erro é a mesma); recadastrar o código de uma categoria de nota removida agora a reativa (antes ela voltava inativa e o código ficava inutilizável); a gravação de um segredo de configuração e a sua auditoria entram na mesma transação. `GET /dominis/metrics` ganha o campo `integridade` (16.5). Parte interna: o ledger passa a recusar campos de senha, hash e código de verificação, e as colunas da `auditoria_crud` foram renomeadas (`conta_*` e `executor_*`). |
 | **5.0.0** | 137 | **Incompatível.** Parte 7: o catálogo de serviços passa a ser fixo (Transporte e Atividade extracurricular). Saem as rotas `POST/PUT/DELETE /academia/servicos-extras[/:id[/desativar|/reativar]]`, `GET /academia/servicos-extras/:id` e todas as de `/academia/categorias-servico`, e os campos `categoria_servico_id`, `tipo_cobranca`, `preco_unico`, `documento_obrigatorio` e `detalhes_personalizados`. Entram as rotas de gestão do Transporte (rotas e veículos) e da Atividade (horários e turmas da atividade) em 23.2 e 23.3; a inscrição ganha `rota_id` e `veiculo_ids` (transporte) e `turma_id` na aprovação (atividade coletiva); a cobrança passa a ser só mensalidade nos meses escolhidos do ano civil (23). Corrige `POST /financeiro/servicos-extras/obrigacao/pagamento`, que ignorava o `solicitacao_id` do corpo. |
@@ -1245,7 +1246,7 @@ Conta de outra academia, ou inexistente: `404` (mesma resposta, não revela). Ad
 - **encarregado**: SMS ao telefone dele. Na **demonstração** a rota é barrada pelo módulo: `403` `recurso_indisponivel` (`recurso: "envio_credenciais_estudantes"`).
 - Telefone inválido, ou e-mail ausente onde ele é o canal: `400`/`422` **antes** de trocar a senha.
 
-**Regras:** intervalo mínimo de **10 minutos por conta** (`429` com `retry_after_segundos`), contado só enquanto a senha temporária anterior não foi trocada. Auditoria com o executor real (o secretário aparece como executor, na entidade `CredenciaisConta`). Módulos: secretário e professor não dependem de módulo; encarregado pertence à Gestão Académica com o recurso `envio_credenciais_estudantes`.
+**Regras:** intervalo mínimo de **10 minutos por conta** (`429` com `retry_after_segundos`), contado só enquanto a senha temporária anterior não foi trocada. Auditoria com o executor real (o secretário aparece como executor, na entidade `CredenciaisConta`). Módulos: secretário e professor não dependem de módulo; encarregado pertence à Gestão Acadêmica com o recurso `envio_credenciais_estudantes`.
 
 **Erros:** `400`/`422`, `403`, `404`, `409`, `429`.
 
@@ -1497,7 +1498,7 @@ O evento de troca grava o motivo `reset_senha`: desliga `deve_alterar_senha` e i
 | Apenas academias ativas podem operar                          | Middleware valida status em cada request               |
 | Admin FPP define diretamente, por tipo, o ano letivo oficial global via `POST /admin/definir-ano-letivo-geral`; depois é atualizado automaticamente quando todas as academias ativas do mesmo tipo estiverem alinhadas | É a referência obrigatória para todo o sistema          |
 | Academia só pode definir diretamente uma vez e sempre igual ao oficial global; avanços acontecem pela finalização do ano letivo | Divergência é bloqueada com erro de negócio             |
-| Sem ano letivo na academia, notas/faltas/avaliações são bloqueadas | Pré-condição para registos académicos               |
+| Sem ano letivo na academia, notas/faltas/avaliações são bloqueadas | Pré-condição para registos acadêmicos               |
 | Histórico `anos_letivos_lista` não duplica `ano_letivo`       | Atualizações repetidas do mesmo ano são ignoradas       |
 | Histórico global `anos_letivos_lista` (admin) não duplica `ano_letivo` | Lista global de anos letivos mantém unicidade por ano |
 | Senha temporária aleatória enviada por SMS                    | Troca obrigatória no primeiro acesso (`deve_alterar_senha`) |
@@ -3500,7 +3501,7 @@ Quando `codigo_turma` é informado e a vinculação pós-criação falha por uma
 
 - `400` — `Content-Type` diferente de `multipart/form-data`
 - `400` — genero inválido, data_nascimento inválida ou no futuro
-- `400` — ano académico em formato incorreto ou incompatível com a academia/curso
+- `400` — ano acadêmico em formato incorreto ou incompatível com a academia/curso
 - `400` — ficheiro não PDF, sem assinatura `%PDF`, com extensão diferente de `.pdf` ou acima de 10MB
 - `400` — BI do estudante igual ao BI do encarregado, ou BI do estudante já cadastrado
 - `400` — turma informada está inativa/deletada ou é incompatível com ano/curso do estudante
@@ -6645,7 +6646,7 @@ Lista avaliações finais. Escopo varia por tipo de usuário.
 
 - `tipo_ensino` — filtro: `fundamental`, `medio`, `superior`
 - `ano_letivo` — filtra por ano letivo
-- `ano_academico_atual` — filtra pelo ano académico em que o estudante foi re/aprovado
+- `ano_academico_atual` — filtra pelo ano acadêmico em que o estudante foi re/aprovado
 - `codigo_turma` — filtra por turma (requer `codigo_academia` em consultas admin)
 - `codigo_academia` — filtro de academia (admin); para academia autenticada, este filtro é sempre forçado ao seu próprio código
 - `type` — filtra o tipo de avaliação final (`avaliacao_final`, `avaliacao_final_com_exame`, `avaliacao_final_com_recurso`, etc.)
@@ -6680,7 +6681,7 @@ Lista apenas avaliações com `aprovado = true`.
 
 - `tipo_ensino` — filtro: `fundamental`, `medio`, `superior`
 - `ano_letivo` — filtra por ano letivo
-- `ano_academico_atual` — filtra pelo ano académico em que o estudante foi aprovado
+- `ano_academico_atual` — filtra pelo ano acadêmico em que o estudante foi aprovado
 - `codigo_turma` — filtra por turma (requer `codigo_academia` em consultas admin)
 - `codigo_academia` — filtro de academia (admin); para academia autenticada, este filtro é sempre forçado ao seu próprio código
 - `type` — filtra o tipo de avaliação final (`avaliacao_final`, `avaliacao_final_com_exame`, `avaliacao_final_com_recurso`, etc.)
@@ -6715,7 +6716,7 @@ Lista apenas avaliações com `aprovado = false`.
 
 - `tipo_ensino` — filtro: `fundamental`, `medio`, `superior`
 - `ano_letivo` — filtra por ano letivo
-- `ano_academico_atual` — filtra pelo ano académico em que o estudante foi reprovado
+- `ano_academico_atual` — filtra pelo ano acadêmico em que o estudante foi reprovado
 - `codigo_turma` — filtra por turma (requer `codigo_academia` em consultas admin)
 - `codigo_academia` — filtro de academia (admin); para academia autenticada, este filtro é sempre forçado ao seu próprio código
 - `type` — filtra o tipo de avaliação final (`avaliacao_final`, `avaliacao_final_com_exame`, `avaliacao_final_com_recurso`, etc.)
@@ -7916,7 +7917,7 @@ A documentação cobre todas as rotas registradas em `cmd/server/main.go`: públ
 
 ### Processos e Regras de Negócio — Financeiro / Provedores de pagamento e mensalidades
 
-O módulo financeiro é dividido por **provedores de serviços de pagamento (PSP)**. O Spuri e cada academia definem **um único provedor** (sem padrão nem secundário) e as credenciais dele; criar cobranças GPO/REF, gerar QR Codes, consultar cobranças e receber webhooks seguem sempre o provedor da cobrança. Cada provedor vive no seu próprio arquivo do backend (`internal/finance/provedor_<nome>.go`) e implementa a interface `Provedor`; hoje só a **AppyPay** está implementada (`APPYPAY`), e Intelize e PayPay estão previstos. As operações financeiras são auditadas no ledger com aggregate `Financeiro`; as tabelas `financeiro_*` funcionam como projeções/read models e índices operacionais de consulta e idempotência.
+O módulo financeiro é dividido por **provedores de serviços de pagamento (PSP)**. O Spuri e cada academia definem **um único provedor** (sem padrão nem secundário) e as credenciais dele; criar cobranças GPO/REF, gerar QR Codes, consultar cobranças e receber webhooks seguem sempre o provedor da cobrança. Cada provedor vive no seu próprio arquivo do backend (`internal/finance/provedor_<nome>.go`) e implementa a interface `Provedor`; estão implementados a **AppyPay** (`APPYPAY`) e o **PayPay** (`PAYPAY`), e a **Intelize** está prevista (Parte 37 do Plano de Atualizações 2). As operações financeiras são auditadas no ledger com aggregate `Financeiro`; as tabelas `financeiro_*` funcionam como projeções/read models e índices operacionais de consulta e idempotência.
 
 **Regras gerais do escopo financeiro:**
 
@@ -8085,6 +8086,8 @@ Além das rotas acima, o servidor executa em segundo plano a **reconciliação a
 - Máscaras não devem ser usadas como segredos pelo cliente; rotação de segredos do provedor exige `PUT` com os valores reais. O segredo de webhook tem rotação própria (`POST .../credenciais/:id/webhook-secret/rotacionar`, seção 19.13) e nunca aparece mascarado aqui — só em texto pleno pelas rotas dedicadas (seções 19.1, 19.12 e 19.13).
 
 #### 19.4 POST /financeiro/cobrancas
+
+> Numa cobrança `REF` a resposta traz também `valor` e o bloco `referencia` (ou `referencia_situacao`): ver 19.32.
 
 **Escopo da rota:** cria uma cobrança genérica para pagamento GPO ou REF no contexto autorizado, **pelo provedor ativo do contexto**. A rota encaminha ao provedor os campos de cobrança e persiste o resultado para idempotência e consulta posterior. Os objetos `paymentInfo`, `options` e `notify` são sacos de extensão interpretados pelo provedor (nomes e formato da AppyPay, hoje o único provedor implementado).
 
@@ -8293,6 +8296,8 @@ Para `MULTIPLE`, os quatro campos adicionais são obrigatórios. Seus valores e 
 
 #### 19.6 GET /financeiro/cobrancas/:id
 
+> A resposta traz `valor` e, numa cobrança `REF`, o bloco `referencia` gravado, mesmo que a consulta ao provedor não o devolva (19.32).
+
 **Escopo da rota:** consulta uma cobrança financeira já criada, por `provider_charge_id` do provedor, id interno ou `merchantTransactionId`. A consulta ao vivo vai ao **provedor que emitiu a cobrança**, com as credenciais dele, mesmo que o contexto já tenha trocado de provedor ou removido as credenciais (nesse caso, com o snapshot delas).
 
 **Proteção:** autenticado + academia do próprio contexto ou admin FPP.
@@ -8327,6 +8332,8 @@ Para `MULTIPLE`, os quatro campos adicionais são obrigatórios. Seus valores e 
 - Se a consulta detectar `Success` da AppyPay depois de a cobrança ter sido cancelada localmente, grava `CobrancaConflitoPosCancelamento` e preserva o status local `cancelada`, para reconciliação manual por admin FPP.
 
 #### 19.7 GET /financeiro/cobrancas
+
+> Cada cobrança `REF` traz `referencia` (ou `referencia_situacao` enquanto pendente e sem o bloco), também na lista por estudante (19.8). Ver 19.32.
 
 **Escopo da rota:** lista, numa única lista paginada, os pagamentos (mensalidade, serviço extra ou avulsa) do contexto autorizado — visão de academia/admin sobre pagamentos recebidos e pendentes. Quando filtrada por turma, curso, ano acadêmico ou ano letivo, a lista também inclui as pendências de mensalidade que ainda não foram pagas e não têm nenhuma cobrança real vinculada — ver as regras de negócio abaixo sobre `status: "pendente"`. Para o estudante consultar o próprio histórico de pagamentos, use 19.8.
 
@@ -8510,13 +8517,20 @@ Para `MULTIPLE`, os quatro campos adicionais são obrigatórios. Seus valores e 
   "id": "evt-ref-0001",
   "merchantTransactionId": "PROP-2026-08-LDA20261-0001",
   "status": "Paid",
-  "reference": "123456789"
+  "reference": {
+    "entity": "00348",
+    "referenceNumber": "123456789",
+    "dueDate": "2027-01-01T15:00:00"
+  }
 }
 ```
 
 **Response 200:** corpo vazio.
 
 **Regras de negócio:** aplica as mesmas regras de autenticação, validação mínima e idempotência do webhook GPO; o método interno é `REF`.
+
+- O bloco `reference` é gravado na cobrança como `referencia` (19.32). Se o `id` ainda não for conhecido (envio assíncrono), a cobrança é encontrada pelo `merchantTransactionId`.
+- Um aviso de estado **pendente** (por exemplo, referência gerada) tem chave de idempotência própria; o aviso de pagamento que chega depois, com o mesmo `id`, é processado.
 
 #### 19.12 GET /financeiro/credenciais/:id/webhook-secret
 
@@ -8692,6 +8706,8 @@ A obrigação mensal usa a chave estável `(codigo_estudante, codigo_academia, a
 **Erros comuns:** `404` estudante inexistente, `403` estudante tentando ver outro código, academia sem vínculo ou admin sem `fpp`.
 
 #### 19.18 POST /financeiro/mensalidades/pagamento
+
+> Com `metodo_pagamento` `REF`, `cobranca` traz `valor` e o bloco `referencia` (19.32). O mesmo vale para os pagamentos de serviços extras.
 
 **Escopo da rota:** único caminho pelo qual o estudante paga propina, criando uma cobrança única para os meses escolhidos.
 
@@ -9031,6 +9047,38 @@ Regras do módulo financeiro, sem rota própria.
 - **Pago é definitivo (5.1.0):** depois de `Success`, nenhuma consulta nem webhook posterior em que o provedor não diga sucesso altera a cobrança nem a mensalidade; a cobrança paga continua `Success` para a academia, para o estudante e para o encarregado.
 - **Pagamento em duplicidade:** se duas cobranças confirmadas quitam a mesma dívida, a primeira quita e a segunda fica `pago_em_duplicidade=true` (com `duplicidade_com`), continua `Success` (o dinheiro entrou) mas **não é aplicada a nenhuma dívida**; a academia vê a marca na listagem (19.7) e no detalhe (19.6) para devolver o valor ao pagador.
 - **Pagamento divergente:** se o provedor confirma o pagamento de um pedido cujo valor **não** é o cobrado (tolerância de meio cêntimo), a cobrança **não quita**: fica no estado em que estava, com `pagamento_divergente=true` e `valor_pago_provedor`. Se o provedor corrigir o valor, a cobrança passa a quitar e a marca desaparece. Só vale para provedores que informam o valor do pedido (PayPay: campo `amount`); a AppyPay não é verificada.
+
+#### 19.32 Pagamento por referência (8.3.0)
+
+Toda cobrança `REF` tem o **mesmo bloco**, seja qual for o provedor:
+
+```json
+"valor": 12500,
+"referencia": {
+  "entidade": "00348",
+  "numero": "123456789",
+  "valido_ate": "2027-01-01T15:00:00"
+}
+```
+
+| Campo | Regra |
+|---|---|
+| `referencia.entidade`, `referencia.numero` | Sempre juntos. Sem os dois, o bloco não existe. |
+| `referencia.valido_ate` | Só quando o provedor o dá, no formato em que ele o envia (sem fuso: hora de Angola). O PayPay não o devolve. |
+| `referencia_situacao` | Só em cobrança `REF` pendente sem o bloco: `a_gerar` (envio assíncrono, chega por webhook ou consulta) ou `indisponivel` (o provedor respondeu sem os dados). |
+
+| Provedor | De onde vem o bloco |
+|---|---|
+| PayPay | `entity_id` e `reference_id` da criação. A consulta (`trade_query`) não os devolve. |
+| AppyPay | `reference` dentro de `responseStatus` (criação), na raiz (webhook) ou dentro de `payment` (consulta). |
+| Intelize (prevista) | Cumprirá o mesmo bloco (Parte 37). |
+
+**Regras de negócio:**
+
+- O bloco é campo próprio da cobrança. Consulta, webhook, reconciliação e cancelamento substituem `response`, **nunca** `referencia`.
+- Só o vê quem já pode ver a cobrança. Em pedidos de módulos vem em `data.pagamento.referencia` (29.10).
+- A tela do pagador usa este bloco, nunca o `response` bruto. Sem o bloco, a cobrança não se apresenta como pronta.
+- Cobranças criadas antes da 8.3.0 são recuperadas do ledger pela migration `162` (e por um rebuild da projeção).
 
 ### Pagamento fora da plataforma (Parte 11)
 
@@ -9553,7 +9601,7 @@ Várias por academia. `POST /academia/servicos-extras/atividades` e `PUT .../ati
 
 ## 24. Documentos Extras
 
-A academia pode manter um catálogo de documentos adicionais para um ano académico específico, além dos documentos fixos de identificação e percurso escolar. Cada definição tem UUID próprio, rótulo, tipo (`pdf` ou `jpg`), obrigatoriedade e `ano_academico`; o `nivel` é derivado pelo backend. Definições ativas são aplicadas no cadastro direto do estudante. Uma alteração é prospectiva: não modifica arquivos já enviados.
+A academia pode manter um catálogo de documentos adicionais para um ano acadêmico específico, além dos documentos fixos de identificação e percurso escolar. Cada definição tem UUID próprio, rótulo, tipo (`pdf` ou `jpg`), obrigatoriedade e `ano_academico`; o `nivel` é derivado pelo backend. Definições ativas são aplicadas no cadastro direto do estudante. Uma alteração é prospectiva: não modifica arquivos já enviados.
 
 ### 24.1 `GET /academia/documentos-extra`
 
@@ -9600,7 +9648,7 @@ Cria uma definição no catálogo da academia autenticada.
 }
 ```
 
-`rotulo` é obrigatório e tem até 150 caracteres; `tipo` aceita apenas `pdf` ou `jpg`; `ano_academico` deve ter o formato canónico de ano fundamental, médio ou superior. Não envie `nivel`: ele é derivado de `ano_academico`. Um rótulo ativo é único, sem distinguir maiúsculas/minúsculas, por academia e ano académico.
+`rotulo` é obrigatório e tem até 150 caracteres; `tipo` aceita apenas `pdf` ou `jpg`; `ano_academico` deve ter o formato canónico de ano fundamental, médio ou superior. Não envie `nivel`: ele é derivado de `ano_academico`. Um rótulo ativo é único, sem distinguir maiúsculas/minúsculas, por academia e ano acadêmico.
 
 **Response 201:**
 
@@ -9624,7 +9672,7 @@ Cria uma definição no catálogo da academia autenticada.
 
 ### 24.3 `PUT /academia/documentos-extra/:id`
 
-Atualiza rótulo, tipo, obrigatoriedade e ano académico de uma definição da própria academia. O corpo é exatamente o mesmo de criação e todos os campos são obrigatórios.
+Atualiza rótulo, tipo, obrigatoriedade e ano acadêmico de uma definição da própria academia. O corpo é exatamente o mesmo de criação e todos os campos são obrigatórios.
 
 **Proteção:** academia autenticada e dona da definição.
 
@@ -9660,7 +9708,7 @@ Desativa logicamente a definição, preservando o histórico e os documentos já
 
 ### 24.5 `PUT /academia/documentos-extra/:id/reativar`
 
-Reativa uma definição previamente desativada. A mesma regra de unicidade de rótulo ativo por academia/ano académico volta a ser validada.
+Reativa uma definição previamente desativada. A mesma regra de unicidade de rótulo ativo por academia/ano acadêmico volta a ser validada.
 
 **Proteção:** academia autenticada e dona da definição.
 
@@ -9677,7 +9725,7 @@ Reativa uma definição previamente desativada. A mesma regra de unicidade de r�
 
 ### Envio, listagem e download
 
-Em `POST /academia/estudante/register`, e `POST /academia/estudante/:codigo/documentos`, envie cada arquivo no campo multipart `documento_extra_<id>`, em que `<id>` é o UUID da definição ativa aplicável ao ano académico do estudante. Campos de outra academia, definição inativa ou outro ano académico são rejeitados.
+Em `POST /academia/estudante/register`, e `POST /academia/estudante/:codigo/documentos`, envie cada arquivo no campo multipart `documento_extra_<id>`, em que `<id>` é o UUID da definição ativa aplicável ao ano acadêmico do estudante. Campos de outra academia, definição inativa ou outro ano acadêmico são rejeitados.
 
 O arquivo é armazenado em `{baseDir}/documento_extra/{id}/{documento_id}.{pdf|jpg}` e aparece no mapa `documentos` sob a chave `documento_extra.<id>`, com `download_url`. As rotas de listagem de documentos e as rotas genéricas já existentes de download de estudante expõem e baixam este item usando essa chave como `{campo}`; o backend retorna `application/pdf` para PDF e `image/jpeg` para JPG.
 
@@ -9741,7 +9789,7 @@ Catálogo das permissões que a academia pode conceder.
 | Ano letivo | `ano_letivo.gerir` |
 | Professores | `professores.ver`, `professores.gerir` |
 
-Permissões que **implicam** outras (`gerir` → `ver`, etc.) são completadas pelo servidor: o conjunto gravado é sempre o normalizado. Consultas básicas (ano letivo, anos académicos, categorias de nota, estado dos jobs) não exigem permissão.
+Permissões que **implicam** outras (`gerir` → `ver`, etc.) são completadas pelo servidor: o conjunto gravado é sempre o normalizado. Consultas básicas (ano letivo, anos acadêmicos, categorias de nota, estado dos jobs) não exigem permissão.
 
 ### 26.2 `POST /academia/secretarios`
 
@@ -9906,7 +9954,7 @@ A academia contrata **módulos**. Cada módulo tem o seu prazo e é independente
 - Prazos: um mês comercial tem **30 dias** (mensal 30, trimestral 90, semestral 180, anual 360). A demonstração dura **15 dias corridos**.
 - O **limite** é o número de estudantes ativos que o contrato cobre (só nos módulos que cobram por estudante). **Estudante ativo** é o estudante com vínculo atual com a academia (status `ativo` ou `pendente_documentos`) e pelo menos um status por nível em `em_andamento`. Finalizado, inativo e desvinculado liberam a vaga.
 - Os valores acima são os **iniciais**: ficam na tabela `modulos_precos` e o FPP os altera (29.7). O período contratado **congela** os preços da contratação.
-- Cálculo do **excedente** (cobrado na Parte 10, seção 29.10): por módulo que cobra por estudante e tem período **pago** em curso, `preço unitário congelado no período × estudantes a mais × meses que faltam`, em que meses que faltam = `dias restantes ÷ 30` arredondado para cima. Módulo cujo período já acabou não paga. O excedente de Gestão Académica exige período pago em curso.
+- Cálculo do **excedente** (cobrado na Parte 10, seção 29.10): por módulo que cobra por estudante e tem período **pago** em curso, `preço unitário congelado no período × estudantes a mais × meses que faltam`, em que meses que faltam = `dias restantes ÷ 30` arredondado para cima. Módulo cujo período já acabou não paga. O excedente de Gestão Acadêmica exige período pago em curso.
 
 ### 29.2 Estado de um módulo
 
@@ -9944,13 +9992,13 @@ Cada rota declara o seu módulo (ou a isenção) em `internal/modulos/rotas.go`;
 - **Recurso excluído** pelo plano ativo (o envio e o reenvio de credenciais de estudantes e encarregados na demonstração, porque emitem SMS por conta do Spuri): `403` com `code: "recurso_indisponivel"` e os campos `modulo`, `recurso` (`envio_credenciais_estudantes`) e `plano`.
 - Ação numa rota **sem declaração** é recusada (`code: "rota_sem_modulo"`).
 - **Isentos:** autenticação e conta, "Minha assinatura / Módulos", pagamento de módulos, webhooks, consulta de pagamento, rotas de admin (`/admin`, `/dominis`) e rotas do sistema. Os administradores não são bloqueados.
-- Módulo por rota: Gestão Académica = processos acadêmicos (estudantes, turmas, notas, faltas, avaliações, aprovações, anos letivos, professores, solicitações); Finanças = tudo de `/financeiro/*` exceto serviços extras; Serviços = `/academia/servicos-extras`, `/academia/servico/*`, `/financeiro/servicos-extras/*` e `/estudante/servicos-extras/*`; Comunicação = `/comunicacao/mensagens`.
+- Módulo por rota: Gestão Acadêmica = processos acadêmicos (estudantes, turmas, notas, faltas, avaliações, aprovações, anos letivos, professores, solicitações); Finanças = tudo de `/financeiro/*` exceto serviços extras; Serviços = `/academia/servicos-extras`, `/academia/servico/*`, `/financeiro/servicos-extras/*` e `/estudante/servicos-extras/*`; Comunicação = `/comunicacao/mensagens`.
 - O estado fica em cache por até **10 segundos** por processo (e nunca passa do `fim` do período); a ativação e o cancelamento no mesmo processo invalidam o cache na hora.
 - Trabalhos assíncronos (`/jobs`) criados com o módulo ativo seguem até o fim: o bloqueio acontece no pedido que os cria.
 
 ### 29.4 Limite de estudantes
 
-O cadastro de estudantes só passa enquanto os **estudantes ativos + reservas em andamento** forem menos que o `limite` da Gestão Académica. A vaga é reservada de forma atómica antes de gravar o estudante: dois cadastros ao mesmo tempo não passam do limite. Se o cadastro falha, a vaga volta.
+O cadastro de estudantes só passa enquanto os **estudantes ativos + reservas em andamento** forem menos que o `limite` da Gestão Acadêmica. A vaga é reservada de forma atómica antes de gravar o estudante: dois cadastros ao mesmo tempo não passam do limite. Se o cadastro falha, a vaga volta.
 
 - `POST /academia/estudante/register` (e cada item de `/register/async`) com o limite atingido: `409`
 
@@ -9962,7 +10010,7 @@ O cadastro de estudantes só passa enquanto os **estudantes ativos + reservas em
 
 - `POST /academia/estudante/register/async` (JSON e multipart): um lote que ultrapassa as vagas é **recusado inteiro** (`409`, mesmo `code`, com `pedidos` e `vagas_restantes`).
 - O limite **não** barra reativar ou revincular um estudante já cadastrado (só o cadastro novo).
-- Sem Gestão Académica ativa o gate recusa antes (`modulo_inativo`); na demonstração o limite é 500 e o recurso `envio_credenciais_estudantes` está excluído (o cadastro funciona; as credenciais ficam pendentes: seção 32).
+- Sem Gestão Acadêmica ativa o gate recusa antes (`modulo_inativo`); na demonstração o limite é 500 e o recurso `envio_credenciais_estudantes` está excluído (o cadastro funciona; as credenciais ficam pendentes: seção 32).
 - Um limite novo (na contratação, seção 29.10) não pode ser menor que o número de estudantes ativos já cadastrados.
 
 ### 29.5 `GET /modulos/ativos`
@@ -9981,7 +10029,7 @@ Qualquer usuário autenticado (academia, secretário, professor, estudante, enca
 | `GET /academia/modulos` | Tela "Minha assinatura / Módulos": `limite` (`vigente`, `anterior`, `estudantes_ativos`, `vagas_restantes`), `demonstracao` (`disponivel`, `usada`, `em_curso`, `plano_pago_em_curso`, `motivo_indisponivel`: `"ja_usada"` \| `"plano_pago_em_curso"` \| `""`; `disponivel` é `false` se já foi usada **ou** se há plano/módulo pago em curso), `estados`, `periodos` (histórico, com `limite`, `limite_contratado`, preços congelados, `valor`, `origem`, `cobranca_id`, `cancelado_em`) e `modulos` (catálogo com `planos`, `pacotes` e `precos` ao preço vigente) |
 | `GET /academia/modulos/cotacao?modulo=&plano=&limite=` | Preço de um plano ao preço **vigente** (`data`: `valor_mensal`, `total`, `meses`, `dias`, `preco_fixo`, `preco_unitario`), mais `estudantes_ativos` e `limite_anterior`. `400` se o limite for menor que os estudantes ativos ou o plano for a demonstração |
 | `GET /academia/modulos/excedente/cotacao?quantidade=` | Excedente com os preços **congelados** nos períodos pagos em curso: `data.linhas[]` (`modulo`, `plano`, `preco_unitario`, `quantidade`, `meses_restantes`, `valor`) e `data.total`. `409` com `code: "sem_gestao_em_curso"` sem Gestão paga em curso |
-| `POST /academia/modulos/demonstracao` | Ativa **uma única vez** por academia aprovada os 15 dias gratuitos de Gestão Académica e Finanças. `201`; `409` com `code: "demonstracao_ja_usada"` ou `"demonstracao_indisponivel_com_plano_pago"` (a demonstração é só para quem ainda não paga: período **pago** — plataforma ou manual — não cancelado e vigente em qualquer módulo bloqueia; plano vencido ou cancelado não); `403` se a academia não está aprovada |
+| `POST /academia/modulos/demonstracao` | Ativa **uma única vez** por academia aprovada os 15 dias gratuitos de Gestão Acadêmica e Finanças. `201`; `409` com `code: "demonstracao_ja_usada"` ou `"demonstracao_indisponivel_com_plano_pago"` (a demonstração é só para quem ainda não paga: período **pago** — plataforma ou manual — não cancelado e vigente em qualquer módulo bloqueia; plano vencido ou cancelado não); `403` se a academia não está aprovada |
 
 ### 29.7 Credenciais na demonstração
 
@@ -10020,6 +10068,8 @@ A academia **paga o Spuri**. A cobrança nasce no contexto `spuri`, no **provedo
 | `GET /academia/modulos/pedidos/:id?atualizar=true` | Um pedido. Com `atualizar=true` pergunta ao provedor o estado da cobrança (o mesmo caminho do webhook) e aplica o pagamento se já foi confirmado. `404` se o pedido não existe ou é de outra academia |
 | `POST /academia/modulos/pedidos/:id/cancelar` | `{ "motivo" }` opcional (até 300 caracteres). Fecha a cobrança aberta e libera o módulo para um pedido novo. Idempotente. `409` com `code: "pedido_ja_pago"` se já foi pago ou tem pagamento em andamento |
 
+**Pagamento por referência** (8.3.0): em `data.pagamento`, `referencia` e `referencia_situacao` seguem a seção 19.32.
+
 **Pedido** (`data`): `id`, `tipo` (`contratacao` ou `excedente`), `modulo`, `plano`, `limite` (contratação), `quantidade` (excedente), `valor`, `metodo`, `estado`, `criado_em`, `aplicado_em`, `cancelado_em`, `encerrado_motivo`, `cotacao` (congelada na criação), `resultado` (depois de aplicado) e `pagamento` (`cobranca_id`, `provedor`, `status`, `metodo`, `merchant_transaction_id`, `qr_code` no `GPO_QR`, `response` do provedor com a referência e `mensagem` quando falhou).
 
 **Estados:** `aguardando_pagamento`, `confirmando` (pago, ativação em curso: repetir a leitura aplica), `pago`, `cancelado`, `expirado` e `falhou`. O estado é derivado da cobrança e nunca gravado à parte.
@@ -10029,7 +10079,7 @@ A academia **paga o Spuri**. A cobrança nasce no contexto `spuri`, no **provedo
 - O módulo **só ativa com o pagamento confirmado** (webhook, consulta ou reconciliação, o mesmo gancho dos outros pagamentos). A resposta de `POST` nunca ativa nada. O preço do pedido é o da criação: se o FPP muda o preço depois, o pedido paga o que foi cotado.
 - **Uma cobrança aberta por academia e módulo** (e uma para o excedente). O mesmo pedido enquanto a cobrança está aberta devolve o existente; um pedido **diferente** (plano, limite, método ou quantidade) recebe `409` com `code: "pedido_pendente"` e `data` com o pedido aberto, para a tela oferecer pagar ou cancelar. Se a cobrança aberta já expirou, falhou ou foi cancelada, o pedido é encerrado e o novo nasce.
 - **Renovação**: pagar com período pago em curso **soma** o prazo ao fim atual e o limite novo vale para o período novo. A demonstração do módulo é substituída pelo período pago. A ativação é idempotente pelo id da cobrança: repetir o webhook, a consulta ou a reconciliação não soma o prazo duas vezes.
-- **Excedente**: o limite só sobe **depois do pagamento completo** e só nos módulos da cotação. Um módulo cujo período acabou entre o pedido e o pagamento não recebe o limite e fica em `resultado.linhas_sem_periodo` (o dinheiro entrou; o FPP trata). Sem Gestão Académica paga em curso o pedido falha com `409` e `code: "sem_gestao_em_curso"`.
+- **Excedente**: o limite só sobe **depois do pagamento completo** e só nos módulos da cotação. Um módulo cujo período acabou entre o pedido e o pagamento não recebe o limite e fica em `resultado.linhas_sem_periodo` (o dinheiro entrou; o FPP trata). Sem Gestão Acadêmica paga em curso o pedido falha com `409` e `code: "sem_gestao_em_curso"`.
 - **Pagamento depois de a cobrança expirar** ativa mesmo assim (a consulta promove a cobrança para paga). **Pagamento depois de a academia cancelar** o pedido não ativa nada: o núcleo financeiro regista o conflito para o FPP.
 - Valor confirmado que não bate com o do pedido não ativa nada (o núcleo financeiro também não quita a cobrança).
 
@@ -10192,7 +10242,7 @@ Tarefa 148, simplificada na Tarefa 149. Cada instituição de ensino superior an
 
 | Rota | Quem | O que faz |
 | --- | --- | --- |
-| `POST /academia/avaliacao-final/guia` | academia; secretário com `avaliacoes.configurar` | `multipart/form-data`, campo `guia` (PDF válido). `201` no primeiro envio e `200` quando substitui, com `data` (o guia atual). `400` se a academia não é do ensino superior ou o arquivo não é PDF; `409` se o arquivo é idêntico ao atual (`sha256` igual: repetir não substitui). Exige a Gestão Académica ativa |
+| `POST /academia/avaliacao-final/guia` | academia; secretário com `avaliacoes.configurar` | `multipart/form-data`, campo `guia` (PDF válido). `201` no primeiro envio e `200` quando substitui, com `data` (o guia atual). `400` se a academia não é do ensino superior ou o arquivo não é PDF; `409` se o arquivo é idêntico ao atual (`sha256` igual: repetir não substitui). Exige a Gestão Acadêmica ativa |
 | `GET /academia/avaliacao-final/guia` | academia; secretário com `avaliacoes.ver` | `data`: `aplicavel` (`false` para escola), `atual` (ou `null`) e `versoes` (só por compatibilidade: no máximo o guia atual) |
 | `GET /academia/avaliacao-final/guia/download[?versao=N]` | idem | O PDF atual. `?versao=N` só aceita o número do envio atual; envios antigos já não existem (`404`) |
 
@@ -10215,7 +10265,7 @@ Guia: `{ id, codigo_academia, versao, nome_arquivo, tamanho_bytes, sha256, envia
 
 ## 32. Credenciais pendentes da demonstração
 
-Tarefa 148. Na demonstração gratuita da Gestão Académica o cadastro de **estudantes** e de **encarregados** funciona (até **500** estudantes), mas o Spuri não emite SMS por conta própria. A resposta do cadastro traz `credenciais: { canal: "sms", enviada: false, motivo: "demonstracao_credenciais_pendentes" }` (e o mesmo em `encarregado.credenciais`, quando a conta do encarregado é nova) e cada conta fica com uma **pendência** em `credenciais_envio_pendente` (sem senha nem código de acesso: regra 19). Depois de **pagar a Gestão Académica**, a academia envia as credenciais:
+Tarefa 148. Na demonstração gratuita da Gestão Acadêmica o cadastro de **estudantes** e de **encarregados** funciona (até **500** estudantes), mas o Spuri não emite SMS por conta própria. A resposta do cadastro traz `credenciais: { canal: "sms", enviada: false, motivo: "demonstracao_credenciais_pendentes" }` (e o mesmo em `encarregado.credenciais`, quando a conta do encarregado é nova) e cada conta fica com uma **pendência** em `credenciais_envio_pendente` (sem senha nem código de acesso: regra 19). Depois de **pagar a Gestão Acadêmica**, a academia envia as credenciais:
 
 | Rota | Quem | O que faz |
 | --- | --- | --- |

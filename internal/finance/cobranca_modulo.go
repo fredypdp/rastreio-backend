@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"spuri/internal/utils"
 
 	"spuri/internal/domain/aggregates"
 )
@@ -57,6 +58,9 @@ type CobrancaModuloEstado struct {
 	// Response é a resposta do provedor já sem segredos (referência, entidade,
 	// qrCodeArr, ...), o que a academia precisa para pagar.
 	Response map[string]any
+	// Referencia/ReferenciaSituacao: ver ChargeResult (Parte 34).
+	Referencia         *utils.ReferenciaPagamento
+	ReferenciaSituacao string
 	// MensagemProvedor explica ao humano porque uma cobrança falhou.
 	MensagemProvedor string
 	// PagamentoManual: a cobrança foi marcada paga fora do sistema (Parte 11).
@@ -165,6 +169,8 @@ func estadoDeCobrancaDeModulo(row chargeRow) (CobrancaModuloEstado, error) {
 	st.PedidoID, _ = row.Payload["modulo_pedido_id"].(string)
 	st.PagamentoDivergente, _ = row.Payload["pagamento_divergente"].(bool)
 	st.Response, _ = row.Payload["response"].(map[string]any)
+	st.Referencia = utils.ReferenciaDoPayload(row.Payload)
+	st.ReferenciaSituacao = utils.SituacaoDaReferencia(row.Payload, row.Status == EstadoCobrancaAguardandoPagamento)
 	st.MensagemProvedor, _ = row.Payload["mensagem_provedor"].(string)
 	st.PagamentoManual, st.MarcadoPor = pagamentoManualDoPayload(row.Payload)
 	st.PagoEmDuplicidade, _ = row.Payload["pago_em_duplicidade"].(bool)

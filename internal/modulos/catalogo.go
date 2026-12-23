@@ -40,7 +40,7 @@ const (
 )
 
 // LimiteEstudantesDemonstracao é o limite de estudantes ativos durante a
-// demonstração gratuita de Gestão Académica (a demonstração não tem limite
+// demonstração gratuita de Gestão Acadêmica (a demonstração não tem limite
 // contratado; sem este teto o cadastro seria sempre recusado). (a confirmar)
 const LimiteEstudantesDemonstracao = 500
 
@@ -119,7 +119,7 @@ type Modulo struct {
 	Planos []Plano   `json:"planos"`
 	// ChaveUnitario é o preço por estudante (e o do excedente); vazio nos demais.
 	ChaveUnitario string `json:"-"`
-	// ChaveFixo é o preço fixo até LimiteCorteGestao (só Gestão Académica).
+	// ChaveFixo é o preço fixo até LimiteCorteGestao (só Gestão Acadêmica).
 	ChaveFixo string `json:"-"`
 	// CobraPorEstudante: o módulo tem limite e entra no excedente.
 	CobraPorEstudante bool `json:"cobra_por_estudante"`
@@ -160,7 +160,7 @@ func facturacaoPlanos() []Plano {
 
 // Catalogo é a lista oficial de módulos (ordem de exibição).
 var Catalogo = []Modulo{
-	{ID: GestaoAcademica, Nome: "Gestão Académica", Tipo: PrecoPorLimite, CobraPorEstudante: true,
+	{ID: GestaoAcademica, Nome: "Gestão Acadêmica", Tipo: PrecoPorLimite, CobraPorEstudante: true,
 		ChaveFixo: ChaveGestaoFixoAte1000, ChaveUnitario: ChaveGestaoPorEstudante,
 		Planos: append(planosPrazo(1, 6, 12), demonstracao())},
 	{ID: Financas, Nome: "Finanças", Tipo: PrecoPorEstudante, CobraPorEstudante: true, ChaveUnitario: ChaveFinancasPorEstudante,
@@ -202,9 +202,9 @@ var PrecosIniciais = map[string]float64{
 func DescricaoChave(chave string) (modulo, descricao string, ok bool) {
 	switch chave {
 	case ChaveGestaoFixoAte1000:
-		return GestaoAcademica, "Gestão Académica: valor mensal fixo até 1.000 estudantes", true
+		return GestaoAcademica, "Gestão Acadêmica: valor mensal fixo até 1.000 estudantes", true
 	case ChaveGestaoPorEstudante:
-		return GestaoAcademica, "Gestão Académica: valor mensal por estudante (acima de 1.000 e no excedente)", true
+		return GestaoAcademica, "Gestão Acadêmica: valor mensal por estudante (acima de 1.000 e no excedente)", true
 	case ChaveFinancasPorEstudante:
 		return Financas, "Finanças: valor mensal por estudante", true
 	case ChaveServicosPorEstudante:
@@ -266,7 +266,7 @@ func (p Plano) Exclui(recurso string) bool {
 	return false
 }
 
-// TemDemonstracao: Gestão Académica e Finanças.
+// TemDemonstracao: Gestão Acadêmica e Finanças.
 func (m Modulo) TemDemonstracao() bool {
 	_, ok := m.BuscarPlano(PlanoDemonstracao)
 	return ok

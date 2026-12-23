@@ -85,7 +85,7 @@ func TestEstudanteCriarComVinculoAceitaPrimeiroFundamentalSemComprovativoAcademi
 		},
 	)
 	if err != nil {
-		t.Fatalf("não esperava erro de comprovativo académico no 1_ano_fundamental, recebeu %v", err)
+		t.Fatalf("não esperava erro de comprovativo acadêmico no 1_ano_fundamental, recebeu %v", err)
 	}
 }
 

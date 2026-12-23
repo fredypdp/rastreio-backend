@@ -194,7 +194,7 @@ func validarComprovativoAcademico(ano string, documentos map[string]DocumentoMat
 		} else if hasDocumentoComArquivo(documentos, "declaracao") {
 			return err
 		}
-		return fmt.Errorf("%s ou declaracao do ano académico anterior (%s) é obrigatório para %s", requiredLabel, esperado, ano)
+		return fmt.Errorf("%s ou declaracao do ano acadêmico anterior (%s) é obrigatório para %s", requiredLabel, esperado, ano)
 	}
 	return validarDeclaracaoAnoAnterior(documentos, esperado)
 }
@@ -244,14 +244,14 @@ func validarDeclaracaoAnoAnterior(documentos map[string]DocumentoMatricula, espe
 	tipo := TipoDeclaracaoParaAno(esperado)
 	doc, ok := documentoPorTipo(documentos, tipo)
 	if !ok || !doc.TemReferenciaArquivo() {
-		return fmt.Errorf("declaracao do ano académico anterior (%s) é obrigatória", esperado)
+		return fmt.Errorf("declaracao do ano acadêmico anterior (%s) é obrigatória", esperado)
 	}
 	anoDeclaracao := strings.TrimSpace(doc.AnoAcademico)
 	if anoDeclaracao == "" {
 		return fmt.Errorf("%s deve informar ano_academico esperado %s", tipo, esperado)
 	}
 	if anoDeclaracao != esperado {
-		return fmt.Errorf("%s deve ser do ano académico anterior %s; recebido %s", tipo, esperado, anoDeclaracao)
+		return fmt.Errorf("%s deve ser do ano acadêmico anterior %s; recebido %s", tipo, esperado, anoDeclaracao)
 	}
 	return nil
 }

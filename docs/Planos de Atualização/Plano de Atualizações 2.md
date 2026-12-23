@@ -11,6 +11,8 @@ Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano
 **Sincronização de 2026-12-17:** back-end `main` @ `5f8a8e9` (Tarefa 150, API 7.4.0) e front-end `main` @ `87ac444` (Tarefa 53), por clonagem. Entraram as **Partes 27, 29 e 28** (criadas em 2026-12-14 pela Tarefa 150 como Partes 11, 12 e 13; **renumeradas** porque aqui as Partes 11 a 26 já estavam em uso) e o **Estado da Parte 17** passou a Parcial (botões de anular e cancelar desabilitados no front-end pela Tarefa 53). O que a Tarefa 150 e a 53 citam como "Parte 11", "Parte 12" e "Parte 13 do Plano 2" são as Partes **27, 28 e 29** deste arquivo. Não foram executados testes nesta sincronização; a leitura foi do plano, do commit e do documento da Tarefa 150.
 
 **Atualização de 2026-12-19 (Tarefa 152 no back-end, API 7.6.0; Tarefa 55 no front-end):** implementada a **Parte 30** (demonstração gratuita só para quem não paga) e, do Plano 1, a **Parte 28 em parte** (reenvio de credenciais de secretário, professor e encarregado). A **Parte 15** ganha o botão **"Reenviar credenciais"** do encarregado (a rota já existe). Nasce a **Parte 31** (credenciais do secretário por e-mail também no cadastro).
+**Atualização de 2026-12-22 (Tarefa 156 no back-end, API 8.3.0, migration 162; Tarefa 60 no front-end):** a **Parte 33** está **implementada ✅** e a **Parte 34** está **parcial** (falta gerar e pagar uma referência no ambiente de teste da AppyPay e do PayPay), sobre `main` @ `5a6a130` (back-end) e `81c62f9` (front-end).
+
 **Atualização de 2026-12-22 (Tarefa 155 no back-end, API 8.2.0; Tarefas 58 e 59 no front-end):** as Partes **14** e **29** estão **implementadas ✅**, sobre `main` @ `b5e6918` (back-end) e `584d003` (front-end). A **Parte 33** fica **parcial**: o «Cancelar» que aprovava está corrigido (Tarefa 59). Pendem só duas decisões suas na Parte 14 (aprovar o agrupamento da barra; confirmar quais processos do inventário viram etapas). Achados: **havia um erro em `/solicitacoes`** (Cancelar aprovava) e o levantamento de diálogos nativos estava curto (14 `confirm`, 4 `prompt`, 4 `alert`).
 
 **Atualização de 2026-12-19:** a **Parte 2** está **implementada ✅** (back-end Tarefa 153, API 8.0.0; front-end Tarefa 56). Os repositórios foram reconferidos em `main` @ `677c10b` (back-end) e `25ddce0` (front-end) antes de começar.
@@ -39,8 +41,8 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 
 | Fase | Parte | O que é | Depende de | Estado | Tarefa |
 |---|---|---|---|---|---|
-| **0 — Correções imediatas** | 33 | Situação acadêmica: corrigir o «Cancelar» que aprova, bloquear as ações e dar nomes completos *(urgente)* | — | Pendente | |
-| | 34 | Pagamento por referência: entidade e referência sempre devolvidas, guardadas e mostradas; documentação de finanças *(urgente)* | Parte 8 do Plano 1 (feita) | Pendente | |
+| **0 — Correções imediatas** | 33 | Situação acadêmica: corrigir o «Cancelar» que aprova, bloquear as ações e dar nomes completos *(urgente)* | — | **Implementado ✅** (front-end Tarefas 59 e 60) | 59 · 60 (front) |
+| | 34 | Pagamento por referência: entidade e referência sempre devolvidas, guardadas e mostradas; documentação de finanças *(urgente)* | Parte 8 do Plano 1 (feita) | **Parcial** (falta o pagamento de ponta a ponta no ambiente de teste) | 156 (back) · 60 (front) |
 | **1 — Notas e avaliação final do superior (antes da primeira instituição)** | 2 | Notas e faltas só por professores + recálculo da avaliação final *(antiga 13)* | Parte 4 do Plano 1 | **Implementado ✅** (back-end Tarefa 153; front-end Tarefa 56) | |
 | | 3 | Avaliação final do ensino superior fixa no código *(antiga 14)* | Parte 2 do Plano 1; Parte 2 | Pendente | |
 | | 35 | Limite de faltas sem teto e passo opcional no Guia de Configuração | Tarefa 117 (feita) | Pendente | |
@@ -150,7 +152,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 |---|---|---|
 | "Mesmos bloqueios do cancelamento de cobrança" | Botões sem clique, aviso e uma constante única para reativar; o back-end não muda (como na Tarefa 53) | 33 |
 | Alcance do bloqueio | O recurso inteiro: o estudante não cria o pedido e a academia e o secretário não aprovam nem reprovam. A aba "Edição de dados" continua ativa | 33 |
-| Nomes das três ações | "Interrupção do percurso académico", "Desvinculação académica" e "Revinculação académica" | 33 |
+| Nomes das três ações | "Interrupção do percurso acadêmico", "Desvinculação acadêmica" e "Revinculação acadêmica" | 33 |
 | "Documentação" de finanças que só fala da AppyPay | A seção 19 da `Documentação da API.md` | 34 |
 | "Período (semestre)" | O limite vale para o período da academia (trimestre na escola, semestre no superior) | 35 |
 | "Remover o limite de 500" | Sem teto de negócio; o servidor continua a exigir um inteiro a partir de 1 que caiba na coluna | 35 |
@@ -177,36 +179,36 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 ### Parte 33 — Situação acadêmica: «Cancelar» que aprova, bloqueio e nomes   *(urgente; criada em 2026-12-22)*
 
-**Estado:** Parcial (2026-12-22): a **correção do «Cancelar» está feita** (Tarefa 59, junto com a Parte 29); o bloqueio, os nomes e os textos continuam pendentes · **Depende de:** nada · **Só front-end**
+**Estado:** Implementado ✅ em 2026-12-22 («Cancelar»: Tarefa 59; bloqueio, nomes e textos: Tarefa 60, ambas no front-end) · **Depende de:** nada · **Só front-end**
 
-**Já existe (conferido em 2026-12-22, front-end `main` @ `52ade5b`):**
-- **Defeito aberto.** Em `/solicitacoes`, a função `decidir` (`solicitacoes/PageContent.tsx`, linha 252) pede a observação com `window.prompt` e só para o caso de reprovar quando a pessoa carrega em "Cancelar". Ao **aprovar** uma interrupção, desvinculação ou revinculação, "Cancelar" **aprova o pedido na mesma**. Uma correção foi feita e testada numa sessão anterior, mas **não está no `main`**. Até ser publicada, quem usa esta tela deve ser avisado. **Atualização (2026-12-22, Tarefa 59):** a correção foi refeita sobre `52ade5b`, reproduzida na página original (com o `prompt` cancelado, `aprovarDesvinculacao` é chamado uma vez) e confirmada em navegador contra o servidor real; **sai com a Tarefa 59**.
+**Como estava antes (conferido em 2026-12-22, front-end `main` @ `52ade5b`):**
+- **Defeito aberto.** Em `/solicitacoes`, a função `decidir` (`solicitacoes/PageContent.tsx`, linha 252) pede a observação com `window.prompt` e só para o caso de reprovar quando a pessoa carrega em "Cancelar". Ao **aprovar** uma interrupção, desvinculação ou revinculação, "Cancelar" **aprova o pedido na mesma**. Uma correção foi feita e testada numa sessão anterior, mas **não está no `main`**. Até ser publicada, quem usa esta tela deve ser avisado.
 - O bloqueio das cobranças (Tarefa 53) é a constante `ACOES_DE_COBRANCA_ATIVAS` (`lib/regras-em-revisao.ts`) e o componente `AvisoRegrasEmRevisao`; o back-end não mudou.
 - O estudante cria os três pedidos em `/estudante/solicitacoes-status/*`; a academia decide nas rotas `interromper/percurso-academico`, `desvincular` e `revincular` de `/academia/estudante/:codigo`.
 
 **Regras**
 - **Correção do defeito:** cancelar **nunca** decide nada. O `window.prompt` sai; aprovar e reprovar passam a uma **subtela** de confirmação (regra 17 do `CLAUDE.md` do front-end), com "Cancelar" e "Confirmar" separados. O pedido só é enviado no "Confirmar".
 - **Bloqueio, igual ao das cobranças:** botões visíveis e sem clique, com o aviso, controlados por uma constante própria (ex.: `ACOES_DE_SITUACAO_ACADEMICA_ATIVAS = false`), separada da das cobranças. Vale para **criar** o pedido (estudante) e para **aprovar e reprovar** (academia e secretário). As funções que enviam conferem a constante, não só o botão.
-- **Aviso:** "Estamos revendo as melhores regras para a interrupção, a desvinculação e a revinculação académica. Esses recursos serão montados seguindo as normas e os processos da instituição. Por isso estas ações estão temporariamente desativadas."
-- **Nomes:** "Interrupção do percurso académico", "Desvinculação académica" e "Revinculação académica", em abas, seletor, tabela, confirmações e mensagens, definidos num só lugar.
+- **Aviso:** "Estamos revendo as melhores regras para a interrupção, a desvinculação e a revinculação acadêmica. Esses recursos serão montados seguindo as normas e os processos da instituição. Por isso estas ações estão temporariamente desativadas."
+- **Nomes:** "Interrupção do percurso acadêmico", "Desvinculação acadêmica" e "Revinculação acadêmica", em abas, seletor, tabela, confirmações e mensagens, definidos num só lugar.
 - Os pedidos já feitos continuam visíveis e **pendentes**; nada é apagado nem decidido sozinho. A aba "Edição de dados" não muda.
 - **Textos que apontam para estas ações** passam a dizer que estão temporariamente indisponíveis: a "Zona de Perigo" do perfil (o estudante vinculado tem de se desvincular antes de apagar a conta) e a faixa da conta desvinculada (manda pedir a revinculação).
 
 **Entregas**
 - [x] ✅ **Primeiro:** correção do "Cancelar", com teste que falha sem a correção **Feito (Tarefa 59):** `window.prompt` fora; aprovar e reprovar abrem uma subtela (`SubtelaDeTexto`: observação opcional ao aprovar, motivo obrigatório ao reprovar), e o pedido só é enviado no botão que o nomeia ("Aprovar" ou "Reprovar"); "Cancelar" e "Voltar" não enviam nada. Teste: `solicitacoes/PageContent.test.tsx` (falha se o Cancelar voltar a decidir; provado desfazendo a correção). A mesma regra vale para as edições de dados (aba "Edição de dados") e para `/solicitacoes-nif`. Os botões ficaram "Aprovar" e "Reprovar" (não "Confirmar"): dizem o que fazem.
-- [ ] Constante, aviso adaptado e botões sem clique (estudante, academia, secretário), com teste
-- [ ] Novos nomes; textos do perfil e da conta desvinculada
-- [ ] Corrigir o comentário de `lib/regras-em-revisao.ts`, que aponta para a "Parte 12" (hoje é a Parte 28)
-- [ ] `CLAUDE.md` do front-end
+- [x] Constante, aviso adaptado e botões sem clique (estudante, academia, secretário), com teste **Feito (Tarefa 60).**
+- [x] Novos nomes; textos do perfil e da conta desvinculada **Feito (Tarefa 60).**
+- [x] Corrigir o comentário de `lib/regras-em-revisao.ts`, que aponta para a "Parte 12" (hoje é a Parte 28) **Feito (Tarefa 60).**
+- [x] `CLAUDE.md` do front-end **Feito (Tarefa 60).**
 
 ---
 
 
 ### Parte 34 — Pagamento por referência: entidade e referência   *(urgente; criada em 2026-12-22)*
 
-**Estado:** Pendente · **Depende de:** Parte 8 do Plano 1 (feita) · **Base de:** Partes 16 e 37
+**Estado:** Parcial (implementado em 2026-12-22, back-end Tarefa 156, API 8.3.0, migration 162; front-end Tarefa 60; falta o pagamento de ponta a ponta) · **Depende de:** Parte 8 do Plano 1 (feita) · **Base de:** Partes 16 e 37
 
-**Já existe (conferido em 2026-12-22 por leitura, back-end `main` @ `12ebc53` e front-end `main` @ `52ade5b`):**
+**Como estava antes (conferido em 2026-12-22 por leitura, back-end `main` @ `12ebc53` e front-end `main` @ `52ade5b`):**
 - **PayPay:** a criação devolve `response.entity_id` e `response.reference_id`, e a tela mostra os dois logo após gerar (`ReferenciaPagamento`, em `financeiroShared.tsx`).
 - **AppyPay:** a resposta passa em bruto. A documentação dela mostra um bloco `reference` (`entity`, `referenceNumber`, `dueDate`), na criação provavelmente dentro de `responseStatus` (**a confirmar** em teste). A tela só reconhece os nomes do PayPay, por isso mostra o **JSON cru**.
 - **Risco de perda (lido no código, não reproduzido):** a consulta e a reconciliação **substituem** `payload["response"]` pela resposta da consulta (`internal/finance/servico.go`, `aplicarConsulta`). O `trade_query` documentado do PayPay **não traz** `entity_id` nem `reference_id`, e uma referência nova é consultada a cada 15 minutos na primeira hora. Os dois campos devem desaparecer da cobrança na primeira consulta.
@@ -223,12 +225,18 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - **Documentação:** a seção 19 da `Documentação da API.md` ainda diz que só a AppyPay está implementada e que o PayPay está previsto. Passa a descrever os dois (credenciais, métodos, ambiente, webhooks, cancelamento, referência) e a Intelize como prevista.
 
 **Entregas**
-- [ ] Teste que reproduz a perda (criar REF no PayPay, consultar, ler a referência) e a correção
-- [ ] Bloco `referencia` para PayPay e AppyPay, incluindo o caminho assíncrono e o webhook
-- [ ] Recuperação das cobranças existentes
-- [ ] Devolução em todas as consultas e tela do pagador (também depois de reabrir)
+- [x] Teste que reproduz a perda (criar REF no PayPay, consultar, ler a referência) e a correção
+- [x] Bloco `referencia` para PayPay e AppyPay, incluindo o caminho assíncrono e o webhook
+- [x] Recuperação das cobranças existentes
+- [x] Devolução em todas as consultas e tela do pagador (também depois de reabrir)
 - [ ] Uma referência gerada e **paga de ponta a ponta** no ambiente de teste da AppyPay e do PayPay (precisa das credenciais de teste)
-- [ ] Seção 19 da documentação atualizada
+- [x] Seção 19 da documentação atualizada
+
+**Como ficou (2026-12-22)**
+- A perda foi **reproduzida** antes da correção: a primeira consulta ao PayPay apagava a entidade e a referência.
+- O bloco vive em `payload.referencia` da cobrança; a projeção preserva-o e deriva-o de eventos antigos. A migration `162` recupera as cobranças já criadas a partir do ledger. O documento da Tarefa 156 tem a consulta que lista, na produção, as que não der para recuperar.
+- AppyPay: o bloco é lido em `responseStatus.reference` (criação), `reference` (webhook) e `payment` (consulta). Confirmado por documentação pública, **não em teste real**.
+- Dois defeitos do caminho assíncrono da AppyPay foram corrigidos junto: o aviso de referência gerada consumia a chave do aviso de pagamento, e a cobrança sem id do provedor não era encontrada pelo webhook.
 
 ---
 
@@ -328,7 +336,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - **A academia escolhe o limite:** sai o teto de 500. Continua obrigatório ser um inteiro a partir de 1; um número maior do que a coluna suporta recebe `400`, nunca `500`. O limite de 500 estudantes da demonstração é outra coisa e não muda.
 - **Novo passo, logo depois de "Definir ano letivo":** "Configurar o limite de faltas", com o selo **Opcional**, para definir o limite por período (trimestre ou semestre, conforme a academia) e a reprovação por faltas. Leva a `/faltas/configuracoes`.
 - **O passo opcional não bloqueia os seguintes**, não conta no "X de Y passos", nunca é o "Próximo passo" e fica marcado como concluído quando há limite definido.
-- O estado do passo vem do servidor (`GET /academia/configuracao-status`), como os outros. Com o módulo Gestão Académica inativo, vale o bloqueio que a página já tem.
+- O estado do passo vem do servidor (`GET /academia/configuracao-status`), como os outros. Com o módulo Gestão Acadêmica inativo, vale o bloqueio que a página já tem.
 
 **Entregas**
 - [ ] Migration nova que troca o `CHECK` por "a partir de 1"; validação e testes no back-end
@@ -535,11 +543,11 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - **Candidatos além do provedor** *(a tarefa faz o inventário e você confirma)*: credenciais e regras fiscais da Facturação (`FacturacaoPainel.tsx`, 558 linhas), o Guia de Configuração inicial, a contratação de um módulo em `/assinatura`, o cadastro de academia por solicitação e os cadastros longos de pessoas.
 
 **Pedidos seus de 2026-12-12 que esta Parte executa.** Conferi o front-end `main` @ `165a8b9` e nenhum está aplicado ainda (a tarefa confere de novo antes de começar, caso outro pacote já os tenha trazido):
-- **Barra lateral e navegação agrupadas por contexto de módulo e recurso** *(esclarecido em 2026-12-15)*: as páginas deixam de estar como estão (soltas) e passam a ficar em **grupos do contexto a que pertencem**: um grupo para tudo que envolve Finanças; outro para Cursos; Turmas; Faltas; Notas; Comunicação; Facturação; Estudantes (com matrículas e encarregados dentro); e assim por diante. Cada grupo pertence a um módulo do catálogo (Gestão Académica, Finanças, Facturação, Comunicação, Serviços e, depois, Comunidade). A tarefa **propõe o agrupamento página a página** (hoje a ligação rota→módulo vive em `lib/modulos/rotas.ts`) e você aprova.
+- **Barra lateral e navegação agrupadas por contexto de módulo e recurso** *(esclarecido em 2026-12-15)*: as páginas deixam de estar como estão (soltas) e passam a ficar em **grupos do contexto a que pertencem**: um grupo para tudo que envolve Finanças; outro para Cursos; Turmas; Faltas; Notas; Comunicação; Facturação; Estudantes (com matrículas e encarregados dentro); e assim por diante. Cada grupo pertence a um módulo do catálogo (Gestão Acadêmica, Finanças, Facturação, Comunicação, Serviços e, depois, Comunidade). A tarefa **propõe o agrupamento página a página** (hoje a ligação rota→módulo vive em `lib/modulos/rotas.ts`) e você aprova.
 - **Só aparece o que a academia pode usar** *(decisão de 2026-12-15)*. Cada módulo tem um de **três estados para cada academia**: **(1) ativo:** as páginas aparecem e tudo funciona; **(2) em consulta:** o módulo está inativo, mas a academia **já o contratou e tem dados gravados nele**; as páginas continuam aparecendo **só para consultar** (as ações ficam bloqueadas, com um aviso genérico e o botão para `/assinatura`); **(3) oculto:** a academia **nunca usou** o módulo; as páginas **não aparecem** (a existência delas fica oculta) e o **uso fica bloqueado**; quem abrir o endereço direto vê um bloqueio genérico com o botão para `/assinatura`. A `/assinatura` **sempre** aparece, é onde se vê e se contrata cada módulo.
 - **Como o servidor sabe que há dados gravados** *(sugestão)*: um **marcador por academia e módulo**, gravado **uma vez**, na primeira escrita bem-sucedida dentro do módulo (como as ações só rodam com o módulo ativo, qualquer dado gravado implica que o módulo esteve ativo). Assim a decisão não consulta tabelas de dados a cada pedido (NeonDB). O servidor devolve ao front o estado dos módulos (`ativo`, `consulta` ou `oculto`), e o manifesto de páginas o usa; o estado entra no cache da Parte 11 e muda também por data (expiração do período). A demonstração conta como "já contratou" **(a confirmar)**.
 - `/assinatura`: cards dos módulos clicáveis; botão para a subtela com as regras de cobrança dos módulos (sem detalhe de tecnologia, incluindo o excedente); "Mais estudantes (excedente)", "Histórico de períodos" e "Pedidos e pagamentos" viram botões para subtelas; a subtela do módulo mostra também os recursos dele.
-- **Título de cada tela de módulo:** em `/assinatura/{módulo}`, por exemplo `/assinatura/gestao_academica`, o título passa de "Assinatura — Gestão Académica" para "Assinatura — Módulo de Gestão Académica" (hoje vem de `ModuloAssinaturaPainel.tsx`, linha 143).
+- **Título de cada tela de módulo:** em `/assinatura/{módulo}`, por exemplo `/assinatura/gestao_academica`, o título passa de "Assinatura — Gestão Acadêmica" para "Assinatura — Módulo de Gestão Acadêmica" (hoje vem de `ModuloAssinaturaPainel.tsx`, linha 143).
 - **Criar a página `/modulos`**, fora das configurações, com a gestão de módulos que hoje está em `/configuracoes/modulos-precos` (preços dos módulos, só para administradores) (**a confirmar** se mais alguma coisa entra nela).
 - Todo botão "voltar" de subtela segue o modelo "← Voltar para estudantes" (contorno arredondado escuro).
 - Cadastro de professores e secretários numa **subtela**, com checkboxes melhores, no lugar do modal.
@@ -632,7 +640,7 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 
 ### Parte 15 — Página "Encarregados"
 
-**Estado:** Pendente · **Depende de:** Parte 13 (regra 21) e da correção urgente da Parte 9 (os documentos do encarregado passam para a conta dele) · **Módulo:** Gestão Académica (a consulta continua com o módulo inativo, Plano 1, Parte 9)
+**Estado:** Pendente · **Depende de:** Parte 13 (regra 21) e da correção urgente da Parte 9 (os documentos do encarregado passam para a conta dele) · **Módulo:** Gestão Acadêmica (a consulta continua com o módulo inativo, Plano 1, Parte 9)
 
 **Já existe:** a área do **próprio** encarregado (`/encarregado`, "Meus educandos"), as rotas `GET /academia/encarregados/buscar` e `PUT /academia/estudante/:codigo/encarregado` e a relação encarregado↔educando em `projection_encarregado_educandos`. **Não existe nenhuma listagem de encarregados** nem para a academia nem para os administradores.
 
@@ -1125,7 +1133,7 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 - **Reordenar** = mover um sumário para outra posição, renumerando os afetados **numa só operação**. Duas pessoas ao mesmo tempo nunca geram número repetido (guarda de versão).
 - Remover um sumário faz os seguintes subirem uma posição (a confirmar). O removido continua no histórico (regra 7).
 - **Persistência (Parte 2B do Plano 1, regra 17):** o sumário já é CRUD (Tarefa 134). O número de ordem é uma coluna da tabela do sumário, e cada criação com posição, reordenação e remoção grava um registro de histórico (ordem anterior, nova e autor) na mesma transação.
-- Estudantes, encarregados e professores veem os sumários **na ordem**. Módulo Gestão Académica (`gestao_academica`).
+- Estudantes, encarregados e professores veem os sumários **na ordem**. Módulo Gestão Acadêmica (`gestao_academica`).
 
 **Entregas**
 - [ ] Número de ordem na tabela do sumário, com unicidade por escopo (migration que roda do zero)
@@ -1149,7 +1157,7 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 - O professor vem do vínculo turma+disciplina (Parte 4 do Plano 1); não se agenda aula sem professor vinculado.
 - **Conflito bloqueia salvar:** mesma turma com duas aulas ao mesmo tempo; mesmo professor em duas turmas ao mesmo tempo; mesma sala, se usada.
 - Pertence ao período letivo da turma. Se o professor do vínculo muda, as aulas passam ao novo e os conflitos são revalidados.
-- **Gerencia:** academia e secretário. **Vê:** professor (o seu), estudante e encarregado (o da turma), academia e secretário (todos). Módulo Gestão Académica (`gestao_academica`).
+- **Gerencia:** academia e secretário. **Vê:** professor (o seu), estudante e encarregado (o da turma), academia e secretário (todos). Módulo Gestão Acadêmica (`gestao_academica`).
 
 **Entregas**
 - [ ] Modelo, regras de conflito e rotas
@@ -1178,7 +1186,7 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 | Ensino Superior | `/Material de Apoio/{identificador do curso}/{identificador da matéria}/` |
 
 - **Envia e remove:** academia, secretário e professor da disciplina, só na sua matéria (sugestão). **Baixa:** estudantes matriculados naquele ano/curso/matéria (o ano atual), seus encarregados, o professor da disciplina, academia e secretário.
-- Download sempre pela API com verificação de acesso; sem link público permanente. Com o módulo Gestão Académica inativo: só consultar e baixar (Parte 9 do Plano 1).
+- Download sempre pela API com verificação de acesso; sem link público permanente. Com o módulo Gestão Acadêmica inativo: só consultar e baixar (Parte 9 do Plano 1).
 
 **Entregas**
 - [ ] Upload com validação de tipo e conteúdo
@@ -1269,7 +1277,7 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 **Entregas**
 - [ ] Fonte única de texto por módulo e por nível; Guia de Configuração e regras de cobrança passam a lê-la
 - [ ] Página `/ajuda` no manifesto de páginas, antes de "Configurações"
-- [ ] Primeira versão para os módulos de hoje (Gestão Académica, Finanças, Facturação, Comunicação, Serviços)
+- [ ] Primeira versão para os módulos de hoje (Gestão Acadêmica, Finanças, Facturação, Comunicação, Serviços)
 - [ ] Regra de processo: cada Parte atualiza o guia (modelo de tarefa)
 
 ---
@@ -1364,4 +1372,5 @@ Preencher a cada entrega.
 | 2026-12-20 | 32 (nova); 2 (implementada ✅) | 153 | 56 | Pedido de 2026-12-19: **criada a Parte 32** (mostrar o recálculo da avaliação final nas telas, Fase 1, depois da Parte 3). Ajuste na Parte 2: o lançamento por planilha (notas e faltas) **não foi removido**: passou da academia para o professor (`/professor/lancar-notas` e `/professor/lancar-faltas`, com `GET /professor/sumarios`). Só plano nesta linha para a Parte 32; a Parte 2 está implementada (API 8.0.0) |
 | 2026-12-22 | 11 (dividida); 33 a 38 (novas) | — | — | Só plano. Criada a Fase 0 (Partes 33 e 34). Achados por leitura do código em `12ebc53` e `52ade5b`: o "Cancelar" que aprova continua no `main`; a referência do PayPay deve perder-se na primeira consulta (não reproduzido); a AppyPay mostra JSON cru; a seção 19 da API está desatualizada |
 | 2026-12-22 | 12 e 13 (implementadas ✅) | 154 | 57 | Partes 12 e 13 feitas. **Parte 12:** glossário Disciplina/Cadeira pelo nível da academia em todo texto da API e do front-end, "sistema de gestão", frases do `/assinatura` removidas, teste-guarda nos dois repositórios. **Parte 13:** regras 21 e 22 no `CLAUDE.md`; envoltório (academia, ator, conta, sujeito, partes, vínculo) no ledger e na `auditoria_crud`; histórico de vínculo de professor e secretário; regra 21 para encarregado; busca de encarregado e acesso às cobranças próprias corrigidos; secretário com o mesmo limite da academia (provado). Migration 161, API 8.1.0. Achado: a referência a "Parte 12" em `lib/regras-em-revisao.ts` e na regra 21 do `CLAUDE.md` do front-end é a Parte 28 (fica para a Parte 33) |
+| 2026-12-22 | 33 (implementada ✅); 34 (parcial) | 156 | 60 | **Parte 33** (front-end): sobre a correção do «Cancelar» da Tarefa 59, ações de situação acadêmica sem clique e nomes completos. **Parte 34** (API 8.3.0, migration 162): bloco `referencia` em toda cobrança REF, perda na consulta corrigida, tela com entidade, referência, valor, validade e copiar. **Falta:** gerar e pagar uma referência no ambiente de teste da AppyPay e do PayPay. Também: grafia «acadêmico/a» nos dois repositórios |
 | | | | | |

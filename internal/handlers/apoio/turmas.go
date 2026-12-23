@@ -41,7 +41,7 @@ func ValidarCompatibilidadeEstudanteTurma(
 		}
 		if !nivelValido {
 			return fmt.Errorf(
-				"o nível da turma '%s' não está configurado nos anos académicos desta academia",
+				"o nível da turma '%s' não está configurado nos anos acadêmicos desta academia",
 				nivel,
 			)
 		}

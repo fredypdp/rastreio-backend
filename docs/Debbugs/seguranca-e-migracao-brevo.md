@@ -25,7 +25,7 @@ Esta versão foi refeita sobre o estado atual dos dois repositórios, que avanç
 | 2FA (tarefa 122) | Handlers por inteiro; serviço nos pontos de segurança | Secção 0 |
 | Criação de contas e senhas | Os 6 pontos de criação/reset, lidos em contexto | Parte 3 |
 | Módulo de SMS | Handlers, clientes Ziett/GoSMS (timeout de 15 s), agregado e esquema da mensagem | 3.4 |
-| Estados do estudante (geral e académicos) | Todas as atribuições a `Status`, `StatusEscolar*` e `StatusSuperior` no agregado; projeção; login; middleware; 2FA | 6.1, SEC-13 |
+| Estados do estudante (geral e acadêmicos) | Todas as atribuições a `Status`, `StatusEscolar*` e `StatusSuperior` no agregado; projeção; login; middleware; 2FA | 6.1, SEC-13 |
 | Leituras do estudante | 28 handlers `GET`, um a um | 6.2.3, SEC-14 |
 | Pagamentos do estudante | 5 handlers financeiros e o serviço `internal/finance` | 6.2.4 |
 | Escritas do estudante | 23 rotas | 6.2.2 |
@@ -44,7 +44,7 @@ Esta versão foi refeita sobre o estado atual dos dois repositórios, que avanç
 | D1  | **Eliminar** os três rate limiters desativados (`GlobalRateLimit`, `LoginRateLimit`, `EmailRateLimit`)                                                                                                                                                                                                                                                                                                                                                                                                                                | Parte 7                                                                                                         |
 | D2  | **Parar de usar senhas padrão.** Toda conta criada por terceiros recebe uma senha temporária aleatória de **8 caracteres alfanuméricos** (8 é o mínimo permitido: `ValidateSenha` exige 8 a 128), com **troca obrigatória** no primeiro acesso                                                                                                                                                                                                                                                                                        | Parte 3                                                                                                         |
 | D3  | **Entrega das credenciais:** estudante e academia â†’ **SMS**, pela função padronizada de envio do módulo de comunicação, **só em `ENV=production`**. **Administrador â†’ apenas e-mail (Brevo)**                                                                                                                                                                                                                                                                                                                                         | Parte 3                                                                                                         |
-| D4  | **O estudante pode fazer login em qualquer estado da conta** (exceto `deletado`). **Academia e admin continuam a exigir `ativo`** (a exceção para academias foi avaliada e não adotada na Tarefa 127: exigiria gate por rota e tela própria no frontend; é o mais seguro). O estudante **consulta tudo o que o envolve e paga as suas contas em qualquer estado geral (`ativo`, `pendente_documentos`, `inativo`) e em qualquer estado académico** (`inativo`, `em_andamento`, `finalizado` em fundamental, médio e superior). O `inativo` (desvinculado) passa a ter token normal; as demais escritas dele ficam bloqueadas por padrão. O token restrito é eliminado     | Parte 6 (a verificação pedida **não confirma a premissa por completo**, nem para academias nem para estudantes) |
+| D4  | **O estudante pode fazer login em qualquer estado da conta** (exceto `deletado`). **Academia e admin continuam a exigir `ativo`** (a exceção para academias foi avaliada e não adotada na Tarefa 127: exigiria gate por rota e tela própria no frontend; é o mais seguro). O estudante **consulta tudo o que o envolve e paga as suas contas em qualquer estado geral (`ativo`, `pendente_documentos`, `inativo`) e em qualquer estado acadêmico** (`inativo`, `em_andamento`, `finalizado` em fundamental, médio e superior). O `inativo` (desvinculado) passa a ter token normal; as demais escritas dele ficam bloqueadas por padrão. O token restrito é eliminado     | Parte 6 (a verificação pedida **não confirma a premissa por completo**, nem para academias nem para estudantes) |
 | D5  | **Recuperação de senha por link (opção B):** o utilizador define a própria senha via link Brevo; nenhuma senha viaja por e-mail                                                                                                                                                                                                                                                                                                                                                                                                       | Parte 4                                                                                                         |
 | D6  | **Remover por completo** as senhas padrão de admin (árvore atual e histórico git)                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Parte 5                                                                                                         |
 | D7  | Eliminar tudo o que envia e-mail fora do Brevo (EmailJS, SMTP, `gerar-token/*`)                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Parte 2                                                                                                         |
@@ -973,20 +973,20 @@ O estudante tem **dois eixos de estado**, e a regra "consultar tudo o que o envo
 | `inativo` | **Só** por `EstudanteDesvinculadoDaAcademia` (linha 1210), aprovada pela academia, e só a partir de `ativo` | **Desvinculado** de academia (o `codigo_academia` não é limpo) |
 | `deletado` | `Deletar` (autoexclusão, **só a partir de `inativo`**) ou `DeletarPorAcademia` (só `ativo` ou `pendente_documentos`) — linha 1223 | Conta apagada (*soft delete*: a linha e o hash da senha ficam) |
 
-**Eixo 2 — estados académicos** (`status_escolar_fundamental`, `status_escolar_medio`, `status_superior`): cada um é `inativo`, `em_andamento` ou `finalizado`. Mudam com a matrícula, a interrupção e a finalização de cada nível (ensino fundamental, médio e superior). Um estudante que terminou todos os cursos continua `ativo` no eixo 1.
+**Eixo 2 — estados acadêmicos** (`status_escolar_fundamental`, `status_escolar_medio`, `status_superior`): cada um é `inativo`, `em_andamento` ou `finalizado`. Mudam com a matrícula, a interrupção e a finalização de cada nível (ensino fundamental, médio e superior). Um estudante que terminou todos os cursos continua `ativo` no eixo 1.
 
-**Verificação: o eixo 2 não influencia login, consulta nem pagamento.** Procurei todas as utilizações dos estados académicos: só aparecem no domínio, na projeção e em duas funções de handlers: `validarMatriculaEmAndamento` (**lançar nota**, escrita da academia) e `inferirTipoEnsinoDoEstudante` (deduz o nível, não bloqueia). Nenhum handler financeiro nem o serviço `internal/finance` os consultam; nenhuma rota de leitura os usa como condição.
+**Verificação: o eixo 2 não influencia login, consulta nem pagamento.** Procurei todas as utilizações dos estados acadêmicos: só aparecem no domínio, na projeção e em duas funções de handlers: `validarMatriculaEmAndamento` (**lançar nota**, escrita da academia) e `inferirTipoEnsinoDoEstudante` (deduz o nível, não bloqueia). Nenhum handler financeiro nem o serviço `internal/finance` os consultam; nenhuma rota de leitura os usa como condição.
 
 **Matriz resultante (depois de D4):**
 
 | Estado geral | Login | Consultar tudo o que o envolve | Pagar as suas contas | Outras escritas |
 |---|---|---|---|---|
-| `ativo` | Sim | Sim | Sim | Conforme as regras de cada funcionalidade (inclui os estados académicos) |
+| `ativo` | Sim | Sim | Sim | Conforme as regras de cada funcionalidade (inclui os estados acadêmicos) |
 | `pendente_documentos` | Sim | Sim | Sim | Idem |
 | `inativo` (desvinculado) | Sim, com **token normal** | Sim | Sim | Só a *allowlist* (6.3.2) |
 | `deletado` | **Não** (hoje consegue; ver SEC-13) | — | — | — |
 
-Qualquer combinação com os estados académicos (`inativo`, `em_andamento` ou `finalizado` em fundamental, médio ou superior) segue a linha do estado geral. Hoje, para `ativo` e `pendente_documentos` isto já é assim; **só o `inativo` estava limitado** (pelo token restrito).
+Qualquer combinação com os estados acadêmicos (`inativo`, `em_andamento` ou `finalizado` em fundamental, médio ou superior) segue a linha do estado geral. Hoje, para `ativo` e `pendente_documentos` isto já é assim; **só o `inativo` estava limitado** (pelo token restrito).
 
 | Tipo | Hoje | Depois (D4) |
 |---|---|---|
@@ -1056,7 +1056,7 @@ Fora do alcance do estudante (correto): `GetEstudantePorCodigo` e `ListarEstudan
 
 Os 3 handlers de pagamento (`IniciarPagamentoMensalidades`, `IniciarPagamentoTaxaInscricaoServicoExtra`, `IniciarPagamentoServicoExtraObrigacao`) e os 2 de consulta usam o código do **próprio** estudante autenticado e **não verificam nenhum estado** do estudante; o serviço `internal/finance` também não. Pagar uma obrigação de serviço extra depende do estado **da inscrição**, não do estudante.
 
-### 6.2.5 Aprovação dos pedidos de status académico (verificada)
+### 6.2.5 Aprovação dos pedidos de status acadêmico (verificada)
 
 `decidirSolicitacaoStatus` confirma que a solicitação pertence à academia que decide. As regras de estado vivem no domínio e **estão corretas**: `DesvincularDaAcademia` exige `ativo`, `Reintegrar` exige `inativo`, e a interrupção exige exatamente uma etapa `em_andamento`. Portanto um pedido inválido seria rejeitado na aprovação, mas **já teria entrado na fila da academia**; daí a validação na criação (6.3.4).
 
@@ -1151,7 +1151,7 @@ func rotaPermitidaEstudanteInativo(method, fullPath string) bool {
 }
 ```
 
-`c.FullPath()` devolve o padrão da rota (com `:codigo_academia`), por isso a *allowlist* não depende dos valores dos parÍ¢metros. Para liberar mais alguma ação ao `inativo`, basta acrescentar a linha correspondente. **A regra só olha o estado geral**: os estados académicos não entram no middleware, em coerência com 6.1.
+`c.FullPath()` devolve o padrão da rota (com `:codigo_academia`), por isso a *allowlist* não depende dos valores dos parÍ¢metros. Para liberar mais alguma ação ao `inativo`, basta acrescentar a linha correspondente. **A regra só olha o estado geral**: os estados acadêmicos não entram no middleware, em coerência com 6.1.
 
 ### 6.3.3 Academias: bloqueio próprio nas rotas
 
@@ -1206,7 +1206,7 @@ O frontend tem uma experiência inteira construída em volta do token restrito. 
 
 - **Academia inativa:** percorre `router.Routes()` com um JWT de academia `inativa` e exige `401/403` em todas as rotas, exceto numa *allowlist* explícita (as de conta e as públicas). Como o gate corre antes do handler, parÍ¢metros fictícios bastam. Qualquer rota nova acessível a academias sem bloqueio quebra o teste em vez de ficar aberta sem ninguém reparar.
 - **Estudante inativo:** percorre as rotas com um JWT de estudante `inativo` e exige `403 CONTA_DESVINCULADA` em toda rota **não-GET** fora da *allowlist* (6.3.2), e que a *allowlist* não seja bloqueada pelo middleware. Cobrir também: o `inativo` consegue pagar (as 3 rotas), trocar a senha, atualizar o bilhete, pedir revinculação, atualizar o telefone do encarregado e **apagar a conta**; não consegue solicitar serviço extra nem abrir `interrupcao`/`desvinculacao`.
-- **Combinações de estado:** estudante `ativo`, `pendente_documentos` e `inativo`, cada um com estados académicos `inativo`, `em_andamento` e `finalizado`: todos conseguem consultar e pagar.
+- **Combinações de estado:** estudante `ativo`, `pendente_documentos` e `inativo`, cada um com estados acadêmicos `inativo`, `em_andamento` e `finalizado`: todos conseguem consultar e pagar.
 - **Estudante `deletado` (SEC-13):** o login por código e por e-mail devolve `401`; o segundo passo do 2FA também; um token emitido antes da exclusão é rejeitado no pedido seguinte.
 - **Handlers:** `SolicitarServicoExtra` e `CriarSolicitacaoStatusAcademicoHandler` rejeitam estudante desvinculado mesmo sem o middleware; `AlterarSenha` aceita `pendente_documentos`.
 - Remover `auth_financeiro_restrito_test.go` (testa código eliminado).
@@ -1233,7 +1233,7 @@ Decisões tomadas sobre as três observações da versão anterior, mais uma con
 
 Consequências: se um estudante muda da academia A para a B, **B lê notas, faltas, avaliações e eventos registados por A** (exposição entre instituições, SEC-15) e **A deixa de poder consultar o que ela própria registou**. A única consulta ao histórico que existe hoje é `estudanteTeveVinculoComAcademia` (`notas_handlers.go:594`, que lê o ledger), usada só para o **estudante** consultar as categorias de nota de uma academia onde já esteve; não serve à academia.
 
-**O que o esquema já permite.** As tabelas ligadas ao estudante guardam o `codigo_academia` em cada registo: `projection_notas`, `projection_faltas`, `projection_avaliacao_final`, `projection_aprovacao_ano`, `projection_reprovacoes`, `projection_materias_pendentes`, `projection_solicitacoes_*` (matrícula, edição, status académico, serviço extra), `projection_turmas` e as tabelas `financeiro_*`. **Filtrar por `codigo_academia = A` basta para isolar os registos de cada academia, sem inventar períodos.** Só não o têm os **documentos** (`Estudante.Documentos`, que guarda a versão atual e substitui a anterior) e os **eventos** (que têm `occurred_at`).
+**O que o esquema já permite.** As tabelas ligadas ao estudante guardam o `codigo_academia` em cada registo: `projection_notas`, `projection_faltas`, `projection_avaliacao_final`, `projection_aprovacao_ano`, `projection_reprovacoes`, `projection_materias_pendentes`, `projection_solicitacoes_*` (matrícula, edição, status acadêmico, serviço extra), `projection_turmas` e as tabelas `financeiro_*`. **Filtrar por `codigo_academia = A` basta para isolar os registos de cada academia, sem inventar períodos.** Só não o têm os **documentos** (`Estudante.Documentos`, que guarda a versão atual e substitui a anterior) e os **eventos** (que têm `occurred_at`).
 
 **Decisão sobre o `codigo_academia` que fica no estudante: manter, com um novo significado explícito.** O campo continua a ser "a academia do último vínculo" e **não** é limpo na desvinculação. Razões: tem 41 usos em 17 ficheiros (reintegração, finanças, histórico), a reintegração precisa do curso e do ano anteriores, e `ConsultarMensalidadesEstudante` escopa por ele. A alternativa de o anular ao desvincular quebraria tudo isso. Em vez disso:
 
@@ -1336,7 +1336,7 @@ if userType == "academia" {
 
 O texto do estudante já promete que ele "não conseguirá mais entrar no painel", o que só passa a ser verdade com a correção do SEC-13.
 
-**Aviso a acrescentar (estudante):** antes do botão de confirmar, um alerta com: *"Ao apagar a conta deixa de poder entrar no painel e, por isso, de consultar ou pagar as suas dívidas. As dívidas em aberto continuam registadas na academia {nome}. Os registos académicos ficam guardados. Esta ação não pode ser desfeita."* Se houver dívidas pendentes, mostrar o número e o total e exigir uma caixa de confirmação ("Compreendo que continuo a dever estes valores") para ativar o botão. Os dados vêm dos endpoints de consulta que o painel de pagamentos já usa (`/financeiro/mensalidades/estudante/"¦` para as mensalidades e, para os serviços extras, `ListarMinhasInscricoesServicoExtra` e `MinhasPendenciasServicoExtra`); não é preciso endpoint novo.
+**Aviso a acrescentar (estudante):** antes do botão de confirmar, um alerta com: *"Ao apagar a conta deixa de poder entrar no painel e, por isso, de consultar ou pagar as suas dívidas. As dívidas em aberto continuam registadas na academia {nome}. Os registos acadêmicos ficam guardados. Esta ação não pode ser desfeita."* Se houver dívidas pendentes, mostrar o número e o total e exigir uma caixa de confirmação ("Compreendo que continuo a dever estes valores") para ativar o botão. Os dados vêm dos endpoints de consulta que o painel de pagamentos já usa (`/financeiro/mensalidades/estudante/"¦` para as mensalidades e, para os serviços extras, `ListarMinhasInscricoesServicoExtra` e `MinhasPendenciasServicoExtra`); não é preciso endpoint novo.
 
 **Aviso a acrescentar (academia):** *"O estudante deixa de poder entrar e de pagar. As inscrições ativas em serviços extras serão canceladas. As dívidas em aberto continuam registadas."*, com o número e o total de mensalidades pendentes, obtidos pelo mesmo endpoint de consulta (`ConsultarMensalidadesEstudante`, que a academia já usa).
 
@@ -1487,7 +1487,7 @@ git log --all -S"<senha1>" --oneline        # deve ficar vazio
 **Padrões assumidos (já refletidos no documento; ajustáveis sem refazer o plano):**
 
 1. **Reenvio de credenciais (3.8):** academia dona â†’ seus estudantes; `fpp` â†’ estudantes, academias e admins; `adm` e `gerente` sem permissão.
-2. **Estudante `inativo` (6.1 e 6.3.2):** consulta tudo e paga, em qualquer combinação de estado geral e estados académicos; escreve apenas na *allowlist* (conta, pagamentos, bilhete, revinculação, telefone do encarregado e **apagar a conta**). Para liberar mais uma ação, acrescentar a linha à *allowlist*.
+2. **Estudante `inativo` (6.1 e 6.3.2):** consulta tudo e paga, em qualquer combinação de estado geral e estados acadêmicos; escreve apenas na *allowlist* (conta, pagamentos, bilhete, revinculação, telefone do encarregado e **apagar a conta**). Para liberar mais uma ação, acrescentar a linha à *allowlist*.
 3. **Validade da senha temporária (3.12):** não incluída; é opcional.
 4. **Contas existentes (3.9):** o passo 2 (redefinir e enviar SMS em massa) só deve correr depois de aprovado o custo, a partir da contagem do *dry-run*.
 5. **Academia anterior (6.5.1):** consulta apenas o que ela registou durante o seu vínculo (decidido). Perfil reduzido, sem documentos e sem escrita; o `codigo_academia` do estudante **não é limpo** (significa "academia do último vínculo").

@@ -431,7 +431,7 @@ func TestExcedenteCobrancaUnicaSomaLimiteSoDepoisDoPagamentoEUmaVez(t *testing.T
 	s, c, fin, prov := ambientePedidos(t)
 	ctx := context.Background()
 	id, cod := novaAcademia(t, c, "ativo")
-	// Sem Gestão Académica paga em curso não há excedente a comprar.
+	// Sem Gestão Acadêmica paga em curso não há excedente a comprar.
 	if _, _, err := s.CriarExcedente(ctx, fin, EntradaExcedente{AcademiaID: id, CodigoAcademia: cod, Quantidade: 100, Metodo: "REF", IP: "127.0.0.1"}); !errors.Is(err, ErrSemGestaoEmCurso) {
 		t.Fatalf("sem gestão em curso = %v", err)
 	}

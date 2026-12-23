@@ -23,7 +23,7 @@ import (
 // Tarefa 148 — credenciais pendentes da demonstração.
 //
 //	GET  /academia/credenciais-pendentes         informações e lista (com ou sem módulo pago)
-//	POST /academia/credenciais-pendentes/enviar  envia (só com a Gestão Académica paga)
+//	POST /academia/credenciais-pendentes/enviar  envia (só com a Gestão Acadêmica paga)
 //
 // As credenciais de estudantes e encarregados cadastrados durante a demonstração
 // não são enviadas. Aqui a academia as envia depois: gera-se uma senha temporária
@@ -82,7 +82,7 @@ func ListarCredenciaisPendentes(c *gin.Context) {
 		"modulo_gestao_pago":    estado.Ativo && estado.Origem != modulos.OrigemDemonstracao,
 		"modulo":                modulos.GestaoAcademica,
 		"limite_demonstracao":   modulos.LimiteEstudantesDemonstracao,
-		"mensagem_demonstracao": "Durante a demonstração gratuita as credenciais não são enviadas. Depois de contratar a Gestão Académica, envie-as aqui.",
+		"mensagem_demonstracao": "Durante a demonstração gratuita as credenciais não são enviadas. Depois de contratar a Gestão Acadêmica, envie-as aqui.",
 	}
 	if emDemo && estado.Fim != nil {
 		info["demonstracao_fim"] = estado.Fim

@@ -319,7 +319,7 @@ func CotarExcedente(c *gin.Context) {
 // ── Demonstração gratuita ────────────────────────────────────────────────────
 
 // AtivarDemonstracao — POST /academia/modulos/demonstracao (reservada à
-// academia): ativa, uma única vez, os 15 dias gratuitos de Gestão Académica e
+// academia): ativa, uma única vez, os 15 dias gratuitos de Gestão Acadêmica e
 // Finanças. Sem cobrança.
 func AtivarDemonstracao(c *gin.Context) {
 	svc := servico(c)
