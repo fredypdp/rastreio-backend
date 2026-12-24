@@ -1,8 +1,10 @@
 # Plano de Atualizações 2
 
-Atualizado em 2026-12-19. Este plano e o `Plano de Atualizações 1.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
+Atualizado em 2026-12-24. Este plano e o `Plano de Atualizações 1.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
 
 Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano de cursos técnicos, antiga 16) já tem itens implementados (Tarefas 116, 117 e 134).
+
+**Atualização de 2026-12-24 (só plano):** entraram as **Partes 39, 41, 42 e 43** (Fase 2: Gestão Acadêmica obrigatória, limite de estudantes só nela com pagamento unificado, DatePicker e seletor únicos), **44 e 45** (Fase 3: verificação do e-mail no cadastro e um guia por módulo) e **40** (Fase 4: contratação conjunta). A **Parte 11** perde a opção "só na memória da aba" e o cache passa a valer até ao fim da sessão de login. Base: back-end `main` @ `9546dfa` e front-end `main` @ `a48fb4a`.
 
 **Atualização de 2026-12-23 (Tarefa 157 no back-end, API 9.0.0, migration 163; Tarefa 61 no front-end):** a **primeira instituição real passa a entrar em janeiro de 2027**. As Partes **35** e **32** estão **implementadas ✅** e a **Parte 3** está **parcial**: a estrutura fixa no código está feita e a configuração por academia foi removida (antes do mecanismo, com a sua concordância, porque não há nenhuma nota registada em produção); **falta o mecanismo da primeira instituição**, que depende da guia dela. Base: `main` @ `bcea630` (back-end) e `e2d4584` (front-end).
 
@@ -33,6 +35,8 @@ Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano
   - **Regra 22 — Todo fato registra a academia e as partes envolvidas** (Parte 13, implementada ✅ na Tarefa 154; no `CLAUDE.md` do back-end).
   - **Regra 23 — A primeira instituição real (ensino superior) entra em janeiro de 2027: nenhuma mudança de estrutura perde dado.** Migrations **preservam e migram** os dados existentes. Antes de a primeira instituição começar só há dados de demonstração e teste, e essa é a janela mais barata para mudar estrutura (por isso as Partes 2 e 3 vão primeiro). "Sem academias, sem migração e sem legado", que várias Partes diziam, **deixou de valer para dados**; continua valendo para **código morto** (não se mantém rota nem campo que ninguém usa mais, depois de migrar).
   - **Regra 24 — Toda rota de escrita declara as chaves de cache que invalida** (Parte 11).
+  - **Regra 25 — Datas só pelo componente único baseado no DatePicker da KendoReact** (Parte 42).
+  - **Regra 26 — Seletores só pelo `SearchableSelect`**, pesquisável ou não (Parte 43).
 - Tarefas, enumeração, documentos de tarefa, ordem de deploy e atualização deste arquivo seguem o mesmo método do Plano 1 ("Como acompanhar o andamento").
 - **(sugestão)** = regra acrescentada por mim para fechar lacuna; pode ser cortada. **(a confirmar)** = decisão pendente.
 
@@ -57,10 +61,16 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 13 | Acesso por período de vínculo (regra 21) e referência da academia em todo registro (regra 22) | — | Implementado ✅ (2026-12-22) | 154 (back) |
 | | 14 | Navegação por manifesto de páginas e processos em etapas (passo a passo) | — | Parcial (2026-12-18) | |
 | | 29 | Pendências da Tarefa 53 (front-end): revisão visual, modais que sobraram, ajustes de tela e testes automatizados | Tarefa 53 (feita) | Parcial (2026-12-18) | |
+| | 39 | Nenhum módulo sem a Gestão Acadêmica *(urgente)* | Partes 9 a 11 do Plano 1 (feitas) | Pendente | |
+| | 41 | Limite de estudantes só pela Gestão Acadêmica *(urgente)* | 39 | Pendente | |
+| | 42 | Datas: só o DatePicker da KendoReact | — | Pendente | |
+| | 43 | Seletores: só o `SearchableSelect` | — | Pendente | |
 | **3 — Contas e cadastros** | 9 | Documento de identificação alternativo: passaporte *(antiga 20)*; **a correção do encarregado vai primeiro** | Partes 4 e 5 e 2B-5 do Plano 1 (feitas) | Pendente | |
 | | 15 | Página "Encarregados" | 9 (correção), 13 | Pendente | |
 | | 31 | Credenciais do secretário por e-mail também no cadastro *(canal padrão dos usuários administrativos)* | Tarefa 152 (feita); relacionada com a 24 | Pendente | |
 | | 27 | Remoção total do suporte a upload e armazenamento de documento do NIF (o NIF fica só como código no campo) | Tarefas 149, 150 e 53 (feitas) | Pendente | |
+| | 44 | Verificação do e-mail no cadastro independente | Tarefas 150 e 53 (feitas); 43 | Pendente | |
+| | 45 | Um guia de configuração inicial por módulo | 14, 44 | Pendente | |
 | **4 — Finanças e facturação** | 36 | Página de provedores: ordem Intelize, AppyPay, PayPay; passo a passo em cartões; adesão à Intelize | — | Pendente | |
 | | 37 | Integração com a Intelize como provedor | Partes 34 e 36; respostas e credenciais da Intelize | Pendente | |
 | | 10 | Complemento da Parte 11 do Plano 1: bloquear a data de início na atribuição manual (só front-end) | Parte 11 do Plano 1 (feita) | Pendente | |
@@ -72,6 +82,7 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 21 | Isenção configurável e catálogo de cobranças | 19 | Pendente | |
 | | 22 | Multas dos estudantes: regra fixa no código por academia | 16, 21; executor de tarefas agendadas | Pendente | |
 | | 28 | Revisão das regras de anulação, cancelamento e afins de cobrança pela academia e pelo secretário *(decisão que a Parte 17 aguarda)* | Tarefa 53 (feita); decisão do dono do produto | Pendente | |
+| | 40 | Contratação conjunta de módulos | 39, 41, 43 | Pendente | |
 | **5 — Serviços e notificações** | 23 | Serviços: eliminar um serviço | Parte 7 do Plano 1 (feita) | Pendente | |
 | | 24 | E-mail como canal de tudo o que o SMS faz | Parte 21 do Plano 1 | Pendente | |
 | | 25 | Notificação aos administradores das compras das academias | — | Pendente | |
@@ -88,16 +99,16 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 
 0. **Fase 0 — antes de tudo.** A **Parte 33** corrige um defeito que **aprova** pedidos quando a pessoa cancela. A **Parte 34** repõe o pagamento por referência, que sem a entidade e a referência não funciona. A 33 é pequena e só de front-end: vai primeiro.
 1. **Fase 1 — antes da primeira instituição começar.** A primeira instituição real (ensino superior) entra em janeiro de 2027. As **Partes 2 e 3** mexem em notas, faltas e avaliação final; feitas **antes** do uso real só há dados de demonstração e teste, e depois toda mudança precisa migrar dados reais (regra 23). A **Parte 2** primeiro e a **Parte 3** junto dela (a limpeza da configuração de avaliação final por academia é a mesma tarefa, e a 3 espera a 2). No Plano 1, a Parte 24 depende da **Parte 2 deste plano**. A **Parte 35** é pequena e entra depois da 3: a instituição define o limite de faltas quando prepara o ano letivo.
-2. **Fase 2.** O cache (11) vem **primeiro** por ser urgente para o início de uso e porque toda tela nova que nasce depois já deve usar a camada de cache. A terminologia (12) vem cedo para as telas novas já saírem com os termos certos; ambas mexem muito no front-end, então **uma tarefa por vez** nele. A regra de vínculo (13, back-end) e o manifesto de páginas (14, front-end) podem andar em paralelo; a Parte 15 precisa da 13. **A Parte 30 (urgente) abre a fase, antes até do cache:** é uma regra de negócio do back-end, pequena, que impede a demonstração gratuita em academia que já paga. A Parte 11 anda por etapas: a **11-1** (canal único no front-end) pode começar já e não muda comportamento.
-3. **Fase 3.** A **correção urgente da Parte 9** (BI do encarregado passa para a conta dele) abre a fase e é pré-requisito do NIF do pagador (Parte 20) e da página de Encarregados (15). Depois, a 15 e o resto da Parte 9 (passaporte). A **Parte 31** (credenciais do secretário por e-mail no cadastro) é pequena e independente: pode entrar a qualquer momento da fase; se a **Parte 24** for feita antes, ela entrega a escolha de canal e a 31 só a usa.
-4. **Fase 4.** A **Parte 36** abre a fase: a adesão à Intelize demora em média de 1 a 3 meses, por isso o passo a passo deve chegar cedo às instituições; a **37** (integração) corre enquanto elas esperam as credenciais. Depois, primeiro o que reduz conflito e erro (10, 16, 17, 18); depois a facturação em ordem de dependência: **19 (sequência FT→RC) → 20 (NIF) → 21 (isenção e catálogo)**; as **multas (22)** por último, porque precisam da reserva de dívida (16), do catálogo de cobranças (21) e de um executor de tarefas agendadas.
+2. **Fase 2.** O cache (11) vem **primeiro** por ser urgente para o início de uso e porque toda tela nova que nasce depois já deve usar a camada de cache. A terminologia (12) vem cedo para as telas novas já saírem com os termos certos; ambas mexem muito no front-end, então **uma tarefa por vez** nele. A regra de vínculo (13, back-end) e o manifesto de páginas (14, front-end) podem andar em paralelo; a Parte 15 precisa da 13. **A Parte 30 (urgente) abre a fase, antes até do cache:** é uma regra de negócio do back-end, pequena, que impede a demonstração gratuita em academia que já paga. As **Partes 39 e 41** (dinheiro) são urgentes e entram logo, antes da primeira instituição; a **43** e a **42** vêm antes das telas novas, uma de cada vez no front-end. A Parte 11 anda por etapas: a **11-1** (canal único no front-end) pode começar já e não muda comportamento.
+3. **Fase 3.** A **correção urgente da Parte 9** (BI do encarregado passa para a conta dele) abre a fase e é pré-requisito do NIF do pagador (Parte 20) e da página de Encarregados (15). Depois, a 15 e o resto da Parte 9 (passaporte). A **44** (e-mail no cadastro) e a **45** (guia por módulo), nesta ordem, fecham a entrada de uma academia nova. A **Parte 31** (credenciais do secretário por e-mail no cadastro) é pequena e independente: pode entrar a qualquer momento da fase; se a **Parte 24** for feita antes, ela entrega a escolha de canal e a 31 só a usa.
+4. **Fase 4.** A **Parte 40** (contratação conjunta) convém entrar antes da 19, porque a factura ganha uma linha por módulo. A **Parte 36** abre a fase: a adesão à Intelize demora em média de 1 a 3 meses, por isso o passo a passo deve chegar cedo às instituições; a **37** (integração) corre enquanto elas esperam as credenciais. Depois, primeiro o que reduz conflito e erro (10, 16, 17, 18); depois a facturação em ordem de dependência: **19 (sequência FT→RC) → 20 (NIF) → 21 (isenção e catálogo)**; as **multas (22)** por último, porque precisam da reserva de dívida (16), do catálogo de cobranças (21) e de um executor de tarefas agendadas.
 5. **Fase 5.** A Parte 23 (eliminar serviço) pode andar em qualquer momento depois da Fase 2. As Partes 24 e 25 pertencem às notificações do Plano 1: a **24 espera a Parte 21 do Plano 1** (ou se junta a ela); a **25 não espera** e usa o envio de e-mail existente.
 6. **Fase 6.** **5 e 8** (já liberadas), **4**, **6** e, por último, a **7**, que espera a Parte 2 (Fase 1).
 7. **Fase 7.** A Comunidade (1) está **bloqueada** pela definição do preço e do plano do módulo; sem plano contratável ela não pode ser entregue. O guia de Ajuda (26) pode sair numa primeira versão antes, e é atualizado por todas as outras.
 
 **Atenção, ordem a confirmar:** em 2026-12-12 as **Partes 2 e 3** já estavam decididas como a próxima tarefa, e a **Parte 1** e a **Parte 10** como as primeiras do plano. Agora as **Partes 2 e 3 abrem o plano** (a primeira instituição real entra em janeiro de 2027), o cache e as fundações vêm logo a seguir por serem urgentes para o início de uso, e a Comunidade foi para o fim porque está bloqueada pelo preço. Se você prefere outra ordem, é só trocar as fases; as dependências acima não mudam.
 
-**Numeração:** as Partes 2 a 9 foram as Partes 13 a 20 do Plano 1 (13→2, 14→3, 15→4, 16→5, 17→6, 18→7, 19→8, 20→9). A Parte 10 foi criada em 2026-12-06; as Partes 11 a 26 foram criadas em 2026-12-15; as Partes 27, 28 e 29 foram pedidas em 2026-12-14 (Tarefa 150, que as chamou de 11, 12 e 13) e renumeradas em 2026-12-17; a Parte 30 foi criada em 2026-12-18, a Parte 31 em 2026-12-19 (Tarefa 152) e a **Parte 32 em 2026-12-20**; as Partes 33 a 38 foram criadas em 2026-12-22. Tarefas e commits anteriores a 2026-12-05 citam os números antigos.
+**Numeração:** as Partes 2 a 9 foram as Partes 13 a 20 do Plano 1 (13→2, 14→3, 15→4, 16→5, 17→6, 18→7, 19→8, 20→9). A Parte 10 foi criada em 2026-12-06; as Partes 11 a 26 foram criadas em 2026-12-15; as Partes 27, 28 e 29 foram pedidas em 2026-12-14 (Tarefa 150, que as chamou de 11, 12 e 13) e renumeradas em 2026-12-17; a Parte 30 foi criada em 2026-12-18, a Parte 31 em 2026-12-19 (Tarefa 152) e a **Parte 32 em 2026-12-20**; as Partes 33 a 38 foram criadas em 2026-12-22 e as **Partes 39 a 45** em 2026-12-24. Tarefas e commits anteriores a 2026-12-05 citam os números antigos.
 
 ---
 
@@ -164,6 +175,20 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 ---
 
+
+## Interpretações adotadas em 2026-12-24
+
+| Item do pedido | Leitura adotada | Parte |
+|---|---|---|
+| "Erro de cálculo" do excedente | A conta de cada módulo está certa para o limite digitado, e o limite não é um acréscimo; o defeito são os limites diferentes entre módulos. Não há Parte separada de cálculo | 41 |
+| "Contratado" a Gestão Acadêmica | Período pago em curso ou a linha no mesmo pedido; a demonstração nunca conta (decidido) | 39 |
+| Uso depois de a Gestão Acadêmica terminar | Decidido: continua, limitado aos estudantes cadastrados; contratar ou renovar continua bloqueado | 39 |
+| Diferença nos outros módulos | Decidido: só quando o limite sobe, num pagamento unificado | 41 |
+| "O período/plano dos outros pode ser diferente" | Períodos independentes, limite único e cobrança da diferença quando o limite sobe | 41 |
+| Validade do cache igual à da sessão | Adotada: é o `exp` do token, com limpeza pelo próprio front-end | 11 |
+| "As guias serão divididas em secções" | Uma secção por módulo ativo e não configurado | 45 |
+
+---
 
 ## Módulo Comunidade no catálogo
 
@@ -412,7 +437,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 6. **Reinício e mais de uma instância:** os contadores vivem na memória, então o servidor guarda um **identificador de arranque**; quando ele muda (deploy, reinício, Render acordando), o front revalida cada chave uma vez e segue. É seguro por construção. Com **uma só instância** (o caso hoje) os contadores bastam; se um dia houver duas, é preciso um canal compartilhado entre elas (**a confirmar**, ver "o que preciso receber").
 7. **Mudanças que acontecem sozinhas com o tempo não passam por uma escrita**, e o cache não as vê: o módulo que "desativa por data, sem ação de ninguém" (`internal/modulos/servico.go`), a mensalidade que muda de situação com o mês. Todo dado que depende do relógio chega com o instante até o qual vale (`valido_ate`), e o front não o usa depois disso; ou o servidor agenda o aviso para aquele instante.
 8. **O servidor continua decidindo (regra 1).** O cache só evita ler de novo; nunca autoriza nada. Limites (ex.: limite de estudantes), preços e permissões são conferidos pelo servidor **no momento da ação**. Uma resposta `403` ou `409` invalida a chave envolvida e a tela se refaz.
-9. **Segurança do que fica no navegador** (escolas usam computadores compartilhados): o cache é **por usuário**; é apagado ao sair, ao expirar a sessão e ao ter as permissões alteradas; **nunca** guarda segredos, tokens, credenciais, o conteúdo de documentos nem PDFs. Dados pessoais ficam **só na memória da aba** por padrão (sugestão). Persistir entre sessões (IndexedDB) só com a sua decisão e para listas não sensíveis, porque o ganho (evitar uma consulta ao abrir o painel) é pequeno diante do risco.
+9. **Segurança e validade do que fica no navegador** (escolas usam computadores compartilhados): o cache é **por usuário e por sessão**, guardado no armazenamento do navegador (IndexedDB), e **vale no máximo até ao fim da sessão de login** (o `exp` do token, fonte única; hoje 24 horas por omissão). O navegador não apaga isto sozinho: o front-end grava `expira_em` em cada entrada, confere ao abrir e antes de cada leitura, e apaga ao expirar, ao sair, ao receber `401`, ao trocar de usuário ou de senha e ao mudarem as permissões. **Nunca** guarda segredos, tokens, credenciais, o conteúdo de documentos nem PDFs. Com o navegador fechado os dados ficam no disco até à próxima abertura; por isso as entradas são **cifradas com uma chave da sessão**, entregue pelo servidor e mantida só em memória, e uma sessão expirada deixa-as ilegíveis (sugestão). A validade é um **teto**: a invalidação por versão (regras 1 a 6) continua a valer.
 10. **Ficam fora do cache:** o estado de um pagamento em andamento, 2FA e credenciais, e qualquer contagem que decide limite. Leem sempre do servidor.
 11. **Não se cria cache de respostas no servidor** (a memória do Render é a mais cara): o servidor guarda só os contadores. Cache de dado estático e comum (por exemplo, o catálogo de módulos) é opcional e decidido na tarefa.
 12. **Medir antes e depois:** número de consultas ao banco por tela e horas de computação do NeonDB. Critério de aceite: abrir de novo uma lista já consultada, sem escrita no meio, **não chama a API**; depois de uma escrita feita por **outro** usuário, a lista se atualiza sozinha na próxima abertura.
@@ -435,13 +460,13 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - [ ] Canal de aviso (e o cabeçalho de versões como reserva)
 
 **11-4 — Cache no canal único (front-end).** Depende de: 11-1, 11-2 e 11-3. **Não se liga o cache antes do aviso**, senão mostra dado velho.
-- [ ] Chave, versão, validade e limpeza ao sair; o que a regra 10 exclui lê sempre do servidor
+- [ ] Chave, versão, validade igual à da sessão de login, limpeza (regra 9) e cifra; o que a regra 10 exclui lê sempre do servidor
 
 **11-5 — Dados que mudam com o tempo.** Depende de: 11-4.
 - [ ] Datas de validade (`valido_ate`) nos dados que dependem do relógio
 
 **11-6 — Prova e medição.** Depende de: 11-4 e 11-5.
-- [ ] Testes: escrita por outro usuário invalida; webhook e tarefa agendada invalidam; reinício revalida; sair apaga
+- [ ] Testes: escrita por outro usuário invalida; webhook e tarefa agendada invalidam; reinício revalida; sair e expirar a sessão apagam
 - [ ] Medição das consultas ao banco por tela, antes (medir **antes da 11-4**) e depois
 - [ ] Documentação da API atualizada e regra 24 no `CLAUDE.md` dos dois repositórios
 
@@ -609,6 +634,123 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 ---
 
+### Parte 39 — Nenhum módulo é contratado sem a Gestão Acadêmica   *(urgente; criada em 2026-12-24)*
+
+**Estado:** Pendente · **Depende de:** Partes 9 a 11 do Plano 1 (feitas) · **Motivo:** todos os outros módulos dependem da Gestão Acadêmica.
+
+**Já existe:** só o excedente exige a Gestão Acadêmica em curso (`ErrSemGestaoEmCurso`). A contratação (`CriarContratacao`) e a atribuição manual (`PrepararAtribuicao`) não conferem.
+
+**Regras**
+1. O **back-end recusa** contratar, renovar ou atribuir manualmente qualquer outro módulo (Finanças, Facturação, Serviços e, quando existirem, os pacotes de SMS da Comunicação) sem Gestão Acadêmica contratada. Código próprio: `409 gestao_academica_obrigatoria`.
+2. "Contratada" é um **período pago** (pela plataforma ou manual), em curso e não cancelado, **ou** a linha da Gestão Acadêmica no mesmo pedido conjunto (Parte 40). Pedido por pagar não conta.
+3. A **demonstração não conta** (não tem limite contratado, ver Parte 41). A demonstração de Finanças, que nasce junto com a da Gestão Acadêmica, não muda.
+4. A regra vale também para o `fpp` na atribuição manual, e é conferida de novo dentro da trava do pedido.
+5. Se a Gestão Acadêmica acabar ou for cancelada **entre o pedido e o pagamento**, o pagamento confirmado ativa o módulo na mesma (o dinheiro entrou) e o caso é registado para o `fpp` (sugestão).
+6. Front-end: sem Gestão Acadêmica, os outros módulos mostram "Contrate primeiro a Gestão Acadêmica", com a ação desabilitada.
+
+**Depois de a Gestão Acadêmica terminar** (decidido): os módulos já pagos **continuam a funcionar, limitados aos estudantes já cadastrados**. Finanças, por exemplo, continua a cobrar e a receber; não entram estudantes novos, porque o cadastro é da Gestão Acadêmica, que fica em consulta. **Contratar ou renovar** continua a exigir a Gestão Acadêmica.
+
+**Demonstração** (decidido em 2026-12-24): **nunca conta** como Gestão Acadêmica contratada. Para contratar qualquer módulo, a Gestão Acadêmica é paga antes ou no mesmo pedido (Parte 40).
+
+**Entregas**
+- [ ] Teste: com a Gestão Acadêmica terminada, cobranças e pagamentos de Finanças e os Serviços pagos funcionam, e o cadastro de estudante é recusado
+- [ ] Regra única no back-end (contratação, renovação, atribuição manual) e testes, incluindo demonstração, cancelamento e concorrência
+- [ ] Aviso e ação desabilitada em `/assinatura` e em `/configuracoes/pagamentos-manuais`
+- [ ] `Documentação da API.md`
+
+---
+
+### Parte 41 — Limite de estudantes definido só pela Gestão Acadêmica   *(urgente; criada em 2026-12-24)*
+
+**Estado:** Pendente · **Depende de:** Parte 39.
+
+**Caso que motivou** (ambiente de testes, academia `LSU20261`, atribuições manuais):
+
+| Módulo | Plano | Limite digitado | Cobrado hoje | Com esta Parte |
+|---|---|---|---|---|
+| Gestão Acadêmica (17/12) | anual | 3.000 | 1.080.000 Kz | 1.080.000 Kz |
+| Finanças (22/12) | anual | 4.000 | 720.000 Kz (15 × 4.000 × 12) | 540.000 Kz (15 × 3.000 × 12) |
+| Serviços (22/12) | **mensal** | 2.000 | 30.000 Kz (15 × 2.000 × 1) | 45.000 Kz (15 × 3.000 × 1) |
+
+**Diagnóstico.** A conta de cada módulo está certa para o limite digitado (`CotarPlano`: preço × limite do próprio módulo × meses). O limite de um módulo é o **total** dele, não um acréscimo, e o cadastro de estudantes obedece **só** ao limite da Gestão Acadêmica (`LimiteVigente`). O defeito é permitir limites diferentes:
+- Finanças com 4.000 paga 180.000 Kz por 1.000 estudantes que a academia não pode cadastrar.
+- Serviços com 2.000 deixa 1.000 estudantes sem cobertura paga.
+- O excedente soma a mesma quantidade a cada módulo, por isso a diferença **nunca se corrige** e o módulo com sobra volta a pagar.
+
+Para chegar a 7.000 estudantes com Finanças: Finanças com os 3.000 atuais (540.000 Kz) e depois **excedente de 4.000**, que cobra a Gestão Acadêmica (1.440.000 Kz) e Finanças (720.000 Kz). Total das Finanças e da expansão: 2.700.000 Kz. Se Serviços estiver em curso com 1 mês por cumprir, o excedente inclui mais 60.000 Kz.
+
+**Quando há valor extra:** só quando o limite da Gestão Acadêmica **sobe** (excedente, ou contratação com limite maior) e há Finanças ou Serviços pagos que passariam a cobrir menos estudantes. Limite igual ou menor, ou mudança de plano com o mesmo limite, não cobra nada a mais; a Facturação nunca.
+
+**Pagamento unificado** (decidido): a Gestão Acadêmica e todas as diferenças vão **num só pedido e num só pagamento**, tudo ou nada, nunca módulo a módulo. A tela mostra uma linha por módulo e o total antes de confirmar. Vale também na atribuição manual, e **não depende da Parte 40**. Exemplo: todos com 3.000, mais 1.000 estudantes, com 12 meses (Gestão Acadêmica e Finanças) e 1 mês (Serviços) por cumprir: 360.000 + 180.000 + 15.000 = **555.000 Kz** numa cobrança.
+
+**Regras**
+1. O limite só se informa **ao contratar ou expandir a Gestão Acadêmica**. Finanças e Serviços não têm campo de limite; a API **recusa** `limite` para eles (não ignora em silêncio).
+2. Cada complementar custa: preço unitário × limite da Gestão Acadêmica × meses do **seu** plano. Os planos e períodos continuam independentes.
+3. **Invariante:** nenhum período complementar fica a cobrir menos estudantes do que o limite da Gestão Acadêmica em vigor na mesma data.
+4. **Expansão (excedente):** como hoje, numa só cobrança com uma linha por módulo, preço congelado e meses que faltam. Cada complementar paga só o que falta cobrir: `máx(0, novo limite − cobertura atual)`.
+5. **Renovação, ou nova contratação depois de terminada, com limite maior:** cobra a diferença aos complementares que ainda estejam pagos quando o novo limite passar a valer, contando os meses **a partir do início do novo período** (a renovação começa no fim do atual).
+6. **Renovação com limite menor:** sem devolução nem crédito; o complementar conserva o que pagou até ao fim.
+7. **Renovação de um complementar:** usa o limite da Gestão Acadêmica que valer no início do novo período. Se a Gestão Acadêmica ainda não estiver paga para essa data, usa o último limite contratado e a regra 5 cobra depois a diferença (a confirmar).
+8. O `fixo até 1.000` continua a ser só da Gestão Acadêmica; os complementares pagam preço unitário × limite, e o excedente continua ao preço unitário (regra atual do Plano 1, sem mudança).
+9. **Dados existentes:** os eventos não são reescritos nem há devolução automática. Os períodos com limite diferente ficam como histórico, e a regra 4 corrige a cobertura na expansão seguinte.
+
+Substitui, para os complementares, a frase da regra 15 do Plano 1 "o número que a academia define ao contratar".
+
+**Entregas**
+- [ ] Cotação dos complementares pelo limite da Gestão Acadêmica e recusa de `limite`
+- [ ] Diferença de cobertura no excedente e nas novas contratações, num só pedido e pagamento (teste: falha a meio não deixa módulo descoberto)
+- [ ] Testes: o caso da tabela; expansão de 4.000; renovação maior, menor e enfileirada; dados antigos com limite diferente
+- [ ] Telas sem o campo nos complementares (contratação e atribuição manual), mostrando o limite herdado
+- [ ] `Documentação da API.md`, `CLAUDE.md` e ordem de deploy (front e back juntos)
+
+---
+
+### Parte 42 — Datas: só o DatePicker da KendoReact   *(criada em 2026-12-24)*
+
+**Estado:** Pendente · **Depende de:** nada · **Regra 25.**
+
+**Componente:** [KendoReact DatePicker](https://www.telerik.com/kendo-react-ui/datepicker), pacote `@progress/kendo-react-dateinputs`. Na documentação da Telerik consultada em 2026-12-24 é **gratuito, também em produção, sem chave de licença**. Só se usam recursos gratuitos (o `TimePicker` e o `DateRangePicker` são pagos).
+
+**Inventário a substituir**
+- Campo nativo `type="date"`: `PagamentosManuaisPainel`, `financeiroShared`, `LancamentoProfessor`, `ProfileEditCard`, `professores`, `secretarios` e `Calendar` (2).
+- `BirthDatePicker` (MUI): cadastro de estudante e de encarregado.
+- `form/date-picker.tsx` (flatpickr): só usado por componentes de exemplo do modelo.
+
+**Regras**
+1. **Um único componente do projeto**, `src/components/form/DatePicker.tsx`, é o único que importa a KendoReact. Todo campo de data ou seleção de data usa-o; **nunca outro**.
+2. Entrada e saída em `AAAA-MM-DD`, sem deslocar o dia pelo fuso; textos e formato em português (`DD/MM/AAAA`); mínimo e máximo; tema claro e escuro; telemóvel.
+3. Componentes de exemplo sem uso são apagados; saem `flatpickr` e `@mui/x-date-pickers` do `package.json`.
+4. Teste-guarda: reprova `type="date"`, `datetime-local`, `month`, `week` e qualquer outra biblioteca de datas.
+5. **Horas** (`type="time"`) não são datas e ficam como estão (a confirmar).
+
+**Entregas**
+- [ ] Componente único · [ ] Substituições e limpeza das dependências · [ ] Teste-guarda, `CLAUDE.md` e conferência no navegador
+
+---
+
+### Parte 43 — Seletores: só o `SearchableSelect`   *(criada em 2026-12-24)*
+
+**Estado:** Pendente · **Depende de:** nada · **Regra 26.**
+
+**Regra:** o único seletor permitido é `src/components/form/SearchableSelect.tsx`, nas duas versões: **pesquisável** e **não pesquisável** (`isSearchable={false}`). Nunca um seletor nativo nem outra adaptação.
+
+**Referência visual:** os campos `Contexto` e `Academia` de `/financas/configuracoes/provedor`. No código de hoje **os dois são pesquisáveis** (`Select.tsx` não passa `isSearchable`). Com esta Parte, `Contexto` (3 opções fixas) passa a não pesquisável e `Academia` continua pesquisável.
+
+**Inventário**
+- **27 `<select>` nativos:** `LancamentoProfessor` (5), `FacturacaoPainel` (5), `comunicacao` (2), `SistemaConfiguracoesSection` (2), `EncarregadoCadastroFields` (2), `PagamentosManuaisPainel` (2), `PhoneInput` (2), `encarregado`, `professor`, `professores`, `secretarios`, `testes`, `ProfessoresDaTurma` e `financeiroShared` (1 cada).
+- **Adaptações:** `form/Select.tsx` (usado em `/financas/configuracoes/provedor`), `BuscarEstudanteSelect` (`react-select/async`), `MultiSelect` (exemplo do modelo) e o `datalist` do `TurmasPainel`.
+
+**Como fazer**
+1. A busca de estudante no servidor vira uma propriedade do próprio `SearchableSelect` (versão pesquisável); o resto da aplicação não importa `react-select`.
+2. `Select.tsx`, `MultiSelect` e o `PhoneInput` de exemplo são removidos depois de migrados os usos.
+3. Listas que vêm de dados (academias, estudantes, cursos, turmas) usam a versão pesquisável; listas curtas e fixas, a não pesquisável (sugestão).
+4. Os cartões de método de pagamento e as caixas de marcar não são seletores e ficam.
+5. Teste-guarda: reprova `<select`, `<datalist` e `react-select` fora do componente.
+
+**Entregas**
+- [ ] Busca no servidor dentro do componente · [ ] 27 nativos e adaptações substituídos · [ ] Teste-guarda, `CLAUDE.md` e conferência no navegador (claro, escuro e telemóvel)
+
+---
 
 # Fase 3 — Contas e cadastros
 
@@ -731,6 +873,53 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 
 ---
 
+### Parte 44 — Verificação do e-mail dentro do cadastro independente da academia   *(criada em 2026-12-24)*
+
+**Estado:** Pendente · **Depende de:** cadastro por solicitação (Tarefas 150 e 53, feitas) e Parte 43.
+
+**Já existe:** `POST /academia/cadastro` grava a solicitação sem provar o e-mail; a academia aprovada nasce com o e-mail por verificar e faz isso depois, pelo Guia.
+
+**Regras**
+1. O formulário passa a ter etapas: dados → **código no e-mail** → envio da solicitação.
+2. Código numérico de 6 dígitos, com os mesmos limites do 2FA: 10 minutos, 5 tentativas, reenvio após 60 segundos, 5 envios por hora; guardado só como hash, numa tabela própria (ainda não há usuário).
+3. A confirmação devolve um comprovante de **uso único**, curto e preso àquele e-mail. **Sem ele o servidor recusa a solicitação**.
+4. Mudar o e-mail depois de confirmado obriga a confirmar de novo.
+5. As rotas são públicas e limitadas por IP e por e-mail; a resposta não revela se o e-mail já tem conta.
+6. A solicitação guarda quando o e-mail foi confirmado. **Só se for aprovada**, a academia nasce com o e-mail **verificado** (evento na mesma aprovação). Reprovada, nada é marcado.
+7. Solicitações pendentes anteriores são aprovadas como hoje, com o e-mail por verificar.
+8. Academia criada pelo administrador, ou que troque de e-mail, continua a verificar como hoje.
+
+**Entregas**
+- [ ] Migration e rotas do código · [ ] Exigência na solicitação e marca na aprovação · [ ] Formulário em etapas · [ ] Testes (expirado, repetido, outro e-mail, reprovação) e `Documentação da API.md`
+
+---
+
+### Parte 45 — Um guia de configuração inicial por módulo   *(criada em 2026-12-24)*
+
+**Estado:** Pendente · **Depende de:** Partes 14 e 44.
+
+**Já existe:** um guia geral na página inicial (`GuiaConfiguracoesSection` e `GET /academia/configuracao-status`): e-mail, ano letivo, limite de faltas (opcional), cursos, matérias, turmas, estudantes e estudantes nas turmas. **Substitui a decisão da Tarefa 52** de um guia generalista.
+
+**Regras**
+1. A página inicial mostra **uma secção por módulo** que esteja **ativo** e **não configurado**. Módulo configurado, inativo, em consulta ou oculto não tem secção.
+2. O **servidor** diz os módulos, os passos e o que falta; o front-end não calcula.
+3. Os passos têm ordem dentro do módulo. Um passo que dependa de outro módulo fica bloqueado, com a ligação para o passo de origem.
+4. Passo opcional não bloqueia nem conta para concluir.
+5. A verificação do e-mail deixa de ser passo de módulo: só aparece, numa secção "Conta da instituição", quando o e-mail **ainda não** está verificado (Parte 44, regra 8).
+6. Quem vê o guia não muda (conta da academia).
+
+| Módulo | Passos do guia (sugestão, a confirmar) |
+|---|---|
+| Gestão Acadêmica | ano letivo; limite de faltas (opcional); cursos; matérias; turmas; estudantes; estudantes nas turmas; no superior, envio da guia de avaliação final |
+| Finanças | provedor de pagamento e credenciais; mensalidades; início da cobrança |
+| Facturação | NIF da academia; configuração da facturação |
+| Serviços | pelo menos um serviço configurado (transporte ou atividade) |
+| Comunicação | sem guia enquanto não houver nada a configurar (Parte 23 do Plano 1) |
+
+**Entregas**
+- [ ] `configuracao-status` por módulo, com testes por tipo de academia e combinação de módulos · [ ] Página inicial em secções · [ ] `Documentação da API.md`; como o formato da resposta muda, back e front sobem juntos
+
+---
 
 # Fase 4 — Finanças e facturação
 
@@ -818,6 +1007,8 @@ Hoje a tela `/configuracoes/pagamentos-manuais` deixa o campo "Data de início" 
 - **Demonstração gratuita** em curso não bloqueia o campo (o servidor também não a trata como plano pago).
 - O campo ganha `min` de 30 dias atrás (hoje só tem `max` igual a hoje) e o front-end valida o intervalo antes de enviar.
 - Se a consulta dos módulos falhar, o campo continua editável e o servidor decide (o front-end sozinho não é segurança).
+
+O campo usa o componente de datas da **Parte 42**.
 
 **Fora de escopo:** qualquer mudança no back-end (as regras de `data_inicio` ficam como na Tarefa 143), aceitar data futura e alterar a janela de 30 dias.
 
@@ -1033,6 +1224,29 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 
 ---
 
+### Parte 40 — Contratação conjunta de módulos   *(criada em 2026-12-24)*
+
+**Estado:** Pendente · **Depende de:** Partes 39, 41 e 43.
+
+**Já existe:** um pedido por módulo (`modulos_pedidos`), uma cobrança por pedido, e uma reserva de dívida por academia e módulo.
+
+**Regras**
+1. A academia escolhe **vários módulos de uma vez**, cada um com o seu plano (período). O limite de estudantes é **um só**, o da Gestão Acadêmica (Parte 41).
+2. O servidor cota **uma linha por módulo** e o total; há **um pedido, uma cobrança, um método de pagamento**. A Gestão Acadêmica pode ir no mesmo pedido, e isso satisfaz a Parte 39.
+3. **Tudo ou nada:** não há pagamento parcial. Cancelar, expirar ou falhar encerra o pedido inteiro.
+4. O pagamento confirmado ativa **todas as linhas**, com idempotência por (cobrança, módulo): se uma ativação falhar, a repetição completa as que faltam sem somar prazo duas vezes.
+5. Se algum dos módulos já tiver pedido aberto, o pedido conjunto é recusado inteiro (`409 pedido_pendente`, com o pedido aberto), sem criar parte dele.
+6. Cada linha **congela os seus preços** e substitui a demonstração do próprio módulo.
+7. Contratar um só módulo é o mesmo fluxo com uma linha (um único caminho no código).
+8. A atribuição manual do `fpp` também aceita vários módulos, com um só código de confirmação e um só registo de pagamento.
+9. Front-end em etapas (Parte 14): módulos → planos e limite → resumo → pagamento.
+
+**A confirmar:** (a) os **tetos de valor** dos métodos de pagamento (um total conjunto pode ultrapassá-los); (b) na Parte 19, uma factura com uma linha por módulo (sugestão); (c) os pacotes de SMS entram no conjunto só depois da Parte 23 do Plano 1.
+
+**Entregas**
+- [ ] Migration das linhas do pedido (pedidos antigos viram pedidos de uma linha) · [ ] Cotação, cobrança e ativação conjuntas, com testes de repetição, falha a meio e concorrência · [ ] Atribuição manual conjunta · [ ] Telas · [ ] `Documentação da API.md` e ordem de deploy (back antes do front)
+
+---
 
 # Fase 5 — Serviços e notificações
 
@@ -1309,7 +1523,7 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 
 **Decisões pedidas pelas Partes novas** (cada uma tem uma recomendação dentro da Parte; sem resposta, vale a recomendação)
 1. **Ordem das fases** (cache e fundações antes das Partes 2 e 3; Comunidade no fim), ver "Ordem de execução".
-2. **Cache (11):** o servidor tem **uma só instância** no Render? Posso guardar dados pessoais só na memória da aba (recomendado), ou quer persistir no navegador?
+2. **Cache (11):** o servidor tem **uma só instância** no Render?
 3. **Facturação (19 a 21), a confirmar com o contabilista:** (a) receber um pagamento e **não emitir documento** quando o pagador não tem NIF é aceitável perante a AGT, ou é preciso manter o consumidor final? (b) o vencimento da FT emitida no ato do pagamento; (c) o formato do NIF de pessoa singular (pergunta 9 do Plano 1); (d) os valores iniciais de isenção dos itens de educação (pergunta 4 do Plano 1).
 4. **NIF (20):** com o NIF da academia em falta, o **prazo do plano continua correndo** ou só começa quando houver NIF? A demonstração gratuita fica fora do bloqueio?
 5. **Prazo do plano (18):** manter 1 mês = 30 dias (anual = 360 dias) ou usar meses de calendário?
@@ -1327,6 +1541,9 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 16. **Efeitos do bloqueio (33):** enquanto durar, o estudante vinculado não consegue apagar a própria conta, o desvinculado não consegue voltar e a academia não liberta vaga por desvinculação. Aceita? (Adotado: sim.)
 17. **Provedores (36):** há um passo a passo de adesão do **PayPay**? E o "0,004" da Intelize corresponde a 0,4%? (O texto fica como está; é só para saber.)
 18. **Credenciais de teste** da AppyPay e do PayPay (34).
+19. **Renovação de um complementar sem Gestão Acadêmica paga para essa data (41):** vale o último limite contratado?
+20. **Contratação conjunta (40):** quais são os tetos de valor dos seus métodos de pagamento?
+21. **Guias (45):** os passos por módulo da tabela estão certos?
 
 **Perguntas ainda por fazer à Intelize (37).** Ela respondeu quem envia as credenciais, mas **não respondeu sobre os webhooks**.
 - Têm webhooks que avisem o nosso sistema do estado de um pagamento em tempo real?
@@ -1391,4 +1608,5 @@ Preencher a cada entrega.
 | 2026-12-22 | 33 (implementada ✅); 34 (parcial) | 156 | 60 | **Parte 33** (front-end): sobre a correção do «Cancelar» da Tarefa 59, ações de situação acadêmica sem clique e nomes completos. **Parte 34** (API 8.3.0, migration 162): bloco `referencia` em toda cobrança REF, perda na consulta corrigida, tela com entidade, referência, valor, validade e copiar. **Falta:** gerar e pagar uma referência no ambiente de teste da AppyPay e do PayPay. Também: grafia «acadêmico/a» nos dois repositórios |
 | 2026-12-23 | 35 e 32 (implementadas ✅); 3 (parcial) | 157 | 61 | A primeira instituição passa para janeiro de 2027. **Parte 3** (API 9.0.0): avaliação final do superior fixa no código, configuração removida, avisos e página própria da guia; falta o mecanismo da instituição. **Parte 35** (migration `163`): limite sem teto e passo opcional. **Parte 32**: selo de recálculo, filtro e aviso. Apagado o manual da avaliação final configurável |
 | 2026-12-23 | 14 (correções) | — | 62 | Só front-end. **Gestão de Cobranças** só da academia (o administrador via um item cuja tela o recusava); auditoria de todas as páginas por tipo e guarda genérico no manifesto. Etapas do provedor: **"← Passo anterior"** recua no histórico (nome da etapa feita igual), **"Voltar para provedores"** sai do assistente. Página do provedor sem o card "Antes de configurar" e sem manual; regras do provedor no manual de `/financas/configuracoes` |
+| 2026-12-24 | 39 a 45 (novas); 11 (ajustada) | — | — | Só plano. Fases 2, 3 e 4: Gestão Acadêmica obrigatória, contratação conjunta, limite único de estudantes, DatePicker e seletor únicos, verificação do e-mail no cadastro, guia por módulo. Preços da tabela da Parte 41 conferidos executando `calculo.go` e `catalogo.go` |
 | | | | | |
