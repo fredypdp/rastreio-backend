@@ -4,6 +4,8 @@ Atualizado em 2026-12-19. Este plano e o `Plano de Atualizações 1.md` são **p
 
 Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano de cursos técnicos, antiga 16) já tem itens implementados (Tarefas 116, 117 e 134).
 
+**Atualização de 2026-12-23 (Tarefa 157 no back-end, API 9.0.0, migration 163; Tarefa 61 no front-end):** a **primeira instituição real passa a entrar em janeiro de 2027**. As Partes **35** e **32** estão **implementadas ✅** e a **Parte 3** está **parcial**: a estrutura fixa no código está feita e a configuração por academia foi removida (antes do mecanismo, com a sua concordância, porque não há nenhuma nota registada em produção); **falta o mecanismo da primeira instituição**, que depende da guia dela. Base: `main` @ `bcea630` (back-end) e `e2d4584` (front-end).
+
 **Atualização de 2026-12-22 (só plano):** a **Parte 11** foi dividida em etapas (11-1 a 11-6), a começar pelo canal único de requisições no front-end. Entraram a **Fase 0 — Correções imediatas** (**Parte 33**: «Cancelar» que aprova solicitações, bloqueio e novos nomes da interrupção, desvinculação e revinculação; **Parte 34**: entidade e referência no pagamento por referência e documentação de finanças) e as **Partes 35** (limite de faltas sem teto e passo opcional no Guia), **36** (página de provedores e adesão à Intelize), **37** (integração com a Intelize) e **38** (regras de situação acadêmica por instituição). Base conferida: back-end `main` @ `12ebc53` e front-end `main` @ `52ade5b`, por leitura do código; **nada foi executado**.
 
 **Base lida em 2026-12-15:** back-end `main` @ `f42a677` (Tarefa 149) e front-end `main` @ `165a8b9` (Tarefa 52), por clonagem dos repositórios `rastreio-backend` e `rastreio-frontend`. Tudo o que aparece como "já existe" nas Partes novas foi conferido nesse código; o que não foi conferido está dito.
@@ -11,6 +13,7 @@ Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano
 **Sincronização de 2026-12-17:** back-end `main` @ `5f8a8e9` (Tarefa 150, API 7.4.0) e front-end `main` @ `87ac444` (Tarefa 53), por clonagem. Entraram as **Partes 27, 29 e 28** (criadas em 2026-12-14 pela Tarefa 150 como Partes 11, 12 e 13; **renumeradas** porque aqui as Partes 11 a 26 já estavam em uso) e o **Estado da Parte 17** passou a Parcial (botões de anular e cancelar desabilitados no front-end pela Tarefa 53). O que a Tarefa 150 e a 53 citam como "Parte 11", "Parte 12" e "Parte 13 do Plano 2" são as Partes **27, 28 e 29** deste arquivo. Não foram executados testes nesta sincronização; a leitura foi do plano, do commit e do documento da Tarefa 150.
 
 **Atualização de 2026-12-19 (Tarefa 152 no back-end, API 7.6.0; Tarefa 55 no front-end):** implementada a **Parte 30** (demonstração gratuita só para quem não paga) e, do Plano 1, a **Parte 28 em parte** (reenvio de credenciais de secretário, professor e encarregado). A **Parte 15** ganha o botão **"Reenviar credenciais"** do encarregado (a rota já existe). Nasce a **Parte 31** (credenciais do secretário por e-mail também no cadastro).
+**Sincronização de 2026-12-24 (GitHub):** back-end `main` @ `879b3ca` (Tarefas 155, 156 e 157; API 9.0.0; migration 163) e front-end `main` @ `9c3260f` (Tarefas 58 a 62). O commit `879b3ca` (assunto «docs(plano)») levou também toda a Tarefa 157, que estava aplicada na árvore local, e o plano que trouxe sobrescreveu as alterações que a 157 fizera ao plano; foram reunidas aqui a partir do zip original da 157 (fusão a três vias, sem conflito de conteúdo). Verificado sobre este `main`: sem marcadores de conflito nem números de tarefa repetidos; bateria completa do back-end (33 pacotes `ok`) e do front-end (162 testes); no navegador, contra o servidor real, os avisos da Tarefa 61 (administrador e superior), o passo opcional do limite de faltas no Guia e a ausência de 404/500 do administrador. **Não verificado no navegador:** o limite de faltas acima de 500 e o filtro «Só recalculadas» (ver o achado abaixo; o back-end está coberto por testes). **Achado, anterior à 157 e à 62:** `POST /admin/definir-ano-letivo-geral` devolve 409 `column "ano_letivo" does not exist`, porque `validarDefinicaoGlobalPermitida` (Tarefa 129) ainda lê `projection_academias.ano_letivo`, coluna que a migration `154_ano_letivo_academia_agregado_proprio.sql` apagou; num banco construído pelas migrations o administrador não consegue definir o ano letivo global, e sem ele as academias não definem o seu. **A decidir se entra como Parte nova.**
 **Atualização de 2026-12-23 (Tarefa 62, só front-end):** correções da **Parte 14** depois do uso: **Gestão de Cobranças deixa de aparecer ao administrador** (a tela já o recusava) com auditoria de todas as páginas por tipo e um guarda genérico; o botão das etapas do provedor passa a **"← Passo anterior"** (recua no histórico, e o nome de uma etapa já feita faz o mesmo) e o "Voltar" do cartão a "Voltar para provedores"; a página do provedor perde o card da nota e o manual (as regras passam para o manual de `/financas/configuracoes`).
 **Atualização de 2026-12-22 (Tarefa 156 no back-end, API 8.3.0, migration 162; Tarefa 60 no front-end):** a **Parte 33** está **implementada ✅** e a **Parte 34** está **parcial** (falta gerar e pagar uma referência no ambiente de teste da AppyPay e do PayPay), sobre `main` @ `5a6a130` (back-end) e `81c62f9` (front-end).
 
@@ -28,7 +31,7 @@ Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano
 - **Regras novas deste plano**, que valem também para o Plano 1 e entram no `CLAUDE.md` de cada repositório na primeira entrega que as tocar:
   - **Regra 21 — Acesso por período de vínculo** (Parte 13, implementada ✅ na Tarefa 154; no `CLAUDE.md` do back-end).
   - **Regra 22 — Todo fato registra a academia e as partes envolvidas** (Parte 13, implementada ✅ na Tarefa 154; no `CLAUDE.md` do back-end).
-  - **Regra 23 — A primeira instituição real (ensino superior) entra em pouco tempo (2026-12-15): nenhuma mudança de estrutura perde dado.** Migrations **preservam e migram** os dados existentes. Antes de a primeira instituição começar só há dados de demonstração e teste, e essa é a janela mais barata para mudar estrutura (por isso as Partes 2 e 3 vão primeiro). "Sem academias, sem migração e sem legado", que várias Partes diziam, **deixou de valer para dados**; continua valendo para **código morto** (não se mantém rota nem campo que ninguém usa mais, depois de migrar).
+  - **Regra 23 — A primeira instituição real (ensino superior) entra em janeiro de 2027: nenhuma mudança de estrutura perde dado.** Migrations **preservam e migram** os dados existentes. Antes de a primeira instituição começar só há dados de demonstração e teste, e essa é a janela mais barata para mudar estrutura (por isso as Partes 2 e 3 vão primeiro). "Sem academias, sem migração e sem legado", que várias Partes diziam, **deixou de valer para dados**; continua valendo para **código morto** (não se mantém rota nem campo que ninguém usa mais, depois de migrar).
   - **Regra 24 — Toda rota de escrita declara as chaves de cache que invalida** (Parte 11).
 - Tarefas, enumeração, documentos de tarefa, ordem de deploy e atualização deste arquivo seguem o mesmo método do Plano 1 ("Como acompanhar o andamento").
 - **(sugestão)** = regra acrescentada por mim para fechar lacuna; pode ser cortada. **(a confirmar)** = decisão pendente.
@@ -45,9 +48,9 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | **0 — Correções imediatas** | 33 | Situação acadêmica: corrigir o «Cancelar» que aprova, bloquear as ações e dar nomes completos *(urgente)* | — | **Implementado ✅** (front-end Tarefas 59 e 60) | 59 · 60 (front) |
 | | 34 | Pagamento por referência: entidade e referência sempre devolvidas, guardadas e mostradas; documentação de finanças *(urgente)* | Parte 8 do Plano 1 (feita) | **Parcial** (falta o pagamento de ponta a ponta no ambiente de teste) | 156 (back) · 60 (front) |
 | **1 — Notas e avaliação final do superior (antes da primeira instituição)** | 2 | Notas e faltas só por professores + recálculo da avaliação final *(antiga 13)* | Parte 4 do Plano 1 | **Implementado ✅** (back-end Tarefa 153; front-end Tarefa 56) | |
-| | 3 | Avaliação final do ensino superior fixa no código *(antiga 14)* | Parte 2 do Plano 1; Parte 2 | Pendente | |
-| | 35 | Limite de faltas sem teto e passo opcional no Guia de Configuração | Tarefa 117 (feita) | Pendente | |
-| | 32 | Mostrar o recálculo da avaliação final nas telas (resultado anterior, motivo e aviso) *(criada em 2026-12-20)* | Parte 2 (feita); Parte 3 (as telas do superior mudam com ela) | Pendente | |
+| | 3 | Avaliação final do ensino superior fixa no código *(antiga 14)* | Parte 2 do Plano 1; Parte 2 | **Parcial** (falta o mecanismo da primeira instituição) | 157 (back) · 61 (front) |
+| | 35 | Limite de faltas sem teto e passo opcional no Guia de Configuração | Tarefa 117 (feita) | **Implementado ✅** | 157 (back) · 61 (front) |
+| | 32 | Mostrar o recálculo da avaliação final nas telas (resultado anterior, motivo e aviso) *(criada em 2026-12-20)* | Parte 2 (feita); Parte 3 (as telas do superior mudam com ela) | **Implementado ✅** | 157 (back) · 61 (front) |
 | **2 — Urgências e fundações do painel** | 11 | Cache do painel com invalidação por aviso do servidor *(urgente)* | — | Pendente | |
 | | 30 | **Urgente:** demonstração gratuita não pode estar habilitada quando a academia tem plano ou módulo pago em curso | Parte 9 do Plano 1 (feita) | Implementado | 152 (back) · 55 (front) |
 | | 12 | Terminologia e textos (Disciplina e Cadeira; "sistema de gestão"; frase da assinatura) | — | Implementado ✅ (2026-12-22) | 154 (back) · 57 (front) |
@@ -84,7 +87,7 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 ## Ordem de execução e por quê
 
 0. **Fase 0 — antes de tudo.** A **Parte 33** corrige um defeito que **aprova** pedidos quando a pessoa cancela. A **Parte 34** repõe o pagamento por referência, que sem a entidade e a referência não funciona. A 33 é pequena e só de front-end: vai primeiro.
-1. **Fase 1 — antes da primeira instituição começar.** A primeira instituição real (ensino superior) entra em pouco tempo. As **Partes 2 e 3** mexem em notas, faltas e avaliação final; feitas **antes** do uso real só há dados de demonstração e teste, e depois toda mudança precisa migrar dados reais (regra 23). A **Parte 2** primeiro e a **Parte 3** junto dela (a limpeza da configuração de avaliação final por academia é a mesma tarefa, e a 3 espera a 2). No Plano 1, a Parte 24 depende da **Parte 2 deste plano**. A **Parte 35** é pequena e entra depois da 3: a instituição define o limite de faltas quando prepara o ano letivo.
+1. **Fase 1 — antes da primeira instituição começar.** A primeira instituição real (ensino superior) entra em janeiro de 2027. As **Partes 2 e 3** mexem em notas, faltas e avaliação final; feitas **antes** do uso real só há dados de demonstração e teste, e depois toda mudança precisa migrar dados reais (regra 23). A **Parte 2** primeiro e a **Parte 3** junto dela (a limpeza da configuração de avaliação final por academia é a mesma tarefa, e a 3 espera a 2). No Plano 1, a Parte 24 depende da **Parte 2 deste plano**. A **Parte 35** é pequena e entra depois da 3: a instituição define o limite de faltas quando prepara o ano letivo.
 2. **Fase 2.** O cache (11) vem **primeiro** por ser urgente para o início de uso e porque toda tela nova que nasce depois já deve usar a camada de cache. A terminologia (12) vem cedo para as telas novas já saírem com os termos certos; ambas mexem muito no front-end, então **uma tarefa por vez** nele. A regra de vínculo (13, back-end) e o manifesto de páginas (14, front-end) podem andar em paralelo; a Parte 15 precisa da 13. **A Parte 30 (urgente) abre a fase, antes até do cache:** é uma regra de negócio do back-end, pequena, que impede a demonstração gratuita em academia que já paga. A Parte 11 anda por etapas: a **11-1** (canal único no front-end) pode começar já e não muda comportamento.
 3. **Fase 3.** A **correção urgente da Parte 9** (BI do encarregado passa para a conta dele) abre a fase e é pré-requisito do NIF do pagador (Parte 20) e da página de Encarregados (15). Depois, a 15 e o resto da Parte 9 (passaporte). A **Parte 31** (credenciais do secretário por e-mail no cadastro) é pequena e independente: pode entrar a qualquer momento da fase; se a **Parte 24** for feita antes, ela entrega a escolha de canal e a 31 só a usa.
 4. **Fase 4.** A **Parte 36** abre a fase: a adesão à Intelize demora em média de 1 a 3 meses, por isso o passo a passo deve chegar cedo às instituições; a **37** (integração) corre enquanto elas esperam as credenciais. Depois, primeiro o que reduz conflito e erro (10, 16, 17, 18); depois a facturação em ordem de dependência: **19 (sequência FT→RC) → 20 (NIF) → 21 (isenção e catálogo)**; as **multas (22)** por último, porque precisam da reserva de dívida (16), do catálogo de cobranças (21) e de um executor de tarefas agendadas.
@@ -92,7 +95,7 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 6. **Fase 6.** **5 e 8** (já liberadas), **4**, **6** e, por último, a **7**, que espera a Parte 2 (Fase 1).
 7. **Fase 7.** A Comunidade (1) está **bloqueada** pela definição do preço e do plano do módulo; sem plano contratável ela não pode ser entregue. O guia de Ajuda (26) pode sair numa primeira versão antes, e é atualizado por todas as outras.
 
-**Atenção, ordem a confirmar:** em 2026-12-12 as **Partes 2 e 3** já estavam decididas como a próxima tarefa, e a **Parte 1** e a **Parte 10** como as primeiras do plano. Agora as **Partes 2 e 3 abrem o plano** (a primeira instituição real entra em pouco tempo), o cache e as fundações vêm logo a seguir por serem urgentes para o início de uso, e a Comunidade foi para o fim porque está bloqueada pelo preço. Se você prefere outra ordem, é só trocar as fases; as dependências acima não mudam.
+**Atenção, ordem a confirmar:** em 2026-12-12 as **Partes 2 e 3** já estavam decididas como a próxima tarefa, e a **Parte 1** e a **Parte 10** como as primeiras do plano. Agora as **Partes 2 e 3 abrem o plano** (a primeira instituição real entra em janeiro de 2027), o cache e as fundações vêm logo a seguir por serem urgentes para o início de uso, e a Comunidade foi para o fim porque está bloqueada pelo preço. Se você prefere outra ordem, é só trocar as fases; as dependências acima não mudam.
 
 **Numeração:** as Partes 2 a 9 foram as Partes 13 a 20 do Plano 1 (13→2, 14→3, 15→4, 16→5, 17→6, 18→7, 19→8, 20→9). A Parte 10 foi criada em 2026-12-06; as Partes 11 a 26 foram criadas em 2026-12-15; as Partes 27, 28 e 29 foram pedidas em 2026-12-14 (Tarefa 150, que as chamou de 11, 12 e 13) e renumeradas em 2026-12-17; a Parte 30 foi criada em 2026-12-18, a Parte 31 em 2026-12-19 (Tarefa 152) e a **Parte 32 em 2026-12-20**; as Partes 33 a 38 foram criadas em 2026-12-22. Tarefas e commits anteriores a 2026-12-05 citam os números antigos.
 
@@ -243,7 +246,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 # Fase 1 — Notas e avaliação final do superior, antes da primeira instituição começar
 
-*A primeira instituição real (ensino superior) entra em pouco tempo e hoje só há dados de demonstração e teste. Estas duas Partes mexem em notas, faltas e avaliação final, e ficam mais baratas antes do uso real (regra 23). A Parte 3 vai junto da 2.*
+*A primeira instituição real (ensino superior) entra em janeiro de 2027 e hoje só há dados de demonstração e teste. Estas duas Partes mexem em notas, faltas e avaliação final, e ficam mais baratas antes do uso real (regra 23). A Parte 3 vai junto da 2.*
 
 ### Parte 2 — Notas e faltas só por professores + recálculo da avaliação final ✅   *(antiga Parte 13 do Plano 1)*
 
@@ -299,7 +302,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 ### Parte 3 — Avaliação final do ensino superior fixa no código   *(antiga Parte 14 do Plano 1)*
 
-**Estado:** Pendente · **Depende de:** Parte 2 do Plano 1 e Parte 2 deste plano (antiga 13)
+**Estado:** Parcial (2026-12-23, back-end Tarefa 157, API 9.0.0; front-end Tarefa 61; falta o mecanismo da primeira instituição) · **Depende de:** Parte 2 do Plano 1 e Parte 2 deste plano (antiga 13)
 
 **Já existe:** o modelo do **escolar já é fixo** (`regraAvaliacaoFinalEscolarFixa`). O **superior é configurável** pela academia (`POST/PUT/DELETE /academia/avaliacao-final/regras` com fórmula, e `/academia/categorias-nota`); há um manual em `docs/`. O código morto do registro manual da avaliação final (`RegistrarAvaliacaoFinal` e afins) **sai na Parte 2 deste plano (antiga 13)**; aqui só sobram as rotas e a lógica de regras configuráveis (`avaliacao_final_regras.go`, incluindo `getRegraAvaliacaoFinalPorID`).
 
@@ -309,27 +312,33 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - A estrutura atual vira **só a base**: o contrato do que um mecanismo recebe e devolve. Deixa de ser configurável.
 - Cada academia de ensino superior tem **seu mecanismo no código**, ligado à academia por identificador estável. Removem-se as rotas e telas de configuração do superior.
 - Academia superior **sem mecanismo**: o recurso fica **desabilitado** e a avaliação final **não é calculada** (nunca um padrão silencioso). Enquanto uma academia de ensino superior estiver com o recurso desabilitado: (a) os **administradores** recebem **aviso** (alerta que persiste, não só uma vez, e a lista de academias superiores sem mecanismo fica visível a eles); (b) a **própria academia** é avisada de que o recurso está desabilitado, com texto genérico e **sem detalhes da tecnologia do Spuri** (ex.: "Avaliação final indisponível no momento"; regra 10).
-- **A primeira instituição real é de ensino superior e entra em pouco tempo; hoje nenhuma instituição está ativa.** O melhor é fazer esta Parte **antes** de ela começar a usar o sistema: só existem dados de demonstração e teste, e a remoção é quase só código. Mesmo assim vale a regra 23. Ordem da tarefa: **(1)** ler do banco de produção o que existe de configuração e de categorias (dado de demonstração, a preservar até a remoção); **(2)** escrever o mecanismo da instituição no código a partir da **guia dela**; **(3)** provar com testes que ele calcula como a guia manda e, onde houver avaliações de demonstração já calculadas, que o cálculo não muda em silêncio; **(4)** publicar o mecanismo e só então **remover** as rotas, as telas e, por último, as tabelas de configuração, em entregas separadas. Academia superior nova só tem avaliação final depois que o mecanismo dela for implementado e publicado (consequência de fixar tudo no código).
+- **A primeira instituição real é de ensino superior e entra em janeiro de 2027; hoje nenhuma instituição está ativa.** O melhor é fazer esta Parte **antes** de ela começar a usar o sistema: só existem dados de demonstração e teste, e a remoção é quase só código. Mesmo assim vale a regra 23. Ordem da tarefa: **(1)** ler do banco de produção o que existe de configuração e de categorias (dado de demonstração, a preservar até a remoção); **(2)** escrever o mecanismo da instituição no código a partir da **guia dela**; **(3)** provar com testes que ele calcula como a guia manda e, onde houver avaliações de demonstração já calculadas, que o cálculo não muda em silêncio; **(4)** publicar o mecanismo e só então **remover** as rotas, as telas e, por último, as tabelas de configuração, em entregas separadas. Academia superior nova só tem avaliação final depois que o mecanismo dela for implementado e publicado (consequência de fixar tudo no código).
 - **Categorias de nota do superior (`/configuracoes/categorias-nota`): decisão de 2026-12-15, a estrutura se mantém e as categorias viram fixas no código.** A base fixa vale para **todos os semestres** do ensino superior angolano: **2 provas parcelares, 1 exame final e 1 exame de recurso** (**Prova Parcelar 1** `pp1`, **Prova Parcelar 2** `pp2`, **Exame Final** `exame_final`, **Exame de Recurso** `exame_recurso`). **Depois do exame de recurso**, cada instituição segue o seu próprio modelo de **provas de recuperação**, que o **mecanismo dela acrescenta como categorias adicionais**, conforme a guia. A página `/configuracoes/categorias-nota` e as rotas de **escrita** (`POST` e `DELETE`, e as `async`) saem; a **leitura** (`GET /academia/categorias-nota` e `GET /estudante/categorias-nota`) continua e passa a devolver as quatro fixas mais as adicionais do mecanismo, de modo que `NotasAcademia`, `NotasAdmin` e `NotasEstudante` seguem funcionando (função `categoriasSuperioresDoAno`). A regra de **anos acadêmicos** que hoje existe nas categorias (a constante `ANOS_COM_EXAME`) **deixa de valer para o superior**, porque as quatro se aplicam a todo semestre; no nível escolar ela continua como hoje. **Dados de demonstração e teste:** a tarefa confere os códigos que as notas existentes usam; se houver códigos diferentes de `pp1` e `pp2`, o mecanismo leva um **mapa dos antigos para os novos** aplicado na leitura (notas lançadas não se reescrevem, regra 23); se não houver, não há nada a mapear.
 - **O envio da guia de avaliação final muda de lugar** (pedido de 2026-12-15): sai do **Guia de Configuração** (o passo "Enviar o guia de avaliação final", em `useAcademiaConfiguracaoStatus.ts`, e o campo `guia-avaliacao-final` de `GET /academia/configuracao-status`) e deixa de ficar embutido em `/avaliacoes/avaliacoes-finais`. Passa para uma **página própria** dentro de `/avaliacoes/` (sugestão de caminho: `/avaliacoes/guia-avaliacao-final`; a página dos administradores continua em `/avaliacoes/guias-avaliacao-final`), com o mesmo componente (`GuiaAvaliacaoFinalAcademia`), entrada na barra lateral e no manifesto de páginas (Parte 14) e o módulo e a permissão de hoje.
 - O nível escolar não muda.
 
 **Entregas**
-- [ ] Contrato do mecanismo e registro por academia
-- [ ] Mecanismo da primeira instituição a partir da guia dela, com testes (e preservação de qualquer dado de demonstração, regra 23), e só depois a remoção
-- [ ] Quatro categorias fixas (`pp1`, `pp2`, `exame_final`, `exame_recurso`) mais as adicionais do mecanismo (recuperações); leitura mantida; escrita e página removidas; mapa de códigos antigos só se houver notas de demonstração com outros códigos
-- [ ] Página própria da guia de avaliação final; passo e campo removidos do Guia de Configuração e do `configuracao-status` (remoção de campo: versão MAJOR da API, junto dos campos obsoletos já marcados)
-- [ ] Rotas de configuração do superior removidas
-- [ ] Aviso aos administradores e à academia (texto genérico) enquanto o recurso estiver desabilitado
-- [ ] Front-end: telas de configuração removidas
-- [ ] Documentação da API atualizada
+- [x] Contrato do mecanismo e registro por academia
+- [ ] Mecanismo da primeira instituição a partir da guia dela, com testes (e preservação de qualquer dado de demonstração, regra 23), e só depois a remoção **Pendente: aguarda a guia.**
+- [x] Quatro categorias fixas (`pp1`, `pp2`, `exame_final`, `exame_recurso`) mais as adicionais do mecanismo (recuperações); leitura mantida; escrita e página removidas; mapa de códigos antigos só se houver notas de demonstração com outros códigos
+- [x] Página própria da guia de avaliação final; passo e campo removidos do Guia de Configuração e do `configuracao-status` (remoção de campo: versão MAJOR da API, junto dos campos obsoletos já marcados)
+- [x] Rotas de configuração do superior removidas
+- [x] Aviso aos administradores e à academia (texto genérico) enquanto o recurso estiver desabilitado
+- [x] Front-end: telas de configuração removidas
+- [x] Documentação da API atualizada
 
 **Como entra cada academia:** sempre que uma instituição de ensino superior for integrada, **você entrega as regras de avaliação dela** e isso habilita o recurso (cada mecanismo é uma tarefa pequena). A entrada pendente agora é a da **primeira instituição**: você me entrega a guia de avaliação dela (a configuração que existir no banco é só de demonstração).
+
+**Como ficou (2026-12-23)**
+- O mecanismo é um ficheiro em `internal/avaliacaosuperior` que chama `Registrar(codigo_academia, …)`. Se a guia pedir uma conta que as fórmulas não exprimem, a tarefa do mecanismo alarga o contrato.
+- A configuração foi removida **antes** do mecanismo (mudança de ordem aprovada em 2026-12-23). Não há notas em produção, por isso não há mapa de códigos antigos.
+- As tabelas `projection_regras_avaliacao_final` e `projection_categorias_nota` **ficam** (sem escrita); apagá-las é uma entrega separada.
+- `avaliacoes.configurar` fica só para o envio da guia.
 
 
 ### Parte 35 — Limite de faltas sem teto e passo opcional no Guia   *(criada em 2026-12-22)*
 
-**Estado:** Pendente · **Depende de:** Tarefa 117 (feita)
+**Estado:** Implementado ✅ em 2026-12-23 (back-end Tarefa 157, migration 163; front-end Tarefa 61) · **Depende de:** Tarefa 117 (feita)
 
 **Já existe (conferido em 2026-12-22):** o teto de **500** está em quatro lugares: `MaxLimiteFaltasPorPeriodo` (`internal/cadastros/faltas_configuracao.go`), o `CHECK` da migration 130, `LIMITE_MAX` (`ConfiguracaoFaltas.tsx`) e a `Documentação da API.md`. A página `/faltas/configuracoes` já define o limite e a reprovação por faltas. O Guia de Configuração (`useAcademiaConfiguracaoStatus.ts`) **não tem** esse passo, e cada passo só abre quando todos os anteriores estão concluídos.
 
@@ -340,16 +349,18 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - O estado do passo vem do servidor (`GET /academia/configuracao-status`), como os outros. Com o módulo Gestão Acadêmica inativo, vale o bloqueio que a página já tem.
 
 **Entregas**
-- [ ] Migration nova que troca o `CHECK` por "a partir de 1"; validação e testes no back-end
-- [ ] Tela sem teto e `Documentação da API.md`
-- [ ] Passo opcional no `configuracao-status`, no Guia e no resumo do painel, com teste de que não bloqueia os seguintes
+- [x] Migration nova que troca o `CHECK` por "a partir de 1"; validação e testes no back-end
+- [x] Tela sem teto e `Documentação da API.md`
+- [x] Passo opcional no `configuracao-status`, no Guia e no resumo do painel, com teste de que não bloqueia os seguintes
+
+**Como ficou (2026-12-23):** o máximo aceito é o da coluna (`2147483647`).
 
 ---
 
 
 ### Parte 32 — Mostrar o recálculo da avaliação final nas telas   *(criada em 2026-12-20)*
 
-**Estado:** Pendente · **Depende de:** Parte 2 (feita) · **Convém depois da Parte 3**, porque as telas de avaliação do superior mudam com ela e não vale a pena mexer nelas duas vezes
+**Estado:** Implementado ✅ em 2026-12-23 (back-end Tarefa 157; front-end Tarefa 61) · **Depende de:** Parte 2 (feita) · **Convém depois da Parte 3**, porque as telas de avaliação do superior mudam com ela e não vale a pena mexer nelas duas vezes
 
 **Já existe (Parte 2, Tarefa 152):** quando uma nota ou falta muda, a avaliação final é refeita sozinha e a API **já devolve** em cada avaliação os campos `recalculada_em`, `nota_final_anterior`, `aprovado_anterior` e `motivo_recalculo` (em `GET /avaliacoes`, `/aprovacoes`, `/reprovacoes` e `/avaliacoes-estudante/:codigo`). **Nenhuma tela mostra esses campos.** O professor só vê a mensagem "a avaliação final é recalculada" ao gravar. Quem consulta a avaliação (academia, secretário, estudante, encarregado) não tem como saber que o resultado mudou nem por quê.
 
@@ -363,14 +374,17 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - Textos pelo glossário da Parte 12 (Disciplina e Cadeira; sistema de gestão); sem preço e sem dado de outra academia (regras 21 e 22).
 
 **Entregas**
-- [ ] Componente único do selo e do "antes e depois", usado por todas as telas de avaliação
-- [ ] Telas: avaliações da academia, aprovações, reprovações, avaliações do estudante (academia e área do estudante), área do encarregado, e a consulta do professor
-- [ ] Aviso ao estudante quando o resultado mudou; filtro "Só recalculadas"
-- [ ] Campo opcional `recalculo_pendente` na API (se mantido) e documentação da API atualizada
-- [ ] Testes de tela (com e sem recálculo; mudou o resultado e não mudou) e de API (o campo novo)
+- [x] Componente único do selo e do "antes e depois", usado por todas as telas de avaliação
+- [ ] Telas: avaliações da academia, aprovações, reprovações, avaliações do estudante (academia e área do estudante), área do encarregado, e a consulta do professor **Feito onde há tela: academia, administrador, estudante e encarregado (que usa a tela do estudante). Não existem telas de aprovações, reprovações, avaliações de um estudante pela academia, nem consulta de avaliação do professor; nada novo foi aberto.**
+- [x] Aviso ao estudante quando o resultado mudou; filtro "Só recalculadas"
+- [x] Campo opcional `recalculo_pendente` na API (se mantido) e documentação da API atualizada
+- [x] Testes de tela (com e sem recálculo; mudou o resultado e não mudou) e de API (o campo novo)
 - [ ] Texto da página "Ajuda" (Parte 26) sobre o recálculo, quando a Parte 26 existir
 
----
+**Como ficou (2026-12-23)**
+- `motivo_recalculo` passou a separar `antes:` e `agora:`, e a API devolve `avaliacoes_anuladas`. Motivos antigos aparecem como texto.
+- Não há exportação de avaliações, por isso nada a acrescentar nela.
+- O texto da «Ajuda» espera a Parte 26.
 
 ---
 
@@ -381,7 +395,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 ### Parte 11 — Cache do painel com invalidação por aviso do servidor   *(urgente)*
 
-**Estado:** Pendente · **Depende de:** nada (mexe em `src/lib/api/` do front-end e em pontos novos do back-end) · **Urgência:** pedido de 2026-12-15, urgente por causa da primeira instituição real, que entra em pouco tempo. O NeonDB (plano gratuito: 100 horas de computação por mês e suspensão após 5 minutos parado) é o recurso que mais encarece cada consulta repetida.
+**Estado:** Pendente · **Depende de:** nada (mexe em `src/lib/api/` do front-end e em pontos novos do back-end) · **Urgência:** pedido de 2026-12-15, urgente por causa da primeira instituição real, que entra em janeiro de 2027. O NeonDB (plano gratuito: 100 horas de computação por mês e suspensão após 5 minutos parado) é o recurso que mais encarece cada consulta repetida.
 
 **Já existe (conferido em 2026-12-15, front-end `main` @ `165a8b9`):** nenhum cache de dados. Cada abertura de página chama a API de novo; o `package.json` não tem SWR nem React Query, e o armazenamento do navegador só guarda rascunhos de formulário (`massaDraft`, `notasDraft`, `faltasDraft`) e o tema. No back-end, nenhuma resposta traz validador (`ETag`) nem versão de dado.
 
@@ -986,7 +1000,7 @@ Hoje a tela `/configuracoes/pagamentos-manuais` deixa o campo "Data de início" 
 - **A multa é uma cobrança própria**, do tipo `multa`, ligada à mensalidade de origem (valor calculado no servidor, validado, `NUMERIC(14,2)`). Entra no catálogo de cobranças da Parte 21, com a sua regra fiscal, e usa a reserva de dívida da Parte 16, de modo que **nunca nasce duas vezes** para o mesmo atraso (regra 8).
 - **Geração automática sem consulta periódica ao banco** (NeonDB): uma tarefa dorme até a próxima data em que alguma multa vence (a mais próxima de todas as academias com mecanismo) e, ao acordar, gera as devidas. No arranque, ela se reconstrói com **uma** consulta.
 - **Pagar a mensalidade antes do limite** não gera multa. **Anular a mensalidade** cancela a multa pendente (as pagas nunca se tocam, regra 7).
-- **Sem efeito retroativo:** o mecanismo registra a **data em que entrou em vigor** e só atinge mensalidades cujo limite passa **depois** dela (a primeira instituição real entra em breve, regra 23).
+- **Sem efeito retroativo:** o mecanismo registra a **data em que entrou em vigor** e só atinge mensalidades cujo limite passa **depois** dela (a primeira instituição real entra em janeiro de 2027, regra 23).
 - **Dispensar uma multa** (perdão) continua sendo uma ação da academia, com motivo e auditoria. Como mexe em dinheiro, **fica a confirmar** se a academia pode fazê-lo sozinha ou só os administradores, já que a ideia é manter tudo sob o nosso controle por enquanto.
 - O pagador **vê a multa quando ela nasce**, como linha própria com a explicação; o aviso (e-mail e, se a academia ligou o SMS, SMS) usa o catálogo de notificações (Partes 24 e 25 do Plano 1 e a Parte 24 deste plano).
 - **O vencimento da FT** (Parte 19) pode usar a data limite do mecanismo, nas academias que o têm (**a confirmar**).
@@ -1289,7 +1303,7 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 
 **Entradas de sempre**
 - **Preço e planos do módulo Comunidade** (Parte 1).
-- **Parte 3:** as regras de avaliação de cada instituição de ensino superior, **sempre que uma for integrada** (você as entrega no momento); a da **primeira instituição**, que entra em pouco tempo, é a próxima e a mais urgente.
+- **Parte 3:** as regras de avaliação de cada instituição de ensino superior, **sempre que uma for integrada** (você as entrega no momento); a da **primeira instituição**, que entra em janeiro de 2027, é a próxima: sem ela a avaliação final dessa instituição não é calculada.
 - **Parte 22:** a guia de multas de cada instituição que quiser multa, **sempre que uma for integrada**. Preciso saber agora só se a **primeira instituição** já tem regra de multa.
 - **Duas confirmações sobre o provedor PayPay** (Parte 6 do Plano 1, já implementada), detalhadas na seção seguinte: (1) se os pagamentos Express e Reference chegam sempre ao estado `TRADE_FINISHED`; (2) se o `seller_actual_amount` é o valor bruto pago ou já descontado das taxas.
 
@@ -1375,5 +1389,6 @@ Preencher a cada entrega.
 | 2026-12-22 | 11 (dividida); 33 a 38 (novas) | — | — | Só plano. Criada a Fase 0 (Partes 33 e 34). Achados por leitura do código em `12ebc53` e `52ade5b`: o "Cancelar" que aprova continua no `main`; a referência do PayPay deve perder-se na primeira consulta (não reproduzido); a AppyPay mostra JSON cru; a seção 19 da API está desatualizada |
 | 2026-12-22 | 12 e 13 (implementadas ✅) | 154 | 57 | Partes 12 e 13 feitas. **Parte 12:** glossário Disciplina/Cadeira pelo nível da academia em todo texto da API e do front-end, "sistema de gestão", frases do `/assinatura` removidas, teste-guarda nos dois repositórios. **Parte 13:** regras 21 e 22 no `CLAUDE.md`; envoltório (academia, ator, conta, sujeito, partes, vínculo) no ledger e na `auditoria_crud`; histórico de vínculo de professor e secretário; regra 21 para encarregado; busca de encarregado e acesso às cobranças próprias corrigidos; secretário com o mesmo limite da academia (provado). Migration 161, API 8.1.0. Achado: a referência a "Parte 12" em `lib/regras-em-revisao.ts` e na regra 21 do `CLAUDE.md` do front-end é a Parte 28 (fica para a Parte 33) |
 | 2026-12-22 | 33 (implementada ✅); 34 (parcial) | 156 | 60 | **Parte 33** (front-end): sobre a correção do «Cancelar» da Tarefa 59, ações de situação acadêmica sem clique e nomes completos. **Parte 34** (API 8.3.0, migration 162): bloco `referencia` em toda cobrança REF, perda na consulta corrigida, tela com entidade, referência, valor, validade e copiar. **Falta:** gerar e pagar uma referência no ambiente de teste da AppyPay e do PayPay. Também: grafia «acadêmico/a» nos dois repositórios |
+| 2026-12-23 | 35 e 32 (implementadas ✅); 3 (parcial) | 157 | 61 | A primeira instituição passa para janeiro de 2027. **Parte 3** (API 9.0.0): avaliação final do superior fixa no código, configuração removida, avisos e página própria da guia; falta o mecanismo da instituição. **Parte 35** (migration `163`): limite sem teto e passo opcional. **Parte 32**: selo de recálculo, filtro e aviso. Apagado o manual da avaliação final configurável |
 | 2026-12-23 | 14 (correções) | — | 62 | Só front-end. **Gestão de Cobranças** só da academia (o administrador via um item cuja tela o recusava); auditoria de todas as páginas por tipo e guarda genérico no manifesto. Etapas do provedor: **"← Passo anterior"** recua no histórico (nome da etapa feita igual), **"Voltar para provedores"** sai do assistente. Página do provedor sem o card "Antes de configurar" e sem manual; regras do provedor no manual de `/financas/configuracoes` |
 | | | | | |

@@ -1,6 +1,6 @@
-# Tarefa 155 — Prefixo esperado nos campos de credencial do provedor (backend)
+# (feito) Tarefa 155 — Prefixo esperado nos campos de credencial do provedor (backend)
 
-**Estado:** pendente (implementada e validada; passa a "feito" depois de aplicada)
+**Estado:** feito
 **Repositório:** https://github.com/fredypdp/rastreio-backend
 **Gerado sobre:** `main` @ `b5e6918` (Tarefa 154: termos, acesso por período e envoltório da academia)
 **Entrega:** arquivos completos e atualizados na pasta `rastreio-backend/`, com os mesmos caminhos do repositório. **Nenhum arquivo a apagar, mover ou renomear. Sem migration.**
@@ -71,9 +71,9 @@ Esperado: `gofmt` sem saída, tudo `ok`, e dois `prefixo` (`GPO_` e `REF_`).
 - Prefixos para o PayPay e para o Intelize: não há regra de prefixo conhecida; entram, se existirem, nas Partes 36 e 37.
 - A Parte 34 (referência, entidade) e a Parte 35 (limite de faltas) do plano.
 
-## Marcar como feito
+## Resultado
 
-`**Estado:** feito`, `(feito)` no título, secção **Resultado** e mover para `docs/Tarefas feitas/`. A linha da versão 8.2.0 na tabela da API já está incluída.
+Publicada no `main` no commit `5a6a130` (2026-12-22). Desvio: o número 154 e a API 8.1.0 já tinham sido usados pela Tarefa 154 do repositório, por isso a entrega saiu como Tarefa 155 e API 8.2.0 (renumerada na junção).
 
 ## Checklist
 

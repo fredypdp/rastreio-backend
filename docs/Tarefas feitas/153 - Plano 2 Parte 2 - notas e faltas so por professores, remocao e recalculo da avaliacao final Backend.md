@@ -1,6 +1,6 @@
-# Tarefa 153 — Notas e faltas só por professores, remoção e recálculo da avaliação final (backend)
+# (feito) Tarefa 153 — Notas e faltas só por professores, remoção e recálculo da avaliação final (backend)
 
-**Estado:** pendente (implementada e validada; passa a "feito" depois de aplicada)
+**Estado:** feito
 **Repositório:** https://github.com/fredypdp/rastreio-backend
 **Gerado sobre:** `main` @ `677c10b` (Tarefa 152)
 **Entrega:** arquivos completos e atualizados na pasta `rastreio-backend/`, com os mesmos caminhos do repositório, mais a lista de arquivos a apagar
@@ -89,9 +89,9 @@ Esperado: tudo passa.
 - Lançar falta **nova** de um ano que o estudante já deixou continua recusado (regra antiga: o estudante está noutro ano); corrigir e remover valem.
 - Parte 3 do Plano 2 (avaliação final do superior fixa no código).
 
-## Marcar como feito
+## Resultado
 
-`**Estado:** feito`, `(feito)` no título, secção **Resultado**, mover para `docs/Tarefas feitas/`, e a linha na tabela de versões da API (já inclusa: 8.0.0).
+Publicada no `main` no commit `12ebc53` (2026-12-20).
 
 ## Checklist
 
