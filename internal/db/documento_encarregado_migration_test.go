@@ -10,8 +10,8 @@ import (
 // Migration 164 (Plano 2, Parte 9) sobre dados: reconstitui o estado anterior (BI
 // do encarregado no estudante), roda a migration duas vezes e confere que o
 // documento vai para a conta do encarregado e que nenhum conflito é escolhido em
-// silêncio nem perdido.
-func TestMigration164MoveDocumentoDoEncarregadoSemPerderConflitos(t *testing.T) {
+// silêncio.
+func TestMigration164MoveDocumentoDoEncarregadoSemEscolherNoConflito(t *testing.T) {
 	client := clienteIsoladoParaTeste(t)
 	d := client.DB()
 	exec := func(q string, args ...any) {
@@ -73,16 +73,24 @@ func TestMigration164MoveDocumentoDoEncarregadoSemPerderConflitos(t *testing.T) 
 			t.Fatalf("conflito não pode ser resolvido em silêncio: %q", numero)
 		}
 	}
-	for motivo, esperado := range map[string]int{"numeros_diferentes": 2, "numero_de_outro_encarregado": 2, "sem_encarregado": 1} {
-		var total int
-		if err := d.QueryRow(`SELECT COUNT(*) FROM encarregado_documentos_a_resolver WHERE motivo=$1 AND arquivo->>'path'='p/bi.pdf'`, motivo).Scan(&total); err != nil || total != esperado {
-			t.Errorf("%s: %d, esperava %d (%v)", motivo, total, esperado, err)
-		}
-	}
 	var sobrou int
 	if err := d.QueryRow(`SELECT (SELECT COUNT(*) FROM projection_estudantes WHERE documentos ? 'bi_encarregado')
 		+ (SELECT COUNT(*) FROM information_schema.columns WHERE table_name='projection_estudantes' AND column_name='bilhete_identidade_encarregado')`).Scan(&sobrou); err != nil || sobrou != 0 {
 		t.Fatalf("o documento do encarregado deveria ter saído do estudante: %d (%v)", sobrou, err)
 	}
 	exec(`SELECT passaporte FROM v_estudante_completo LIMIT 1`)
+
+	// Migration 166 (2026-12-25): sem academias em produção, as tabelas de espera saem.
+	sql166, err := os.ReadFile("migrations/166_remover_pendencias_de_teste_da_fase3.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		exec(string(sql166))
+	}
+	var tabelas int
+	if err := d.QueryRow(`SELECT COUNT(*) FROM information_schema.tables
+		WHERE table_name IN ('encarregado_documentos_a_resolver', 'arquivos_alvara_sem_uso')`).Scan(&tabelas); err != nil || tabelas != 0 {
+		t.Fatalf("as tabelas de espera deveriam ter saído: %d (%v)", tabelas, err)
+	}
 }

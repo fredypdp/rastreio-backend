@@ -386,7 +386,7 @@ func planoParaExistente(c *gin.Context, existente *projections.ContaDTO, rel, re
 	guardado := existente.Documento
 	if guardado != nil {
 		if docNumero != "" && (docTipo != guardado.Tipo || !strings.EqualFold(docNumero, guardado.Numero)) {
-			utils.RespondWithConflictError(c, "o documento informado é diferente do guardado na conta deste encarregado: a troca é feita na conta do encarregado, não no cadastro do estudante")
+			utils.RespondWithConflictError(c, "o documento informado é diferente do guardado na conta deste encarregado: só o próprio encarregado pode alterá-lo, na conta dele")
 			return nil, false
 		}
 		plano.docTipo, plano.docNumero = guardado.Tipo, guardado.Numero

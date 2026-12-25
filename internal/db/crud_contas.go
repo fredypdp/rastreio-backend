@@ -394,10 +394,7 @@ func (s armazenamentoConta) Efeito(ctx context.Context, tx *sqlx.Tx, agg aggrega
 			}
 			return err
 		}
-		// Os conflitos de migração desta conta ficam resolvidos por quem definiu o documento.
-		_, err = tx.ExecContext(ctx, `UPDATE encarregado_documentos_a_resolver SET resolvido_em = CURRENT_TIMESTAMP
-			WHERE encarregado_id = $1 AND resolvido_em IS NULL`, id)
-		return err
+		return nil
 
 	case *aggregates.SecretarioPermissoesDefinidasEvent:
 		perms := e.Permissoes

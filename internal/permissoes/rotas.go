@@ -98,7 +98,6 @@ func init() {
 	)
 	// Plano 2, Parte 15: página de encarregados.
 	exige(EncarregadosVer, "GET /academia/encarregados", "GET /academia/encarregados/:codigo")
-	exige(EstudantesDados, "PUT /academia/encarregados/:codigo/documento")
 	exige(EstudantesCadastrar,
 		"POST /academia/estudante/register", "POST /academia/estudante/register/async",
 		"POST /academia/estudante/:codigo/documentos",

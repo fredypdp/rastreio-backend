@@ -1,8 +1,8 @@
 ---
-modificado: 24-12-2026 12:00
+modificado: 25-12-2026 12:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 10.0.0
+Versão atual: 11.0.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **11.0.0** | 159 | Decisões sobre a Fase 3, **breaking**: **só o próprio encarregado altera o documento dele**. Removida `PUT /academia/encarregados/:codigo/documento`. Sem academias em produção, saem os conflitos de migração: o filtro `documento=conflito`, `sem_encarregado` e `documentos_a_resolver`. Migration `166`. |
 | **10.0.0** | 158 | **Plano 2, Fase 3** (Partes 9, 15, 27 e 31), **breaking**. (1) O documento do encarregado passa para a **conta dele**: saem `bilhete_identidade_encarregado` (cadastro e consultas; agora `encarregado_bilhete_identidade` ou `encarregado_passaporte`), `bi_encarregado` dos documentos do estudante e as rotas de solicitação/decisão do BI do encarregado (404). (2) **Passaporte** como equivalente do BI (seção 34). (3) **Página de encarregados** e permissão `encarregados.ver` (seção 34). (4) Removido o envio/download do **alvará** e os campos `documentos`, `documento_nif_*` das academias. (5) **E-mail do secretário obrigatório**; as credenciais vão por e-mail. Corrigido: e-mail com hífen deixa de ser recusado; mensagens de validação que citavam "bilhete" deixam de ser trocadas por um texto genérico. Migrations `164` e `165`. |
 | **9.0.0** | 157 | **Avaliação final do superior fixa no código** (Parte 3 do Plano 2), **breaking**. Removidas (404): `POST`/`GET`/`PUT`/`DELETE /academia/avaliacao-final/regras`, `POST`/`DELETE /academia/categorias-nota` e os `/async`. `configuracao-status` deixa de devolver `guia-avaliacao-final`, `categorias-superiores` e `regras-superiores`. Novas: `GET /academia/avaliacao-final/disponibilidade` e `GET /dominis/avaliacao-final/sem-mecanismo`. **Limite de faltas sem teto de 500** e passo opcional `limite-faltas` (Parte 35, migration `163`). **Recálculo visível** (Parte 32): `recalculo_pendente`, `so_recalculadas`, `avaliacoes_anuladas` e novo formato de `motivo_recalculo` |
 | **8.3.0** | 156 | **Pagamento por referência** (Parte 34 do Plano 2), **compatível**: só acrescenta. Toda cobrança `REF` passa a ter o bloco `referencia` (`entidade`, `numero`, `valido_ate`), igual em todos os provedores, devolvido na criação, na repetição, no detalhe, no cancelamento, no histórico e nos pedidos de módulos; `referencia_situacao` (`a_gerar` ou `indisponivel`) e `valor` no resultado da cobrança. Corrigido: a consulta, o webhook, a reconciliação e o cancelamento já não apagam a entidade e a referência; o aviso assíncrono da AppyPay já não faz descartar o aviso de pagamento. Migration `162` recupera as cobranças antigas (seção 19.32) |
@@ -9772,6 +9773,7 @@ Um professor por turma + matéria. A troca retira o vínculo do professor antigo
 - O documento do **estudante** é estado do ledger (`bilhete_identidade`/`passaporte` + `bi_estudante`/`passaporte_estudante`). O do **encarregado** pertence à conta dele, uma vez só, com auditoria em `auditoria_crud` (`EncarregadoDocumentoDefinido`). O arquivo anterior não é apagado.
 - O encarregado existente é achado pelo documento, telefone ou e-mail. Um número diferente do guardado recebe `409`, nunca sobrescreve.
 - No cadastro em lote sem PDFs o número fica na conta como **incompleto** e o estudante fica `pendente_documentos`, com `documento_encarregado` em `documentos_faltantes`. O PDF pode ser enviado em `POST /academia/estudante/:codigo/documentos` (`encarregado_bilhete_identidade` ou `encarregado_passaporte` + arquivo) ou na conta; quem não tiver outra pendência é ativado.
+- **Quem altera:** só o próprio encarregado. A academia consulta e, no cadastro do estudante ou ao completar documentos, apenas **preenche o que a conta ainda não tem**; número ou PDF já guardados nunca são substituídos por ela.
 
 ### 34.2 Configuração da academia
 
@@ -9785,16 +9787,15 @@ Um professor por turma + matéria. A troca retira o vínculo do professor antigo
 | Rota | Quem | Observações |
 | --- | --- | --- |
 | `GET /academia/encarregados?busca=&vinculo=atuais\|anteriores\|todos&status=&page=&limit=` | academia; secretário com `encarregados.ver` | Só encarregados ligados à academia por período de vínculo (regra 21). Itens `anterior` trazem só `codigo` e `nome` |
-| `GET /academia/encarregados/:codigo` | idem | Atual: contato, documento, estado, educandos desta academia e `documentos_a_resolver`. Anterior: identificação e períodos |
+| `GET /academia/encarregados/:codigo` | idem | Atual: contato, documento, estado e educandos desta academia. Anterior: identificação e períodos |
 | `GET /academia/encarregados/:codigo/documento` | academia **com educando atual** (`estudantes.ver`) | PDF. `403` se o vínculo terminou; `404` se nunca houve |
-| `PUT /academia/encarregados/:codigo/documento` | academia com educando atual (`estudantes.dados`) | multipart `tipo` (`bi`\|`passaporte`), `numero`, `documento` |
-| `GET /dominis/encarregados?busca=&status=&academia=&documento=completo\|incompleto\|conflito` | admin | Com `documento=conflito` inclui `sem_encarregado` (documentos migrados sem conta) |
+| `GET /dominis/encarregados?busca=&status=&academia=&documento=completo\|incompleto` | admin | |
 | `GET /dominis/encarregados/:codigo` e `/documento` | admin | Todos os educandos, inclusive vínculos encerrados |
-| `GET /encarregado/documento-identificacao` e `PUT` | o próprio encarregado | O `PUT` tem o mesmo multipart |
+| `GET /encarregado/documento-identificacao` e `PUT` | o próprio encarregado | `PUT`: multipart `tipo` (`bi`\|`passaporte`), `numero`, `documento`. **É a única forma de alterar o documento** |
 
 `GET /academia/encarregados/buscar` passa a aceitar `bilhete_identidade` e `passaporte` e a devolver `documento: { tipo, completo }`, sem o número. `PUT /academia/estudante/:codigo/encarregado` aceita JSON (encarregado que já tem documento) ou multipart (`encarregado_*` e o PDF).
 
 ### 34.4 Migração (`164`)
 
-O BI que estava no estudante vai para a conta do encarregado quando há **um só** número e ele não é de outro encarregado. O restante fica em `encarregado_documentos_a_resolver` (`numeros_diferentes`, `numero_de_outro_encarregado`, `sem_encarregado`, `sem_numero`) até alguém definir o documento na conta. Solicitações pendentes do BI do encarregado são reprovadas no arranque.
+O BI que estava no estudante vai para a conta do encarregado quando há **um só** número e ele não é de outro encarregado; nos outros casos (dados de teste) a conta fica sem documento, que é pedido no próximo cadastro ou enviado pelo encarregado. A migration `166` retira as tabelas de espera das `164` e `165`. Solicitações pendentes do BI do encarregado são reprovadas no arranque.
 

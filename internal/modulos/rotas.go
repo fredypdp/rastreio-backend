@@ -191,7 +191,6 @@ var rotasGestaoAcademica = []string{
 	"GET /academia/encarregados",
 	"GET /academia/encarregados/:codigo",
 	"GET /academia/encarregados/:codigo/documento",
-	"PUT /academia/encarregados/:codigo/documento",
 }
 
 // Finanças: receber pagamentos, configurar cobranças, propinas, credenciais, pagamento manual.

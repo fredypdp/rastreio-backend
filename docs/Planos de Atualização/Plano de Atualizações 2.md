@@ -4,7 +4,7 @@ Atualizado em 2026-12-24. Este plano e o `Plano de Atualizações 1.md` são **p
 
 Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano de cursos técnicos, antiga 16) já tem itens implementados (Tarefas 116, 117 e 134).
 
-**Atualização de 2026-12-24 (Tarefa 158 no back-end, API 10.0.0, migrations 164 e 165; Tarefa 63 no front-end):** as Partes **9, 15, 27 e 31** estão **implementadas ✅**. Base: back-end `main` @ `95140bd` e front-end `main` @ `62e4c16`. Na Fase 3 faltam as Partes **44** e **45**.
+**Atualização de 2026-12-24 (Tarefa 158 no back-end, API 10.0.0, migrations 164 e 165; Tarefa 63 no front-end):** as Partes **9** e **27** estão **implementadas ✅**; **15** e **31** estão **parciais**. Base: back-end `main` @ `95140bd` e front-end `main` @ `62e4c16`. Na Fase 3 faltam ainda as Partes **44** e **45**.
 
 **Atualização de 2026-12-24 (só plano):** entraram as **Partes 39, 41, 42 e 43** (Fase 2: Gestão Acadêmica obrigatória, limite de estudantes só nela com pagamento unificado, DatePicker e seletor únicos), **44 e 45** (Fase 3: verificação do e-mail no cadastro e um guia por módulo) e **40** (Fase 4: contratação conjunta). A **Parte 11** perde a opção "só na memória da aba" e o cache passa a valer até ao fim da sessão de login. Base: back-end `main` @ `9546dfa` e front-end `main` @ `a48fb4a`.
 
@@ -67,10 +67,10 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 41 | Limite de estudantes só pela Gestão Acadêmica *(urgente)* | 39 | Pendente | |
 | | 42 | Datas: só o DatePicker da KendoReact | — | Pendente | |
 | | 43 | Seletores: só o `SearchableSelect` | — | Pendente | |
-| **3 — Contas e cadastros** | 9 | Documento de identificação alternativo: passaporte *(antiga 20)*; **a correção do encarregado vai primeiro** | Partes 4 e 5 e 2B-5 do Plano 1 (feitas) | Feita (Tarefas 158 e 63) | |
-| | 15 | Página "Encarregados" | 9 (correção), 13 | Feita (Tarefas 158 e 63) | |
-| | 31 | Credenciais do secretário por e-mail também no cadastro *(canal padrão dos usuários administrativos)* | Tarefa 152 (feita); relacionada com a 24 | Feita (Tarefas 158 e 63) | |
-| | 27 | Remoção total do suporte a upload e armazenamento de documento do NIF (o NIF fica só como código no campo) | Tarefas 149, 150 e 53 (feitas) | Feita (Tarefas 158 e 63) | |
+| **3 — Contas e cadastros** | 9 | Documento de identificação alternativo: passaporte *(antiga 20)*; **a correção do encarregado vai primeiro** | Partes 4 e 5 e 2B-5 do Plano 1 (feitas) | **Implementado ✅** | 158 · 159 (back) · 63 · 64 (front) |
+| | 15 | Página "Encarregados" | 9 (correção), 13 | **Parcial** (faltam itens das duas visões e um teste) | 158 · 159 (back) · 63 · 64 (front) |
+| | 31 | Credenciais do secretário por e-mail também no cadastro *(canal padrão dos usuários administrativos)* | Tarefa 152 (feita); relacionada com a 24 | **Parcial** (faltam documentação e um teste) | 158 (back) · 63 (front) |
+| | 27 | Remoção total do suporte a upload e armazenamento de documento do NIF (o NIF fica só como código no campo) | Tarefas 149, 150 e 53 (feitas) | **Implementado ✅** | 158 · 159 (back) · 63 (front) |
 | | 44 | Verificação do e-mail no cadastro independente | Tarefas 150 e 53 (feitas); 43 | Pendente | |
 | | 45 | Um guia de configuração inicial por módulo | 14, 44 | Pendente | |
 | **4 — Finanças e facturação** | 36 | Página de provedores: ordem Intelize, AppyPay, PayPay; passo a passo em cartões; adesão à Intelize | — | Pendente | |
@@ -759,9 +759,9 @@ Substitui, para os complementares, a frase da regra 15 do Plano 1 "o número que
 *A correção urgente do encarregado abre a fase; a página de Encarregados depende da regra de vínculo da Fase 2.*
 
 
-### Parte 9 — Documento de identificação alternativo: passaporte   *(antiga Parte 20 do Plano 1)*
+### Parte 9 — Documento de identificação alternativo: passaporte ✅   *(antiga Parte 20 do Plano 1)*
 
-**Estado:** Feita em 2026-12-24 (back-end: Tarefa 158; front-end: Tarefa 63) · **Depende de:** Partes 4 e 5 e 2B (2B-5) do Plano 1 (todas feitas) · **A correção urgente abre a Fase 3**
+**Estado:** Implementado ✅ em 2026-12-24 (back-end: Tarefa 158, API 10.0.0, migration 164; front-end: Tarefa 63); ajustado em 2026-12-25 (back-end: Tarefa 159, API 11.0.0, migration 166; front-end: Tarefa 64) · **Depende de:** Partes 4 e 5 e 2B (2B-5) do Plano 1 (todas feitas) · **A correção urgente abre a Fase 3**
 
 **Persistência (2B-5):** o passaporte e o BI são dados críticos do estudante e ficam em event sourcing; o arquivo e os metadados do documento ficam no cadastro, em CRUD. Por isso a Parte 9 deste plano (antiga 20) começa depois da 2B-5, que separa o cadastro do estudante.
 
@@ -781,26 +781,26 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 **Correção urgente (2026-11-28): os documentos do encarregado ficam na conta do encarregado**
 - **O defeito** (verificado em `main` @ `452b3e3`): o BI do encarregado (`bilhete_identidade_encarregado` e o arquivo `bi_encarregado`) continua nos documentos de matrícula **do estudante** (`documentos_matricula.go`, projeção do estudante, `matricula_validation.go`), e `GET /academia/encarregados/buscar` acha o encarregado só por telefone ou e-mail. Como um encarregado pode ter **mais de um educando**, os documentos dele ficam, na prática, **no primeiro estudante cadastrado** com ele; um segundo educando procura os dados do encarregado nos dados de outro estudante, e o BI se repete (ou diverge) a cada educando.
 - **Ponto de referência = a conta do encarregado** (código `EN`). O **número do BI ou do passaporte e o PDF** pertencem à conta do encarregado, **uma vez só**, não importa quantos educandos ele tenha. Todo estudante chega aos dados do encarregado **pela relação estudante → conta do encarregado**, nunca pelos documentos de outro estudante.
-- **Sem repetição:** cadastrar um novo educando com um encarregado que já existe (achado por BI, passaporte ou telefone) **reaproveita a conta e os documentos** dele: não se pede nem se guarda o BI de novo. Se o cadastro trouxer um número diferente do guardado, **não sobrescreve em silêncio**: recusa com mensagem clara, e a troca do número e do arquivo se faz **na conta do encarregado** (por ele ou pela academia, auditada), nunca por um cadastro de estudante.
-- **O que sai do estudante:** `bilhete_identidade_encarregado`, `bi_encarregado` e o passaporte do encarregado deixam de existir nos documentos de matrícula do estudante (e na lista de documentos faltantes dele); a exigência "encarregado com documento" passa a ser lida da conta do encarregado. Pela regra 23, a tarefa **migra** o BI e o arquivo que hoje estão nos documentos de matrícula do estudante para a conta do encarregado e só então remove o campo antigo, sem deixar código legado (mesmo critério da Parte 1 do Plano 1). Se o mesmo encarregado tiver números de BI diferentes em educandos diferentes, é um conflito a resolver à mão, que a tarefa lista em vez de escolher um em silêncio.
+- **Sem repetição:** cadastrar um novo educando com um encarregado que já existe (achado por BI, passaporte ou telefone) **reaproveita a conta e os documentos** dele: não se pede nem se guarda o BI de novo. Se o cadastro trouxer um número diferente do guardado, **não sobrescreve em silêncio**: recusa com mensagem clara, e a troca do número e do arquivo se faz **na conta do encarregado, só por ele** (decidido em 2026-12-25; auditada), nunca pela academia nem por um cadastro de estudante. A academia consulta o documento e, no cadastro, apenas preenche o que a conta ainda não tem.
+- **O que sai do estudante:** `bilhete_identidade_encarregado`, `bi_encarregado` e o passaporte do encarregado deixam de existir nos documentos de matrícula do estudante (e na lista de documentos faltantes dele); a exigência "encarregado com documento" passa a ser lida da conta do encarregado. Pela regra 23, a tarefa **migra** o BI e o arquivo que hoje estão nos documentos de matrícula do estudante para a conta do encarregado e só então remove o campo antigo, sem deixar código legado (mesmo critério da Parte 1 do Plano 1). Se o mesmo encarregado tiver números de BI diferentes em educandos diferentes, é um conflito que a migração não escolhe. **Decidido em 2026-12-25:** não há academia em produção, por isso não há fila de conflitos a manter (migration 166).
 - **Urgência e ordem:** esta correção é uma **tarefa própria, antes das demais entregas da Parte 9 deste plano (antiga 20)** (a 2B-4 e a 2B-5 já estão feitas). A conta do encarregado é CRUD (`projection_contas_pessoa`), então os documentos dele ficam na conta, com a `auditoria_crud`; o passaporte e o BI **do estudante** seguem em event sourcing. O NIF do encarregado (Parte 20) também mora nessa conta. Mudança incompatível na API (campos do encarregado saem do cadastro e da consulta do estudante e passam a vir da conta): **MAJOR**.
 
 **Entregas**
-- [x] **Urgente:** documentos do encarregado (BI e arquivo) na conta do encarregado; saem dos documentos do estudante; busca do encarregado por BI; sem repetição entre educandos; testes com encarregado de dois educandos (segundo cadastro reaproveita, divergência recusada); front-end e documentação da API
-- [x] Número e documento em PDF do passaporte para estudante e encarregado (migration, agregado, eventos, projeção)
-- [x] Achar o encarregado já existente pelo BI e pelo passaporte (correção da Parte 5 do Plano 1)
-- [x] `documentos_matricula` aceitando BI ou passaporte
-- [x] Configuração "aceitar passaporte" por academia (padrão ativada), com auditoria
-- [x] Cadastro individual e em lote, edição e consulta
-- [x] Front-end: escolha BI/passaporte nos formulários e chave na configuração da academia
-- [x] Testes (academia com a opção ligada e desligada; cadastro antigo continua válido) e Documentação da API atualizada
+- [x] ✅ **Urgente:** documentos do encarregado (BI e arquivo) na conta do encarregado; saem dos documentos do estudante; busca do encarregado por BI; sem repetição entre educandos; testes com encarregado de dois educandos (segundo cadastro reaproveita, divergência recusada); front-end e documentação da API **Feito (Tarefas 158 e 63).** Conta do encarregado, migration 164 e testes de reaproveitamento e divergência.
+- [x] ✅ Número e documento em PDF do passaporte para estudante e encarregado (migration, agregado, eventos, projeção) **Feito (Tarefas 158 e 63).** Passaporte de 6 a 9 letras ou números.
+- [x] ✅ Achar o encarregado já existente pelo BI e pelo passaporte (correção da Parte 5 do Plano 1) **Feito (Tarefas 158 e 63).** O servidor reconhece pelo documento ao salvar; a busca na tela de cadastro continua só por telefone.
+- [x] ✅ `documentos_matricula` aceitando BI ou passaporte **Feito (Tarefas 158 e 63).**
+- [x] ✅ Configuração "aceitar passaporte" por academia (padrão ativada), com auditoria **Feito (Tarefas 158 e 63).** Auditada.
+- [x] ✅ Cadastro individual e em lote, edição e consulta **Feito (Tarefas 158 e 63).** A planilha ganhou as colunas O e P.
+- [x] ✅ Front-end: escolha BI/passaporte nos formulários e chave na configuração da academia **Feito (Tarefas 158 e 63).** A parte visual não foi vista num navegador.
+- [x] ✅ Testes (academia com a opção ligada e desligada; cadastro antigo continua válido) e Documentação da API atualizada **Feito (Tarefas 158 e 63).**
 
 ---
 
 
 ### Parte 15 — Página "Encarregados"
 
-**Estado:** Feita em 2026-12-24 (back-end: Tarefa 158; front-end: Tarefa 63) · **Depende de:** Parte 13 (regra 21) e da correção urgente da Parte 9 (os documentos do encarregado passam para a conta dele) · **Módulo:** Gestão Acadêmica (a consulta continua com o módulo inativo, Plano 1, Parte 9)
+**Estado:** Parcial (2026-12-25, back-end Tarefas 158 e 159; front-end Tarefas 63 e 64; faltam turma e ano no detalhe, agrupamento e filtro por academia, regras do botão de reenvio, teste com duas academias e Plano 1, Parte 4) · **Depende de:** Parte 13 (regra 21) e da correção urgente da Parte 9 (os documentos do encarregado passam para a conta dele) · **Módulo:** Gestão Acadêmica (a consulta continua com o módulo inativo, Plano 1, Parte 9)
 
 **Já existe:** a área do **próprio** encarregado (`/encarregado`, "Meus educandos"), as rotas `GET /academia/encarregados/buscar` e `PUT /academia/estudante/:codigo/encarregado` e a relação encarregado↔educando em `projection_encarregado_educandos`. **Não existe nenhuma listagem de encarregados** nem para a academia nem para os administradores.
 
@@ -814,17 +814,17 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 - **Fora de escopo:** criar encarregado (isso continua no cadastro do estudante) e editar a conta dele.
 
 **Entregas**
-- [x] Rotas `GET /academia/encarregados` e `/academia/encarregados/:codigo`; `GET /dominis/encarregados` e `/dominis/encarregados/:codigo`, com o módulo declarado e a regra 21 provada por teste
-- [x] Permissão nova no catálogo do secretário e entrada no manifesto de páginas (Parte 14)
-- [x] Front-end: lista e detalhe nas duas visões, no grupo Estudantes, **com o botão "Reenviar credenciais"** descrito acima (rota pronta desde a Tarefa 152)
-- [x] Testes: encarregado com educandos em duas academias (cada uma vê só os seus); período anterior
-- [x] `Documentação da API.md` (versão MINOR) atualizada
+- [ ] Rotas `GET /academia/encarregados` e `/academia/encarregados/:codigo`; `GET /dominis/encarregados` e `/dominis/encarregados/:codigo`, com o módulo declarado e a regra 21 provada por teste **Em parte (Tarefa 158):** rotas, módulo e regra 21 feitos; o detalhe da academia ainda não traz turma nem ano.
+- [x] ✅ Permissão nova no catálogo do secretário e entrada no manifesto de páginas (Parte 14) **Feito (Tarefas 158 e 63).** `encarregados.ver`.
+- [ ] Front-end: lista e detalhe nas duas visões, no grupo Estudantes, **com o botão "Reenviar credenciais"** descrito acima (rota pronta desde a Tarefa 152) **Em parte (Tarefa 63):** lista, detalhe e reenvio no detalhe. Faltam turma e ano, agrupamento e filtro por academia (a API já filtra), o botão na lista e mostrar o botão só a quem pode usá-lo.
+- [ ] Testes: encarregado com educandos em duas academias (cada uma vê só os seus); período anterior **Em parte:** período anterior e isolamento entre academias testados; falta um encarregado com educandos em duas academias.
+- [x] ✅ `Documentação da API.md` (versão MINOR) atualizada **Feito (seção 34; API 10.0.0 e 11.0.0).** Falta o Plano 1, Parte 4.
 
 ---
 
-### Parte 27 — Remoção total do suporte a upload e armazenamento de documento do NIF   *(criada como Parte 11 pela Tarefa 150)*
+### Parte 27 ✅ — Remoção total do suporte a upload e armazenamento de documento do NIF   *(criada como Parte 11 pela Tarefa 150)*
 
-**Estado:** Feita em 2026-12-24 (back-end: Tarefa 158; front-end: Tarefa 63) · **Depende de:** Tarefas 149 e 150 (back-end) e Tarefa 53 (front-end), todas feitas. **Pedido em 2026-12-14.**
+**Estado:** Implementado ✅ em 2026-12-24 (back-end: Tarefa 158, API 10.0.0, migration 165; front-end: Tarefa 63); decisão sobre os PDFs em 2026-12-25 (Tarefa 159, migration 166) · **Depende de:** Tarefas 149 e 150 (back-end) e Tarefa 53 (front-end), todas feitas. **Pedido em 2026-12-14.**
 
 **Origem do pedido:** o documento enviado e guardado hoje é o **alvará**; foi confundido com um "documento do NIF". **Nunca existiu armazenamento de documento do NIF.** O **NIF deve continuar existindo só como código gravado no campo `nif`** (10 dígitos, validado, não único, alteração por solicitação aprovada), sem nenhum documento associado. Por isso todo o suporte a enviar, guardar, baixar e acompanhar esse documento sai.
 
@@ -841,37 +841,37 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 **Fica:** o campo `nif` (cadastro, validação de 10 dígitos, solicitação de alteração do NIF `/academia/solicitacoes-nif`); a auditoria do que já aconteceu (o histórico não se apaga).
 
 **Entregas**
-- [x] Levantamento final do que existe e relatório de PDFs guardados no armazenamento
-- [ ] Decisão sobre os PDFs já guardados (**a confirmar**): nada foi apagado; a lista está na tabela `arquivos_alvara_sem_uso` (migration 165)
-- [x] Remoção no back-end (rotas, código, tabelas por migration nova) com os testes ajustados
-- [x] Remoção no front-end e na documentação
-- [x] Teste: cadastro de academia (FPP e independente) sem nenhum campo de documento; `nif` continua obrigatório e validado
+- [x] ✅ Levantamento final do que existe e relatório de PDFs guardados no armazenamento **Feito (Tarefa 158):** levantamento do código. O relatório dos PDFs foi **dispensado em 2026-12-25**: não há academia em produção.
+- [x] ✅ Decisão sobre os PDFs já guardados (**a confirmar**): **Decidido em 2026-12-25:** não há academia em produção, nada a preservar; a tabela de inventário saiu (migration 166).
+- [x] ✅ Remoção no back-end (rotas, código, tabelas por migration nova) com os testes ajustados **Feito (Tarefa 158).**
+- [x] ✅ Remoção no front-end e na documentação **Feito (Tarefas 158 e 63).**
+- [x] ✅ Teste: cadastro de academia (FPP e independente) sem nenhum campo de documento; `nif` continua obrigatório e validado **Feito (Tarefa 158).**
 
 ---
 
 
 ### Parte 31 — Credenciais do secretário por e-mail também no cadastro   *(criada em 2026-12-19, pela Tarefa 152)*
 
-**Estado:** Feita em 2026-12-24 (back-end: Tarefa 158; front-end: Tarefa 63) · **Depende de:** Tarefa 152 (reenvio das credenciais do secretário por e-mail, feita) e Tarefa 149 (envio de credenciais por e-mail na demonstração, feita). **Pedido em 2026-12-19.** Tem a mesma ideia da Parte 24 (e-mail como canal); quem vier depois reaproveita a escolha de canal da outra.
+**Estado:** Parcial (2026-12-24, back-end Tarefa 158; front-end Tarefa 63; faltam o teste na demonstração, o Plano 1, Parte 5, e a regra 24 do front-end) · **Depende de:** Tarefa 152 (reenvio das credenciais do secretário por e-mail, feita) e Tarefa 149 (envio de credenciais por e-mail na demonstração, feita). **Pedido em 2026-12-19.** Tem a mesma ideia da Parte 24 (e-mail como canal); quem vier depois reaproveita a escolha de canal da outra.
 
 **Origem do pedido:** para reduzir o custo do SMS, o canal padrão dos **usuários administrativos** (todos os que não são encarregado, estudante nem professor) é o **e-mail**. A academia e o admin já recebem por e-mail. O **reenvio** das credenciais do secretário passou a usar e-mail na Tarefa 152; falta o **cadastro**, que ainda envia por SMS (e por e-mail só na demonstração gratuita). Hoje, um secretário criado com o SMS falhando só passa a receber por e-mail quando alguém usa o reenvio.
 
 **Já existe:** `EnviarCredenciaisEmail` e o e-mail "a sua conta foi criada" (Tarefa 149); `EnviarCredenciaisReenviadasEmail` e a regra de canal do reenvio, em `credenciais_reenvio_contas_handlers.go` (Tarefa 152); a decisão "demonstração ⇒ e-mail" no cadastro, em `contas_handlers.go` (`emDemonstracao`).
 
 **Regras**
-- **Cadastro de secretário:** se a conta tem e-mail, as credenciais vão por **e-mail**, **mesmo não verificado** (a mesma decisão da Tarefa 152; o risco de e-mail digitado errado fica aceito); sem e-mail, **SMS** ao telefone dele. Na demonstração gratuita continua exigindo e-mail (não há SMS por conta do Spuri).
+- **Cadastro de secretário:** o e-mail é **obrigatório** (decidido em 2026-12-24) e as credenciais vão por **e-mail**, mesmo não verificado. O SMS só vale no reenvio a contas antigas sem e-mail.
 - **Professor e encarregado não mudam:** continuam por SMS (não são usuários administrativos).
 - **Uma só regra de canal:** o cadastro e o reenvio passam a usar a **mesma função** (hoje a decisão está escrita no reenvio e a do cadastro à parte), para as duas nunca divergirem. Mudar a regra é mudar um lugar.
 - **Falha do e-mail** não desfaz a conta (como o SMS): `credenciais.canal = "email"`, `enviada = false` com o motivo, e o reenvio (que também vai por e-mail) segue disponível. O estado continua sendo o `deve_alterar_senha`.
-- **Front-end:** o campo de e-mail do formulário de secretário ganha a dica "recebe as credenciais por e-mail e poupa SMS". **(a confirmar)** se o e-mail passa a ser obrigatório no cadastro do secretário; a proposta é **continuar opcional** fora da demonstração, para não bloquear quem só tem telefone. **Confirmado em 2026-12-24: o e-mail do secretário é obrigatório.**
+- **Front-end:** o campo de e-mail do formulário de secretário ganha a dica "recebe as credenciais por e-mail e poupa SMS". O e-mail é obrigatório no formulário.
 
 **Impacto medido em 2026-12-19:** a mudança no código é pequena. Só **3 arquivos de teste** criam secretário pela API e **1** deles manda e-mail no corpo; o helper `criarSecretario` lê a senha do SMS capturado e continua valendo para secretário **sem** e-mail. O teste `ReenvioContas02` (Tarefa 152) cria o secretário com e-mail e hoje confia no SMS do cadastro: passará a capturar o e-mail. O trabalho maior é a **documentação** (API, `CLAUDE.md`, Plano 1 Parte 5), o texto da tela e os testes novos.
 
 **Entregas**
-- [x] Back-end: regra única de canal para cadastro e reenvio do secretário; cadastro por e-mail quando há e-mail
-- [x] Testes: cadastro com e-mail (vai por e-mail e nenhum SMS sai), sem e-mail (SMS), na demonstração (e-mail obrigatório), falha do e-mail sem desfazer a conta, e o reenvio seguindo a mesma regra; ajuste do `ReenvioContas02`
-- [x] Front-end: a dica no campo de e-mail do secretário e o texto de resultado pelo canal verdadeiro
-- [x] `Documentação da API.md` (canal no cadastro do secretário, `POST /academia/secretarios`); `CLAUDE.md`; Plano 1, Parte 5 (regra de canal das credenciais)
+- [x] ✅ Back-end: regra única de canal para cadastro e reenvio do secretário; cadastro por e-mail quando há e-mail **Feito (Tarefa 158):** `apoio.CredenciaisPorEmail`.
+- [ ] Testes: cadastro com e-mail (vai por e-mail e nenhum SMS sai), sem e-mail (SMS), na demonstração (e-mail obrigatório), falha do e-mail sem desfazer a conta, e o reenvio seguindo a mesma regra; ajuste do `ReenvioContas02` **Em parte:** cadastro por e-mail, recusa sem e-mail, falha do envio e reenvio testados; falta o teste na demonstração.
+- [ ] Front-end: a dica no campo de e-mail do secretário e o texto de resultado pelo canal verdadeiro **Em parte (Tarefa 63):** e-mail obrigatório, com outra dica no campo; o texto de resultado por canal não foi conferido.
+- [ ] `Documentação da API.md` (canal no cadastro do secretário, `POST /academia/secretarios`); `CLAUDE.md`; Plano 1, Parte 5 (regra de canal das credenciais) **Em parte:** API e `CLAUDE.md` do back-end feitos; faltam o Plano 1, Parte 5, e a regra 24 do front-end.
 
 ---
 
@@ -1611,5 +1611,6 @@ Preencher a cada entrega.
 | 2026-12-23 | 35 e 32 (implementadas ✅); 3 (parcial) | 157 | 61 | A primeira instituição passa para janeiro de 2027. **Parte 3** (API 9.0.0): avaliação final do superior fixa no código, configuração removida, avisos e página própria da guia; falta o mecanismo da instituição. **Parte 35** (migration `163`): limite sem teto e passo opcional. **Parte 32**: selo de recálculo, filtro e aviso. Apagado o manual da avaliação final configurável |
 | 2026-12-23 | 14 (correções) | — | 62 | Só front-end. **Gestão de Cobranças** só da academia (o administrador via um item cuja tela o recusava); auditoria de todas as páginas por tipo e guarda genérico no manifesto. Etapas do provedor: **"← Passo anterior"** recua no histórico (nome da etapa feita igual), **"Voltar para provedores"** sai do assistente. Página do provedor sem o card "Antes de configurar" e sem manual; regras do provedor no manual de `/financas/configuracoes` |
 | 2026-12-24 | 39 a 45 (novas); 11 (ajustada) | — | — | Só plano. Fases 2, 3 e 4: Gestão Acadêmica obrigatória, contratação conjunta, limite único de estudantes, DatePicker e seletor únicos, verificação do e-mail no cadastro, guia por módulo. Preços da tabela da Parte 41 conferidos executando `calculo.go` e `catalogo.go` |
-| 2026-12-24 | 9, 15, 27 e 31 (implementadas ✅) | 158 | 63 | API 10.0.0 (breaking), migrations 164 e 165. Documento do encarregado na conta dele, passaporte (6 a 9 letras ou números), página de Encarregados, fim do alvará e e-mail do secretário obrigatório. As Partes **44** e **45**, que entraram na Fase 3 depois do pedido, **não** foram feitas. Em aberto: os PDFs de alvará (nenhum apagado) e os conflitos de documento da migração |
+| 2026-12-24 | 9 (implementada ✅); 15, 27 e 31 (parciais) | 158 | 63 | API 10.0.0 (breaking), migrations 164 e 165. Documento do encarregado na conta dele, passaporte (6 a 9 letras ou números), página de Encarregados, fim do alvará e e-mail do secretário obrigatório. As Partes **44** e **45**, que entraram na Fase 3 depois do pedido, **não** foram feitas. Em aberto: os PDFs de alvará (nenhum apagado) e os conflitos de documento da migração |
+| 2026-12-25 | 9 e 27 (implementadas ✅); 15 e 31 (parciais) | 159 | 64 | Decisões sobre a Fase 3 (API 11.0.0, migration 166): só o encarregado altera o documento; sem academias em produção, saem a fila de conflitos e o inventário de alvarás. Correção das marcações das quatro Partes |
 | | | | | |

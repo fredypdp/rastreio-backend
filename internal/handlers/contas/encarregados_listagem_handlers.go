@@ -137,23 +137,6 @@ type linhaEducando struct {
 	Fim            *time.Time `db:"fim"`
 }
 
-type linhaAResolver struct {
-	CodigoEstudante string  `db:"codigo_estudante" json:"codigo_estudante"`
-	CodigoAcademia  *string `db:"codigo_academia" json:"codigo_academia,omitempty"`
-	Numero          *string `db:"numero" json:"numero"`
-	Motivo          string  `db:"motivo" json:"motivo"`
-}
-
-func documentosAResolver(c *gin.Context, encarregadoID *uuid.UUID, codigoAcademia string) ([]linhaAResolver, error) {
-	lista := []linhaAResolver{}
-	err := apoio.GetDbClient(c).DB().SelectContext(c.Request.Context(), &lista, `
-		SELECT codigo_estudante, codigo_academia, numero, motivo FROM encarregado_documentos_a_resolver
-		 WHERE resolvido_em IS NULL AND encarregado_id IS NOT DISTINCT FROM $1
-		   AND ($2 = '' OR codigo_academia = $2)
-		 ORDER BY codigo_estudante LIMIT 200`, encarregadoID, codigoAcademia)
-	return lista, err
-}
-
 // ObterEncarregadoAcademia — GET /academia/encarregados/:codigo
 func ObterEncarregadoAcademia(c *gin.Context) {
 	ac, ok := academiaDaRequisicao(c)
@@ -198,22 +181,16 @@ func ObterEncarregadoAcademia(c *gin.Context) {
 	}
 	data := gin.H{"codigo": conta.Codigo, "nome": conta.Nome, "vinculo": "anterior", "periodos": intervalos, "educandos": educandos}
 	if nivel == apoio.AcessoAtual {
-		pendentes, err := documentosAResolver(c, &conta.ID, ac.Codigo)
-		if err != nil {
-			utils.RespondWithInternalError(c, err)
-			return
-		}
 		data["vinculo"] = "atual"
 		data["id"] = conta.ID
 		data["telefone"], data["email"], data["email_verificado"] = conta.Telefone, conta.Email, conta.EmailVerificado
 		data["data_nascimento"], data["status"] = conta.DataNascimento, conta.Status
 		data["documento"] = apoio.ResumoDocumentoEncarregado(conta.Documento, "/academia/encarregados/"+conta.Codigo+"/documento")
-		data["documentos_a_resolver"] = pendentes
 	}
 	c.JSON(http.StatusOK, gin.H{"data": data})
 }
 
-// ListarEncarregadosAdmin — GET /dominis/encarregados?busca=&status=&academia=&documento=completo|incompleto|conflito
+// ListarEncarregadosAdmin — GET /dominis/encarregados?busca=&status=&academia=&documento=completo|incompleto
 func ListarEncarregadosAdmin(c *gin.Context) {
 	page, limit, offset := paginacao(c)
 	args := []any{}
@@ -238,10 +215,8 @@ func ListarEncarregadosAdmin(c *gin.Context) {
 		where = append(where, "c.documento_numero IS NOT NULL AND c.documento_arquivo IS NOT NULL")
 	case "incompleto":
 		where = append(where, "(c.documento_numero IS NULL OR c.documento_arquivo IS NULL)")
-	case "conflito":
-		where = append(where, "EXISTS (SELECT 1 FROM encarregado_documentos_a_resolver r WHERE r.encarregado_id = c.id AND r.resolvido_em IS NULL)")
 	default:
-		utils.RespondWithValidationError(c, fmt.Errorf("documento deve ser completo, incompleto ou conflito"))
+		utils.RespondWithValidationError(c, fmt.Errorf("documento deve ser completo ou incompleto"))
 		return
 	}
 	args = append(args, limit, offset)
@@ -265,17 +240,7 @@ func ListarEncarregadosAdmin(c *gin.Context) {
 			"status": l.Status, "documento": l.documento(), "total_educandos": l.Educandos,
 		})
 	}
-	resposta := gin.H{"data": saida, "total": total, "page": page, "limit": limit}
-	if c.Query("documento") == "conflito" {
-		// Documentos migrados de estudantes que não têm encarregado nenhum.
-		orfaos, err := documentosAResolver(c, nil, "")
-		if err != nil {
-			utils.RespondWithInternalError(c, err)
-			return
-		}
-		resposta["sem_encarregado"] = orfaos
-	}
-	c.JSON(http.StatusOK, resposta)
+	c.JSON(http.StatusOK, gin.H{"data": saida, "total": total, "page": page, "limit": limit})
 }
 
 // ObterEncarregadoAdmin — GET /dominis/encarregados/:codigo
@@ -299,16 +264,10 @@ func ObterEncarregadoAdmin(c *gin.Context) {
 		educandos = append(educandos, gin.H{"codigo_estudante": l.Codigo, "nome": l.Nome, "status": l.Status, "codigo_academia": l.CodigoAcademia,
 			"relacao": l.Relacao, "relacao_outro": l.RelacaoOutro, "vinculado_em": l.Inicio, "desvinculado_em": l.Fim, "atual": l.Fim == nil})
 	}
-	pendentes, err := documentosAResolver(c, &conta.ID, "")
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{
 		"id": conta.ID, "codigo": conta.Codigo, "nome": conta.Nome, "telefone": conta.Telefone, "email": conta.Email,
 		"email_verificado": conta.EmailVerificado, "data_nascimento": conta.DataNascimento, "status": conta.Status,
-		"documento":             apoio.ResumoDocumentoEncarregado(conta.Documento, "/dominis/encarregados/"+conta.Codigo+"/documento"),
-		"educandos":             educandos,
-		"documentos_a_resolver": pendentes,
+		"documento": apoio.ResumoDocumentoEncarregado(conta.Documento, "/dominis/encarregados/"+conta.Codigo+"/documento"),
+		"educandos": educandos,
 	}})
 }

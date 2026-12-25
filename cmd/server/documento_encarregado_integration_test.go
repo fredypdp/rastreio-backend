@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"spuri/internal/middleware"
 	"spuri/internal/projections"
 )
@@ -217,8 +219,31 @@ func TestParte9e15DocumentoNaContaEPaginaDeEncarregados(t *testing.T) {
 			t.Errorf("outra academia em %s: esperava 404, recebi %d", caminho, rec.Code)
 		}
 	}
-	if rec, _ := chamarMultipart(t, fx, http.MethodPut, "/academia/encarregados/"+codEnc+"/documento", outra, map[string]string{"tipo": "bi", "numero": "X1"}, "documento"); rec.Code != http.StatusNotFound {
-		t.Errorf("outra academia não troca o documento: %d", rec.Code)
+
+	// Só o próprio encarregado altera o documento: a academia do educando não tem
+	// rota para isso, e um cadastro com outro número é recusado sem sobrescrever.
+	troca := map[string]string{"tipo": "bi", "numero": "OUTRO" + tel}
+	if rec, _ := chamarMultipart(t, fx, http.MethodPut, "/academia/encarregados/"+codEnc+"/documento", fx.token, troca, "documento"); rec.Code != http.StatusNotFound {
+		t.Fatalf("a academia não pode ter rota para alterar o documento: %d", rec.Code)
+	}
+	var idEnc string
+	if err := fx.client.DB().QueryRow(`SELECT id::text FROM projection_contas_pessoa WHERE codigo = $1`, codEnc).Scan(&idEnc); err != nil {
+		t.Fatal(err)
+	}
+	// Conta nova: simula a troca da senha temporária já feita.
+	if _, err := fx.client.DB().Exec(`UPDATE credenciais_conta SET deve_alterar_senha = FALSE WHERE conta_id = $1::uuid`, idEnc); err != nil {
+		t.Fatal(err)
+	}
+	tokenEnc, err := middleware.GenerateToken(uuid.MustParse(idEnc), "encarregado")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec, _ := chamarMultipart(t, fx, http.MethodPut, "/encarregado/documento-identificacao", tokenEnc, troca, "documento"); rec.Code != http.StatusOK {
+		t.Fatalf("o próprio encarregado altera o documento: %d %s", rec.Code, rec.Body.String())
+	}
+	var novoNumero string
+	if err := fx.client.DB().QueryRow(`SELECT documento_numero FROM projection_contas_pessoa WHERE codigo = $1`, codEnc).Scan(&novoNumero); err != nil || novoNumero != "OUTRO"+tel {
+		t.Fatalf("documento depois da troca: %q (%v)", novoNumero, err)
 	}
 
 	// Secretário: sem a permissão encarregados.ver não vê a página.

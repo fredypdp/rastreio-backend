@@ -759,7 +759,6 @@ func setupRouter() *gin.Engine {
 		academia.GET("/encarregados", contas.ListarEncarregadosAcademia)
 		academia.GET("/encarregados/:codigo", contas.ObterEncarregadoAcademia)
 		academia.GET("/encarregados/:codigo/documento", contas.BaixarDocumentoEncarregadoAcademia)
-		academia.PUT("/encarregados/:codigo/documento", contas.DefinirDocumentoEncarregadoAcademia)
 		academia.GET("/configuracao/passaporte", academias.GetConfiguracaoPassaporte)
 		academia.PUT("/configuracao/passaporte", academias.AtualizarConfiguracaoPassaporte)
 		academia.PUT("/estudante/:codigo/encarregado", contas.TrocarEncarregado)

@@ -18,8 +18,9 @@ import (
 )
 
 // Plano de Atualizações 2, Parte 9 — o documento (BI ou passaporte) e o PDF são
-// da conta do encarregado. Aqui ficam a troca (por ele ou pela academia) e o
-// download. O arquivo anterior não é apagado (histórico); a troca é auditada.
+// da conta do encarregado. SÓ ELE os altera (decisão de 2026-12-25): a academia
+// consulta e, no cadastro do estudante, apenas preenche o que a conta ainda não
+// tem. O arquivo anterior não é apagado (histórico); a troca é auditada.
 
 func encarregadoPorCodigo(c *gin.Context) (*projections.ContaDTO, bool) {
 	conta, err := apoio.GetContasProjection(c).GetEncarregadoPorCodigo(strings.ToUpper(strings.TrimSpace(c.Param("codigo"))))
@@ -146,24 +147,6 @@ func trocarDocumento(c *gin.Context, conta *projections.ContaDTO, codigosQueDeci
 		return false
 	}
 	return true
-}
-
-// DefinirDocumentoEncarregadoAcademia — PUT /academia/encarregados/:codigo/documento
-func DefinirDocumentoEncarregadoAcademia(c *gin.Context) {
-	ac, ok := academiaDaRequisicao(c)
-	if !ok {
-		return
-	}
-	conta, ok := encarregadoPorCodigo(c)
-	if !ok || !exigirEducandoAtual(c, conta.ID, ac.Codigo) {
-		return
-	}
-	audit := apoio.AuditoriaDaRequisicao(c, ac.ID, "academia")
-	if !trocarDocumento(c, conta, []string{ac.Codigo}, atorProfessores(c, ac), audit) {
-		return
-	}
-	ativados := apoio.AtivarPendentesDoEncarregado(c, conta.ID, ac.ID, ac.Codigo, audit)
-	c.JSON(http.StatusOK, gin.H{"message": "documento do encarregado atualizado com sucesso", "data": gin.H{"estudantes_ativados": ativados}})
 }
 
 // DefinirMeuDocumento — PUT /encarregado/documento-identificacao

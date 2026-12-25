@@ -316,8 +316,6 @@ var TabelasCRUD = []string{
 	"credenciais_envio_pendente", "guias_avaliacao_final",
 	// Tarefa 149: solicitações de cadastro de academia e documento NIF anexado.
 	"solicitacoes_cadastro_academia",
-	// Parte 27: inventário dos PDFs de alvará que ficaram sem uso no armazenamento.
-	"arquivos_alvara_sem_uso",
 	// 2B-4, grupo 1: administradores (registro oficial; o nome é histórico).
 	TabelaAdmins,
 	// 2B-4, grupo 2: contas de pessoa, vínculos de professor e educandos.
@@ -333,9 +331,8 @@ var TabelasCRUD = []string{
 	"facturacao_emissores", "facturacao_documentos", "facturacao_envios_email",
 	// Parte 13 (regra 21): períodos de vínculo do professor e do secretário com a academia.
 	TabelaVinculosConta,
-	// Plano 2, Parte 9: documento do encarregado a resolver (migração) e
-	// configuração de documentos da academia.
-	"encarregado_documentos_a_resolver", "academia_config_documentos",
+	// Plano 2, Parte 9: configuração de documentos da academia.
+	"academia_config_documentos",
 }
 
 const (
