@@ -30,10 +30,6 @@ func academiaSolicitacaoEdicaoDocumentoDownloadURL(codigoSolicitacao string) str
 	return fmt.Sprintf("/academia/documentos/solicitacoes-edicao-estudante/%s/documento/download", codigoSolicitacao)
 }
 
-func AcademiaDocumentoDownloadURL(codigoAcademia, campo string) string {
-	return fmt.Sprintf("/documentos/academias/%s/%s/download", codigoAcademia, campo)
-}
-
 func StreamDocumento(c *gin.Context, campo string, doc aggregates.DocumentoMatricula) {
 	provider := GetStorageProvider(c)
 	if provider == nil {
@@ -83,22 +79,6 @@ func SafeDocumentFilename(campo, ext string) string {
 		campo += ext
 	}
 	return campo
-}
-
-func DocumentosComDownloadAcademia(codigoAcademia string) map[string]aggregates.DocumentoMatricula {
-	return DocumentosComDownloadAcademiaComURL(codigoAcademia, func(campo string) string {
-		return AcademiaDocumentoDownloadURL(codigoAcademia, campo)
-	})
-}
-
-func DocumentosComDownloadAcademiaComURL(codigoAcademia string, downloadURL func(string) string) map[string]aggregates.DocumentoMatricula {
-	path := fmt.Sprintf("%s/Documentação formal/alvara_%s.pdf", codigoAcademia, codigoAcademia)
-	return DocumentosComDownload(map[string]aggregates.DocumentoMatricula{
-		"alvara": {
-			Path:    path,
-			FileURL: path,
-		},
-	}, downloadURL)
 }
 
 func DocumentosComDownloadEstudante(codigoEstudante string, documentos map[string]aggregates.DocumentoMatricula) map[string]aggregates.DocumentoMatricula {

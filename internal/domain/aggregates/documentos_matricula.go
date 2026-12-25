@@ -89,7 +89,7 @@ func (d *DocumentoMatricula) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func DocumentosMatriculaFaltantes(bi, biResp *string, anoFund, anoMedio, anoSuperior *string, documentos map[string]DocumentoMatricula) []string {
+func DocumentosMatriculaFaltantes(bi, passaporte *string, anoFund, anoMedio, anoSuperior *string, documentos map[string]DocumentoMatricula) []string {
 	if documentos == nil {
 		documentos = map[string]DocumentoMatricula{}
 	}
@@ -102,13 +102,14 @@ func DocumentosMatriculaFaltantes(bi, biResp *string, anoFund, anoMedio, anoSupe
 		}
 		faltantes = append(faltantes, campo)
 	}
-	if !isNilOrBlank(bi) && !hasDocumentoComArquivo(documentos, "bi_estudante") {
-		add("bi_estudante")
+	semIdentificacao := isNilOrBlank(bi) && isNilOrBlank(passaporte)
+	if !isNilOrBlank(bi) && !hasDocumentoComArquivo(documentos, CampoArquivoBIEstudante) {
+		add(CampoArquivoBIEstudante)
 	}
-	if !isNilOrBlank(biResp) && !hasDocumentoComArquivo(documentos, "bi_encarregado") {
-		add("bi_encarregado")
+	if !isNilOrBlank(passaporte) && !hasDocumentoComArquivo(documentos, CampoArquivoPassaporteEstudante) {
+		add(CampoArquivoPassaporteEstudante)
 	}
-	if isNilOrBlank(anoSuperior) && (!isNilOrBlank(anoFund) || !isNilOrBlank(anoMedio)) && isNilOrBlank(bi) {
+	if isNilOrBlank(anoSuperior) && (!isNilOrBlank(anoFund) || !isNilOrBlank(anoMedio)) && semIdentificacao {
 		if doc, ok := documentos["cedula_estudante"]; !ok || !doc.TemReferenciaArquivo() {
 			add("cedula_estudante")
 		}
@@ -140,18 +141,42 @@ func DocumentosMatriculaFaltantes(bi, biResp *string, anoFund, anoMedio, anoSupe
 	return faltantes
 }
 
-func ValidarDocumentosMatricula(bi, biResp *string, anoFund, anoMedio, anoSuperior *string, documentos map[string]DocumentoMatricula) error {
+// ValidarIdentificacaoEstudante aplica "BI OU passaporte, nunca os dois" e
+// "número sem documento, ou documento sem número, é recusado".
+func ValidarIdentificacaoEstudante(bi, passaporte *string, documentos map[string]DocumentoMatricula) error {
+	if !isNilOrBlank(bi) && !isNilOrBlank(passaporte) {
+		return fmt.Errorf("informe o bilhete de identidade OU o passaporte do estudante, nunca os dois")
+	}
+	for _, d := range []struct {
+		numero                *string
+		campo, rotuloDoNumero string
+	}{
+		{bi, CampoArquivoBIEstudante, "bilhete_identidade"},
+		{passaporte, CampoArquivoPassaporteEstudante, "passaporte"},
+	} {
+		temArquivo := hasDocumentoComArquivo(documentos, d.campo)
+		if !isNilOrBlank(d.numero) && !temArquivo {
+			return fmt.Errorf("%s é obrigatório quando %s do estudante é informado", d.campo, d.rotuloDoNumero)
+		}
+		if isNilOrBlank(d.numero) && temArquivo {
+			return fmt.Errorf("%s foi enviado sem o número: informe %s", d.campo, d.rotuloDoNumero)
+		}
+	}
+	return nil
+}
+
+// ValidarDocumentosMatricula valida os documentos DO ESTUDANTE. O documento do
+// encarregado pertence à conta dele (Parte 9) e é conferido por quem cadastra.
+func ValidarDocumentosMatricula(bi, passaporte *string, anoFund, anoMedio, anoSuperior *string, documentos map[string]DocumentoMatricula) error {
 	if documentos == nil {
 		documentos = map[string]DocumentoMatricula{}
 	}
-	if !isNilOrBlank(anoSuperior) && isNilOrBlank(bi) {
-		return fmt.Errorf("bilhete_identidade é obrigatório para estudante do ensino superior")
+	semIdentificacao := isNilOrBlank(bi) && isNilOrBlank(passaporte)
+	if !isNilOrBlank(anoSuperior) && semIdentificacao {
+		return fmt.Errorf("bilhete_identidade (ou passaporte) é obrigatório para estudante do ensino superior")
 	}
-	if !isNilOrBlank(bi) && !hasDocumentoComArquivo(documentos, "bi_estudante") {
-		return fmt.Errorf("bi_estudante é obrigatório quando bilhete_identidade do estudante é informado")
-	}
-	if !isNilOrBlank(biResp) && !hasDocumentoComArquivo(documentos, "bi_encarregado") {
-		return fmt.Errorf("bi_encarregado é obrigatório quando bilhete_identidade_encarregado é informado")
+	if err := ValidarIdentificacaoEstudante(bi, passaporte, documentos); err != nil {
+		return err
 	}
 	if !isNilOrBlank(anoSuperior) {
 		return validarComprovativoAcademico(*anoSuperior, documentos)
@@ -159,12 +184,9 @@ func ValidarDocumentosMatricula(bi, biResp *string, anoFund, anoMedio, anoSuperi
 	if isNilOrBlank(anoFund) && isNilOrBlank(anoMedio) {
 		return nil
 	}
-	if isNilOrBlank(biResp) {
-		return fmt.Errorf("bilhete_identidade_encarregado é obrigatório para estudante escolar")
-	}
-	if isNilOrBlank(bi) {
+	if semIdentificacao {
 		if doc, ok := documentos["cedula_estudante"]; !ok || !doc.TemReferenciaArquivo() {
-			return fmt.Errorf("cedula_estudante é obrigatória quando bilhete_identidade do estudante não é informado")
+			return fmt.Errorf("cedula_estudante é obrigatória quando o estudante não informa bilhete de identidade nem passaporte")
 		}
 	}
 	ano := ""

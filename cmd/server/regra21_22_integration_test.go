@@ -124,7 +124,7 @@ func TestRegra22LedgerGravaAcademiaAtorSujeitoEPartes(t *testing.T) {
 	campos := camposCadastro("Estudante Envoltorio Secretario")
 	campos["telefone_encarregado"] = novoTelefone()
 	campos["encarregado_telefone"] = campos["telefone_encarregado"]
-	campos["bilhete_identidade_encarregado"] = "BI" + geraDigitosTurmaVinculo(9) + "LA042"
+	campos["encarregado_bilhete_identidade"] = "BI" + geraDigitosTurmaVinculo(9) + "LA042"
 	b, ct := montarMultipartCadastroEstudante(t, campos, true)
 	req := httptest.NewRequest(http.MethodPost, "/academia/estudante/register", b)
 	req.Header.Set("Authorization", "Bearer "+tokSec)

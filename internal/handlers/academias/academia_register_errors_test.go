@@ -18,7 +18,7 @@ func TestBindRegisterAcademiaRequestInvalidJSONUsesStandardErrorEnvelope(t *test
 	c.Request = httptest.NewRequest(http.MethodPost, "/dominis/academia/cadastro", strings.NewReader(`{"nivel":`))
 	c.Request.Header.Set("Content-Type", "application/json")
 
-	_, _, ok := bindRegisterAcademiaRequest(c)
+	_, ok := bindRegisterAcademiaRequest(c)
 	if ok {
 		t.Fatalf("expected invalid JSON binding to fail")
 	}
@@ -33,7 +33,7 @@ func TestBindRegisterAcademiaRequestInvalidMultipartUsesStandardErrorEnvelope(t 
 	c.Request = httptest.NewRequest(http.MethodPost, "/dominis/academia/cadastro", strings.NewReader("not-a-multipart-body"))
 	c.Request.Header.Set("Content-Type", "multipart/form-data; boundary=spuri")
 
-	_, _, ok := bindRegisterAcademiaRequest(c)
+	_, ok := bindRegisterAcademiaRequest(c)
 	if ok {
 		t.Fatalf("expected invalid multipart binding to fail")
 	}

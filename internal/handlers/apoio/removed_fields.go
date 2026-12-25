@@ -12,7 +12,8 @@ import (
 )
 
 var removedMatriculaFields = map[string]string{
-	"bilhete_identidade_responsavel":  "bilhete_identidade_encarregado",
+	"bilhete_identidade_responsavel":  "encarregado_bilhete_identidade",
+	"bilhete_identidade_encarregado":  "encarregado_bilhete_identidade",
 	"telefone_responsavel":            "telefone_encarregado",
 	"telefone_responsavel_verificado": "telefone_encarregado_verificado",
 	"bi_responsavel":                  "bi_encarregado",
@@ -80,10 +81,10 @@ func FindRemovedJSONFieldString(raw string) (string, string, bool) {
 }
 
 var immutableStudentPersonalFields = map[string]struct{}{
-	"nome":                           {},
-	"bilhete_identidade":             {},
-	"bilhete_identidade_encarregado": {},
-	"data_nascimento":                {},
+	"nome":               {},
+	"bilhete_identidade": {},
+	"passaporte":         {},
+	"data_nascimento":    {},
 }
 
 func rejectStudentPersonalImmutableFields(c *gin.Context) bool {

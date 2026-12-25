@@ -239,13 +239,8 @@ func reenviarCredenciaisConta(c *gin.Context, tipo string) {
 	if conta.Email != nil {
 		email = strings.TrimSpace(*conta.Email)
 	}
-	usaEmail := false
-	switch tipo {
-	case aggregates.TipoContaSecretario:
-		usaEmail = email != ""
-	case aggregates.TipoContaProfessor:
-		usaEmail = emDemo
-	}
+	// Mesma regra do cadastro (Parte 31): mudar o canal é mudar um só lugar.
+	usaEmail := apoio.CredenciaisPorEmail(tipo, email, emDemo)
 	if emDemo && email == "" {
 		utils.RespondWithValidationError(c, fmt.Errorf("durante a demonstração gratuita as credenciais são enviadas por e-mail: cadastre o e-mail desta conta antes de reenviar"))
 		return

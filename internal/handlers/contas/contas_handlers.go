@@ -74,14 +74,19 @@ func contaDaAcademia(c *gin.Context, ac *academiaCtx, tipo string) (*projections
 // ── Criação comum ───────────────────────────────────────────────────────────
 
 // enviarCredenciais envia as credenciais DEPOIS do commit (falha nunca desfaz a
-// criação). Por SMS; só enquanto a academia está em demonstração vão por e-mail
-// (a demonstração não emite SMS por conta do Spuri, Parte 9).
-func enviarCredenciais(c *gin.Context, ac *academiaCtx, audit db.AuditContext, p *apoio.ContaPreparada) apoio.ResultadoCredenciais {
-	if emDemonstracao(c, ac) {
-		if p.Dados.Email == nil || strings.TrimSpace(*p.Dados.Email) == "" {
+// criação). O canal é o de apoio.CredenciaisPorEmail: secretário por e-mail;
+// professor por SMS (por e-mail só na demonstração, que não emite SMS).
+func enviarCredenciais(c *gin.Context, ac *academiaCtx, tipo string, audit db.AuditContext, p *apoio.ContaPreparada) apoio.ResultadoCredenciais {
+	email := ""
+	if p.Dados.Email != nil {
+		email = strings.TrimSpace(*p.Dados.Email)
+	}
+	demo := emDemonstracao(c, ac)
+	if apoio.CredenciaisPorEmail(tipo, email, demo) {
+		if email == "" {
 			return apoio.ResultadoCredenciais{Canal: "email", Motivo: apoio.MotivoCanalEmailIndisponivel}
 		}
-		return apoio.EnviarCredenciaisEmail(c, *p.Dados.Email, p.Dados.Nome, p.Dados.Codigo, p.Senha)
+		return apoio.EnviarCredenciaisEmail(c, email, p.Dados.Nome, p.Dados.Codigo, p.Senha)
 	}
 	ator := apoio.AtorComunicacao{ID: ac.ID, Tipo: "academia", CodigoAcademia: ac.Codigo}
 	return apoio.EnviarCredenciaisSMS(c.Request.Context(), c, ator, audit, p.SMS, p.Dados.Nome, p.Dados.Codigo, p.Senha, false)
@@ -156,8 +161,13 @@ func CriarSecretario(c *gin.Context) {
 	if req.TodasPermissoes {
 		perms = permissoes.Todas()
 	}
+	// Parte 31: o e-mail do secretário é obrigatório (é o canal das credenciais).
+	if req.Email == nil || strings.TrimSpace(*req.Email) == "" {
+		utils.RespondWithValidationError(c, fmt.Errorf("o e-mail do secretário é obrigatório: é para ele que as credenciais são enviadas"))
+		return
+	}
 	prep, ok := apoio.PrepararConta(c, aggregates.TipoContaSecretario, "do secretário", req.PedidoConta)
-	if !ok || !exigirEmailNaDemonstracao(c, ac, prep) {
+	if !ok {
 		return
 	}
 	sec := aggregates.NewSecretario()
@@ -174,7 +184,7 @@ func CriarSecretario(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	cred := enviarCredenciais(c, ac, audit, prep)
+	cred := enviarCredenciais(c, ac, aggregates.TipoContaSecretario, audit, prep)
 	h := dtoDaConta(&sec.ContaPessoa)
 	h["permissoes"] = sec.Permissoes
 	h["credenciais"] = cred
@@ -463,7 +473,7 @@ func CriarProfessor(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	cred := enviarCredenciais(c, ac, audit, prep)
+	cred := enviarCredenciais(c, ac, aggregates.TipoContaProfessor, audit, prep)
 	h := dtoDaConta(&prof.ContaPessoa)
 	h["disciplinas"] = disciplinasCriadas
 	h["vinculos"] = []gin.H{}

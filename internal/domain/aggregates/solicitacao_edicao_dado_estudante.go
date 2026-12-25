@@ -10,8 +10,11 @@ import (
 )
 
 const (
-	CampoEdicaoNome           = "nome"
-	CampoEdicaoBI             = "bilhete_identidade"
+	CampoEdicaoNome       = "nome"
+	CampoEdicaoBI         = "bilhete_identidade"
+	CampoEdicaoPassaporte = "passaporte"
+	// CampoEdicaoBIEncarregado só existe para ler solicitações antigas: o
+	// documento do encarregado passou para a conta dele (Parte 9).
 	CampoEdicaoBIEncarregado  = "bilhete_identidade_encarregado"
 	CampoEdicaoDataNascimento = "data_nascimento"
 )
@@ -41,7 +44,7 @@ func (s *SolicitacaoEdicaoDadoEstudante) GetType() string { return "SolicitacaoE
 
 func CampoEdicaoSensivelValido(campo string) bool {
 	switch campo {
-	case CampoEdicaoNome, CampoEdicaoBI, CampoEdicaoBIEncarregado, CampoEdicaoDataNascimento:
+	case CampoEdicaoNome, CampoEdicaoBI, CampoEdicaoPassaporte, CampoEdicaoDataNascimento:
 		return true
 	}
 	return false

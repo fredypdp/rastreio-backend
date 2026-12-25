@@ -72,6 +72,9 @@ func (s *Secretario) Criar(d DadosContaPessoa, academiaID uuid.UUID, codigoAcade
 	if len(norm) == 0 {
 		return fmt.Errorf("selecione pelo menos uma permissão para o secretário")
 	}
+	if d.Email == nil || strings.TrimSpace(*d.Email) == "" {
+		return fmt.Errorf("o e-mail do secretário é obrigatório")
+	}
 	if err := s.criarComum(TipoContaSecretario, d, &academiaID, codigoAcademia, norm, criadoPor); err != nil {
 		return err
 	}
@@ -366,6 +369,8 @@ type Educando struct {
 type Encarregado struct {
 	ContaPessoa
 	Educandos map[uuid.UUID]Educando
+	// Documento é o BI ou passaporte da pessoa (Parte 9); nil = sem documento.
+	Documento *DocumentoIdentificacao
 }
 
 func NewEncarregado() *Encarregado {
@@ -424,6 +429,14 @@ func (e *Encarregado) Apply(event DomainEvent) error {
 		return err
 	}
 	switch event.GetEventType() {
+	case "EncarregadoDocumentoDefinido":
+		var ev EncarregadoDocumentoDefinidoEvent
+		if err := decodificar(event, &ev); err != nil {
+			return err
+		}
+		doc := ev.Documento
+		e.Documento = &doc
+		return nil
 	case "EncarregadoEducandoVinculado":
 		var ev EncarregadoEducandoVinculadoEvent
 		if err := decodificar(event, &ev); err != nil {

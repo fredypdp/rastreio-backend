@@ -37,7 +37,7 @@ func TestFindRemovedJSONFieldStringFindsMultipartStudentPayloadFields(t *testing
 	if !ok {
 		t.Fatalf("esperava encontrar campo removido dentro do JSON textual de estudantes")
 	}
-	if oldField != "bilhete_identidade_responsavel" || newField != "bilhete_identidade_encarregado" {
+	if oldField != "bilhete_identidade_responsavel" || newField != "encarregado_bilhete_identidade" {
 		t.Fatalf("mapeamento inesperado: %s -> %s", oldField, newField)
 	}
 }
@@ -67,7 +67,7 @@ func TestRejectRemovedMultipartFieldsFindsCompletionUploadField(t *testing.T) {
 func TestRejectStudentPersonalImmutableFieldsRejectsImmutableFields(t *testing.T) {
 	t.Parallel()
 
-	for _, field := range []string{"nome", "bilhete_identidade", "bilhete_identidade_encarregado", "data_nascimento"} {
+	for _, field := range []string{"nome", "bilhete_identidade", "passaporte", "data_nascimento"} {
 		field := field
 		t.Run(field, func(t *testing.T) {
 			t.Parallel()

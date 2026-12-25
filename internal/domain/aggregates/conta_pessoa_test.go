@@ -15,6 +15,19 @@ func dadosValidos() DadosContaPessoa {
 	}
 }
 
+// dadosDeSecretario inclui o e-mail, obrigatório para secretário (Parte 31).
+func dadosDeSecretario() DadosContaPessoa {
+	d, email := dadosValidos(), "sec@teste.local"
+	d.Email = &email
+	return d
+}
+
+func TestSecretarioExigeEmail(t *testing.T) {
+	if err := NewSecretario().Criar(dadosValidos(), uuid.New(), "LUA20261", []string{"turmas.ver"}, nil); err == nil || !strings.Contains(err.Error(), "e-mail") {
+		t.Fatalf("secretário sem e-mail deveria ser recusado, veio %v", err)
+	}
+}
+
 // recarrega reproduz o Load: aplica os eventos de um agregado a outro novo.
 func recarregaSecretario(t *testing.T, origem *Secretario) *Secretario {
 	t.Helper()
@@ -30,7 +43,7 @@ func recarregaSecretario(t *testing.T, origem *Secretario) *Secretario {
 func TestSecretarioCriarNormalizaPermissoesERecarregaDoLedger(t *testing.T) {
 	s := NewSecretario()
 	acad := uuid.New()
-	if err := s.Criar(dadosValidos(), acad, "LUA20261", []string{"sumarios.gerir"}, &acad); err != nil {
+	if err := s.Criar(dadosDeSecretario(), acad, "LUA20261", []string{"sumarios.gerir"}, &acad); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Join(s.Permissoes, ","); got != "sumarios.gerir,sumarios.ver" {
@@ -79,7 +92,7 @@ func TestContaPessoaValidaCamposComuns(t *testing.T) {
 func TestContaPessoaCicloDeVida(t *testing.T) {
 	acad := uuid.New()
 	s := NewSecretario()
-	_ = s.Criar(dadosValidos(), acad, "LUA20261", []string{"turmas.ver"}, &acad)
+	_ = s.Criar(dadosDeSecretario(), acad, "LUA20261", []string{"turmas.ver"}, &acad)
 	if err := s.Ativar(&acad); err == nil {
 		t.Error("ativar uma conta já ativa deveria falhar")
 	}

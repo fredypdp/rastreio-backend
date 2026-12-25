@@ -93,6 +93,7 @@ func TestReenvioContas01SecretarioPelaAcademiaTrocaASenhaInvalidaSessoesELimitaO
 	fx := setupTurmaVinculoIntegration(t)
 	sms := prepararSMS(t, fx, true)
 	id, codigo, tokenAntigo := criarSecretario(t, fx, sms, []string{"turmas.ver"})
+	secretarioSemEmail(t, fx, id)
 	var telConta string
 	if err := fx.client.DB().QueryRow(`SELECT telefone FROM projection_contas_pessoa WHERE id = $1::uuid`, id).Scan(&telConta); err != nil {
 		t.Fatal(err)
@@ -184,6 +185,7 @@ func TestReenvioContas03SecretarioNaoRedefineSecretarioMasRedefineProfessorEEnca
 	fx := setupTurmaVinculoIntegration(t)
 	sms := prepararSMS(t, fx, true)
 	secAlvo, _, _ := criarSecretario(t, fx, sms, []string{"turmas.ver"})
+	secretarioSemEmail(t, fx, secAlvo)
 	_, _, tokSec := criarSecretario(t, fx, sms, []string{"professores.gerir", "estudantes.credenciais", "estudantes.ver"})
 	_, _, tokSemPerm := criarSecretario(t, fx, sms, []string{"turmas.ver"})
 	prof, _, _, _ := professorTeste(t, fx, sms, nil)
@@ -229,6 +231,7 @@ func TestReenvioContas04OutraAcademiaNaoAlcancaEAdminSoSeSemAcademia(t *testing.
 	fx := setupTurmaVinculoIntegration(t)
 	sms := prepararSMS(t, fx, true)
 	secID, _, _ := criarSecretario(t, fx, sms, []string{"turmas.ver"})
+	secretarioSemEmail(t, fx, secID)
 	profID, _, _, _ := professorTeste(t, fx, sms, nil)
 	telEnc := novoTelefone()
 	cadastrarEscolar(t, fx, "Aluno Isolamento", telEnc)
@@ -342,7 +345,7 @@ func TestReenvioContas08EncarregadoComEducandoEmOutraAcademiaFicaForaDoAlcanceSe
 	fx2.token = tokenDe(t, fx.outraAcademia.ID.String(), "academia")
 	campos := camposCadastro("Aluno Academia Dois")
 	campos["telefone_encarregado"], campos["encarregado_telefone"] = telEnc, telEnc
-	campos["bilhete_identidade_encarregado"] = "BI" + geraDigitosTurmaVinculo(9) + "LA042"
+	campos["encarregado_bilhete_identidade"] = "BI" + geraDigitosTurmaVinculo(9) + "LA042"
 	campos["codigo_turma"] = fx.turmaOutra.CodigoTurma
 	if rec := postCadastro(t, &fx2, campos); rec.Code != http.StatusCreated {
 		t.Skipf("não foi possível cadastrar o segundo educando na outra academia neste cenário: %d %s", rec.Code, rec.Body.String())
@@ -416,6 +419,7 @@ func TestReenvioContas10FalhaDeSMSNuncaApagaNemDesativaEOReenvioContinuaDisponiv
 	fx := setupTurmaVinculoIntegration(t)
 	sms := prepararSMS(t, fx, true)
 	secID, _, _ := criarSecretario(t, fx, sms, []string{"turmas.ver"})
+	secretarioSemEmail(t, fx, secID)
 	profID, _, _, _ := professorTeste(t, fx, sms, nil)
 	telEnc := novoTelefone()
 	cadastrarEscolar(t, fx, "Aluno Falha Reenvio", telEnc)
@@ -487,7 +491,7 @@ func TestReenvioContas12CadastroComFalhaDeSMSNaoApagaNemDesativaSecretarioProfes
 		caminho string
 		corpo   map[string]any
 	}{
-		"secretario": {"/academia/secretarios", map[string]any{"nome": "Sec Falha", "genero": "feminino", "data_nascimento": "1990-05-10", "telefone": novoTelefone(), "permissoes": []string{"turmas.ver"}}},
+		"secretario": {"/academia/secretarios", map[string]any{"nome": "Sec Falha", "genero": "feminino", "data_nascimento": "1990-05-10", "telefone": novoTelefone(), "email": "sec." + uuid.NewString()[:8] + "@teste.local", "permissoes": []string{"turmas.ver"}}},
 		"professor": {"/academia/professores", map[string]any{"nome": "Prof Falha", "genero": "masculino", "data_nascimento": "1985-02-03", "telefone": novoTelefone(),
 			"disciplinas": []map[string]any{{"materia_id": materia, "ano_academico": "1_ano_fundamental"}}}},
 	}
@@ -512,6 +516,7 @@ func TestReenvioContas12CadastroComFalhaDeSMSNaoApagaNemDesativaSecretarioProfes
 	sms.mu.Lock()
 	sms.falhar = nil
 	sms.mu.Unlock()
+	secretarioSemEmail(t, fx, ids["secretario"])
 	for tipo, plural := range map[string]string{"secretario": "secretarios", "professor": "professores", "encarregado": "encarregados"} {
 		antes := sms.total()
 		if c, r := statusDe(t, fx, http.MethodPost, caminhoReenvio(plural, ids[tipo]), fx.token, nil); c != http.StatusOK || sms.total() != antes+1 {

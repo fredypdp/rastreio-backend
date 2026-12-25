@@ -293,27 +293,28 @@ func getPerfilEstudante(c *gin.Context, userID interface{}) {
 		"tipo":               "estudante",
 		"deve_alterar_senha": deveAlterarSenhaDe(c, estudante.ID, "estudante"),
 		"estudante": gin.H{
-			"id":                             estudante.ID,
-			"nome":                           estudante.Nome,
-			"codigo_estudante":               estudante.CodigoEstudante,
-			"email":                          estudante.Email,
-			"telefone":                       estudante.Telefone,
-			"email_verificado":               estudante.EmailVerificado,
-			"bilhete_identidade":             estudante.BilheteIdentidade,
-			"bilhete_identidade_encarregado": estudante.BilheteIdentidadeResp,
-			"genero":                         estudante.Genero,
-			"data_nascimento":                estudante.DataNascimento.Format("2006-01-02"),
-			"codigo_academia":                estudante.CodigoAcademia,
-			"academia_info":                  academiaInfo,
-			"status":                         estudante.Status,
-			"status_escolar_fundamental":     estudante.StatusEscolarFundamental,
-			"status_escolar_medio":           estudante.StatusEscolarMedio,
-			"status_superior":                estudante.StatusSuperior,
-			"ano_escolar_fundamental":        estudante.AnoEscolar,
-			"ano_escolar_medio":              estudante.AnoEscolarMedio,
-			"ano_superior":                   estudante.AnoSuperior,
-			"curso_medio":                    cursoMedioInfo,
-			"curso_superior":                 cursoSuperiorInfo,
+			"id":                         estudante.ID,
+			"nome":                       estudante.Nome,
+			"codigo_estudante":           estudante.CodigoEstudante,
+			"email":                      estudante.Email,
+			"telefone":                   estudante.Telefone,
+			"email_verificado":           estudante.EmailVerificado,
+			"bilhete_identidade":         estudante.BilheteIdentidade,
+			"passaporte":                 estudante.Passaporte,
+			"encarregado":                encarregadoDoEstudante(c, estudante.ID),
+			"genero":                     estudante.Genero,
+			"data_nascimento":            estudante.DataNascimento.Format("2006-01-02"),
+			"codigo_academia":            estudante.CodigoAcademia,
+			"academia_info":              academiaInfo,
+			"status":                     estudante.Status,
+			"status_escolar_fundamental": estudante.StatusEscolarFundamental,
+			"status_escolar_medio":       estudante.StatusEscolarMedio,
+			"status_superior":            estudante.StatusSuperior,
+			"ano_escolar_fundamental":    estudante.AnoEscolar,
+			"ano_escolar_medio":          estudante.AnoEscolarMedio,
+			"ano_superior":               estudante.AnoSuperior,
+			"curso_medio":                cursoMedioInfo,
+			"curso_superior":             cursoSuperiorInfo,
 		},
 	})
 }
@@ -459,4 +460,14 @@ func responderSenhaAlterada(c *gin.Context, motivo string, uid uuid.UUID, userTy
 		}
 	}
 	c.JSON(http.StatusOK, resposta)
+}
+
+// encarregadoDoEstudante mostra ao estudante o seu encarregado, com o documento
+// lido da CONTA dele (Parte 9). O PDF não é oferecido ao estudante.
+func encarregadoDoEstudante(c *gin.Context, estudanteID uuid.UUID) gin.H {
+	enc, err := apoio.GetContasProjection(c).EncarregadoDoEstudante(estudanteID)
+	if err != nil || enc == nil {
+		return nil
+	}
+	return gin.H{"nome": enc.Nome, "documento": apoio.ResumoDocumentoEncarregado(enc.Documento, "")}
 }

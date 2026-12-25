@@ -11,7 +11,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"spuri/internal/domain/aggregates"
-	"spuri/internal/projections"
 )
 
 // Auxiliares do cadastro de estudante feito pela academia, de documentos e de
@@ -20,7 +19,9 @@ import (
 
 const MaxPDFUploadBytes int64 = 10 << 20
 
-var SolicitacaoDocFields = []string{"bi_estudante", "bi_encarregado", "cedula_estudante", "declaracao", "certificado_6_ano_fundamental", "certificado_9_ano_fundamental", "certificado_ensino_medio"}
+// Os campos *_encarregado são do documento da CONTA do encarregado (Parte 9):
+// chegam no mesmo multipart do cadastro, mas não são documentos do estudante.
+var SolicitacaoDocFields = []string{"bi_estudante", "passaporte_estudante", "bi_encarregado", "passaporte_encarregado", "cedula_estudante", "declaracao", "certificado_6_ano_fundamental", "certificado_9_ano_fundamental", "certificado_ensino_medio"}
 
 var solicitacaoDocFieldSet = func() map[string]struct{} {
 	set := make(map[string]struct{}, len(SolicitacaoDocFields))
@@ -42,26 +43,6 @@ func StringPtrIfNotBlank(v string) *string {
 		return nil
 	}
 	return &v
-}
-
-func ValidateBIEncarregadoNaoConflitaComEscolar(c *gin.Context, biResp *string, excludeID *uuid.UUID) error {
-	if biResp == nil || strings.TrimSpace(*biResp) == "" {
-		return nil
-	}
-	var existente *projections.EstudanteDTO
-	var err error
-	if excludeID != nil {
-		existente, err = GetEstudanteProjection(c).GetEscolarByBilheteIdentidadePrincipalExcludingID(*biResp, *excludeID)
-	} else {
-		existente, err = GetEstudanteProjection(c).GetEscolarByBilheteIdentidadePrincipal(*biResp)
-	}
-	if err != nil {
-		return err
-	}
-	if existente != nil {
-		return fmt.Errorf("bilhete_identidade_encarregado não pode coincidir com o bilhete_identidade principal de outro estudante escolar")
-	}
-	return nil
 }
 
 func ReadAndValidatePDF(field string, fh *multipart.FileHeader) (UploadedPDF, error) {

@@ -106,6 +106,117 @@ type PlanoEncarregado struct {
 	guardConsumed bool
 
 	relacao, relacaoOutro *string
+
+	// Parte 9 — documento da CONTA do encarregado.
+	docTipo, docNumero string       // documento efetivo (guardado ou a gravar)
+	gravarDocumento    bool         // há algo a gravar na conta
+	arquivo            *UploadedPDF // PDF a armazenar (nil no modo pendente)
+	arquivoArmazenado  string       // caminho já gravado, para descartar em falha
+}
+
+// OpcoesPlanoEncarregado descreve o contexto do planejamento (Parte 9).
+type OpcoesPlanoEncarregado struct {
+	CodigoAcademia string
+	// Arquivos recebidos: bi_encarregado e/ou passaporte_encarregado.
+	Arquivos map[string]UploadedPDF
+	// ExigirDocumento é falso só no cadastro "pendente de documentos".
+	ExigirDocumento bool
+}
+
+// Documento devolve o tipo e o número do documento deste encarregado.
+func (p *PlanoEncarregado) Documento() (tipo, numero string) { return p.docTipo, p.docNumero }
+
+// GravarDocumento armazena o PDF e prepara o comando na conta. Deve ser chamado
+// com o agregado devolvido por Agregado, antes de salvar.
+func (p *PlanoEncarregado) GravarDocumento(c *gin.Context, enc *aggregates.Encarregado, por *uuid.UUID) error {
+	if !p.gravarDocumento {
+		return nil
+	}
+	if p.arquivo == nil {
+		return enc.RegistrarNumeroSemArquivo(p.docTipo, p.docNumero, por)
+	}
+	provider, err := StorageDaRequisicao(c)
+	if err != nil {
+		return err
+	}
+	doc, err := ArmazenarDocumentoEncarregado(provider, p.Codigo(), p.docTipo, *p.arquivo)
+	if err != nil {
+		return fmt.Errorf("falha ao guardar o documento do encarregado: %w", err)
+	}
+	p.arquivoArmazenado = doc.Path
+	return enc.DefinirDocumento(p.docTipo, p.docNumero, doc, por)
+}
+
+// DescartarDocumento apaga o PDF armazenado quando o cadastro falha.
+func (p *PlanoEncarregado) DescartarDocumento(c *gin.Context) {
+	if p == nil || p.arquivoArmazenado == "" {
+		return
+	}
+	if provider, err := StorageDaRequisicao(c); err == nil {
+		_ = provider.Delete(p.arquivoArmazenado)
+	}
+	p.arquivoArmazenado = ""
+}
+
+// documentoInformado lê o BI OU o passaporte do bloco e o PDF correspondente.
+func documentoInformado(b BlocoEncarregado, arquivos map[string]UploadedPDF) (tipo, numero string, pdf *UploadedPDF, err error) {
+	bi, pass := strings.TrimSpace(b.BilheteIdentidade), strings.TrimSpace(b.Passaporte)
+	if bi != "" && pass != "" {
+		return "", "", nil, fmt.Errorf("informe o bilhete de identidade OU o passaporte do encarregado, nunca os dois")
+	}
+	arqBI, temBI := arquivos[aggregates.CampoArquivoBIEncarregado]
+	arqPass, temPass := arquivos[aggregates.CampoArquivoPassaporteEncarregado]
+	if temBI && bi == "" {
+		return "", "", nil, fmt.Errorf("bi_encarregado foi enviado sem o número: informe o bilhete de identidade do encarregado")
+	}
+	if temPass && pass == "" {
+		return "", "", nil, fmt.Errorf("passaporte_encarregado foi enviado sem o número: informe o passaporte do encarregado")
+	}
+	switch {
+	case bi != "":
+		tipo, numero = aggregates.TipoDocumentoBI, bi
+		if temBI {
+			pdf = &arqBI
+		}
+	case pass != "":
+		tipo, numero = aggregates.TipoDocumentoPassaporte, pass
+		if temPass {
+			pdf = &arqPass
+		}
+	default:
+		return "", "", nil, nil
+	}
+	numero, err = aggregates.NormalizarNumeroDocumento(tipo, numero)
+	if err != nil {
+		return "", "", nil, fmt.Errorf("encarregado: %w", err)
+	}
+	return tipo, numero, pdf, nil
+}
+
+// validarDocumentoNovo confere o que só importa quando o documento vai ser
+// GRAVADO na conta: passaporte aceito e não ser o documento de um educando.
+func validarDocumentoNovo(c *gin.Context, codigoAcademia, tipo, numero string) bool {
+	if tipo == aggregates.TipoDocumentoPassaporte {
+		aceita, err := AcademiaAceitaPassaporte(c.Request.Context(), GetDbClient(c), codigoAcademia)
+		if err != nil {
+			utils.RespondWithInternalError(c, err)
+			return false
+		}
+		if !aceita {
+			utils.RespondWithValidationError(c, errors.New(MensagemPassaporteDesativado))
+			return false
+		}
+	}
+	doAluno, err := GetEstudanteProjection(c).DocumentoPrincipalDeEstudanteEscolar(tipo, numero)
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return false
+	}
+	if doAluno {
+		utils.RespondWithValidationError(c, fmt.Errorf("o documento do encarregado não pode ser o documento principal de um estudante escolar"))
+		return false
+	}
+	return true
 }
 
 // Telefone devolve o telefone (normalizado) do encarregado do plano.
@@ -129,13 +240,17 @@ func (p *PlanoEncarregado) ContaNova() bool { return p.Novo != nil }
 
 // PlanejarEncarregado valida o bloco e decide entre reutilizar e criar. Em caso
 // de erro já respondeu à requisição (ok=false). criadoPor é quem cadastra.
-func PlanejarEncarregado(c *gin.Context, b BlocoEncarregado, criadoPor *uuid.UUID) (*PlanoEncarregado, bool) {
+//
+// O encarregado que já existe é achado pelo BI ou passaporte (Parte 9), pelo
+// telefone ou pelo e-mail. Os documentos dele são reaproveitados: um número
+// diferente do guardado é recusado, nunca sobrescrito.
+func PlanejarEncarregado(c *gin.Context, b BlocoEncarregado, criadoPor *uuid.UUID, op OpcoesPlanoEncarregado) (*PlanoEncarregado, bool) {
 	rel, relOutro, err := aggregates.ValidarRelacao(b.Relacao, b.RelacaoOutro)
 	if err != nil {
 		utils.RespondWithValidationError(c, err)
 		return nil, false
 	}
-	tel, err := TelefoneDestinoCredenciaisConta(b.Telefone, "do encarregado")
+	docTipo, docNumero, docPDF, err := documentoInformado(b, op.Arquivos)
 	if err != nil {
 		utils.RespondWithValidationError(c, err)
 		return nil, false
@@ -145,32 +260,57 @@ func PlanejarEncarregado(c *gin.Context, b BlocoEncarregado, criadoPor *uuid.UUI
 		email = strings.TrimSpace(*b.Email)
 	}
 	proj := GetContasProjection(c)
-	porTelefone, err := proj.GetEncarregadoPorContato(tel, "")
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
-		return nil, false
+	var porDocumento, porTelefone, porEmail *projections.ContaDTO
+	if docNumero != "" {
+		if porDocumento, err = proj.GetEncarregadoPorDocumento(docTipo, docNumero); err != nil {
+			utils.RespondWithInternalError(c, err)
+			return nil, false
+		}
 	}
-	var porEmail *projections.ContaDTO
+	// O telefone é obrigatório para criar a conta; para achar pelo documento, não.
+	tel := ""
+	if strings.TrimSpace(b.Telefone) != "" || porDocumento == nil {
+		if tel, err = TelefoneDestinoCredenciaisConta(b.Telefone, "do encarregado"); err != nil {
+			utils.RespondWithValidationError(c, err)
+			return nil, false
+		}
+		if porTelefone, err = proj.GetEncarregadoPorContato(tel, ""); err != nil {
+			utils.RespondWithInternalError(c, err)
+			return nil, false
+		}
+	}
 	if email != "" {
 		if porEmail, err = proj.GetEncarregadoPorContato("", email); err != nil {
 			utils.RespondWithInternalError(c, err)
 			return nil, false
 		}
 	}
-	if porTelefone != nil && porEmail != nil && porTelefone.ID != porEmail.ID {
-		utils.RespondWithConflictError(c, "o telefone e o e-mail informados pertencem a encarregados diferentes")
-		return nil, false
-	}
-	existente := porTelefone
-	if existente == nil {
-		existente = porEmail
-	}
-	if existente != nil {
-		if existente.Status != aggregates.StatusContaAtivo {
-			utils.RespondWithConflictError(c, "o encarregado identificado está desativado")
+	var existente *projections.ContaDTO
+	for _, achado := range []*projections.ContaDTO{porDocumento, porTelefone, porEmail} {
+		if achado == nil {
+			continue
+		}
+		if existente != nil && existente.ID != achado.ID {
+			utils.RespondWithConflictError(c, "o documento, o telefone e o e-mail informados pertencem a encarregados diferentes")
 			return nil, false
 		}
-		return &PlanoEncarregado{Existente: existente, relacao: rel, relacaoOutro: relOutro}, true
+		existente = achado
+	}
+	if existente != nil {
+		return planoParaExistente(c, existente, rel, relOutro, docTipo, docNumero, docPDF, op)
+	}
+	if op.ExigirDocumento {
+		if docNumero == "" {
+			utils.RespondWithValidationError(c, fmt.Errorf("o documento do encarregado é obrigatório para estudante escolar: informe o bilhete de identidade ou o passaporte, com o PDF"))
+			return nil, false
+		}
+		if docPDF == nil {
+			utils.RespondWithValidationError(c, fmt.Errorf("o PDF do documento do encarregado é obrigatório junto do número"))
+			return nil, false
+		}
+	}
+	if docNumero != "" && !validarDocumentoNovo(c, op.CodigoAcademia, docTipo, docNumero) {
+		return nil, false
 	}
 	prep, ok := PrepararConta(c, aggregates.TipoContaEncarregado, "do encarregado", PedidoConta{
 		Nome: b.Nome, Genero: b.Genero, DataNascimento: b.DataNascimento, Telefone: tel, Email: b.Email,
@@ -201,7 +341,7 @@ func PlanejarEncarregado(c *gin.Context, b BlocoEncarregado, criadoPor *uuid.UUI
 				utils.RespondWithConflictError(c, "o encarregado identificado está desativado")
 				return nil, false
 			}
-			return &PlanoEncarregado{Existente: dto, relacao: rel, relacaoOutro: relOutro}, true
+			return planoParaExistente(c, dto, rel, relOutro, docTipo, docNumero, docPDF, op)
 		}
 		utils.RespondWithConflictError(c, "já existe um cadastro de encarregado em andamento com este telefone; aguarde alguns instantes e tente de novo")
 		return nil, false
@@ -210,7 +350,64 @@ func PlanejarEncarregado(c *gin.Context, b BlocoEncarregado, criadoPor *uuid.UUI
 		utils.RespondWithInternalError(c, err)
 		return nil, false
 	}
-	return &PlanoEncarregado{Novo: novo, prep: prep, guard: guard, relacao: rel, relacaoOutro: relOutro}, true
+	return &PlanoEncarregado{Novo: novo, prep: prep, guard: guard, relacao: rel, relacaoOutro: relOutro,
+		docTipo: docTipo, docNumero: docNumero, gravarDocumento: docNumero != "", arquivo: docPDF}, true
+}
+
+// PlanejarDocumentoDaConta completa o documento de uma conta já conhecida (ex.:
+// ao completar os documentos de um estudante pendente).
+func PlanejarDocumentoDaConta(c *gin.Context, conta *projections.ContaDTO, b BlocoEncarregado, op OpcoesPlanoEncarregado) (*PlanoEncarregado, bool) {
+	tipo, numero, pdf, err := documentoInformado(b, op.Arquivos)
+	if err != nil {
+		utils.RespondWithValidationError(c, err)
+		return nil, false
+	}
+	if numero == "" {
+		utils.RespondWithValidationError(c, fmt.Errorf("informe o número do documento do encarregado"))
+		return nil, false
+	}
+	if outra, err := GetContasProjection(c).GetEncarregadoPorDocumento(tipo, numero); err != nil {
+		utils.RespondWithInternalError(c, err)
+		return nil, false
+	} else if outra != nil && outra.ID != conta.ID {
+		utils.RespondWithConflictError(c, "este documento já pertence a outro encarregado")
+		return nil, false
+	}
+	return planoParaExistente(c, conta, nil, nil, tipo, numero, pdf, op)
+}
+
+// planoParaExistente reaproveita a conta (e o documento) de quem já existe.
+func planoParaExistente(c *gin.Context, existente *projections.ContaDTO, rel, relOutro *string, docTipo, docNumero string, docPDF *UploadedPDF, op OpcoesPlanoEncarregado) (*PlanoEncarregado, bool) {
+	if existente.Status != aggregates.StatusContaAtivo {
+		utils.RespondWithConflictError(c, "o encarregado identificado está desativado")
+		return nil, false
+	}
+	plano := &PlanoEncarregado{Existente: existente, relacao: rel, relacaoOutro: relOutro}
+	guardado := existente.Documento
+	if guardado != nil {
+		if docNumero != "" && (docTipo != guardado.Tipo || !strings.EqualFold(docNumero, guardado.Numero)) {
+			utils.RespondWithConflictError(c, "o documento informado é diferente do guardado na conta deste encarregado: a troca é feita na conta do encarregado, não no cadastro do estudante")
+			return nil, false
+		}
+		plano.docTipo, plano.docNumero = guardado.Tipo, guardado.Numero
+		if guardado.Completo() {
+			return plano, true // nada é pedido nem guardado de novo
+		}
+	} else {
+		plano.docTipo, plano.docNumero = docTipo, docNumero
+	}
+	// A conta ainda não tem o documento completo: completa com o que veio.
+	if docPDF == nil && op.ExigirDocumento {
+		utils.RespondWithValidationError(c, fmt.Errorf("o encarregado ainda não tem o documento na conta: informe o número e o PDF do bilhete de identidade ou do passaporte"))
+		return nil, false
+	}
+	if docPDF != nil || (guardado == nil && docNumero != "") {
+		if !validarDocumentoNovo(c, op.CodigoAcademia, plano.docTipo, plano.docNumero) {
+			return nil, false
+		}
+		plano.gravarDocumento, plano.arquivo = true, docPDF
+	}
+	return plano, true
 }
 
 // encarregadoPelaReservaDoTelefone devolve o encarregado criado com este telefone
@@ -240,6 +437,7 @@ func encarregadoPelaReservaDoTelefone(c *gin.Context, telefone string) (*project
 	return &projections.ContaDTO{
 		ID: enc.ID, Tipo: aggregates.TipoContaEncarregado, Codigo: enc.Codigo, Nome: enc.Nome, Telefone: enc.Telefone,
 		Email: enc.Email, Status: enc.Status, EmailVerificado: enc.EmailVerificado,
+		DataNascimento: enc.DataNascimento.Format("2006-01-02"), Documento: enc.Documento,
 	}, true
 }
 

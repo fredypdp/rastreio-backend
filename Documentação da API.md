@@ -1,8 +1,8 @@
 ---
-modificado: 23-12-2026 12:00
+modificado: 24-12-2026 12:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 9.0.0
+Versão atual: 10.0.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **10.0.0** | 158 | **Plano 2, Fase 3** (Partes 9, 15, 27 e 31), **breaking**. (1) O documento do encarregado passa para a **conta dele**: saem `bilhete_identidade_encarregado` (cadastro e consultas; agora `encarregado_bilhete_identidade` ou `encarregado_passaporte`), `bi_encarregado` dos documentos do estudante e as rotas de solicitação/decisão do BI do encarregado (404). (2) **Passaporte** como equivalente do BI (seção 34). (3) **Página de encarregados** e permissão `encarregados.ver` (seção 34). (4) Removido o envio/download do **alvará** e os campos `documentos`, `documento_nif_*` das academias. (5) **E-mail do secretário obrigatório**; as credenciais vão por e-mail. Corrigido: e-mail com hífen deixa de ser recusado; mensagens de validação que citavam "bilhete" deixam de ser trocadas por um texto genérico. Migrations `164` e `165`. |
 | **9.0.0** | 157 | **Avaliação final do superior fixa no código** (Parte 3 do Plano 2), **breaking**. Removidas (404): `POST`/`GET`/`PUT`/`DELETE /academia/avaliacao-final/regras`, `POST`/`DELETE /academia/categorias-nota` e os `/async`. `configuracao-status` deixa de devolver `guia-avaliacao-final`, `categorias-superiores` e `regras-superiores`. Novas: `GET /academia/avaliacao-final/disponibilidade` e `GET /dominis/avaliacao-final/sem-mecanismo`. **Limite de faltas sem teto de 500** e passo opcional `limite-faltas` (Parte 35, migration `163`). **Recálculo visível** (Parte 32): `recalculo_pendente`, `so_recalculadas`, `avaliacoes_anuladas` e novo formato de `motivo_recalculo` |
 | **8.3.0** | 156 | **Pagamento por referência** (Parte 34 do Plano 2), **compatível**: só acrescenta. Toda cobrança `REF` passa a ter o bloco `referencia` (`entidade`, `numero`, `valido_ate`), igual em todos os provedores, devolvido na criação, na repetição, no detalhe, no cancelamento, no histórico e nos pedidos de módulos; `referencia_situacao` (`a_gerar` ou `indisponivel`) e `valor` no resultado da cobrança. Corrigido: a consulta, o webhook, a reconciliação e o cancelamento já não apagam a entidade e a referência; o aviso assíncrono da AppyPay já não faz descartar o aviso de pagamento. Migration `162` recupera as cobranças antigas (seção 19.32) |
 | **8.2.0** | 155 | **Prefixo esperado nos campos de credencial do provedor** (Parte 14 do Plano 2). `GET /financeiro/provedores` (seção 19.27) ganha, em cada item de `campos_credenciais`, o campo **opcional** `prefixo` (ex.: `"GPO_"` e `"REF_"` no AppyPay), omitido quando o campo não tem prefixo. É só um aviso antecipado para o ecrã validar a etapa de credenciais; **quem decide continua a ser a validação do provedor** no `POST`/`PUT` das credenciais. Compatível: só acrescenta. Sem migration. |
@@ -260,7 +261,7 @@ interface AcademiaDTO {
   tipo_ano_letivo?: string        // 'escolar' | 'superior'
   ano_letivo_ativado_em?: string  // RFC3339
   anos_letivos_lista: AnoLetivoItem[]
-  documentos?: Record<string, DocumentoDTO> // inclui alvara para usuários autenticados
+  documentos?: Record<string, DocumentoDTO> // documentos de estudante
   created_at: string
   updated_at?: string
   version: number
@@ -290,7 +291,7 @@ interface EstudanteDTO {
   telefone_encarregado_verificado: boolean // reservado
   email_verificado: boolean
   bilhete_identidade?: string
-  bilhete_identidade_encarregado?: string
+  passaporte?: string
   genero: Genero
   data_nascimento: string         // 'YYYY-MM-DD'
   codigo_academia?: string
@@ -627,7 +628,7 @@ interface AsyncBatchAcceptedResponse {
 
 ### Consulta pública de academias
 
-As rotas `GET /academias` e `GET /consultar-academia/:codigo` são públicas com autenticação opcional. Usuários não autenticados podem consultar a lista de academias ou uma academia específica pelo código, mas a resposta expõe somente os campos públicos: `nivel`, `type`, `nome`, `codigo_academia`, `provincia`, `endereco`, `nivel_escolar` e `anos_academicos`. Para escolas fundamentais ou mistas, `anos_academicos` informa os anos acadêmicos ofertados sem exigir sessão. Usuários autenticados recebem também `documentos.alvara.download_url` apontando para `/documentos/academias/{codigo_academia}/alvara/download`, permitindo download do alvará pelo backend sem expor links diretos do storage.
+As rotas `GET /academias` e `GET /consultar-academia/:codigo` são públicas com autenticação opcional. Usuários não autenticados podem consultar a lista de academias ou uma academia específica pelo código, mas a resposta expõe somente os campos públicos: `nivel`, `type`, `nome`, `codigo_academia`, `provincia`, `endereco`, `nivel_escolar` e `anos_academicos`. Para escolas fundamentais ou mistas, `anos_academicos` informa os anos acadêmicos ofertados sem exigir sessão.
 
 As rotas `GET /academia/cursos?codigo_academia=...` e `GET /academia/curso/:id` também são públicas com autenticação opcional para consulta dos cursos e dos anos desses cursos em escolas de nível `medio` ou `misto` e academias do nível superior. Academias autenticadas continuam consultando os próprios cursos sem informar `codigo_academia`; admins autenticados continuam informando `codigo_academia` na listagem.
 
@@ -692,7 +693,7 @@ As rotas **de conta** agem sempre sobre a conta real, nunca sobre a efetiva: `PO
 | `code` | Quando |
 | --- | --- |
 | `SECRETARIO_SEM_PERMISSAO` | secretário sem a permissão da rota (o envelope traz também `permissao_necessaria`) |
-| `ACAO_RESERVADA_A_ACADEMIA` | gerir secretários, dados/NIF/nível/alvará da academia, credenciais do provedor de pagamento |
+| `ACAO_RESERVADA_A_ACADEMIA` | gerir secretários, dados/NIF/nível da academia, credenciais do provedor de pagamento |
 | `ACAO_NAO_PERMITIDA_AO_SECRETARIO` | lançar/corrigir notas e faltas (professores) e pagar cobranças (estudante/encarregado) |
 | `ROTA_FORA_DO_PERFIL` | rota que o perfil nunca alcança |
 | `ACADEMIA_INATIVA` | a academia do secretário ou do professor não está ativa |
@@ -715,7 +716,7 @@ As rotas **de conta** agem sempre sobre a conta real, nunca sobre a efetiva: `PO
 | Pagar cobranças do estudante | ✘ | ✘ | ✘ | ✘ | ✔ (educando em fase de ação) | ✔ |
 | Gerir secretários | ✘ | ✔ | ✘ | ✘ | ✘ | ✘ |
 | Criar professores e atribuir vínculos | ✘ | ✔ | ✔ (`professores.gerir`) | ✘ | ✘ | ✘ |
-| Alterar dados da academia, NIF, alvará, credenciais de pagamento | ✘ | ✔ | ✘ | ✘ | ✘ | ✘ |
+| Alterar dados da academia, NIF, credenciais de pagamento | ✘ | ✔ | ✘ | ✘ | ✘ | ✘ |
 
 ---
 
@@ -1065,7 +1066,7 @@ Retorna os dados do usuário autenticado. O formato da resposta varia por tipo. 
     "telefone": "string",
     "email_verificado": false,
     "bilhete_identidade": "string",
-    "bilhete_identidade_encarregado": "string",
+    "passaporte": "string",
     "genero": "masculino",
     "data_nascimento": "2000-03-15",
     "codigo_academia": "LDA20261",
@@ -1508,17 +1509,15 @@ O evento de troca grava o motivo `reset_senha`: desliga `deve_alterar_senha` e i
 
 ### POST /dominis/academia/cadastro
 
-Registra uma nova academia via `multipart/form-data`. Criada com status `inativo`. `nif` é obrigatório, string de exatamente 10 dígitos — **não é único**: a mesma entidade fiscal pode estar associada a mais de uma academia na plataforma (ver "Solicitações de alteração de NIF de academia" para como o NIF é alterado depois do cadastro). `alvara` é opcional: quando enviado, deve ser PDF válido com até 10MB e é armazenado em `{codigo_academia}/Documentação formal/`. Quando não for enviado no cadastro, envie-o depois por `POST /documentos/academias/{codigo_academia}/alvara/upload`. O front end pode ler esse documento pela rota autenticada `GET /documentos/academias/{codigo_academia}/alvara/download`.
+Registra uma nova academia via `multipart/form-data`. Criada com status `inativo`. `nif` é obrigatório, string de exatamente 10 dígitos — **não é único**: a mesma entidade fiscal pode estar associada a mais de uma academia na plataforma (ver "Solicitações de alteração de NIF de academia" para como o NIF é alterado depois do cadastro). O cadastro **não recebe documento** (10.0.0): enviar o campo `alvara` devolve `400`.
 
 **Proteção**: autenticado + admin com role `fpp`
 
 **Credenciais temporárias (Tarefa 149):** ninguém define senha. O sistema gera a senha temporária (troca obrigatória no primeiro acesso) e a envia por **e-mail**, por isso `email` é **obrigatório**. `telefone` é opcional (se vier, móvel angolano de 9 dígitos iniciado por 9, aceita `+244` e espaços; é normalizado para `9XXXXXXXX`). O e-mail sai depois do commit; falha de envio nunca desfaz o cadastro. Um campo `senha` no pedido é ignorado.
 
-**Documento NIF (PDF):** continua opcional (campo `alvara`). Sem ele, a academia fica com **"anexação do documento NIF pendente"**: a resposta traz `documento_nif_status: "pendente"` e `documento_nif_rotulo`. Não é um status da conta (a academia usa tudo normalmente); passa a `anexado` quando a própria academia envia o PDF (`POST /documentos/academias/{codigo_academia}/alvara/upload`). Aparece também, **só para usuários autenticados**, em `GET /consultar-academia/:codigo` e em `GET /academias` (valores: `anexado`, `pendente`; academias que já existiam antes da Tarefa 149 contam como `anexado`, porque o estado não era guardado).
+**Documento:** o cadastro não recebe documento nenhum (10.0.0). Enviar o campo `alvara` devolve `400`. O NIF é apenas o campo `nif`.
 
 **Request — Escola:**
-
-O campo `alvara` abaixo é opcional e pode ser omitido.
 
 ```json
 {
@@ -1526,7 +1525,6 @@ O campo `alvara` abaixo é opcional e pode ser omitido.
   "type": "public",
   "nome": "Escola Primária Ngola Kiluanje",
   "nif": "0012345678",
-  "alvara": "@./alvara.pdf;type=application/pdf",
   "provincia": "luanda",
   "endereco": "Rua Direita, 123",
   "telefone": "+244923000000",
@@ -1540,15 +1538,12 @@ O campo `alvara` abaixo é opcional e pode ser omitido.
 
 **Request — Universidade:**
 
-O campo `alvara` abaixo é opcional e pode ser omitido.
-
 ```json
 {
   "nivel": "superior",
   "type": "private",
   "nome": "Universidade Agostinho Neto",
   "nif": "0098765432",
-  "alvara": "@./alvara.pdf;type=application/pdf",
   "provincia": "luanda",
   "endereco": "Av. 4 de Fevereiro",
   "email": "uan@uan.ao"
@@ -1556,8 +1551,6 @@ O campo `alvara` abaixo é opcional e pode ser omitido.
 ```
 
 **Response 201:**
-
-Quando o `alvara` não é enviado, a resposta também inclui `aviso` com a URL de upload posterior.
 
 ```json
 {
@@ -1570,9 +1563,7 @@ Quando o `alvara` não é enviado, a resposta também inclui `aviso` com a URL d
     "provincia": "LDA",
     "codigo_academia": "LDA20261"
   },
-  "credenciais": { "canal": "email", "enviada": true },
-  "documento_nif_status": "pendente",
-  "documento_nif_rotulo": "anexação do documento NIF pendente"
+  "credenciais": { "canal": "email", "enviada": true }
 }
 ```
 
@@ -1581,7 +1572,7 @@ Quando o `alvara` não é enviado, a resposta também inclui `aviso` com a URL d
 **Erros:**
 
 - `400` — `email` ausente ou inválido; `telefone` preenchido e inválido (precisa ser móvel de 9 dígitos iniciado por 9)
-- `400` — `nivel` inválido, `type` inválido (`public`/`private`) ou ausente, `nif` ausente/inválido, `alvara` não PDF/acima de 10MB quando enviado, campos obrigatórios ausentes ou anos_academicos inválidos
+- `400` — `nivel` inválido, `type` inválido (`public`/`private`) ou ausente, `nif` ausente/inválido, campos obrigatórios ausentes ou anos_academicos inválidos
 
 ---
 
@@ -1600,7 +1591,7 @@ Quando o `alvara` não é enviado, a resposta também inclui `aviso` com a URL d
 }
 ```
 
-Os administradores com permissão de ativação são avisados por e-mail. O PDF do NIF, se enviado, fica guardado à parte até a decisão.
+Os administradores com permissão de ativação são avisados por e-mail.
 
 **Erros:**
 
@@ -1612,10 +1603,9 @@ Os administradores com permissão de ativação são avisados por e-mail. O PDF 
 
 | Rota | O que faz |
 | --- | --- |
-| `GET /dominis/solicitacoes-cadastro-academia[?status=pendente\|aprovada\|reprovada]` | Lista (as mais recentes primeiro, até 500). Cada item traz os dados do pedido, `status`, `documento_nif_anexado`, `analisada_por`, `analisada_em`, `motivo_reprovacao`, `codigo_academia` e `academia_id` (depois de aprovada) |
-| `GET /dominis/solicitacoes-cadastro-academia/:id/alvara` | PDF do NIF enviado no pedido (`404` se não enviou) |
+| `GET /dominis/solicitacoes-cadastro-academia[?status=pendente\|aprovada\|reprovada]` | Lista (as mais recentes primeiro, até 500). Cada item traz os dados do pedido, `status`, `analisada_por`, `analisada_em`, `motivo_reprovacao`, `codigo_academia` e `academia_id` (depois de aprovada) |
 | `PUT /dominis/solicitacoes-cadastro-academia/:id/aprovar` | Cria a academia **já ativa**, com a **senha que quem pediu escolheu** (sem troca obrigatória e sem e-mail de credenciais: `credenciais: null`, `senha_definida_pela_academia: true`) e avisa a instituição por e-mail (sem senha no e-mail). Solicitação antiga, sem senha (criada na Tarefa 149): senha temporária gerada pelo sistema e enviada por e-mail (`credenciais`, `senha_definida_pela_academia: false`). Move o PDF do NIF (se houver) para a academia **depois** da decisão gravada. `200` com `codigo_academia`, `documento_nif_status`. `409` se a solicitação já foi decidida **ou está sendo decidida em outro pedido** |
-| `PUT /dominis/solicitacoes-cadastro-academia/:id/reprovar` | Corpo `{ "motivo": "..." }` (5 a 500 caracteres, obrigatório). Reprova, apaga o PDF guardado e avisa a instituição com o motivo. `409` se já foi decidida |
+| `PUT /dominis/solicitacoes-cadastro-academia/:id/reprovar` | Corpo `{ "motivo": "..." }` (5 a 500 caracteres, obrigatório). Reprova e avisa a instituição com o motivo. `409` se já foi decidida |
 
 Duas decisões ao mesmo tempo nunca passam: a solicitação é lida com trava e a segunda recebe `409`. Cada decisão fica na auditoria (`SolicitacaoCadastroAcademiaAprovada` / `Reprovada`). Tabela `solicitacoes_cadastro_academia` (migration 158); nunca guarda senha.
 
@@ -1862,7 +1852,7 @@ Cada item retornado inclui `documento`, no mesmo formato dos documentos de matr�
 **Query Params:**
 
 - `status` — filtro opcional por `pendente`, `aprovada` ou `reprovada`
-- `campo` — filtro opcional por `nome`, `bilhete_identidade`, `bilhete_identidade_encarregado` ou `data_nascimento`
+- `campo` — filtro opcional por `nome`, `bilhete_identidade`, `passaporte` ou `data_nascimento`
 - `codigo_estudante` — restringe a listagem a um estudante da própria academia
 - `limit` — quantidade máxima por página (padrão 50, teto 100)
 - `offset` — deslocamento da paginação (padrão 0)
@@ -1998,41 +1988,10 @@ Reprova uma solicitação pendente de alteração de `bilhete_identidade`.
 
 ---
 
-#### PUT /academia/solicitacoes-edicao-estudante/bilhete-identidade-encarregado/:codigo/aprovar
+#### PUT /academia/solicitacoes-edicao-estudante/passaporte/:codigo/aprovar e /reprovar
 
-Aprova uma solicitação pendente de alteração de `bilhete_identidade_encarregado`.
+Mesmo contrato das rotas de `bilhete-identidade`, para a solicitação de `passaporte`. Aprovar troca o BI pelo passaporte (ou atualiza o número) e substitui o PDF.
 
-**Proteção**: autenticado + academia ativa
-
-**Path Params:** `codigo` — `codigo_solicitacao` da solicitação de BI do encarregado.
-
-**Request:** sem payload
-
-**Response 200:** igual ao endpoint de aprovação, com `status = "aprovada"`.
-
-**Regras de negócio:** exige solicitação `pendente`, da própria academia e com `campo = bilhete_identidade_encarregado`; revalida o valor solicitado; grava `BilheteIdentidadeEncarregadoAlteradoPorSolicitacao`; remove o PDF temporário.
-
----
-
-#### PUT /academia/solicitacoes-edicao-estudante/bilhete-identidade-encarregado/:codigo/reprovar
-
-Reprova uma solicitação pendente de alteração de `bilhete_identidade_encarregado`.
-
-**Proteção**: autenticado + academia ativa
-
-**Path Params:** `codigo` — `codigo_solicitacao` da solicitação de BI do encarregado.
-
-**Request:**
-
-```json
-{
-  "motivo_reprovacao": "Documento insuficiente para comprovar o BI do encarregado"
-}
-```
-
-**Response 200:** igual ao endpoint de aprovação, com `status = "reprovada"`.
-
-**Regras de negócio:** preserva o BI vigente do encarregado, grava a reprovação terminal e remove o PDF temporário; decisões repetidas retornam `409`.
 
 ---
 
@@ -2086,11 +2045,9 @@ A obrigatoriedade dos documentos e as validações cadastrais comuns são aplica
 - Declaração sem `declaracao_ano_academico`, do mesmo ano, de ano posterior ou de ano anterior não imediato é rejeitada quando ela é necessária para cumprir a regra acadêmica.
 - Na persistência, a declaração deixa de ser documento acadêmico genérico: uploads e documentos informados no corpo JSON são normalizados para `tipo=declaracao_<ano_academico>` e chave `nivel.ano_academico.declaracao_<ano_academico>`, por exemplo `medio.3_ano_medio.declaracao_3_ano_medio`.
 - Quando uma declaração opcional é enviada sem ano acadêmico e não participa da validação obrigatória, ela não é gravada como chave raiz `declaracao`; o backend isola o registro em `escopo_desconhecido.declaracao` até que o escopo possa ser corrigido.
-- No ensino superior, `bilhete_identidade` do estudante e PDF `bi_estudante` são obrigatórios; `bilhete_identidade_encarregado` e PDF `bi_encarregado` são opcionais.
-- No nível escolar/fundamental/médio, `bilhete_identidade_encarregado` e PDF `bi_encarregado` são sempre obrigatórios.
+- No ensino superior é obrigatório `bilhete_identidade` + `bi_estudante` **ou** `passaporte` + `passaporte_estudante`.
+- No nível escolar, a conta do encarregado tem de ter o documento completo (seção 34).
 - No nível escolar/fundamental/médio, o estudante deve ter `bilhete_identidade` + PDF `bi_estudante`, ou PDF `cedula_estudante` quando não tiver BI próprio.
-- `bilhete_identidade` e `bilhete_identidade_encarregado`, quando ambos informados para o mesmo estudante, não podem ser iguais.
-- Para estudantes escolares/fundamental/médio, o BI do encarregado não pode coincidir com o BI principal de outro estudante escolar/fundamental/médio; ele pode repetir como BI de encarregado de outros estudantes.
 
 **Telefone por nível de ensino:**
 
@@ -2197,14 +2154,7 @@ Lista todas as academias com paginação e filtro de status. Quando o chamador �
 {
   "academias": [
     {
-      ... (AcademiaDTO) ...,
-      "documentos": {
-        "alvara": {
-          "path": "LDA20261/Documentação formal/alvara_LDA20261.pdf",
-          "file_url": "LDA20261/Documentação formal/alvara_LDA20261.pdf",
-          "download_url": "/documentos/academias/LDA20261/alvara/download"
-        }
-      }
+      ... (AcademiaDTO) ...
     }
   ],
   "total": 25,
@@ -2214,7 +2164,7 @@ Lista todas as academias com paginação e filtro de status. Quando o chamador �
 }
 ```
 
-**Nota**: usuários autenticados veem os campos operacionais do `AcademiaDTO`, incluindo `documentos.alvara.download_url`; admins veem campos extras (`email`, `total_estudantes`, `version`). O backend nunca retorna mais de 100 academias por página, mesmo que o cliente envie `limit` maior. Em listagens paginadas, `total` indica a quantidade de itens retornados na página atual, enquanto `total_geral` indica a quantidade total de itens no escopo da consulta depois dos filtros e antes de aplicar `limit`/`offset`.
+**Nota**: usuários autenticados veem os campos operacionais do `AcademiaDTO`; admins veem campos extras (`email`, `total_estudantes`, `version`). O backend nunca retorna mais de 100 academias por página, mesmo que o cliente envie `limit` maior. Em listagens paginadas, `total` indica a quantidade de itens retornados na página atual, enquanto `total_geral` indica a quantidade total de itens no escopo da consulta depois dos filtros e antes de aplicar `limit`/`offset`.
 
 ---
 
@@ -2268,20 +2218,13 @@ Retorna detalhes de uma academia pelo código.
   "total_estudantes": 10,
   "ano_letivo": "2026",
   "tipo_ano_letivo": "anual",
-  "anos_letivos_lista": ["2026"],
-  "documentos": {
-    "alvara": {
-      "path": "LDA20261/Documentação formal/alvara_LDA20261.pdf",
-      "file_url": "LDA20261/Documentação formal/alvara_LDA20261.pdf",
-      "download_url": "/documentos/academias/LDA20261/alvara/download"
-    }
-  }
+  "anos_letivos_lista": ["2026"]
 }
 ```
 
 **Campos públicos para usuário não autenticado:** `nivel`, `type`, `nome`, `codigo_academia`, `provincia`, `endereco`, `nivel_escolar`, `anos_academicos`.
 
-**Nota**: usuários autenticados veem também `documentos.alvara.download_url`; admins veem também `email` e `motivo_desativacao`.
+**Nota**: admins veem também `email` e `motivo_desativacao`.
 
 
 ### 6.3 Categorias de Nota
@@ -3127,10 +3070,11 @@ Para implementar o cliente de forma segura:
 - `genero` obrigatório: `masculino` ou `feminino`
 - `data_nascimento` obrigatório: deve ser anterior à data atual
 - JSON puro não é aceito no cadastro direto; o fluxo deve usar `multipart/form-data`, mesmo quando nenhum anexo for enviado
-- `bilhete_identidade_encarregado` e PDF `bi_encarregado` são obrigatórios para estudantes escolares/fundamental/médio; no ensino superior, o encarregado é opcional
-- `bilhete_identidade` e `bilhete_identidade_encarregado`, quando ambos informados, não podem ser iguais após normalização
+- Estudante escolar exige encarregado **com documento na conta dele** (BI ou passaporte, com PDF), ver seção 34
+- O estudante usa `bilhete_identidade` **ou** `passaporte`, nunca os dois; número sem PDF (ou PDF sem número) é recusado
+- O documento do estudante e o do encarregado não podem ser iguais
 - `bi_estudante` é obrigatório no ensino superior e quando o estudante escolar informa BI próprio; sem BI próprio no escolar, `cedula_estudante` é obrigatória
-- o BI do encarregado não pode coincidir com o BI principal de outro estudante escolar/fundamental/médio, mas pode repetir como BI de encarregado de irmãos/outros estudantes
+- o documento do encarregado não pode ser o documento principal de um estudante escolar; irmãos reutilizam a mesma conta
 - `declaracao`/certificados seguem a matriz automática por ano acadêmico: sem cobrança no `1_ano_fundamental`; `7_ano_fundamental`, `1_ano_medio` e `1_ano_superior` exigem certificado específico ou declaração
 - `ano_escolar_fundamental` deve seguir o formato canônico para o tipo de ensino
 - Se informar `curso_medio_id`, o curso deve existir, estar ativo, pertencer à academia e ser do tipo `medio`
@@ -3172,7 +3116,8 @@ Cadastra um novo estudante vinculado à academia autenticada. O cadastro direto 
 | `encarregado_nome`, `encarregado_genero`, `encarregado_data_nascimento`, `encarregado_telefone` | condicional | **Bloco do encarregado** (seção 28.2). Obrigatórios para escolar/fundamental/médio quando o encarregado ainda não tem conta; com um encarregado já existente (mesmo telefone ou e-mail) basta o telefone. |
 | `encarregado_email`, `encarregado_relacao`, `encarregado_relacao_outro` | não | E-mail do encarregado; relação (`pai`, `mae`, `irmao`, `irma`, `outro`); descrição quando a relação é `outro`. |
 | `bilhete_identidade` | condicional | Obrigatório no ensino superior; para escolar/fundamental/médio é obrigatório quando o estudante usa BI próprio em vez de cédula. Deve ser único entre estudantes. |
-| `bilhete_identidade_encarregado` | condicional | Obrigatório para estudante escolar/fundamental/médio; opcional no ensino superior. Não pode ser igual ao BI do estudante após normalização nem coincidir com o BI principal de outro estudante escolar/fundamental/médio. |
+| `passaporte` | condicional | Alternativa a `bilhete_identidade` (6 a 9 letras ou números). Nunca os dois. |
+| `encarregado_bilhete_identidade` ou `encarregado_passaporte` | condicional | Documento gravado na **conta do encarregado**. Obrigatório no escolar quando a conta ainda não o tem; se a conta já o tem, pode ser omitido e um número **diferente** recebe `409`. |
 | `ano_escolar_fundamental` | condicional | Ano fundamental canônico, quando aplicável. |
 | `ano_escolar_medio` | condicional | Ano médio canônico, quando aplicável. |
 | `curso_medio_id` | condicional | UUID de curso médio ativo da academia, quando o ano médio for informado. |
@@ -3184,7 +3129,8 @@ Cadastra um novo estudante vinculado à academia autenticada. O cadastro direto 
 
 | Campo de arquivo | Regra |
 | --- | --- |
-| `bi_encarregado` | Obrigatório para escolar/fundamental/médio; opcional no ensino superior. |
+| `bi_encarregado` / `passaporte_encarregado` | PDF do documento da **conta** do encarregado; só é pedido quando a conta ainda não o tem. |
+| `passaporte_estudante` | Obrigatório quando `passaporte` do estudante for informado. |
 | `bi_estudante` | Obrigatório no ensino superior e obrigatório no escolar quando `bilhete_identidade` do estudante for informado. |
 | `cedula_estudante` | Obrigatória para estudante escolar/fundamental/médio sem BI próprio. |
 | `declaracao` | PDF da declaração acadêmica. Obrigatória nos anos escolares com ano anterior quando não houver certificado substitutivo válido; exige o campo textual `declaracao_ano_academico` com o ano imediatamente anterior. |
@@ -3205,7 +3151,7 @@ data_nascimento=2010-05-20
 telefone=923000000
 telefone_encarregado=924000000
 bilhete_identidade=001234567LA089
-bilhete_identidade_encarregado=009876543LA089
+encarregado_bilhete_identidade=009876543LA089
 ano_escolar_fundamental=7_ano_fundamental
 codigo_turma=TURMA-A
 ```
@@ -3219,7 +3165,7 @@ data_nascimento=2010-05-20
 telefone=923000000
 telefone_encarregado=924000000
 bilhete_identidade=001234567LA089
-bilhete_identidade_encarregado=009876543LA089
+encarregado_bilhete_identidade=009876543LA089
 ano_escolar_fundamental=7_ano_fundamental
 bi_estudante=@./bi_estudante.pdf;type=application/pdf
 bi_encarregado=@./bi_encarregado.pdf;type=application/pdf
@@ -3238,7 +3184,7 @@ curl -X POST https://api.exemplo.ao/academia/estudante/register \
   -F "telefone=923000000" \
   -F "telefone_encarregado=924000000" \
   -F "bilhete_identidade=001234567LA089" \
-  -F "bilhete_identidade_encarregado=009876543LA089" \
+  -F "encarregado_bilhete_identidade=009876543LA089" \
   -F "ano_escolar_fundamental=1_ano_fundamental"
 ```
 
@@ -3253,7 +3199,7 @@ curl -X POST https://api.exemplo.ao/academia/estudante/register \
   -F "telefone=923000000" \
   -F "telefone_encarregado=924000000" \
   -F "bilhete_identidade=001234567LA089" \
-  -F "bilhete_identidade_encarregado=009876543LA089" \
+  -F "encarregado_bilhete_identidade=009876543LA089" \
   -F "ano_escolar_fundamental=7_ano_fundamental" \
   -F "bi_estudante=@./bi_estudante.pdf;type=application/pdf" \
   -F "declaracao=@./declaracao.pdf;type=application/pdf" \
@@ -3275,11 +3221,6 @@ curl -X POST https://api.exemplo.ao/academia/estudante/register \
     "codigo_turma": "TURMA-A",
     "turma_vinculada": true,
     "documentos": {
-      "bi_encarregado": {
-        "path": "LDA20261/estudantes/ABC1234/documentos/bi_encarregado_ABC1234.pdf",
-        "file_url": "https://...",
-        "download_url": "https://..."
-      }
     },
     "credenciais": { "canal": "sms", "enviada": true }
   }
@@ -3321,7 +3262,6 @@ Cadastra estudantes em lote. O campo `com_arquivo` é obrigatório e define o co
       "genero": "masculino",
       "data_nascimento": "2010-05-20",
       "telefone_encarregado": "924000000",
-      "bilhete_identidade_encarregado": "009876543LA089",
       "ano_escolar_fundamental": "1_ano_fundamental",
       "codigo_turma": "TURMA-A"
     }
@@ -3528,7 +3468,7 @@ Cada item retornado inclui `documento`, no mesmo formato dos documentos de matr�
 **Query Params:**
 
 - `status` — filtro opcional por `pendente`, `aprovada` ou `reprovada`
-- `campo` — filtro opcional por `nome`, `bilhete_identidade`, `bilhete_identidade_encarregado` ou `data_nascimento`
+- `campo` — filtro opcional por `nome`, `bilhete_identidade`, `passaporte` ou `data_nascimento`
 - `limit` — quantidade máxima por página (padrão 50, teto 100)
 - `offset` — deslocamento da paginação (padrão 0)
 
@@ -3616,18 +3556,9 @@ Cria solicitação documentada para alterar o bilhete de identidade do estudante
 
 ---
 
-#### POST /estudante/solicitacoes-edicao/bilhete-identidade-encarregado
+#### POST /estudante/solicitacoes-edicao/passaporte
 
-Cria solicitação documentada para alterar o bilhete de identidade do encarregado.
-
-**Proteção**: autenticado + estudante
-
-**Request:** `multipart/form-data`
-
-- `novo_valor` — novo `bilhete_identidade_encarregado`, obrigatório e validado pelo padrão atual de BI
-- `documento` — PDF comprovativo obrigatório
-
-**Response 201:** igual ao de criação, com `campo = "bilhete_identidade_encarregado"`.
+`multipart/form-data` com `novo_valor` e `documento` (PDF), como a solicitação de BI. Passar a usar passaporte é recusado se a academia atual o desativou. Estudante **sem academia** usa `PUT /estudante/passaporte` (multipart `passaporte` + `documento`); `PUT /estudante/bilhete-identidade` aceita multipart para voltar do passaporte ao BI.
 
 **Regras de negócio:** rejeita valor igual ao vigente, estudante sem academia vinculada, documento inválido e segunda solicitação pendente ou concorrente para o campo com `409`.
 
@@ -8716,7 +8647,7 @@ A cada inicialização, o backend registra em log qual backend está de fato ati
 
 Caso arquivos tenham ficado gravados apenas no fallback local por engano (`STORAGE_PROVIDER` mal configurado em algum deploy anterior), `POST /dominis/storage/migrar-local-para-mega` (role `fpp`, ver seção 16) reenvia para o Mega real tudo que ainda estiver em `MEGA_LOCAL_ROOT`, sem apagar nem sobrescrever nada.
 
-Os documentos formais seguem `{codigo_academia}/Documentação formal/`; documentos de estudantes seguem `{codigo_academia}/Estudantes/{codigo_estudante}/`. `EnsureDir` cria a hierarquia de pastas de forma idempotente, `Upload` envia o conteúdo para o caminho lógico solicitado e retorna metadados internos do projeto (`path`, `file_url`, `download_url`). Nas respostas de consulta, o backend normaliza `download_url` para uma rota autenticada própria do escopo consultado, mesmo quando o metadado persistido contém link legado do storage. O front end deve baixar documentos pelas rotas autenticadas de download do backend (`/documentos/academias/{codigo_academia}/alvara/download`, `/documentos/estudantes/{codigo_estudante}/{campo}/download`, `/estudante/solicitacoes-edicao/{codigo_solicitacao}/documento/download`, `/academia/documentos/solicitacoes-edicao-estudante/{codigo_solicitacao}/documento/download`, `/estudante/documentos/{campo}/download` ou `/academia/documentos/...`), e não por credenciais, links privados ou IDs internos do Mega. `Read` faz o download para arquivo temporário e entrega um stream fechado pelo handler; `Delete`, `Move` e `Rename` normalizam paths e erros externos. `GetQuota` é suportado no provider local; no Mega real, limitações do MEGAcmd para quota detalhada por diretório são expostas como operação não suportada em vez de simular sucesso.
+Documentos de estudantes seguem `{codigo_academia}/Estudantes/{codigo_estudante}/`. `EnsureDir` cria a hierarquia de pastas de forma idempotente, `Upload` envia o conteúdo para o caminho lógico solicitado e retorna metadados internos do projeto (`path`, `file_url`, `download_url`). Nas respostas de consulta, o backend normaliza `download_url` para uma rota autenticada própria do escopo consultado, mesmo quando o metadado persistido contém link legado do storage. O front end deve baixar documentos pelas rotas autenticadas de download do backend (`/documentos/estudantes/{codigo_estudante}/{campo}/download`, `/estudante/solicitacoes-edicao/{codigo_solicitacao}/documento/download`, `/academia/documentos/solicitacoes-edicao-estudante/{codigo_solicitacao}/documento/download`, `/estudante/documentos/{campo}/download` ou `/academia/documentos/...`), e não por credenciais, links privados ou IDs internos do Mega. `Read` faz o download para arquivo temporário e entrega um stream fechado pelo handler; `Delete`, `Move` e `Rename` normalizam paths e erros externos. `GetQuota` é suportado no provider local; no Mega real, limitações do MEGAcmd para quota detalhada por diretório são expostas como operação não suportada em vez de simular sucesso.
 
 Não há migração automática de arquivos do Google Drive para o Mega porque não existem arquivos remotos atuais a copiar. Referências antigas, se encontradas, devem ser tratadas como metadados legados; novos uploads, leituras/downloads, deleções, movimentações e renomeações usam Mega ou o fake local em testes.
 
@@ -8734,66 +8665,6 @@ Falhas de configuração retornam mensagens operacionais explícitas, sem vazar 
 |Configurar documentos obrigatórios|Academia dona|
 |Consultar quota de storage|Admin|
 
-
-### GET /documentos/academias/{codigo_academia}/alvara/download
-
-Faz stream inline do alvará/documento formal da academia pelo backend, sem expor credenciais, links privados ou IDs internos do Mega. As consultas autenticadas de academia (`GET /academias`, `GET /consultar-academia/:codigo` e o inventário `GET /academia/documentos`) retornam esse endereço em `documentos.alvara.download_url`.
-
-**Escopo da rota**: global autenticado (`protected`), fora dos prefixos `/academia`, `/estudante` e `/dominis`, para permitir uso uniforme pelo front end a partir de qualquer tela autorizada.
-
-**Proteção**: autenticado. Permitido para admin ou para a própria academia dona do `codigo_academia`. Estudantes e academias de outro código recebem `403 Forbidden`.
-
-**Parâmetros de path:**
-
-|Campo|Tipo|Obrigatório|Descrição|
-|---|---|---|---|
-|`codigo_academia`|string|Sim|Código público da academia dona do documento.|
-
-**Response 200:** `application/pdf`, com `Content-Disposition: inline; filename="alvara.pdf"`.
-
-**Erros:**
-
-|Status|Quando ocorre|
-|---|---|
-|`401`|Token ausente ou inválido.|
-|`403`|Usuário autenticado não tem permissão para a academia informada.|
-|`404`|Academia ou documento não encontrado.|
-|`503`|Storage indisponível ou falha de leitura no provider configurado.|
-
-### POST /documentos/academias/{codigo_academia}/alvara/upload
-
-Envia ou substitui o alvará da academia depois do cadastro. O endpoint aceita exclusivamente o campo de rota `alvara`; qualquer outro valor de `{campo}` retorna `404`. Um reenvio substitui o arquivo anterior no caminho `{codigo_academia}/Documentação formal/alvara_{codigo_academia}.pdf`.
-
-**Escopo da rota**: global autenticado (`protected`), fora dos prefixos `/academia`, `/estudante` e `/dominis`.
-
-**Proteção**: autenticado. Permitido **apenas para a própria academia dona** do `codigo_academia` — diferente do endpoint de download, admin não pode enviar/substituir este documento (só consultar). Estudantes, academias de outro código e qualquer admin recebem `403 Forbidden`.
-
-**Request**: `multipart/form-data`.
-
-|Campo|Tipo|Obrigatório|Descrição|
-|---|---|---|---|
-|`alvara`|arquivo PDF|Sim|Alvará em PDF válido de até 10MB.|
-
-**Response 200:**
-
-```json
-{
-  "message": "alvará enviado com sucesso",
-  "codigo_academia": "LDA20261",
-  "download_url": "/documentos/academias/LDA20261/alvara/download"
-}
-```
-
-**Erros:**
-
-|Status|Quando ocorre|
-|---|---|
-|`400`|Campo `alvara` ausente, arquivo não é PDF válido ou excede 10MB.|
-|`401`|Token ausente ou inválido.|
-|`403`|Usuário autenticado não tem permissão para a academia informada.|
-|`404`|Academia não encontrada ou `{campo}` diferente de `alvara`.|
-|`500`|Falha ao criar diretório ou enviar o documento ao storage.|
-|`503`|Provider de storage indisponível.|
 
 ### GET /documentos/estudantes/{codigo_estudante}/{campo}/download
 
@@ -9381,6 +9252,8 @@ Permissões que **implicam** outras (`gerir` → `ver`, etc.) são completadas p
 
 ### 26.2 `POST /academia/secretarios`
 
+**E-mail obrigatório (10.0.0).** `email` é obrigatório (`400` sem ele, antes de gravar) e as credenciais vão por **e-mail**, mesmo não verificado. A falha do envio não desfaz a conta (`credenciais.enviada = false`); use o reenvio. `PUT /academia/secretarios/:id` não permite esvaziar o e-mail. Contas antigas sem e-mail continuam a receber o reenvio por SMS.
+
 Cria um secretário. Gera código `SCnnnnnn` e **senha temporária** enviada por SMS ao telefone dele (troca obrigatória no primeiro acesso).
 
 **Request:**
@@ -9888,4 +9761,40 @@ Tarefa 149. O que o professor **pode** lecionar é a **disciplina**: uma **maté
 | `PUT /academia/turma/:codigo/professores/:materia_id` | `professores.gerir` | `{ "professor_id": "uuid" }` escolhe ou **troca** o professor (`201` na primeira escolha, `200` na troca); `{ "professor_id": null }` tira o professor (`200`). `400` professor sem a disciplina, turma inativa ou matéria que não é da turma; `404` turma de outra academia ou professor inativo/de outra academia |
 
 Um professor por turma + matéria. A troca retira o vínculo do professor antigo e cria o do novo (se a segunda gravação falha, o vínculo volta ao antigo). O professor antigo perde o acesso à turma. As rotas `POST /academia/professores/:id/vinculos` e `PUT /academia/vinculos-professor/:vinculo_id/reatribuir` **foram removidas**; `DELETE /academia/professores/:id/vinculos/:vinculo_id` continua.
+
+---
+
+## 34. Documento de identificação e encarregados (Plano 2, Partes 9 e 15)
+
+### 34.1 Regras do documento
+
+- Cada pessoa usa **BI ou passaporte**, nunca os dois. O passaporte tem 6 a 9 letras ou números (campo da zona de leitura ótica, ICAO 9303); espaços e hífens digitados são retirados.
+- O documento do **estudante** é estado do ledger (`bilhete_identidade`/`passaporte` + `bi_estudante`/`passaporte_estudante`). O do **encarregado** pertence à conta dele, uma vez só, com auditoria em `auditoria_crud` (`EncarregadoDocumentoDefinido`). O arquivo anterior não é apagado.
+- O encarregado existente é achado pelo documento, telefone ou e-mail. Um número diferente do guardado recebe `409`, nunca sobrescreve.
+- No cadastro em lote sem PDFs o número fica na conta como **incompleto** e o estudante fica `pendente_documentos`, com `documento_encarregado` em `documentos_faltantes`. O PDF pode ser enviado em `POST /academia/estudante/:codigo/documentos` (`encarregado_bilhete_identidade` ou `encarregado_passaporte` + arquivo) ou na conta; quem não tiver outra pendência é ativado.
+
+### 34.2 Configuração da academia
+
+| Rota | Quem | Corpo / resposta |
+| --- | --- | --- |
+| `GET /academia/configuracao/passaporte` | academia; secretário com `estudantes.ver` | `{ "aceita_passaporte": true }` (padrão) |
+| `PUT /academia/configuracao/passaporte` | só a academia | `{ "aceita_passaporte": false }`. Não invalida cadastros feitos; recusa novos e edições que passem a usar passaporte |
+
+### 34.3 Página de encarregados
+
+| Rota | Quem | Observações |
+| --- | --- | --- |
+| `GET /academia/encarregados?busca=&vinculo=atuais\|anteriores\|todos&status=&page=&limit=` | academia; secretário com `encarregados.ver` | Só encarregados ligados à academia por período de vínculo (regra 21). Itens `anterior` trazem só `codigo` e `nome` |
+| `GET /academia/encarregados/:codigo` | idem | Atual: contato, documento, estado, educandos desta academia e `documentos_a_resolver`. Anterior: identificação e períodos |
+| `GET /academia/encarregados/:codigo/documento` | academia **com educando atual** (`estudantes.ver`) | PDF. `403` se o vínculo terminou; `404` se nunca houve |
+| `PUT /academia/encarregados/:codigo/documento` | academia com educando atual (`estudantes.dados`) | multipart `tipo` (`bi`\|`passaporte`), `numero`, `documento` |
+| `GET /dominis/encarregados?busca=&status=&academia=&documento=completo\|incompleto\|conflito` | admin | Com `documento=conflito` inclui `sem_encarregado` (documentos migrados sem conta) |
+| `GET /dominis/encarregados/:codigo` e `/documento` | admin | Todos os educandos, inclusive vínculos encerrados |
+| `GET /encarregado/documento-identificacao` e `PUT` | o próprio encarregado | O `PUT` tem o mesmo multipart |
+
+`GET /academia/encarregados/buscar` passa a aceitar `bilhete_identidade` e `passaporte` e a devolver `documento: { tipo, completo }`, sem o número. `PUT /academia/estudante/:codigo/encarregado` aceita JSON (encarregado que já tem documento) ou multipart (`encarregado_*` e o PDF).
+
+### 34.4 Migração (`164`)
+
+O BI que estava no estudante vai para a conta do encarregado quando há **um só** número e ele não é de outro encarregado. O restante fica em `encarregado_documentos_a_resolver` (`numeros_diferentes`, `numero_de_outro_encarregado`, `sem_encarregado`, `sem_numero`) até alguém definir o documento na conta. Solicitações pendentes do BI do encarregado são reprovadas no arranque.
 

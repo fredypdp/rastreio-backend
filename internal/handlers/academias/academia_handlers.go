@@ -1,14 +1,12 @@
 package academias
 
 import (
-	"bytes"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
 	"log"
-	"mime/multipart"
 	"net/http"
 	"os"
 	"strings"
@@ -75,7 +73,7 @@ func RegisterAcademia(c *gin.Context) {
 		return
 	}
 
-	req, alvara, ok := bindRegisterAcademiaRequest(c)
+	req, ok := bindRegisterAcademiaRequest(c)
 	if !ok {
 		return
 	}
@@ -97,19 +95,6 @@ func RegisterAcademia(c *gin.Context) {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
-	// O PDF do NIF (alvará) é opcional no cadastro: pode ser enviado agora ou depois, via
-	// POST /documentos/academias/{codigo_academia}/alvara/upload. Sem ele a academia fica
-	// com a "anexação do documento NIF pendente".
-	var alvaraPDF apoio.UploadedPDF
-	temAlvara := alvara != nil
-	if temAlvara {
-		alvaraPDF, err = apoio.ReadAndValidatePDF("alvara", alvara)
-		if err != nil {
-			utils.RespondWithValidationError(c, err)
-			return
-		}
-	}
-
 	// Tarefa 81: nif deixou de ser único entre academias — mesma entidade
 	// fiscal pode estar associada a mais de uma academia na plataforma.
 	// Alteração de nif após o cadastro exige aprovação via
@@ -165,34 +150,7 @@ func RegisterAcademia(c *gin.Context) {
 		UserType: "admin",
 		IP:       c.ClientIP(),
 	}
-	provider := apoio.GetStorageProvider(c)
-	if provider == nil {
-		p, err := storage.NewStorageProvider()
-		if err != nil {
-			utils.RespondWithError(c, http.StatusServiceUnavailable, err.Error(), err)
-			return
-		}
-		provider = p
-	}
-	dir := fmt.Sprintf("%s/Documentação formal", codigoAcademia)
-	if provider == nil {
-		utils.RespondWithInternalError(c, fmt.Errorf("storage indisponível"))
-		return
-	}
-	if temAlvara {
-		if err := provider.EnsureDir(dir); err != nil {
-			utils.RespondWithInternalError(c, err)
-			return
-		}
-		if _, err := provider.Upload(fmt.Sprintf("%s/alvara_%s.pdf", dir, codigoAcademia), bytes.NewReader(alvaraPDF.Data), alvaraPDF.Size); err != nil {
-			_ = provider.Delete(dir)
-			utils.RespondWithInternalError(c, fmt.Errorf("falha no upload do alvara: %w", err))
-			return
-		}
-	}
-
 	if err := repository.SaveWithAudit(academia, audit); err != nil {
-		_ = provider.Delete(dir)
 		utils.RespondWithInternalError(c, err)
 		return
 	}
@@ -202,13 +160,6 @@ func RegisterAcademia(c *gin.Context) {
 	// Tarefa 149: credenciais temporárias por E-MAIL depois do commit. Falha de envio nunca
 	// desfaz o cadastro; a conta fica elegível a reenvio.
 	credenciais := apoio.EnviarCredenciaisEmail(c, emailDestino, req.Nome, codigoAcademia, senhaTemporaria)
-	if temAlvara {
-		if err := apoio.RegistrarDocumentoNIFAnexado(c.Request.Context(), client, audit, academia.ID, codigoAcademia, "admin:"+userID.String()); err != nil {
-			log.Printf("[WARN] documento NIF de %s enviado mas não registado como anexado: %v", codigoAcademia, err)
-		}
-	}
-	statusNIF := apoio.DocumentoNIFStatus(c.Request.Context(), client, codigoAcademia, req.NIF)
-
 	response := gin.H{
 		"message":         "academia registada com sucesso",
 		"codigo_academia": codigoAcademia,
@@ -221,14 +172,6 @@ func RegisterAcademia(c *gin.Context) {
 			"provincia":       codigoProvincia,
 			"codigo_academia": codigoAcademia,
 		},
-		"documento_nif_status": statusNIF,
-	}
-	if statusNIF == apoio.DocumentoNIFPendente {
-		response["documento_nif_rotulo"] = apoio.RotuloDocumentoNIFPendente
-		response["aviso"] = fmt.Sprintf(
-			"documento NIF não enviado no cadastro. envie depois em POST /documentos/academias/%s/alvara/upload.",
-			codigoAcademia,
-		)
 	}
 	c.JSON(http.StatusCreated, response)
 }
@@ -785,10 +728,6 @@ func ListarTodasAcademias(c *gin.Context) {
 			acadMap["email_verificado"] = aca.EmailVerificado
 			acadMap["created_at"] = aca.CreatedAt
 			acadMap["updated_at"] = aca.UpdatedAt
-			acadMap["documentos"] = apoio.DocumentosComDownloadAcademia(aca.CodigoAcademia)
-			statusNIF := apoio.DocumentoNIFStatusDaAcademia(c.Request.Context(), apoio.GetDbClient(c), aca.CodigoAcademia)
-			acadMap["documento_nif_status"] = statusNIF
-			acadMap["documento_nif_rotulo"] = apoio.RotuloDocumentoNIF(statusNIF)
 		}
 
 		if userType == "admin" {
@@ -866,10 +805,6 @@ func GetAcademiaPorCodigo(c *gin.Context) {
 		resp["ano_letivo"] = academia.AnoLetivo
 		resp["tipo_ano_letivo"] = academia.TipoAnoLetivo
 		resp["anos_letivos_lista"] = academia.AnosLetivosLista
-		resp["documentos"] = apoio.DocumentosComDownloadAcademia(academia.CodigoAcademia)
-		statusNIF := apoio.DocumentoNIFStatus(c.Request.Context(), apoio.GetDbClient(c), academia.CodigoAcademia, academia.NIF)
-		resp["documento_nif_status"] = statusNIF
-		resp["documento_nif_rotulo"] = apoio.RotuloDocumentoNIF(statusNIF)
 	}
 
 	if userType == "admin" {
@@ -1350,12 +1285,12 @@ func ListarFinalizacoesAnoLetivoAdmin(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"finalizacoes": items})
 }
 
-func bindRegisterAcademiaRequest(c *gin.Context) (RegisterAcademiaRequest, *multipart.FileHeader, bool) {
+func bindRegisterAcademiaRequest(c *gin.Context) (RegisterAcademiaRequest, bool) {
 	var req RegisterAcademiaRequest
 	if strings.HasPrefix(strings.ToLower(c.GetHeader("Content-Type")), "multipart/form-data") {
 		if err := c.Request.ParseMultipartForm(32 << 20); err != nil {
 			utils.RespondWithValidationError(c, fmt.Errorf("multipart/form-data inválido"))
-			return req, nil, false
+			return req, false
 		}
 		get := func(k string) string { return strings.TrimSpace(c.PostForm(k)) }
 		getRaw := func(k string) string { return c.PostForm(k) }
@@ -1376,15 +1311,16 @@ func bindRegisterAcademiaRequest(c *gin.Context) (RegisterAcademiaRequest, *mult
 		if v := get("nivel_escolar"); v != "" {
 			req.NivelEscolar = &v
 		}
-		fh, err := c.FormFile("alvara")
-		if err != nil {
-			return req, nil, true
+		// Plano 2, Parte 27: o cadastro não recebe documento nenhum.
+		if _, err := c.FormFile("alvara"); err == nil {
+			utils.RespondWithValidationError(c, fmt.Errorf("o envio de documento no cadastro de academia foi removido: informe apenas o campo nif"))
+			return req, false
 		}
-		return req, fh, true
+		return req, true
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.RespondWithValidationError(c, fmt.Errorf("dados obrigatórios: nivel, type, nome, nif, provincia, endereco"))
-		return req, nil, false
+		return req, false
 	}
-	return req, nil, true
+	return req, true
 }

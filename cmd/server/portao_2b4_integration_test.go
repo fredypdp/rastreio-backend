@@ -92,7 +92,9 @@ func montarCenarioPortao(t *testing.T, client *db.Client, repo *db.AggregateRepo
 	}
 	// Secretário
 	sec := aggregates.NewSecretario()
-	if err := sec.Criar(dados(fmt.Sprintf("SEC%d", seq%100000), "Secretária do portão", "feminino", 1), acA.ID, acA.CodigoAcademia, []string{"estudantes.ver"}, nil); err != nil {
+	dadosSec, emailSec := dados(fmt.Sprintf("SEC%d", seq%100000), "Secretária do portão", "feminino", 1), fmt.Sprintf("sec%d@portao.test", seq)
+	dadosSec.Email = &emailSec
+	if err := sec.Criar(dadosSec, acA.ID, acA.CodigoAcademia, []string{"estudantes.ver"}, nil); err != nil {
 		t.Fatalf("criar secretário: %v", err)
 	}
 	if err := repo.SaveWithAudit(sec, audA); err != nil {

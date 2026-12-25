@@ -1,6 +1,7 @@
 package contas
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -8,9 +9,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"spuri/internal/db"
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/middleware"
+	"spuri/internal/projections"
 	"spuri/internal/utils"
 )
 
@@ -29,15 +32,21 @@ func mascararTelefone(t string) string {
 	return t[:3] + "***" + t[len(t)-3:]
 }
 
-// BuscarEncarregado — GET /academia/encarregados/buscar?telefone=&email=
+// BuscarEncarregado — GET /academia/encarregados/buscar?telefone=&email=&bilhete_identidade=&passaporte=
 // Ajuda a academia a confirmar se o encarregado já existe antes de cadastrar o
 // estudante. Devolve só o necessário para confirmar a identidade (nome e
-// telefone mascarado).
+// telefone mascarado) e o ESTADO do documento, nunca o número.
 func BuscarEncarregado(c *gin.Context) {
 	tel := strings.TrimSpace(c.Query("telefone"))
 	email := strings.TrimSpace(c.Query("email"))
-	if tel == "" && email == "" {
-		utils.RespondWithValidationError(c, fmt.Errorf("informe telefone ou email"))
+	tipoDoc, numero := "", ""
+	if v := strings.TrimSpace(c.Query("bilhete_identidade")); v != "" {
+		tipoDoc, numero = aggregates.TipoDocumentoBI, v
+	} else if v := strings.TrimSpace(c.Query("passaporte")); v != "" {
+		tipoDoc, numero = aggregates.TipoDocumentoPassaporte, v
+	}
+	if tel == "" && email == "" && numero == "" {
+		utils.RespondWithValidationError(c, fmt.Errorf("informe telefone, email, bilhete_identidade ou passaporte"))
 		return
 	}
 	if tel != "" {
@@ -48,7 +57,15 @@ func BuscarEncarregado(c *gin.Context) {
 		}
 		tel = n
 	}
-	enc, err := apoio.GetContasProjection(c).GetEncarregadoPorContato(tel, email)
+	proj := apoio.GetContasProjection(c)
+	var enc *projections.ContaDTO
+	var err error
+	if numero != "" {
+		enc, err = proj.GetEncarregadoPorDocumento(tipoDoc, numero)
+	}
+	if err == nil && enc == nil && (tel != "" || email != "") {
+		enc, err = proj.GetEncarregadoPorContato(tel, email)
+	}
 	if err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
@@ -73,6 +90,7 @@ func BuscarEncarregado(c *gin.Context) {
 		"encarregado": gin.H{
 			"id": enc.ID, "nome": enc.Nome, "telefone_mascarado": mascararTelefone(enc.Telefone),
 			"total_educandos": educandos, "status": enc.Status,
+			"documento": gin.H{"tipo": tipoDoDocumento(enc), "completo": enc.Documento.Completo()},
 		},
 	}})
 }
@@ -85,11 +103,8 @@ func TrocarEncarregado(c *gin.Context) {
 	if !ok {
 		return
 	}
-	var req struct {
-		Encarregado apoio.BlocoEncarregado `json:"encarregado"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		utils.RespondWithValidationError(c, fmt.Errorf("body inválido"))
+	bloco, arquivos, ok := lerTrocaDeEncarregado(c)
+	if !ok {
 		return
 	}
 	est, err := apoio.GetEstudanteProjection(c).GetByCodigo(strings.ToUpper(strings.TrimSpace(c.Param("codigo"))))
@@ -110,7 +125,7 @@ func TrocarEncarregado(c *gin.Context) {
 		return
 	}
 	por := atorProfessores(c, ac)
-	plano, ok := apoio.PlanejarEncarregado(c, req.Encarregado, &por)
+	plano, ok := apoio.PlanejarEncarregado(c, bloco, &por, apoio.OpcoesPlanoEncarregado{CodigoAcademia: ac.Codigo, Arquivos: arquivos, ExigirDocumento: true})
 	if !ok {
 		return
 	}
@@ -130,6 +145,16 @@ func TrocarEncarregado(c *gin.Context) {
 	if atual != nil && atual.ID == plano.ID() {
 		utils.RespondWithConflictError(c, "este já é o encarregado do estudante")
 		return
+	}
+	if tipo, numero := plano.Documento(); numero != "" {
+		proprio := est.BilheteIdentidade
+		if tipo == aggregates.TipoDocumentoPassaporte {
+			proprio = est.Passaporte
+		}
+		if proprio != nil && strings.EqualFold(*proprio, numero) {
+			utils.RespondWithValidationError(c, fmt.Errorf("o documento do estudante e o do encarregado não podem ser iguais"))
+			return
+		}
 	}
 	novoEnc, err := plano.Agregado(c)
 	if err != nil {
@@ -154,13 +179,24 @@ func TrocarEncarregado(c *gin.Context) {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
+	if err := plano.GravarDocumento(c, novoEnc, &por); err != nil {
+		plano.DescartarDocumento(c)
+		utils.RespondWithInternalError(c, err)
+		return
+	}
 	lote = append(lote, novoEnc)
 	audit := apoio.AuditoriaDaRequisicao(c, ac.ID, "academia")
 	if err := apoio.GetRepository(c).SaveManyWithAudit(audit, lote...); err != nil {
+		plano.DescartarDocumento(c)
+		if errors.Is(err, db.ErrDocumentoEncarregadoEmUso) {
+			utils.RespondWithConflictError(c, db.ErrDocumentoEncarregadoEmUso.Error())
+			return
+		}
 		utils.RespondWithInternalError(c, err)
 		return
 	}
 	sucesso = true
+	apoio.AtivarPendentesDoEncarregado(c, plano.ID(), ac.ID, ac.Codigo, audit)
 	resp := gin.H{"encarregado_id": plano.ID(), "codigo": plano.Codigo(), "conta_nova": plano.ContaNova()}
 	if apoio.CredenciaisBloqueadasPelaDemonstracao(c.Request.Context(), apoio.GetDbClient(c), ac.Codigo) {
 		// Tarefa 148: demonstração — a conta nova fica com a credencial pendente.
@@ -174,6 +210,58 @@ func TrocarEncarregado(c *gin.Context) {
 		resp["credenciais"] = cred
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "encarregado atualizado com sucesso", "data": resp})
+}
+
+// lerTrocaDeEncarregado aceita JSON {"encarregado":{...}} (encarregado que já tem
+// documento) ou multipart com os campos encarregado_* e o PDF do documento.
+func lerTrocaDeEncarregado(c *gin.Context) (apoio.BlocoEncarregado, map[string]apoio.UploadedPDF, bool) {
+	var req struct {
+		Encarregado apoio.BlocoEncarregado `json:"encarregado"`
+	}
+	arquivos := map[string]apoio.UploadedPDF{}
+	if !strings.HasPrefix(strings.ToLower(c.GetHeader("Content-Type")), "multipart/form-data") {
+		if err := c.ShouldBindJSON(&req); err != nil {
+			utils.RespondWithValidationError(c, fmt.Errorf("body inválido"))
+			return req.Encarregado, nil, false
+		}
+		return req.Encarregado, arquivos, true
+	}
+	if err := c.Request.ParseMultipartForm(apoio.MaxPDFUploadBytes + 4096); err != nil {
+		utils.RespondWithValidationError(c, fmt.Errorf("multipart/form-data inválido"))
+		return req.Encarregado, nil, false
+	}
+	get := func(k string) string { return strings.TrimSpace(c.PostForm(k)) }
+	opcional := func(k string) *string {
+		if v := get(k); v != "" {
+			return &v
+		}
+		return nil
+	}
+	req.Encarregado = apoio.BlocoEncarregado{
+		Nome: get("encarregado_nome"), Genero: get("encarregado_genero"), DataNascimento: get("encarregado_data_nascimento"), Telefone: get("encarregado_telefone"),
+		Email: opcional("encarregado_email"), Relacao: opcional("encarregado_relacao"), RelacaoOutro: opcional("encarregado_relacao_outro"),
+		BilheteIdentidade: get("encarregado_bilhete_identidade"), Passaporte: get("encarregado_passaporte"),
+	}
+	for _, campo := range []string{aggregates.CampoArquivoBIEncarregado, aggregates.CampoArquivoPassaporteEncarregado} {
+		fh, err := c.FormFile(campo)
+		if err != nil {
+			continue
+		}
+		pdf, err := apoio.ReadAndValidatePDF(campo, fh)
+		if err != nil {
+			utils.RespondWithValidationError(c, err)
+			return req.Encarregado, nil, false
+		}
+		arquivos[campo] = pdf
+	}
+	return req.Encarregado, arquivos, true
+}
+
+func tipoDoDocumento(c *projections.ContaDTO) any {
+	if c.Documento == nil {
+		return nil
+	}
+	return c.Documento.Tipo
 }
 
 // ============================================================================

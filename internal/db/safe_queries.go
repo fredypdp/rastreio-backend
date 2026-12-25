@@ -83,6 +83,7 @@ var validEventTypes = map[string]bool{
 	"EncarregadoEducandoVinculado":    true,
 	"EncarregadoEducandoDesvinculado": true,
 	"EncarregadoRelacaoAtualizada":    true,
+	"EncarregadoDocumentoDefinido":    true,
 	// ── Notas e Faltas ────────────────────────────────────────────────────────
 	"NotasRegistradas":  true,
 	"FaltasRegistradas": true,
@@ -98,6 +99,8 @@ var validEventTypes = map[string]bool{
 	"BilheteIdentidadeEstudanteAlteradoDiretamente":      true,
 	"BilheteIdentidadeEncarregadoAlteradoPorSolicitacao": true,
 	"DataNascimentoEstudanteAlteradaPorSolicitacao":      true,
+	"PassaporteEstudanteAlteradoPorSolicitacao":          true,
+	"PassaporteEstudanteAlteradoDiretamente":             true,
 	"TelefoneEncarregadoAlterado":                        true,
 	"CredenciaisAppyPayConfiguradas":                     true,
 	"CredenciaisAppyPayRemovidas":                        true,

@@ -53,14 +53,11 @@ func TestEncarregadoDeveSerMaisVelhoQueOEstudante(t *testing.T) {
 	resp := decodeMap(t, rec.Body.Bytes())
 	aplicarEventosEstudante(t, fx, dataMap(resp)["id"].(string), 0)
 	codEst := codigoEstudante(resp)
-	novo := func(nasc string) map[string]any {
-		return map[string]any{"encarregado": map[string]any{"nome": "Novo Encarregado", "genero": "masculino", "data_nascimento": nasc, "telefone": novoTelefone(), "relacao": "pai"}}
+	if rec, r := trocarComDocumento(t, fx, codEst, "2001-06-06", novoTelefone()); (rec.Code != http.StatusBadRequest && rec.Code != http.StatusUnprocessableEntity) || !strings.Contains(strings.ToLower(r["message"].(string)), "mais velho") {
+		t.Fatalf("trocar por encarregado mais novo deve ser recusado pela regra nova: %d %v", rec.Code, r)
 	}
-	if code, r := statusDe(t, fx, http.MethodPut, "/academia/estudante/"+codEst+"/encarregado", fx.token, novo("2001-06-06")); (code != http.StatusBadRequest && code != http.StatusUnprocessableEntity) || !strings.Contains(strings.ToLower(r["message"].(string)), "mais velho") {
-		t.Fatalf("trocar por encarregado mais novo deve ser recusado pela regra nova: %d %v", code, r)
-	}
-	if code, r := statusDe(t, fx, http.MethodPut, "/academia/estudante/"+codEst+"/encarregado", fx.token, novo("1979-02-02")); code != http.StatusOK && code != http.StatusCreated {
-		t.Fatalf("trocar por encarregado mais velho: %d %v", code, r)
+	if rec, r := trocarComDocumento(t, fx, codEst, "1979-02-02", novoTelefone()); rec.Code != http.StatusOK {
+		t.Fatalf("trocar por encarregado mais velho: %d %v", rec.Code, r)
 	}
 }
 
@@ -213,10 +210,12 @@ func TestSolicitacaoCadastroAcademiaAprovaEReprova(t *testing.T) {
 	if total != 1 {
 		t.Fatalf("aprovar duas vezes não cria segunda academia: %d", total)
 	}
-	// O estado do documento NIF aparece na ficha da academia.
+	// Parte 27: a ficha não tem mais documento nem estado do documento.
 	_, ficha := statusDe(t, fx, http.MethodGet, "/consultar-academia/"+codigo, tokenFPP, nil)
-	if ficha["documento_nif_status"] != "pendente" || !strings.Contains(strings.ToLower(ficha["documento_nif_rotulo"].(string)), "documento nif pendente") {
-		t.Fatalf("ficha da academia: %v", ficha)
+	for _, campo := range []string{"documentos", "documento_nif_status", "documento_nif_rotulo"} {
+		if _, tem := ficha[campo]; tem {
+			t.Fatalf("a ficha não devia ter %q: %v", campo, ficha)
+		}
 	}
 
 	// Reprovar exige motivo, registra e APAGA o hash; reprovada já não aprova.
@@ -278,76 +277,46 @@ func TestSolicitacaoAntigaSemSenhaAprovaComSenhaTemporaria(t *testing.T) {
 	}
 }
 
-func postSolicitacaoComPDF(t *testing.T, fx *turmaVinculoFixture, email string, pdf []byte) (*httptest.ResponseRecorder, map[string]any) {
-	t.Helper()
+// Parte 27: o cadastro de academia (FPP e independente) não recebe documento; o
+// nif continua obrigatório e validado; as rotas do alvará não existem.
+func TestParte27CadastroDeAcademiaSemDocumento(t *testing.T) {
+	fx := setupTurmaVinculoIntegration(t)
+	raiz := criarAdminCriador(t, fx)
+	fppID, _ := criarAdminParaTeste(t, fx, raiz, "fpp", "SenhaFpp#12345")
+	tokenFPP := tokenDe(t, fppID, "admin")
+
 	body := &bytes.Buffer{}
 	w := multipart.NewWriter(body)
 	for k, v := range map[string]string{"nivel": "superior", "type": "private", "nome": "Instituto Com PDF", "nif": "5417000003",
-		"provincia": "Luanda", "endereco": "Rua B, 2", "email": email, "senha": senhaDaAcademiaNoPedido} {
+		"provincia": "Luanda", "endereco": "Rua B, 2", "email": "pdf." + uuid.NewString()[:8] + "@teste.local", "senha": senhaDaAcademiaNoPedido} {
 		_ = w.WriteField(k, v)
 	}
 	h := textproto.MIMEHeader{}
 	h.Set("Content-Disposition", `form-data; name="alvara"; filename="nif.pdf"`)
 	h.Set("Content-Type", "application/pdf")
 	part, _ := w.CreatePart(h)
-	_, _ = part.Write(pdf)
+	_, _ = part.Write([]byte("%PDF-1.4\n%%EOF"))
 	_ = w.Close()
 	req := httptest.NewRequest(http.MethodPost, "/academia/cadastro", body)
 	req.Header.Set("Content-Type", w.FormDataContentType())
 	rec := httptest.NewRecorder()
 	fx.router.ServeHTTP(rec, req)
-	return rec, decodeMap(t, rec.Body.Bytes())
-}
-
-// O PDF do NIF enviado no pedido (multipart, com a senha pelo formulário) segue a academia na
-// aprovação, e a reprovação o apaga.
-func TestSolicitacaoCadastroComPDFMultipartAprovaEMoveReprovaApaga(t *testing.T) {
-	fx := setupTurmaVinculoIntegration(t)
-	t.Setenv("ENV", "production")
-	capturarEmailCredenciais(t)
-	raiz := criarAdminCriador(t, fx)
-	fppID, _ := criarAdminParaTeste(t, fx, raiz, "fpp", "SenhaFpp#12345")
-	tokenFPP := tokenDe(t, fppID, "admin")
-
-	rec, resp := postSolicitacaoComPDF(t, fx, "pdf."+uuid.NewString()[:8]+"@teste.local", pdfV1)
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("solicitação multipart com PDF: %d %s", rec.Code, rec.Body.String())
-	}
-	id := dataMap(resp)["id"].(string)
-	if d := getBytes(fx, "/dominis/solicitacoes-cadastro-academia/"+id+"/alvara", tokenFPP); d.Code != http.StatusOK || !bytes.Equal(d.Body.Bytes(), pdfV1) {
-		t.Fatalf("o FPP baixa o PDF da solicitação: %d", d.Code)
-	}
-	code, aprov := statusDe(t, fx, http.MethodPut, "/dominis/solicitacoes-cadastro-academia/"+id+"/aprovar", tokenFPP, map[string]any{})
-	if code != http.StatusOK || aprov["documento_nif_status"] != "anexado" {
-		t.Fatalf("aprovar com PDF: %d %v", code, aprov)
-	}
-	codigo := aprov["codigo_academia"].(string)
-	if rr, _ := chamarJSON(fx, http.MethodPost, "/login", "", map[string]any{"usuario": codigo, "senha": senhaDaAcademiaNoPedido}); rr.Code != http.StatusOK {
-		t.Fatalf("a senha do formulário multipart vale: %d", rr.Code)
-	}
-	// O PDF foi para a academia (o arquivo saiu da pasta de solicitações).
-	if d := getBytes(fx, "/documentos/academias/"+codigo+"/alvara/download", tokenFPP); d.Code != http.StatusOK || !bytes.Equal(d.Body.Bytes(), pdfV1) {
-		t.Fatalf("o PDF agora é da academia: %d", d.Code)
-	}
-	if d := getBytes(fx, "/dominis/solicitacoes-cadastro-academia/"+id+"/alvara", tokenFPP); d.Code != http.StatusNotFound {
-		t.Fatalf("o PDF saiu da solicitação: %d", d.Code)
-	}
-	_, ficha := statusDe(t, fx, http.MethodGet, "/consultar-academia/"+codigo, tokenFPP, nil)
-	if ficha["documento_nif_status"] != "anexado" {
-		t.Fatalf("ficha: %v", ficha)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "foi removido") {
+		t.Fatalf("documento no cadastro deve ser recusado: %d %s", rec.Code, rec.Body.String())
 	}
 
-	// Reprovar apaga o PDF guardado.
-	rec, resp = postSolicitacaoComPDF(t, fx, "pdf2."+uuid.NewString()[:8]+"@teste.local", pdfV2)
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("2ª solicitação com PDF: %d %s", rec.Code, rec.Body.String())
+	for _, nif := range []string{"", "123"} {
+		pedido := pedidoAcademia("nif." + uuid.NewString()[:8] + "@teste.local")
+		pedido["nif"] = nif
+		if code, resp := statusDe(t, fx, http.MethodPost, "/dominis/academia/cadastro", tokenFPP, pedido); code != http.StatusBadRequest {
+			t.Errorf("nif %q deveria ser recusado: %d %v", nif, code, resp)
+		}
 	}
-	id2 := dataMap(resp)["id"].(string)
-	if code, r := statusDe(t, fx, http.MethodPut, "/dominis/solicitacoes-cadastro-academia/"+id2+"/reprovar", tokenFPP, map[string]any{"motivo": "documento ilegível"}); code != http.StatusOK {
-		t.Fatalf("reprovar: %d %v", code, r)
-	}
-	if d := getBytes(fx, "/dominis/solicitacoes-cadastro-academia/"+id2+"/alvara", tokenFPP); d.Code != http.StatusNotFound {
-		t.Fatalf("reprovada: o PDF é apagado: %d", d.Code)
+	for _, rota := range []string{"/documentos/academias/ACA001/alvara/download", "/academia/documentos/academia/alvara/download",
+		"/dominis/solicitacoes-cadastro-academia/" + uuid.NewString() + "/alvara"} {
+		if d := getBytes(fx, rota, tokenFPP); d.Code != http.StatusNotFound {
+			t.Errorf("%s: a rota do alvará não deveria existir: %d", rota, d.Code)
+		}
 	}
 }
 
@@ -361,7 +330,7 @@ func TestSolicitacaoCadastroAprovacoesSimultaneasCriamUmaAcademia(t *testing.T) 
 	tokenFPP := tokenDe(t, fppID, "admin")
 
 	email := "paralelo." + uuid.NewString()[:8] + "@teste.local"
-	rec, resp := postSolicitacaoComPDF(t, fx, email, pdfV1)
+	rec, resp := chamarPublico(fx, http.MethodPost, "/academia/cadastro", pedidoAcademia(email))
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("solicitação: %d %s", rec.Code, rec.Body.String())
 	}
@@ -400,11 +369,6 @@ func TestSolicitacaoCadastroAprovacoesSimultaneasCriamUmaAcademia(t *testing.T) 
 	if len(*enviados) != 0 {
 		t.Fatalf("senha própria: nenhum e-mail de credenciais: %d", len(*enviados))
 	}
-	var codigo string
-	_ = fx.client.DB().QueryRow(`SELECT codigo_academia FROM projection_academias WHERE email = $1`, email).Scan(&codigo)
-	if d := getBytes(fx, "/documentos/academias/"+codigo+"/alvara/download", tokenFPP); d.Code != http.StatusOK || !bytes.Equal(d.Body.Bytes(), pdfV1) {
-		t.Fatalf("o PDF acompanha a única academia criada: %d", d.Code)
-	}
 }
 
 func TestCadastroDeAcademiaPeloFPPNaoTemSenhaEEnviaPorEmail(t *testing.T) {
@@ -432,8 +396,8 @@ func TestCadastroDeAcademiaPeloFPPNaoTemSenhaEEnviaPorEmail(t *testing.T) {
 	if len(*enviados) != 1 || (*enviados)[0]["email"] != email || (*enviados)[0]["codigo"] != codigo {
 		t.Fatalf("credenciais por e-mail: %v", *enviados)
 	}
-	if resp["documento_nif_status"] != "pendente" {
-		t.Fatalf("sem PDF a anexação do NIF fica pendente: %v", resp)
+	if _, tem := resp["documento_nif_status"]; tem {
+		t.Fatalf("a resposta não devia falar de documento: %v", resp)
 	}
 	if rr, _ := chamarJSON(fx, http.MethodPost, "/login", "", map[string]any{"usuario": codigo, "senha": "NaoDeveValer#1"}); rr.Code == http.StatusOK {
 		t.Fatalf("a senha do pedido não pode valer")
@@ -446,46 +410,5 @@ func TestCadastroDeAcademiaPeloFPPNaoTemSenhaEEnviaPorEmail(t *testing.T) {
 	code, r := statusDe(t, fx, http.MethodPost, "/dominis/academias/"+codigo+"/credenciais/reenviar", tokenFPP, map[string]any{})
 	if code != http.StatusOK || len(*enviados) != 2 || (*enviados)[1]["email"] != email || (*enviados)[1]["senha"] == (*enviados)[0]["senha"] {
 		t.Fatalf("reenvio por e-mail: %d %v (%d e-mails)", code, r, len(*enviados))
-	}
-}
-
-func TestDocumentoNIFDaAcademiaPendenteDepoisAnexado(t *testing.T) {
-	fx := setupTurmaVinculoIntegration(t)
-	t.Setenv("ENV", "production")
-	enviados := capturarEmailCredenciais(t)
-	raiz := criarAdminCriador(t, fx)
-	fppID, _ := criarAdminParaTeste(t, fx, raiz, "fpp", "SenhaFpp#12345")
-	tokenFPP := tokenDe(t, fppID, "admin")
-
-	code, resp := statusDe(t, fx, http.MethodPost, "/dominis/academia/cadastro", tokenFPP, pedidoAcademia("nif."+uuid.NewString()[:8]+"@teste.local"))
-	if code != http.StatusCreated || resp["documento_nif_status"] != "pendente" {
-		t.Fatalf("cadastro sem PDF: %d %v", code, resp)
-	}
-	codigo := resp["codigo_academia"].(string)
-	if code, r := statusDe(t, fx, http.MethodPut, "/dominis/academia/"+codigo+"/ativar", tokenFPP, map[string]any{}); code != http.StatusOK {
-		t.Fatalf("ativar a academia: %d %v", code, r)
-	}
-	tokenAcademia := entrarTrocandoSenha(t, fx, codigo, (*enviados)[0]["senha"])
-
-	// Anexar o PDF depois (pela própria academia) tira o estado pendente.
-	body := &bytes.Buffer{}
-	w := multipart.NewWriter(body)
-	h := textproto.MIMEHeader{}
-	h.Set("Content-Disposition", `form-data; name="alvara"; filename="nif.pdf"`)
-	h.Set("Content-Type", "application/pdf")
-	part, _ := w.CreatePart(h)
-	_, _ = part.Write(pdfV1)
-	_ = w.Close()
-	req := httptest.NewRequest(http.MethodPost, "/documentos/academias/"+codigo+"/alvara/upload", body)
-	req.Header.Set("Authorization", "Bearer "+tokenAcademia)
-	req.Header.Set("Content-Type", w.FormDataContentType())
-	rec := httptest.NewRecorder()
-	fx.router.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("upload do PDF do NIF: %d %s", rec.Code, rec.Body.String())
-	}
-	_, ficha := statusDe(t, fx, http.MethodGet, "/consultar-academia/"+codigo, tokenFPP, nil)
-	if ficha["documento_nif_status"] != "anexado" || ficha["documento_nif_rotulo"] != "" {
-		t.Fatalf("depois de anexar: %v", ficha)
 	}
 }

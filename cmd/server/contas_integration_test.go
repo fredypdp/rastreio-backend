@@ -2,7 +2,11 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"github.com/gin-gonic/gin"
 	"net/http"
+	"spuri/internal/handlers/apoio"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -25,9 +29,20 @@ func reconstruirContas(t *testing.T, fx *turmaVinculoFixture) {
 
 func novoTelefone() string { return "9" + geraDigitosTurmaVinculo(8) }
 
-// criarContaViaAPI cria secretário/professor pela academia e devolve id, código e senha temporária (do SMS).
+// criarContaViaAPI cria secretário/professor pela academia e devolve id, código e
+// senha temporária (do e-mail no secretário; do SMS no professor).
 func criarContaViaAPI(t *testing.T, fx *turmaVinculoFixture, sms *capturaSMS, caminho string, corpo map[string]any) (id, codigo, senha string) {
 	t.Helper()
+	// Parte 31: o secretário tem e-mail obrigatório e é por ele que recebe a senha.
+	porEmail, senhaDoEmail := caminho == "/academia/secretarios", ""
+	if porEmail {
+		if corpo["email"] == nil {
+			corpo["email"] = "sec." + uuid.NewString()[:12] + "@teste.local"
+		}
+		anterior := apoio.EnviarEmailCredenciais
+		apoio.EnviarEmailCredenciais = func(_ *gin.Context, _, _, _, s string) error { senhaDoEmail = s; return nil }
+		defer func() { apoio.EnviarEmailCredenciais = anterior }()
+	}
 	antes := sms.total()
 	rec, resp := chamarJSON(fx, http.MethodPost, caminho, fx.token, corpo)
 	if rec.Code != http.StatusCreated {
@@ -37,6 +52,12 @@ func criarContaViaAPI(t *testing.T, fx *turmaVinculoFixture, sms *capturaSMS, ca
 	id, _ = d["id"].(string)
 	codigo, _ = d["codigo"].(string)
 	cred, _ := d["credenciais"].(map[string]any)
+	if porEmail {
+		if cred["canal"] != "email" || cred["enviada"] != true || senhaDoEmail == "" || sms.total() != antes {
+			t.Fatalf("as credenciais do secretário vão por e-mail, sem SMS: %v (SMS +%d)", cred, sms.total()-antes)
+		}
+		return id, codigo, senhaDoEmail
+	}
 	if cred["enviada"] != true {
 		t.Fatalf("as credenciais deveriam ter sido enviadas por SMS: %v", cred)
 	}
@@ -162,7 +183,7 @@ func TestContas02PermissoesDoSecretarioSaoValidadasPeloCatalogo(t *testing.T) {
 	fx := setupTurmaVinculoIntegration(t)
 	sms := prepararSMS(t, fx, true)
 	base := func(perms any) map[string]any {
-		return map[string]any{"nome": "Secretario Catalogo", "genero": "masculino", "data_nascimento": "1988-01-02", "telefone": novoTelefone(), "permissoes": perms}
+		return map[string]any{"nome": "Secretario Catalogo", "genero": "masculino", "data_nascimento": "1988-01-02", "telefone": novoTelefone(), "permissoes": perms, "email": "sec." + uuid.NewString()[:12] + "@teste.local"}
 	}
 	for nome, perms := range map[string]any{
 		"lancar notas nunca é delegável": []string{"notas.lancar"},
@@ -474,4 +495,43 @@ func tokenDaAcademia(t *testing.T, id string) string {
 		t.Fatalf("token: %v", err)
 	}
 	return token
+}
+
+// secretarioSemEmail reproduz uma conta anterior à Parte 31 (sem e-mail), que
+// continua a receber o reenvio por SMS.
+func secretarioSemEmail(t *testing.T, fx *turmaVinculoFixture, id string) {
+	t.Helper()
+	if _, err := fx.client.DB().Exec(`UPDATE projection_contas_pessoa SET email = NULL WHERE id = $1::uuid AND tipo = 'secretario'`, id); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Parte 31: sem e-mail o cadastro é recusado antes de gravar; a falha do e-mail
+// não desfaz a conta; o e-mail não pode ser retirado depois.
+func TestParte31EmailDoSecretarioObrigatorio(t *testing.T) {
+	fx := setupTurmaVinculoIntegration(t)
+	sms := prepararSMS(t, fx, true)
+	corpo := func(email string) map[string]any {
+		c := map[string]any{"nome": "Secretaria Trinta", "genero": "feminino", "data_nascimento": "1990-05-10", "telefone": novoTelefone(), "permissoes": []string{"turmas.ver"}}
+		if email != "" {
+			c["email"] = email
+		}
+		return c
+	}
+	code, resp := statusDe(t, fx, http.MethodPost, "/academia/secretarios", fx.token, corpo(""))
+	if code != http.StatusBadRequest || !strings.Contains(fmt.Sprint(resp["message"]), "e-mail do secretário é obrigatório") {
+		t.Fatalf("sem e-mail: %d %v", code, resp)
+	}
+	anterior := apoio.EnviarEmailCredenciais
+	apoio.EnviarEmailCredenciais = func(*gin.Context, string, string, string, string) error { return fmt.Errorf("falha simulada") }
+	defer func() { apoio.EnviarEmailCredenciais = anterior }()
+	code, resp = statusDe(t, fx, http.MethodPost, "/academia/secretarios", fx.token, corpo("sec."+uuid.NewString()[:8]+"@teste.local"))
+	cred, _ := dataMap(resp)["credenciais"].(map[string]any)
+	if code != http.StatusCreated || cred["canal"] != "email" || cred["enviada"] != false || cred["motivo"] != apoio.MotivoFalhaEnvio || sms.total() != 0 {
+		t.Fatalf("falha do e-mail não desfaz a conta nem cai para SMS: %d %v", code, resp)
+	}
+	id, _ := dataMap(resp)["id"].(string)
+	if code, resp := statusDe(t, fx, http.MethodPut, "/academia/secretarios/"+id, fx.token, map[string]any{"email": ""}); code != http.StatusBadRequest {
+		t.Fatalf("retirar o e-mail deveria ser recusado: %d %v", code, resp)
+	}
 }

@@ -142,6 +142,12 @@ func initDB() error {
 		return fmt.Errorf("erro ao rodar migrations: %w", err)
 	}
 
+	// Plano 2, Parte 9: solicitações pendentes do BI do encarregado não têm mais
+	// rota de decisão; são encerradas (o documento passou para a conta dele).
+	if err := estudantes.EncerrarSolicitacoesBIEncarregado(context.Background(), dbClient, repository); err != nil {
+		return fmt.Errorf("erro ao encerrar solicitações do documento do encarregado: %w", err)
+	}
+
 	// Configurações editáveis pela tela de administração (Parte 3): daqui em
 	// diante sysconfig.String lê o banco e, se não houver, a variável de ambiente.
 	// Tem de vir depois das migrations (a tabela nasce na 139) e antes de tudo
@@ -188,7 +194,7 @@ func logStorageProviderStartup(provider storage.StorageProvider) {
 	}
 	env := strings.ToLower(strings.TrimSpace(os.Getenv("ENV")))
 	if env == "production" {
-		log.Printf("[ALERTA] armazenamento de arquivos rodando em MODO LOCAL (provider=%q) com ENV=production — alvarás e outros documentos NÃO estão sendo enviados ao Mega real, ficam em %q e podem ser perdidos em redeploys. Verifique a variável STORAGE_PROVIDER (deve ser \"mega\", nunca \"local\", em produção).", name, localRoot)
+		log.Printf("[ALERTA] armazenamento de arquivos rodando em MODO LOCAL (provider=%q) com ENV=production — documentos NÃO estão sendo enviados ao Mega real, ficam em %q e podem ser perdidos em redeploys. Verifique a variável STORAGE_PROVIDER (deve ser \"mega\", nunca \"local\", em produção).", name, localRoot)
 		return
 	}
 	log.Printf("[INFO] armazenamento de arquivos: modo local (provider=%q), diretório=%q, ambiente=%q", name, localRoot, env)
@@ -511,8 +517,6 @@ func setupRouter() *gin.Engine {
 		protected.GET("/ano-letivo", administradores.GetAnoLetivoGlobalSistemaAtual)
 		protected.GET("/anos-letivos-lista", administradores.GetAnosLetivosGlobaisLista)
 		protected.GET("/anos-letivos/configuracoes", administradores.ListarConfiguracoesAnosLetivos)
-		protected.GET("/documentos/academias/:codigo/:campo/download", documentos.DownloadDocumentoAcademia)
-		protected.POST("/documentos/academias/:codigo/:campo/upload", documentos.UploadDocumentoAcademia)
 		protected.GET("/documentos/estudantes/:codigo/:campo/download", documentos.DownloadDocumentoEstudante)
 		protected.GET("/avaliacoes-estudante/:codigo", middleware.RequireAcademiaOuAdmin(), avaliacoes.GetAvaliacoesFinaisEstudante)
 		protected.GET("/turmas-estudante/:codigo", turmas.GetTurmasEstudante)
@@ -600,7 +604,8 @@ func setupRouter() *gin.Engine {
 		estudante.PUT("/bilhete-identidade", estudantes.AtualizarBilheteIdentidadeSemAcademia)
 		estudante.POST("/solicitacoes-edicao/nome", estudantes.CriarSolicitacaoEdicaoDadoEstudanteHandler("nome"))
 		estudante.POST("/solicitacoes-edicao/bilhete-identidade", estudantes.CriarSolicitacaoEdicaoDadoEstudanteHandler("bilhete_identidade"))
-		estudante.POST("/solicitacoes-edicao/bilhete-identidade-encarregado", estudantes.CriarSolicitacaoEdicaoDadoEstudanteHandler("bilhete_identidade_encarregado"))
+		estudante.PUT("/passaporte", estudantes.AtualizarPassaporteSemAcademia)
+		estudante.POST("/solicitacoes-edicao/passaporte", estudantes.CriarSolicitacaoEdicaoDadoEstudanteHandler("passaporte"))
 		estudante.POST("/solicitacoes-edicao/data-nascimento", estudantes.CriarSolicitacaoEdicaoDadoEstudanteHandler("data_nascimento"))
 		estudante.GET("/minhas-avaliacoes", estudantes.GetMinhasAvaliacoes)
 		estudante.GET("/documentos", documentos.ListarMeusDocumentosEstudante)
@@ -648,6 +653,8 @@ func setupRouter() *gin.Engine {
 	encarregado.Use(middleware.RequireEncarregado())
 	{
 		encarregado.GET("/educandos", contas.ListarMeusEducandos)
+		encarregado.GET("/documento-identificacao", contas.BaixarMeuDocumento)
+		encarregado.PUT("/documento-identificacao", contas.DefinirMeuDocumento)
 		encarregado.PUT("/educandos/:codigo/relacao", contas.AtualizarRelacaoEducando)
 	}
 
@@ -701,7 +708,6 @@ func setupRouter() *gin.Engine {
 		academiaRead.GET("/solicitacoes", academias.ListarSolicitacoesStatusAcademicoHandler)
 		academiaRead.GET("/solicitacoes-edicao-estudante", estudantes.ListarSolicitacoesEdicaoAcademia)
 		academiaRead.GET("/documentos", documentos.ListarDocumentosAcademia)
-		academiaRead.GET("/documentos/academia/:campo/download", documentos.DownloadDocumentoAcademiaPropria)
 		academiaRead.GET("/documentos/estudantes/:codigo/:campo/download", documentos.DownloadDocumentoEstudanteAcademia)
 		academiaRead.GET("/documentos/solicitacoes-edicao-estudante/:codigo/documento/download", documentos.DownloadDocumentoSolicitacaoEdicaoAcademia)
 	}
@@ -749,6 +755,13 @@ func setupRouter() *gin.Engine {
 		academia.DELETE("/professores/:id/disciplinas/:disciplina_id", contas.RemoverDisciplinaProfessor)
 		academia.PUT("/turma/:codigo/professores/:materia_id", contas.DefinirProfessorDaTurma)
 		academia.GET("/encarregados/buscar", contas.BuscarEncarregado)
+		// Plano 2, Partes 9 e 15: página de encarregados e documento da conta.
+		academia.GET("/encarregados", contas.ListarEncarregadosAcademia)
+		academia.GET("/encarregados/:codigo", contas.ObterEncarregadoAcademia)
+		academia.GET("/encarregados/:codigo/documento", contas.BaixarDocumentoEncarregadoAcademia)
+		academia.PUT("/encarregados/:codigo/documento", contas.DefinirDocumentoEncarregadoAcademia)
+		academia.GET("/configuracao/passaporte", academias.GetConfiguracaoPassaporte)
+		academia.PUT("/configuracao/passaporte", academias.AtualizarConfiguracaoPassaporte)
 		academia.PUT("/estudante/:codigo/encarregado", contas.TrocarEncarregado)
 		academia.POST("/documentos-extra", documentos.CriarDocumentoExtra)
 		academia.PUT("/documentos-extra/:id", documentos.AtualizarDocumentoExtra)
@@ -785,8 +798,8 @@ func setupRouter() *gin.Engine {
 		academia.PUT("/solicitacoes-edicao-estudante/nome/:codigo/reprovar", estudantes.DecidirSolicitacaoEdicaoDadoEstudanteHandler("nome", false))
 		academia.PUT("/solicitacoes-edicao-estudante/bilhete-identidade/:codigo/aprovar", estudantes.DecidirSolicitacaoEdicaoDadoEstudanteHandler("bilhete_identidade", true))
 		academia.PUT("/solicitacoes-edicao-estudante/bilhete-identidade/:codigo/reprovar", estudantes.DecidirSolicitacaoEdicaoDadoEstudanteHandler("bilhete_identidade", false))
-		academia.PUT("/solicitacoes-edicao-estudante/bilhete-identidade-encarregado/:codigo/aprovar", estudantes.DecidirSolicitacaoEdicaoDadoEstudanteHandler("bilhete_identidade_encarregado", true))
-		academia.PUT("/solicitacoes-edicao-estudante/bilhete-identidade-encarregado/:codigo/reprovar", estudantes.DecidirSolicitacaoEdicaoDadoEstudanteHandler("bilhete_identidade_encarregado", false))
+		academia.PUT("/solicitacoes-edicao-estudante/passaporte/:codigo/aprovar", estudantes.DecidirSolicitacaoEdicaoDadoEstudanteHandler("passaporte", true))
+		academia.PUT("/solicitacoes-edicao-estudante/passaporte/:codigo/reprovar", estudantes.DecidirSolicitacaoEdicaoDadoEstudanteHandler("passaporte", false))
 		academia.PUT("/solicitacoes-edicao-estudante/data-nascimento/:codigo/aprovar", estudantes.DecidirSolicitacaoEdicaoDadoEstudanteHandler("data_nascimento", true))
 		academia.PUT("/solicitacoes-edicao-estudante/data-nascimento/:codigo/reprovar", estudantes.DecidirSolicitacaoEdicaoDadoEstudanteHandler("data_nascimento", false))
 
@@ -869,7 +882,6 @@ func setupRouter() *gin.Engine {
 		admin.GET("/solicitacoes-nif-academia", academias.ListarSolicitacoesNIFAdmin)
 		// Tarefa 149: cadastro de academia por solicitação -> aprovação/reprovação (somente fpp).
 		admin.GET("/solicitacoes-cadastro-academia", middleware.RequireFPP(), academias.ListarSolicitacoesCadastroAcademia)
-		admin.GET("/solicitacoes-cadastro-academia/:id/alvara", middleware.RequireFPP(), academias.BaixarAlvaraSolicitacaoCadastro)
 		admin.PUT("/solicitacoes-cadastro-academia/:id/aprovar", middleware.RequireFPP(), academias.AprovarSolicitacaoCadastroAcademia)
 		admin.PUT("/solicitacoes-cadastro-academia/:id/reprovar", middleware.RequireFPP(), academias.ReprovarSolicitacaoCadastroAcademia)
 		// Tarefa 148: guias de avaliação final do ensino superior (qualquer administrador baixa).
@@ -884,6 +896,10 @@ func setupRouter() *gin.Engine {
 		admin.GET("/auditoria/delecoes", middleware.RequireAdm(), administradores.ListarAuditoriaDelecoes) // Tarefa 73/2
 		admin.GET("/admin-lista", administradores.ListarTodosAdmins)
 		admin.GET("/metrics", administradores.GetSystemMetrics)
+		// Plano 2, Parte 15: encarregados (visão da administração).
+		admin.GET("/encarregados", contas.ListarEncarregadosAdmin)
+		admin.GET("/encarregados/:codigo", contas.ObterEncarregadoAdmin)
+		admin.GET("/encarregados/:codigo/documento", contas.BaixarDocumentoEncarregadoAdmin)
 		admin.GET("/storage/quota", administradores.GetStorageQuota)
 		admin.POST("/storage/migrar-local-para-mega", middleware.RequireFPP(), administradores.MigrarStorageLocalParaMega)
 		admin.POST("/projections/rebuild/:name", middleware.RequireFPP(), administradores.RebuildProjection)

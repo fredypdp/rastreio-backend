@@ -84,12 +84,10 @@ func TestDocumentoRoutesRequireAuthentication(t *testing.T) {
 
 	router := setupRouter()
 	for _, path := range []string{
-		"/documentos/academias/ACA001/alvara/download",
 		"/documentos/estudantes/EST001/bi_estudante/download",
 		"/estudante/documentos",
 		"/estudante/documentos/bi_estudante/download",
 		"/academia/documentos",
-		"/academia/documentos/academia/alvara/download",
 		"/academia/documentos/estudantes/EST001/bi_estudante/download",
 	} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)

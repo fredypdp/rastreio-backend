@@ -24,6 +24,7 @@ func TestMigration155CopiaContatoRemoveColunasERecriaViews(t *testing.T) {
 	exec(`DROP VIEW IF EXISTS v_estudantes_com_cursos`)
 	exec(`DROP TABLE IF EXISTS estudante_cadastro`)
 	exec(`ALTER TABLE projection_estudantes
+		ADD COLUMN IF NOT EXISTS bilhete_identidade_encarregado VARCHAR(50),
 		ADD COLUMN IF NOT EXISTS email VARCHAR(255),
 		ADD COLUMN IF NOT EXISTS telefone VARCHAR(20),
 		ADD COLUMN IF NOT EXISTS telefone_verificado BOOLEAN NOT NULL DEFAULT FALSE,

@@ -47,13 +47,11 @@ func novoEstudanteDeCadastro(t *testing.T, client *db.Client) *estudanteDeCadast
 	agg := aggregates.NewEstudante()
 	agg.SetID(e.id)
 	ano := "1_ano_fundamental"
-	biResp := testsupport.GeraDigitos(9) + "LA042"
 	docs := map[string]aggregates.DocumentoMatricula{
-		"bi_encarregado":   {Path: "teste/bi_encarregado.pdf"},
 		"cedula_estudante": {Path: "teste/cedula_estudante.pdf"},
 	}
 	if err := agg.CriarComVinculo("Estudante Cadastro "+e.codigo, e.codigo, strings.Repeat("h", 60),
-		&e.email, &e.tel, &e.telEnc, nil, &biResp, "masculino", time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC),
+		&e.email, &e.tel, &e.telEnc, nil, nil, "masculino", time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC),
 		&ano, nil, nil, nil, nil, &academiaID, e.academia, docs); err != nil {
 		t.Fatalf("criar estudante: %v", err)
 	}

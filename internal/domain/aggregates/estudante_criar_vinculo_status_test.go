@@ -12,13 +12,11 @@ func criarEstudanteComAnoParaTeste(t *testing.T, anoFund, anoMedio, anoSup *stri
 	t.Helper()
 
 	bi := "001LA100"
-	biResp := "001LA101"
 	telefone := "923000000"
 	telefoneResp := "924000000"
 	docs := map[string]DocumentoMatricula{
-		"bi_encarregado": {Path: "bi-encarregado.pdf"},
-		"bi_estudante":   {Path: "bi-estudante.pdf"},
-		"declaracao":     {Path: "declaracao.pdf", AnoAcademico: "9_ano_fundamental"},
+		"bi_estudante": {Path: "bi-estudante.pdf"},
+		"declaracao":   {Path: "declaracao.pdf", AnoAcademico: "9_ano_fundamental"},
 	}
 	if anoSup != nil {
 		docs["certificado_medio"] = DocumentoMatricula{Path: "certificado-medio.pdf"}
@@ -34,7 +32,7 @@ func criarEstudanteComAnoParaTeste(t *testing.T, anoFund, anoMedio, anoSup *stri
 		&telefone,
 		&telefoneResp,
 		&bi,
-		&biResp,
+		nil,
 		"masculino",
 		time.Now().AddDate(-18, 0, 0),
 		anoFund,
@@ -101,12 +99,11 @@ func TestCriarComVinculoRejeitaMaisDeUmNivelInformado(t *testing.T) {
 	anoFund := "1_ano_fundamental"
 	anoMedio := "1_ano_medio"
 	bi := "001LA102"
-	biResp := "001LA103"
 	telefone := "923000000"
 	telefoneResp := "924000000"
 
 	estudante := NewEstudante()
-	err := estudante.CriarComVinculo("Aluno Teste", "EST1001", strings.Repeat("a", 60), nil, &telefone, &telefoneResp, &bi, &biResp, "feminino", time.Now().AddDate(-18, 0, 0), &anoFund, &anoMedio, nil, nil, nil, nil, "ACA2026")
+	err := estudante.CriarComVinculo("Aluno Teste", "EST1001", strings.Repeat("a", 60), nil, &telefone, &telefoneResp, &bi, nil, "feminino", time.Now().AddDate(-18, 0, 0), &anoFund, &anoMedio, nil, nil, nil, nil, "ACA2026")
 	if err == nil || !strings.Contains(err.Error(), "apenas um nível acadêmico") {
 		t.Fatalf("esperava erro de múltiplos níveis acadêmicos, recebeu %v", err)
 	}

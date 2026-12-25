@@ -65,7 +65,7 @@ func cadastrarEscolar(t *testing.T, fx *turmaVinculoFixture, nome, telEnc string
 	campos := camposCadastro(nome)
 	campos["telefone_encarregado"] = telEnc
 	campos["encarregado_telefone"] = telEnc
-	campos["bilhete_identidade_encarregado"] = "BI" + geraDigitosTurmaVinculo(9) + "LA042"
+	campos["encarregado_bilhete_identidade"] = "BI" + telEnc // irmãos: o mesmo documento
 	rec := postCadastro(t, fx, campos)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("cadastro de %s: %d %s", nome, rec.Code, rec.Body.String())
@@ -107,6 +107,7 @@ func TestEncarregado01CadastroEscolarCriaContaEEnviaCredenciaisSoAoTelefoneDele(
 	campos := camposCadastro("Aluno Escolar Um")
 	campos["telefone"] = telEstudante // o do estudante existe, mas NUNCA recebe as credenciais
 	campos["telefone_encarregado"], campos["encarregado_telefone"] = telEnc, telEnc
+	campos["encarregado_bilhete_identidade"] = "BI" + telEnc
 	rec := postCadastro(t, fx, campos)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("cadastro: %d %s", rec.Code, rec.Body.String())
@@ -130,6 +131,18 @@ func TestEncarregado01CadastroEscolarCriaContaEEnviaCredenciaisSoAoTelefoneDele(
 	}
 	if totalAgregados(t, fx, "Encarregado") < 1 {
 		t.Fatal("a conta do encarregado deveria estar em projection_contas_pessoa")
+	}
+
+	// Parte 9: número diferente do guardado na conta é recusado, sem sobrescrever.
+	divergente := camposCadastro("Aluno Documento Divergente")
+	divergente["telefone_encarregado"], divergente["encarregado_telefone"] = telEnc, telEnc
+	divergente["encarregado_bilhete_identidade"] = "OUTRO" + telEnc
+	if rec := postCadastro(t, fx, divergente); rec.Code != http.StatusConflict {
+		t.Fatalf("documento diferente do guardado deveria dar 409: %d %s", rec.Code, rec.Body.String())
+	}
+	var guardado string
+	if err := fx.client.DB().QueryRow(`SELECT documento_numero FROM projection_contas_pessoa WHERE id = $1::uuid`, enc["id"]).Scan(&guardado); err != nil || guardado != "BI"+telEnc {
+		t.Fatalf("o documento guardado não pode mudar: %q (%v)", guardado, err)
 	}
 
 	// Irmão: mesmo telefone → o encarregado é REUTILIZADO, sem novas credenciais.
@@ -305,9 +318,14 @@ func TestEncarregado05AcademiaTrocaOEncarregadoNaMesmaTransacao(t *testing.T) {
 	antigoToken := entrarTrocandoSenha(t, fx, antigo, senhaDoSMSDe(t, sms, antigo))
 
 	telNovo := novoTelefone()
+	// Parte 9: um encarregado novo precisa do documento com o PDF.
 	rec, r := chamarJSON(fx, http.MethodPut, "/academia/estudante/"+estCodigo+"/encarregado", fx.token, map[string]any{
-		"encarregado": map[string]any{"nome": "Novo Encarregado", "genero": "masculino", "data_nascimento": "1979-02-02", "telefone": telNovo, "relacao": "pai"},
+		"encarregado": map[string]any{"nome": "Novo Encarregado", "data_nascimento": "1979-02-02", "telefone": telNovo, "relacao": "pai"},
 	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("troca sem documento deveria dar 400: %d %v", rec.Code, r)
+	}
+	rec, r = trocarComDocumento(t, fx, estCodigo, "1979-02-02", telNovo)
 	if rec.Code != http.StatusOK || dataMap(r)["conta_nova"] != true {
 		t.Fatalf("troca: %d %v", rec.Code, r)
 	}
@@ -493,4 +511,19 @@ func TestEncarregado06PagaMensalidadeEmNomeDoEducandoNaFaseDeAcao(t *testing.T) 
 	if rec.Code != http.StatusForbidden || codigoDeErro(r) != "EDUCANDO_NAO_VINCULADO" {
 		t.Fatalf("educando alheio: esperava 403 EDUCANDO_NAO_VINCULADO, recebi %d %v", rec.Code, r)
 	}
+}
+
+// trocarComDocumento troca o encarregado enviando o documento do novo (Parte 9).
+func trocarComDocumento(t *testing.T, fx *turmaVinculoFixture, codigoEstudante, nascimento, telefone string) (*httptest.ResponseRecorder, map[string]any) {
+	t.Helper()
+	corpo, tipo := montarMultipartCadastroEstudante(t, map[string]string{
+		"encarregado_nome": "Novo Encarregado", "encarregado_genero": "masculino", "encarregado_data_nascimento": nascimento,
+		"encarregado_telefone": telefone, "encarregado_relacao": "pai", "encarregado_bilhete_identidade": "BI" + telefone,
+	}, true)
+	req := httptest.NewRequest(http.MethodPut, "/academia/estudante/"+codigoEstudante+"/encarregado", corpo)
+	req.Header.Set("Authorization", "Bearer "+fx.token)
+	req.Header.Set("Content-Type", tipo)
+	rec := httptest.NewRecorder()
+	fx.router.ServeHTTP(rec, req)
+	return rec, decodeMap(t, rec.Body.Bytes())
 }

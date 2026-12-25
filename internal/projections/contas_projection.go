@@ -2,11 +2,13 @@ package projections
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
 	"spuri/internal/db"
+	"spuri/internal/domain/aggregates"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -55,12 +57,16 @@ type ContaDTO struct {
 	DoisFatoresAtivo bool       `json:"dois_fatores_ativo"`
 	CriadoPor        *uuid.UUID `json:"criado_por,omitempty"`
 	CreatedAt        time.Time  `json:"created_at"`
+	// Parte 9: documento de identificação (só encarregado). Fora do JSON por
+	// padrão: cada resposta decide o que mostra.
+	Documento *aggregates.DocumentoIdentificacao `json:"-"`
 }
 
 // colunasConta lê as colunas de credencial de credenciais_conta (2B-2) através
 // de fromContas (LEFT JOIN LATERAL), por isso o COALESCE.
 const colunasConta = `id, tipo, codigo, nome, genero, to_char(data_nascimento,'YYYY-MM-DD'), email, COALESCE(email_verificado, FALSE), telefone,
-	COALESCE(senha_hash, ''), status, academia_id, codigo_academia, permissoes, COALESCE(deve_alterar_senha, FALSE), COALESCE(dois_fatores_ativo, FALSE), criado_por, created_at`
+	COALESCE(senha_hash, ''), status, academia_id, codigo_academia, permissoes, COALESCE(deve_alterar_senha, FALSE), COALESCE(dois_fatores_ativo, FALSE), criado_por, created_at,
+	documento_tipo, documento_numero, documento_arquivo`
 
 // fromContas é a tabela de contas com as credenciais anexadas.
 var fromContas = tabelaContas + db.JoinCredenciais(tabelaContas+".tipo", tabelaContas+".id")
@@ -72,10 +78,11 @@ type scanner interface {
 func scanConta(row scanner) (*ContaDTO, error) {
 	var c ContaDTO
 	var email, codAcademia sql.NullString
-	var academiaID, criadoPor sql.NullString
+	var academiaID, criadoPor, docTipo, docNumero sql.NullString
+	var docArquivo []byte
 	var perms pq.StringArray
 	err := row.Scan(&c.ID, &c.Tipo, &c.Codigo, &c.Nome, &c.Genero, &c.DataNascimento, &email, &c.EmailVerificado, &c.Telefone,
-		&c.SenhaHash, &c.Status, &academiaID, &codAcademia, &perms, &c.DeveAlterarSenha, &c.DoisFatoresAtivo, &criadoPor, &c.CreatedAt)
+		&c.SenhaHash, &c.Status, &academiaID, &codAcademia, &perms, &c.DeveAlterarSenha, &c.DoisFatoresAtivo, &criadoPor, &c.CreatedAt, &docTipo, &docNumero, &docArquivo)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -99,6 +106,18 @@ func scanConta(row scanner) (*ContaDTO, error) {
 		}
 	}
 	c.Permissoes = []string(perms)
+	if docTipo.Valid {
+		c.Documento = &aggregates.DocumentoIdentificacao{Tipo: docTipo.String, Numero: docNumero.String}
+		if len(docArquivo) > 0 {
+			var a aggregates.DocumentoMatricula
+			if err := json.Unmarshal(docArquivo, &a); err != nil {
+				return nil, fmt.Errorf("documento do encarregado: %w", err)
+			}
+			if a.TemReferenciaArquivo() {
+				c.Documento.Arquivo = &a
+			}
+		}
+	}
 	return &c, nil
 }
 
@@ -146,6 +165,24 @@ func (p *ContasProjection) GetEncarregadoPorContato(telefone, email string) (*Co
 		WHERE tipo='encarregado' AND status <> 'deletado'
 		  AND (($1 <> '' AND telefone = $1) OR ($2 <> '' AND LOWER(email) = LOWER($2)))
 		ORDER BY created_at ASC LIMIT 1`, telefone, email))
+}
+
+// GetEncarregadoPorDocumento procura um encarregado (não deletado) pelo número
+// do BI ou do passaporte.
+func (p *ContasProjection) GetEncarregadoPorDocumento(tipo, numero string) (*ContaDTO, error) {
+	if strings.TrimSpace(numero) == "" {
+		return nil, nil
+	}
+	return scanConta(p.client.DB().QueryRow(`SELECT `+colunasConta+` FROM `+fromContas+`
+		WHERE tipo='encarregado' AND status <> 'deletado'
+		  AND documento_tipo = $1 AND lower(btrim(documento_numero)) = lower(btrim($2))
+		LIMIT 1`, tipo, numero))
+}
+
+// GetEncarregadoPorCodigo acha um encarregado (não deletado) pelo código.
+func (p *ContasProjection) GetEncarregadoPorCodigo(codigo string) (*ContaDTO, error) {
+	return scanConta(p.client.DB().QueryRow(`SELECT `+colunasConta+` FROM `+fromContas+`
+		WHERE tipo='encarregado' AND status <> 'deletado' AND codigo = $1`, codigo))
 }
 
 // ListarDaAcademia lista secretários ou professores (não deletados) da academia.

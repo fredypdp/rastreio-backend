@@ -176,7 +176,7 @@ func rotaPermitidaEstudanteInativo(method, fullPath string) bool {
 		"POST /financeiro/servicos-extras/obrigacao/pagamento":
 		return true
 	// Feitas para o estudante desvinculado
-	case "PUT /estudante/bilhete-identidade",
+	case "PUT /estudante/bilhete-identidade", "PUT /estudante/passaporte",
 		"POST /estudante/solicitacoes-status/revinculacao/:codigo_academia",
 		"DELETE /estudante/conta":
 		return true

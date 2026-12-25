@@ -3,7 +3,7 @@
 // Plano de Atualizações, Parte 4: o secretário tem as mesmas funções da academia,
 // EXCETO (1) lançar/corrigir notas e faltas (só de professores) e (2) tudo o que
 // é "da própria conta da academia" ou "retroativo" em relação a ele (gerir
-// secretários, alterar os dados/NIF/alvará/nível da academia, credenciais do
+// secretários, alterar os dados/NIF/nível da academia, credenciais do
 // provedor de pagamento). Dentro do que sobra, a ACADEMIA escolhe, ao criar cada
 // secretário, quais permissões ele terá (catálogo abaixo).
 //
@@ -69,6 +69,8 @@ const (
 
 	ProfessoresVer   = "professores.ver"
 	ProfessoresGerir = "professores.gerir"
+
+	EncarregadosVer = "encarregados.ver"
 )
 
 // Catalogo é a lista oficial, na ordem em que a tela de criação a apresenta.
@@ -112,6 +114,8 @@ var Catalogo = []Permissao{
 
 	{ProfessoresVer, "Consultar professores", "Ver professores e os seus vínculos com turmas e disciplinas.", "Professores", nil},
 	{ProfessoresGerir, "Gerir professores", "Criar professores, atribuir e reatribuir vínculos, desativar e eliminar.", "Professores", []string{ProfessoresVer}},
+
+	{EncarregadosVer, "Consultar encarregados", "Ver a lista e o perfil dos encarregados dos estudantes da instituição.", "Encarregados", []string{EstudantesVer}},
 }
 
 var indice = func() map[string]Permissao {

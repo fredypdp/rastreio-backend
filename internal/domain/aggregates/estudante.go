@@ -28,7 +28,7 @@ type Estudante struct {
 	TelefoneEncarregado           *string `json:"-"`
 	TelefoneEncarregadoVerificado bool    `json:"-"`
 	BilheteIdentidade             *string
-	BilheteIdentidadeResp         *string
+	Passaporte                    *string
 	Genero                        string    // obrigatório
 	DataNascimento                time.Time // obrigatório; valor zero indica aggregate não carregado
 	CodigoAcademia                *string
@@ -132,7 +132,7 @@ func (e *Estudante) Apply(event DomainEvent) error {
 		return e.applyAvaliacaoFinalEscolar(event)
 	case "AvaliacaoFinalSuperior":
 		return e.applyAvaliacaoFinalSuperior(event)
-	case "DadosPessoaisAtualizados", "NomeEstudanteAlteradoPorSolicitacao", "BilheteIdentidadeEstudanteAlteradoPorSolicitacao", "BilheteIdentidadeEstudanteAlteradoDiretamente", "BilheteIdentidadeEncarregadoAlteradoPorSolicitacao", "DataNascimentoEstudanteAlteradaPorSolicitacao", "TelefoneEncarregadoAlterado":
+	case "DadosPessoaisAtualizados", "NomeEstudanteAlteradoPorSolicitacao", "BilheteIdentidadeEstudanteAlteradoPorSolicitacao", "BilheteIdentidadeEstudanteAlteradoDiretamente", "BilheteIdentidadeEncarregadoAlteradoPorSolicitacao", "PassaporteEstudanteAlteradoPorSolicitacao", "PassaporteEstudanteAlteradoDiretamente", "DataNascimentoEstudanteAlteradaPorSolicitacao", "TelefoneEncarregadoAlterado":
 		return e.applyDadosPessoaisAtualizados(event)
 	case "DadosAcademicosAtualizados":
 		return e.applyDadosAcademicosAtualizados(event)
@@ -161,7 +161,7 @@ type EstudanteCriadoComVinculoEvent struct {
 	Nome                     string
 	CodigoEstudante          string
 	BilheteIdentidade        *string
-	BilheteIdentidadeResp    *string
+	Passaporte               *string
 	Genero                   string    // obrigatório
 	DataNascimento           time.Time // obrigatório
 	AnoEscolar               *string
@@ -308,25 +308,23 @@ func (e *EstudanteReintegradoEvent) ToJSON() ([]byte, error) { return json.Marsh
 // Genero não pode ser atualizado após o cadastro.
 type DadosPessoaisAtualizadosEvent struct {
 	BaseEvent
-	Nome                  *string
-	Email                 *string
-	Telefone              *string
-	TelefoneEncarregado   *string
-	BilheteIdentidade     *string
-	BilheteIdentidadeResp *string
-	DataNascimento        *time.Time // ponteiro: nil = não alterar
-	EmailAlterado         bool
-	TelefoneAlterado      bool
-	TelefoneEncAlterado   bool
-	UpdatedAt             time.Time
+	Nome                *string
+	Email               *string
+	Telefone            *string
+	TelefoneEncarregado *string
+	BilheteIdentidade   *string
+	Passaporte          *string
+	DataNascimento      *time.Time // ponteiro: nil = não alterar
+	EmailAlterado       bool
+	TelefoneAlterado    bool
+	TelefoneEncAlterado bool
+	UpdatedAt           time.Time
 	// DocumentoBI (Tarefa 98): presente somente quando o evento de origem é
 	// BilheteIdentidadeEstudanteAlteradoPorSolicitacao com documento anexo.
 	// Ver applyDadosPessoaisAtualizados.
 	DocumentoBI *DocumentoMatricula
-	// DocumentoBIEncarregado: presente somente quando o evento de origem é
-	// BilheteIdentidadeEncarregadoAlteradoPorSolicitacao com documento
-	// anexo. Ver applyDadosPessoaisAtualizados.
-	DocumentoBIEncarregado *DocumentoMatricula
+	// DocumentoPassaporte: documento do passaporte anexado (Parte 9).
+	DocumentoPassaporte *DocumentoMatricula
 }
 
 func (e *DadosPessoaisAtualizadosEvent) GetPayload() interface{} { return e }
@@ -416,7 +414,7 @@ func (e *Estudante) CriarComVinculo(
 	telefone *string,
 	telefoneEncarregado *string,
 	bilhete *string,
-	bilheteResp *string,
+	passaporte *string,
 	genero string,
 	dataNascimento time.Time,
 	anoEscolar *string,
@@ -428,7 +426,7 @@ func (e *Estudante) CriarComVinculo(
 	codigoAcademia string,
 	documentosOpt ...map[string]DocumentoMatricula,
 ) error {
-	return e.criarComVinculoComStatus(nome, codigoEstudante, senhaHash, email, telefone, telefoneEncarregado, bilhete, bilheteResp, genero, dataNascimento, anoEscolar, anoEscolarMedio, anoSuperior, cursoMedioID, cursoSuperiorID, academiaID, codigoAcademia, true, "ativo", documentosOpt...)
+	return e.criarComVinculoComStatus(nome, codigoEstudante, senhaHash, email, telefone, telefoneEncarregado, bilhete, passaporte, genero, dataNascimento, anoEscolar, anoEscolarMedio, anoSuperior, cursoMedioID, cursoSuperiorID, academiaID, codigoAcademia, true, "ativo", documentosOpt...)
 }
 
 func (e *Estudante) CriarComVinculoComDocumentosOpcionais(
@@ -439,7 +437,7 @@ func (e *Estudante) CriarComVinculoComDocumentosOpcionais(
 	telefone *string,
 	telefoneEncarregado *string,
 	bilhete *string,
-	bilheteResp *string,
+	passaporte *string,
 	genero string,
 	dataNascimento time.Time,
 	anoEscolar *string,
@@ -451,13 +449,13 @@ func (e *Estudante) CriarComVinculoComDocumentosOpcionais(
 	codigoAcademia string,
 	documentosOpt ...map[string]DocumentoMatricula,
 ) error {
-	return e.criarComVinculoComStatus(nome, codigoEstudante, senhaHash, email, telefone, telefoneEncarregado, bilhete, bilheteResp, genero, dataNascimento, anoEscolar, anoEscolarMedio, anoSuperior, cursoMedioID, cursoSuperiorID, academiaID, codigoAcademia, false, "ativo", documentosOpt...)
+	return e.criarComVinculoComStatus(nome, codigoEstudante, senhaHash, email, telefone, telefoneEncarregado, bilhete, passaporte, genero, dataNascimento, anoEscolar, anoEscolarMedio, anoSuperior, cursoMedioID, cursoSuperiorID, academiaID, codigoAcademia, false, "ativo", documentosOpt...)
 }
 
 func (e *Estudante) CriarComVinculoPendenteDocumentos(
-	nome string, codigoEstudante string, senhaHash string, email *string, telefone *string, telefoneEncarregado *string, bilhete *string, bilheteResp *string, genero string, dataNascimento time.Time, anoEscolar *string, anoEscolarMedio *string, anoSuperior *string, cursoMedioID *uuid.UUID, cursoSuperiorID *uuid.UUID, academiaID *uuid.UUID, codigoAcademia string, documentosOpt ...map[string]DocumentoMatricula,
+	nome string, codigoEstudante string, senhaHash string, email *string, telefone *string, telefoneEncarregado *string, bilhete *string, passaporte *string, genero string, dataNascimento time.Time, anoEscolar *string, anoEscolarMedio *string, anoSuperior *string, cursoMedioID *uuid.UUID, cursoSuperiorID *uuid.UUID, academiaID *uuid.UUID, codigoAcademia string, documentosOpt ...map[string]DocumentoMatricula,
 ) error {
-	return e.criarComVinculoComStatus(nome, codigoEstudante, senhaHash, email, telefone, telefoneEncarregado, bilhete, bilheteResp, genero, dataNascimento, anoEscolar, anoEscolarMedio, anoSuperior, cursoMedioID, cursoSuperiorID, academiaID, codigoAcademia, false, "pendente_documentos", documentosOpt...)
+	return e.criarComVinculoComStatus(nome, codigoEstudante, senhaHash, email, telefone, telefoneEncarregado, bilhete, passaporte, genero, dataNascimento, anoEscolar, anoEscolarMedio, anoSuperior, cursoMedioID, cursoSuperiorID, academiaID, codigoAcademia, false, "pendente_documentos", documentosOpt...)
 }
 
 func (e *Estudante) criarComVinculoComStatus(
@@ -468,7 +466,7 @@ func (e *Estudante) criarComVinculoComStatus(
 	telefone *string,
 	telefoneEncarregado *string,
 	bilhete *string,
-	bilheteResp *string,
+	passaporte *string,
 	genero string,
 	dataNascimento time.Time,
 	anoEscolar *string,
@@ -491,8 +489,8 @@ func (e *Estudante) criarComVinculoComStatus(
 	if err := validarDataNascimento(dataNascimento); err != nil {
 		return err
 	}
-	if err := ValidarBilhetesMatricula(bilhete, bilheteResp); err != nil {
-		return err
+	if !isNilOrBlank(bilhete) && !isNilOrBlank(passaporte) {
+		return fmt.Errorf("informe o bilhete de identidade OU o passaporte do estudante, nunca os dois")
 	}
 	if err := ValidarTelefonesMatricula(telefone, telefoneEncarregado, anoEscolar, anoEscolarMedio, anoSuperior); err != nil {
 		return err
@@ -532,8 +530,12 @@ func (e *Estudante) criarComVinculoComStatus(
 	if len(documentosOpt) > 0 && documentosOpt[0] != nil {
 		documentos = documentosOpt[0]
 	}
+	// Parte 9: documentos do encarregado pertencem à conta dele, nunca ao estudante.
+	if temDocumentoDeEncarregado(documentos) {
+		return fmt.Errorf("os documentos do encarregado pertencem à conta do encarregado, não ao estudante")
+	}
 	if exigirDocumentosEscolares {
-		if err := ValidarDocumentosMatricula(bilhete, bilheteResp, anoEscolar, anoEscolarMedio, anoSuperior, documentos); err != nil {
+		if err := ValidarDocumentosMatricula(bilhete, passaporte, anoEscolar, anoEscolarMedio, anoSuperior, documentos); err != nil {
 			return err
 		}
 	}
@@ -545,7 +547,7 @@ func (e *Estudante) criarComVinculoComStatus(
 		Nome:                     nome,
 		CodigoEstudante:          codigoEstudante,
 		BilheteIdentidade:        bilhete,
-		BilheteIdentidadeResp:    bilheteResp,
+		Passaporte:               passaporte,
 		Genero:                   genero,
 		DataNascimento:           dataNascimento,
 		AnoEscolar:               anoEscolar,
@@ -656,11 +658,11 @@ func (e *Estudante) AtualizarDadosPessoais(
 	telefone *string,
 	telefoneEncarregado *string,
 	bilheteIdentidade *string,
-	bilheteIdentidadeResp *string,
+	passaporte *string,
 	dataNascimento *time.Time,
 ) error {
 	if nome == nil && email == nil && telefone == nil && telefoneEncarregado == nil &&
-		bilheteIdentidade == nil && bilheteIdentidadeResp == nil && dataNascimento == nil {
+		bilheteIdentidade == nil && passaporte == nil && dataNascimento == nil {
 		return fmt.Errorf("nenhum campo para atualizar")
 	}
 	if nome != nil {
@@ -669,27 +671,11 @@ func (e *Estudante) AtualizarDadosPessoais(
 	if bilheteIdentidade != nil {
 		return fmt.Errorf("bilhete_identidade não pode ser alterado após o cadastro do estudante")
 	}
-	if bilheteIdentidadeResp != nil {
-		return fmt.Errorf("bilhete_identidade_encarregado não pode ser alterado após o cadastro do estudante")
+	if passaporte != nil {
+		return fmt.Errorf("passaporte não pode ser alterado após o cadastro do estudante")
 	}
 	if dataNascimento != nil {
 		return fmt.Errorf("data_nascimento não pode ser alterado após o cadastro do estudante")
-	}
-	effectiveBilhete := e.BilheteIdentidade
-	if bilheteIdentidade != nil {
-		effectiveBilhete = bilheteIdentidade
-	}
-	effectiveBilheteResp := e.BilheteIdentidadeResp
-	if bilheteIdentidadeResp != nil {
-		effectiveBilheteResp = bilheteIdentidadeResp
-	}
-	if err := ValidarBilhetesMatricula(effectiveBilhete, effectiveBilheteResp); err != nil {
-		return err
-	}
-	if !isNilOrBlank(e.AnoEscolar) || !isNilOrBlank(e.AnoEscolarMedio) {
-		if isNilOrBlank(effectiveBilheteResp) {
-			return fmt.Errorf("bilhete_identidade_encarregado é obrigatório para estudante escolar")
-		}
 	}
 	effectiveTelefone := e.Telefone
 	if telefone != nil {
@@ -1098,7 +1084,7 @@ func (e *Estudante) applyEstudanteCriadoComVinculo(event DomainEvent) error {
 	e.Nome = ev.Nome
 	e.CodigoEstudante = ev.CodigoEstudante
 	e.BilheteIdentidade = ev.BilheteIdentidade
-	e.BilheteIdentidadeResp = ev.BilheteIdentidadeResp
+	e.Passaporte = ev.Passaporte
 	e.Genero = ev.Genero
 	e.DataNascimento = ev.DataNascimento
 	e.AnoEscolar = ev.AnoEscolar
@@ -1118,6 +1104,8 @@ func (e *Estudante) applyEstudanteCriadoComVinculo(event DomainEvent) error {
 	}
 	e.CreatedAt = ev.CreatedAt
 	e.Documentos = ev.Documentos
+	// Eventos antigos levavam o BI do encarregado: ele agora é da conta (Parte 9).
+	delete(e.Documentos, CampoArquivoBIEncarregado)
 	if e.AvaliacoesPorAno == nil {
 		e.AvaliacoesPorAno = make(map[string]bool)
 	}
@@ -1313,34 +1301,37 @@ func (e *Estudante) applyDadosPessoaisAtualizados(event DomainEvent) error {
 	// eventos antigos que o levam (DadosPessoaisAtualizados e
 	// TelefoneEncarregadoAlterado, convertidos) são lidos, mas esses campos são
 	// ignorados; o valor vigente vem de estudante_cadastro.
+	// Cada pessoa tem BI ou passaporte: definir um retira o outro.
 	if ev.BilheteIdentidade != nil {
 		e.BilheteIdentidade = ev.BilheteIdentidade
+		e.Passaporte = nil
+		delete(e.Documentos, CampoArquivoPassaporteEstudante)
 	}
-	if ev.BilheteIdentidadeResp != nil {
-		e.BilheteIdentidadeResp = ev.BilheteIdentidadeResp
+	if ev.Passaporte != nil {
+		e.Passaporte = ev.Passaporte
+		e.BilheteIdentidade = nil
+		delete(e.Documentos, CampoArquivoBIEstudante)
 	}
 	if ev.DataNascimento != nil {
 		e.DataNascimento = *ev.DataNascimento
 	}
-	// Tarefa 98: documento da solicitação de edição de BI substitui o
-	// documento oficial do estudante — mesmo que não houvesse nenhum
-	// documento em Documentos["bi_estudante"] ainda.
-	if ev.DocumentoBI != nil {
+	// Tarefa 98: o documento da solicitação substitui o documento oficial.
+	for campo, doc := range map[string]*DocumentoMatricula{CampoArquivoBIEstudante: ev.DocumentoBI, CampoArquivoPassaporteEstudante: ev.DocumentoPassaporte} {
+		if doc == nil {
+			continue
+		}
 		if e.Documentos == nil {
 			e.Documentos = map[string]DocumentoMatricula{}
 		}
-		e.Documentos["bi_estudante"] = *ev.DocumentoBI
-	}
-	// Documento do BI do encarregado anexado a uma solicitação de edição de
-	// bilhete_identidade_encarregado aprovada — mesmo tratamento do BI do
-	// estudante acima, mas para Documentos["bi_encarregado"].
-	if ev.DocumentoBIEncarregado != nil {
-		if e.Documentos == nil {
-			e.Documentos = map[string]DocumentoMatricula{}
-		}
-		e.Documentos["bi_encarregado"] = *ev.DocumentoBIEncarregado
+		e.Documentos[campo] = *doc
 	}
 	return nil
+}
+
+func temDocumentoDeEncarregado(documentos map[string]DocumentoMatricula) bool {
+	_, bi := documentos[CampoArquivoBIEncarregado]
+	_, pass := documentos[CampoArquivoPassaporteEncarregado]
+	return bi || pass
 }
 
 func (e *Estudante) applyDadosAcademicosAtualizados(event DomainEvent) error {
@@ -1377,6 +1368,9 @@ func (e *Estudante) CompletarDocumentosPendentes(documentos map[string]Documento
 	if e.CodigoAcademia == nil || e.CodigoEstudante == "" {
 		return fmt.Errorf("estudante inválido")
 	}
+	if temDocumentoDeEncarregado(documentos) {
+		return fmt.Errorf("os documentos do encarregado pertencem à conta do encarregado, não ao estudante")
+	}
 	documentosCompletos := map[string]DocumentoMatricula{}
 	for k, v := range e.Documentos {
 		documentosCompletos[k] = v
@@ -1384,8 +1378,8 @@ func (e *Estudante) CompletarDocumentosPendentes(documentos map[string]Documento
 	for k, v := range documentos {
 		documentosCompletos[k] = v
 	}
-	if err := ValidarDocumentosMatricula(e.BilheteIdentidade, e.BilheteIdentidadeResp, e.AnoEscolar, e.AnoEscolarMedio, e.AnoSuperior, documentosCompletos); err != nil {
-		faltantes := DocumentosMatriculaFaltantes(e.BilheteIdentidade, e.BilheteIdentidadeResp, e.AnoEscolar, e.AnoEscolarMedio, e.AnoSuperior, documentosCompletos)
+	if err := ValidarDocumentosMatricula(e.BilheteIdentidade, e.Passaporte, e.AnoEscolar, e.AnoEscolarMedio, e.AnoSuperior, documentosCompletos); err != nil {
+		faltantes := DocumentosMatriculaFaltantes(e.BilheteIdentidade, e.Passaporte, e.AnoEscolar, e.AnoEscolarMedio, e.AnoSuperior, documentosCompletos)
 		if len(faltantes) > 0 {
 			return fmt.Errorf("documentos pendentes incompletos: %s (%w)", strings.Join(faltantes, ", "), err)
 		}
@@ -1409,6 +1403,9 @@ func (e *Estudante) applyEstudanteDocumentosCompletados(event DomainEvent) error
 		e.Documentos = map[string]DocumentoMatricula{}
 	}
 	for k, v := range ev.Documentos {
+		if k == CampoArquivoBIEncarregado {
+			continue
+		}
 		e.Documentos[k] = v
 	}
 	e.Status = "ativo"
@@ -1440,30 +1437,68 @@ func (e *Estudante) AlterarBilheteIdentidadePorSolicitacao(novo, codigoSolicitac
 	if v == "" {
 		return fmt.Errorf("bilhete_identidade é obrigatório")
 	}
+	if !isNilOrBlank(e.Passaporte) && (documento == nil || !documento.TemReferenciaArquivo()) {
+		return fmt.Errorf("para trocar o passaporte pelo bilhete de identidade é obrigatório o documento em PDF")
+	}
 	ev := &BilheteIdentidadeEstudanteAlteradoPorSolicitacaoEvent{BaseEvent: BaseEvent{EventType: "BilheteIdentidadeEstudanteAlteradoPorSolicitacao", AggregateID: e.ID}, BilheteIdentidade: &v, CodigoSolicitacao: codigoSolicitacao, DecididoPor: decididoPor, UpdatedAt: time.Now(), DocumentoBI: documento}
 	e.RaiseEvent(ev)
 	return e.Apply(ev)
 }
 
-// AlterarBilheteIdentidadeEncarregadoPorSolicitacao altera o BI do
-// encarregado (responsável) após aprovação da academia. documento é
-// opcional (pode ser nil): quando presente, é o documento anexado à
-// solicitação de edição, que passa a ser o documento oficial do BI do
-// encarregado (Estudante.Documentos["bi_encarregado"]) — substituindo o
-// anterior, mesmo que não houvesse nenhum documento registrado ainda. Quem
-// monta esse DocumentoMatricula (promovendo o arquivo temporário da
-// solicitação para o caminho definitivo no storage) é o handler
-// (handlers.aplicarEdicaoAprovada), não este método — o aggregate só grava
-// o que recebe.
-func (e *Estudante) AlterarBilheteIdentidadeEncarregadoPorSolicitacao(novo, codigoSolicitacao, decididoPor string, documento *DocumentoMatricula) error {
-	v := strings.TrimSpace(novo)
-	if v == "" {
-		return fmt.Errorf("bilhete_identidade_encarregado é obrigatório")
+// AlterarPassaportePorSolicitacao troca o documento do estudante pelo passaporte
+// (ou atualiza o número) depois da aprovação da academia. O PDF é obrigatório.
+func (e *Estudante) AlterarPassaportePorSolicitacao(novo, codigoSolicitacao, decididoPor string, documento *DocumentoMatricula) error {
+	v, err := NormalizarNumeroDocumento(TipoDocumentoPassaporte, novo)
+	if err != nil {
+		return err
 	}
-	ev := &BilheteIdentidadeEncarregadoAlteradoPorSolicitacaoEvent{BaseEvent: BaseEvent{EventType: "BilheteIdentidadeEncarregadoAlteradoPorSolicitacao", AggregateID: e.ID}, BilheteIdentidadeResp: &v, CodigoSolicitacao: codigoSolicitacao, DecididoPor: decididoPor, UpdatedAt: time.Now(), DocumentoBIEncarregado: documento}
+	if documento == nil || !documento.TemReferenciaArquivo() {
+		return fmt.Errorf("o documento do passaporte em PDF é obrigatório")
+	}
+	ev := &PassaporteEstudanteAlteradoPorSolicitacaoEvent{BaseEvent: BaseEvent{EventType: "PassaporteEstudanteAlteradoPorSolicitacao", AggregateID: e.ID}, Passaporte: &v, CodigoSolicitacao: codigoSolicitacao, DecididoPor: decididoPor, UpdatedAt: time.Now(), DocumentoPassaporte: documento}
 	e.RaiseEvent(ev)
 	return e.Apply(ev)
 }
+
+// AlterarPassaporteSemAcademia: autoatualização do estudante desvinculado.
+func (e *Estudante) AlterarPassaporteSemAcademia(novo string, documento *DocumentoMatricula) error {
+	v, err := NormalizarNumeroDocumento(TipoDocumentoPassaporte, novo)
+	if err != nil {
+		return err
+	}
+	if documento == nil || !documento.TemReferenciaArquivo() {
+		return fmt.Errorf("o documento do passaporte em PDF é obrigatório")
+	}
+	ev := &PassaporteEstudanteAlteradoDiretamenteEvent{BaseEvent: BaseEvent{EventType: "PassaporteEstudanteAlteradoDiretamente", AggregateID: e.ID}, Passaporte: &v, UpdatedAt: time.Now(), DocumentoPassaporte: documento}
+	e.RaiseEvent(ev)
+	return e.Apply(ev)
+}
+
+type PassaporteEstudanteAlteradoPorSolicitacaoEvent struct {
+	BaseEvent
+	Passaporte                     *string
+	CodigoSolicitacao, DecididoPor string
+	UpdatedAt                      time.Time
+	DocumentoPassaporte            *DocumentoMatricula
+}
+
+func (e *PassaporteEstudanteAlteradoPorSolicitacaoEvent) GetPayload() interface{} { return e }
+func (e *PassaporteEstudanteAlteradoPorSolicitacaoEvent) ToJSON() ([]byte, error) {
+	return json.Marshal(e)
+}
+
+type PassaporteEstudanteAlteradoDiretamenteEvent struct {
+	BaseEvent
+	Passaporte          *string
+	UpdatedAt           time.Time
+	DocumentoPassaporte *DocumentoMatricula
+}
+
+func (e *PassaporteEstudanteAlteradoDiretamenteEvent) GetPayload() interface{} { return e }
+func (e *PassaporteEstudanteAlteradoDiretamenteEvent) ToJSON() ([]byte, error) {
+	return json.Marshal(e)
+}
+
 func (e *Estudante) AlterarDataNascimentoPorSolicitacao(nova time.Time, codigoSolicitacao, decididoPor string) error {
 	if err := validarDataNascimento(nova); err != nil {
 		return err
@@ -1504,15 +1539,23 @@ func (e *NomeEstudanteAlteradoPorSolicitacaoEvent) ToJSON() ([]byte, error) { re
 // AlterarBilheteIdentidadePorSolicitacao, que exige aprovação da academia.
 // A checagem de status é responsabilidade do handler
 // (PUT /estudante/bilhete-identidade), não deste método.
-func (e *Estudante) AlterarBilheteIdentidadeSemAcademia(novo string) error {
+func (e *Estudante) AlterarBilheteIdentidadeSemAcademia(novo string, documento ...*DocumentoMatricula) error {
 	v := strings.TrimSpace(novo)
 	if v == "" {
 		return fmt.Errorf("bilhete_identidade é obrigatório")
+	}
+	var doc *DocumentoMatricula
+	if len(documento) > 0 {
+		doc = documento[0]
+	}
+	if !isNilOrBlank(e.Passaporte) && (doc == nil || !doc.TemReferenciaArquivo()) {
+		return fmt.Errorf("para trocar o passaporte pelo bilhete de identidade é obrigatório o documento em PDF")
 	}
 	ev := &BilheteIdentidadeEstudanteAlteradoDiretamenteEvent{
 		BaseEvent:         BaseEvent{EventType: "BilheteIdentidadeEstudanteAlteradoDiretamente", AggregateID: e.ID},
 		BilheteIdentidade: &v,
 		UpdatedAt:         time.Now(),
+		DocumentoBI:       doc,
 	}
 	e.RaiseEvent(ev)
 	return e.Apply(ev)
@@ -1522,6 +1565,7 @@ type BilheteIdentidadeEstudanteAlteradoDiretamenteEvent struct {
 	BaseEvent
 	BilheteIdentidade *string
 	UpdatedAt         time.Time
+	DocumentoBI       *DocumentoMatricula
 }
 
 func (e *BilheteIdentidadeEstudanteAlteradoDiretamenteEvent) GetPayload() interface{} { return e }
@@ -1543,23 +1587,6 @@ type BilheteIdentidadeEstudanteAlteradoPorSolicitacaoEvent struct {
 
 func (e *BilheteIdentidadeEstudanteAlteradoPorSolicitacaoEvent) GetPayload() interface{} { return e }
 func (e *BilheteIdentidadeEstudanteAlteradoPorSolicitacaoEvent) ToJSON() ([]byte, error) {
-	return json.Marshal(e)
-}
-
-type BilheteIdentidadeEncarregadoAlteradoPorSolicitacaoEvent struct {
-	BaseEvent
-	BilheteIdentidadeResp          *string
-	CodigoSolicitacao, DecididoPor string
-	UpdatedAt                      time.Time
-	// DocumentoBIEncarregado é opcional: quando presente, substitui
-	// Estudante.Documentos["bi_encarregado"] pelo documento anexado à
-	// solicitação de edição aprovada — mesmo que não houvesse nenhum
-	// documento registrado ainda. Ver applyDadosPessoaisAtualizados.
-	DocumentoBIEncarregado *DocumentoMatricula
-}
-
-func (e *BilheteIdentidadeEncarregadoAlteradoPorSolicitacaoEvent) GetPayload() interface{} { return e }
-func (e *BilheteIdentidadeEncarregadoAlteradoPorSolicitacaoEvent) ToJSON() ([]byte, error) {
 	return json.Marshal(e)
 }
 

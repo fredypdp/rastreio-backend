@@ -103,7 +103,7 @@ func TestCadastroEstudanteJSONItemToCadastroRequest(t *testing.T) {
 		Telefone:               " 923 000 111 ",
 		TelefoneEncarregado:    " 924 000 111 ",
 		BilheteIdentidade:      " 001LA000000 ",
-		BilheteEncarregado:     " 002LA000000 ",
+		EncarregadoBilhete:     " 002LA000000 ",
 		AnoEscolar:             " 1_ano_fundamental ",
 		DeclaracaoAnoAcademico: " 1_ano_fundamental ",
 		CodigoTurma:            " TURMA-A ",

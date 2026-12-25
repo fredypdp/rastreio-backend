@@ -15,6 +15,8 @@ var (
 	emailRegexV   = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
 	phoneRegex    = regexp.MustCompile(`^[0-9]{9}$`)
 	sqlCharsRegex = regexp.MustCompile(`[';-]|--`)
+	// No e-mail o hífen é válido (maria-joao@colegio-luz.ao).
+	sqlCharsEmailRegex = regexp.MustCompile(`[';]|--`)
 )
 
 // SafeDeref desreferencia um *string com segurança, retornando "" para nil.
@@ -161,7 +163,7 @@ func ValidateEmail(email string) error {
 		return fmt.Errorf("formato de email inválido")
 	}
 
-	if sqlCharsRegex.MatchString(email) {
+	if sqlCharsEmailRegex.MatchString(email) {
 		log.Printf("❌ [ValidateEmail] Caracteres SQL detectados")
 		return fmt.Errorf("email contém caracteres inválidos")
 	}
@@ -553,6 +555,36 @@ func ValidateAnoSuperior(ano string) error {
 			"'%s' inválido: formato esperado [número]_ano_superior (ex.: 1_ano_superior, 2_ano_superior)",
 			ano,
 		)
+	}
+	return nil
+}
+
+// NormalizarPassaporte põe em maiúsculas e retira espaços e hífens digitados:
+// o número impresso na zona de leitura ótica (MRZ) não os tem.
+func NormalizarPassaporte(numero string) string {
+	return strings.ToUpper(strings.NewReplacer(" ", "", "-", "").Replace(strings.TrimSpace(numero)))
+}
+
+// ValidatePassaporte faz a validação mínima do número do passaporte (Plano 2,
+// Parte 9), para não recusar passaporte estrangeiro válido. Cada país define a
+// sua sequência; o que é comum é o campo da MRZ (ICAO 9303): até 9 letras A–Z e
+// dígitos. Na prática os números têm de 6 a 9 caracteres.
+func ValidatePassaporte(numero string) error {
+	if len(numero) < 6 || len(numero) > 9 {
+		return fmt.Errorf("número do passaporte deve ter de 6 a 9 letras ou números")
+	}
+	digitos := 0
+	for _, r := range numero {
+		switch {
+		case r >= '0' && r <= '9':
+			digitos++
+		case r >= 'A' && r <= 'Z':
+		default:
+			return fmt.Errorf("número do passaporte só pode ter letras e números")
+		}
+	}
+	if digitos == 0 {
+		return fmt.Errorf("número do passaporte deve ter pelo menos um número")
 	}
 	return nil
 }

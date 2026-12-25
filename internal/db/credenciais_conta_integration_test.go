@@ -323,6 +323,7 @@ func TestMigration153CopiaCredenciaisForcaTrocaDoFPPERemoveColunas(t *testing.T)
 	// (e as views que ela recria) ainda o referenciam, então o estado anterior
 	// inclui essas colunas.
 	if _, err := db.Exec(`ALTER TABLE projection_estudantes
+		ADD COLUMN IF NOT EXISTS bilhete_identidade_encarregado VARCHAR(50),
 		ADD COLUMN IF NOT EXISTS email VARCHAR(255),
 		ADD COLUMN IF NOT EXISTS telefone VARCHAR(20),
 		ADD COLUMN IF NOT EXISTS telefone_verificado BOOLEAN NOT NULL DEFAULT FALSE,

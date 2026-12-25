@@ -31,6 +31,10 @@ type BlocoEncarregado struct {
 	// Relação com o educando (opcional; "outro" exige relacao_outro).
 	Relacao      *string `json:"relacao"`
 	RelacaoOutro *string `json:"relacao_outro"`
+	// Documento de identificação (Parte 9): BI OU passaporte, gravado na CONTA do
+	// encarregado. O PDF vai no multipart (bi_encarregado / passaporte_encarregado).
+	BilheteIdentidade string `json:"bilhete_identidade"`
+	Passaporte        string `json:"passaporte"`
 }
 
 // CadastroEstudanteAcademiaRequest — genero e data_nascimento são obrigatórios.
@@ -43,16 +47,16 @@ type CadastroEstudanteAcademiaRequest struct {
 	// TelefoneEncarregado é o alias antigo de encarregado.telefone (continua aceito).
 	TelefoneEncarregado string `json:"telefone_encarregado"`
 	// Encarregado é obrigatório para o nível escolar (Parte 5).
-	Encarregado        BlocoEncarregado                         `json:"encarregado"`
-	BilheteIdentidade  string                                   `json:"bilhete_identidade"`
-	BilheteEncarregado string                                   `json:"bilhete_identidade_encarregado"`
-	AnoEscolar         string                                   `json:"ano_escolar_fundamental"`
-	AnoEscolarMedio    string                                   `json:"ano_escolar_medio"`
-	AnoSuperior        string                                   `json:"ano_superior"`
-	CursoMedioID       string                                   `json:"curso_medio_id"`
-	CursoSuperiorID    string                                   `json:"curso_superior_id"`
-	Documentos         map[string]aggregates.DocumentoMatricula `json:"documentos,omitempty"`
-	CodigoTurma        string                                   `json:"codigo_turma"`
+	Encarregado       BlocoEncarregado                         `json:"encarregado"`
+	BilheteIdentidade string                                   `json:"bilhete_identidade"`
+	Passaporte        string                                   `json:"passaporte"`
+	AnoEscolar        string                                   `json:"ano_escolar_fundamental"`
+	AnoEscolarMedio   string                                   `json:"ano_escolar_medio"`
+	AnoSuperior       string                                   `json:"ano_superior"`
+	CursoMedioID      string                                   `json:"curso_medio_id"`
+	CursoSuperiorID   string                                   `json:"curso_superior_id"`
+	Documentos        map[string]aggregates.DocumentoMatricula `json:"documentos,omitempty"`
+	CodigoTurma       string                                   `json:"codigo_turma"`
 }
 
 func PodeAuditarEstudante(c *gin.Context, estudante *projections.EstudanteDTO) bool {
@@ -126,7 +130,9 @@ type CadastroEstudanteJSONItem struct {
 	EncarregadoRelacao        *string                                  `json:"encarregado_relacao"`
 	EncarregadoRelacaoOutro   *string                                  `json:"encarregado_relacao_outro"`
 	BilheteIdentidade         string                                   `json:"bilhete_identidade"`
-	BilheteEncarregado        string                                   `json:"bilhete_identidade_encarregado"`
+	Passaporte                string                                   `json:"passaporte"`
+	EncarregadoBilhete        string                                   `json:"encarregado_bilhete_identidade"`
+	EncarregadoPassaporte     string                                   `json:"encarregado_passaporte"`
 	AnoEscolar                string                                   `json:"ano_escolar_fundamental"`
 	AnoEscolarMedio           string                                   `json:"ano_escolar_medio"`
 	AnoSuperior               string                                   `json:"ano_superior"`
@@ -151,6 +157,9 @@ func (item CadastroEstudanteJSONItem) ToCadastroRequest() (CadastroEstudanteAcad
 			Relacao: item.EncarregadoRelacao, RelacaoOutro: item.EncarregadoRelacaoOutro,
 		}
 	}
+	if bloco.BilheteIdentidade == "" && bloco.Passaporte == "" {
+		bloco.BilheteIdentidade, bloco.Passaporte = item.EncarregadoBilhete, item.EncarregadoPassaporte
+	}
 	return CadastroEstudanteAcademiaRequest{
 		Nome:                strings.TrimSpace(item.Nome),
 		Genero:              strings.TrimSpace(item.Genero),
@@ -160,7 +169,7 @@ func (item CadastroEstudanteJSONItem) ToCadastroRequest() (CadastroEstudanteAcad
 		TelefoneEncarregado: strings.TrimSpace(item.TelefoneEncarregado),
 		Encarregado:         bloco,
 		BilheteIdentidade:   strings.TrimSpace(item.BilheteIdentidade),
-		BilheteEncarregado:  strings.TrimSpace(item.BilheteEncarregado),
+		Passaporte:          strings.TrimSpace(item.Passaporte),
 		AnoEscolar:          strings.TrimSpace(item.AnoEscolar),
 		AnoEscolarMedio:     strings.TrimSpace(item.AnoEscolarMedio),
 		AnoSuperior:         strings.TrimSpace(item.AnoSuperior),

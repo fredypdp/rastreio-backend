@@ -223,48 +223,34 @@ func aplicarEdicaoAprovada(c *gin.Context, sol *projections.SolicitacaoEdicaoDad
 	// Upload), não Move — se a gravação do evento abaixo falhar depois, o
 	// documento temporário original em sol.DocumentoTemporarioPath permanece
 	// intacto e a aprovação pode ser refeita sem perda de dados.
-	var documentoBI *aggregates.DocumentoMatricula
-	var docAntigoBI aggregates.DocumentoMatricula
-	var tinhaDocAntigoBI bool
-	if sol.Campo == aggregates.CampoEdicaoBI {
-		docAntigoBI, tinhaDocAntigoBI = agg.Documentos["bi_estudante"]
-		doc, err := promoverDocumentoBIParaOficial(c, sol.CodigoAcademia, sol.CodigoEstudante, sol.DocumentoTemporarioPath, "bi_estudante")
+	// Parte 9: BI e passaporte partilham o mesmo tratamento do documento anexado.
+	campoArquivo := map[string]string{
+		aggregates.CampoEdicaoBI:         aggregates.CampoArquivoBIEstudante,
+		aggregates.CampoEdicaoPassaporte: aggregates.CampoArquivoPassaporteEstudante,
+	}[sol.Campo]
+	var documentoNovo *aggregates.DocumentoMatricula
+	var antigos []aggregates.DocumentoMatricula
+	if campoArquivo != "" {
+		for _, campo := range []string{aggregates.CampoArquivoBIEstudante, aggregates.CampoArquivoPassaporteEstudante} {
+			if d, ok := agg.Documentos[campo]; ok {
+				antigos = append(antigos, d)
+			}
+		}
+		doc, err := promoverDocumentoParaOficial(c, sol.CodigoAcademia, sol.CodigoEstudante, sol.DocumentoTemporarioPath, campoArquivo)
 		if err != nil {
-			utils.RespondWithInternalError(c, fmt.Errorf("falha ao promover documento do bilhete de identidade: %w", err))
+			utils.RespondWithInternalError(c, fmt.Errorf("falha ao promover o documento de identificação: %w", err))
 			return err
 		}
-		documentoBI = doc
-	}
-
-	// Mesma lógica do bloco acima, mas para o documento do BI do
-	// ENCARREGADO (responsável): antes desta correção, o documento anexado
-	// à solicitação de bilhete_identidade_encarregado nunca era promovido a
-	// oficial — só o número era gravado (AlterarBilheteIdentidadeEncarregado-
-	// PorSolicitacao), e o PDF enviado era descartado junto com o arquivo
-	// temporário da solicitação (ver limpeza de DocumentoTemporarioPath em
-	// DecidirSolicitacaoEdicaoDadoEstudanteHandler). Isso deixava
-	// Documentos["bi_encarregado"] sempre ausente por essa via, mesmo
-	// quando essa era a única pendência de documentos do estudante.
-	var documentoBIEncarregado *aggregates.DocumentoMatricula
-	var docAntigoBIEncarregado aggregates.DocumentoMatricula
-	var tinhaDocAntigoBIEncarregado bool
-	if sol.Campo == aggregates.CampoEdicaoBIEncarregado {
-		docAntigoBIEncarregado, tinhaDocAntigoBIEncarregado = agg.Documentos["bi_encarregado"]
-		doc, err := promoverDocumentoBIParaOficial(c, sol.CodigoAcademia, sol.CodigoEstudante, sol.DocumentoTemporarioPath, "bi_encarregado")
-		if err != nil {
-			utils.RespondWithInternalError(c, fmt.Errorf("falha ao promover documento do bilhete de identidade do encarregado: %w", err))
-			return err
-		}
-		documentoBIEncarregado = doc
+		documentoNovo = doc
 	}
 
 	switch sol.Campo {
 	case aggregates.CampoEdicaoNome:
 		err = agg.AlterarNomePorSolicitacao(sol.ValorSolicitado, sol.CodigoSolicitacao, decididoPor)
 	case aggregates.CampoEdicaoBI:
-		err = agg.AlterarBilheteIdentidadePorSolicitacao(sol.ValorSolicitado, sol.CodigoSolicitacao, decididoPor, documentoBI)
-	case aggregates.CampoEdicaoBIEncarregado:
-		err = agg.AlterarBilheteIdentidadeEncarregadoPorSolicitacao(sol.ValorSolicitado, sol.CodigoSolicitacao, decididoPor, documentoBIEncarregado)
+		err = agg.AlterarBilheteIdentidadePorSolicitacao(sol.ValorSolicitado, sol.CodigoSolicitacao, decididoPor, documentoNovo)
+	case aggregates.CampoEdicaoPassaporte:
+		err = agg.AlterarPassaportePorSolicitacao(sol.ValorSolicitado, sol.CodigoSolicitacao, decididoPor, documentoNovo)
 	case aggregates.CampoEdicaoDataNascimento:
 		dt, _ := time.Parse("2006-01-02", sol.ValorSolicitado)
 		// Tarefa 149: a nova data não pode deixar o estudante mais velho (ou da mesma idade)
@@ -279,8 +265,7 @@ func aplicarEdicaoAprovada(c *gin.Context, sol *projections.SolicitacaoEdicaoDad
 		}
 	}
 	if err != nil {
-		limparDocumentoBIOrfao(c, documentoBI, sol.CodigoSolicitacao, "erro de validação")
-		limparDocumentoBIOrfao(c, documentoBIEncarregado, sol.CodigoSolicitacao, "erro de validação")
+		limparDocumentoOrfao(c, documentoNovo, sol.CodigoSolicitacao, "erro de validação")
 		utils.RespondWithValidationError(c, err)
 		return err
 	}
@@ -297,7 +282,12 @@ func aplicarEdicaoAprovada(c *gin.Context, sol *projections.SolicitacaoEdicaoDad
 	// ainda faltar algo, o método retorna erro e o estudante simplesmente
 	// continua pendente — não é uma falha da aprovação em si, por isso o erro
 	// é ignorado aqui (apenas logado) e não interrompe o fluxo.
-	if agg.Status == "pendente_documentos" {
+	encPendente, errEnc := apoio.DocumentoDoEncarregadoPendente(c, est)
+	if errEnc != nil {
+		log.Printf("[WARN] documento do encarregado do estudante %s: %v", sol.CodigoEstudante, errEnc)
+		encPendente = true
+	}
+	if agg.Status == "pendente_documentos" && !encPendente {
 		if academiaUUID, parseErr := uuid.Parse(decididoPor); parseErr == nil {
 			if err := agg.CompletarDocumentosPendentes(map[string]aggregates.DocumentoMatricula{}, academiaUUID); err != nil {
 				log.Printf("[INFO] estudante %s segue pendente_documentos após edição de %s: %v", sol.CodigoEstudante, sol.Campo, err)
@@ -308,42 +298,42 @@ func aplicarEdicaoAprovada(c *gin.Context, sol *projections.SolicitacaoEdicaoDad
 	}
 	audit := db.AuditContext{UserID: decididoPor, UserType: "academia", IP: c.ClientIP()}
 	if err := apoio.GetRepository(c).SaveWithAudit(agg, audit); err != nil {
-		limparDocumentoBIOrfao(c, documentoBI, sol.CodigoSolicitacao, "erro ao salvar solicitação")
-		limparDocumentoBIOrfao(c, documentoBIEncarregado, sol.CodigoSolicitacao, "erro ao salvar solicitação")
+		limparDocumentoOrfao(c, documentoNovo, sol.CodigoSolicitacao, "erro ao salvar solicitação")
 		utils.RespondWithInternalError(c, err)
 		return err
 	}
-	// Só remove o documento de BI (do estudante ou do encarregado) anterior
-	// DEPOIS do evento confirmado no ledger — se o SaveWithAudit acima
-	// tivesse falhado, o documento antigo continuaria sendo o oficial
-	// (estado consistente para nova tentativa).
-	if sol.Campo == aggregates.CampoEdicaoBI && tinhaDocAntigoBI && strings.TrimSpace(docAntigoBI.Path) != "" && docAntigoBI.Path != documentoBI.Path {
-		if p := apoio.GetStorageProvider(c); p != nil {
-			if delErr := p.Delete(docAntigoBI.Path); delErr != nil {
-				log.Printf("[WARN] falha ao remover documento de BI anterior %s do estudante %s: %v", docAntigoBI.Path, sol.CodigoEstudante, delErr)
-			}
-		}
-	}
-	if sol.Campo == aggregates.CampoEdicaoBIEncarregado && tinhaDocAntigoBIEncarregado && strings.TrimSpace(docAntigoBIEncarregado.Path) != "" && docAntigoBIEncarregado.Path != documentoBIEncarregado.Path {
-		if p := apoio.GetStorageProvider(c); p != nil {
-			if delErr := p.Delete(docAntigoBIEncarregado.Path); delErr != nil {
-				log.Printf("[WARN] falha ao remover documento de BI do encarregado anterior %s do estudante %s: %v", docAntigoBIEncarregado.Path, sol.CodigoEstudante, delErr)
-			}
-		}
+	// Só remove o documento anterior DEPOIS do evento confirmado no ledger.
+	if documentoNovo != nil {
+		removerDocumentosSubstituidos(c, antigos, documentoNovo.Path, sol.CodigoEstudante)
 	}
 	return nil
 }
 
-// promoverDocumentoBIParaOficial copia (Read + Upload) o documento temporário
-// de uma solicitação de edição de bilhete_identidade (do estudante ou do
-// encarregado, conforme tipoDocumento: "bi_estudante" ou "bi_encarregado")
+func removerDocumentosSubstituidos(c *gin.Context, antigos []aggregates.DocumentoMatricula, novoPath, codigoEstudante string) {
+	p := apoio.GetStorageProvider(c)
+	if p == nil {
+		return
+	}
+	for _, antigo := range antigos {
+		if strings.TrimSpace(antigo.Path) == "" || antigo.Path == novoPath {
+			continue
+		}
+		if err := p.Delete(antigo.Path); err != nil {
+			log.Printf("[WARN] falha ao remover documento anterior %s do estudante %s: %v", antigo.Path, codigoEstudante, err)
+		}
+	}
+}
+
+// promoverDocumentoParaOficial copia (Read + Upload) o documento temporário
+// de uma solicitação de edição de documento de identificação (tipoDocumento:
+// "bi_estudante" ou "passaporte_estudante")
 // para o caminho definitivo dos documentos de identificação do estudante —
 // o mesmo padrão usado no cadastro (ver storagePathDocumentoEstudante), com
 // um DocumentoID novo. Copia em vez de mover para que o documento temporário
 // original só seja removido depois de o evento de aprovação ser gravado com
 // sucesso (ver aplicarEdicaoAprovada); assim, uma falha após a cópia não
 // perde o arquivo original nem deixa o estudante sem o documento de BI.
-func promoverDocumentoBIParaOficial(c *gin.Context, codigoAcademia, codigoEstudante, tempPath, tipoDocumento string) (*aggregates.DocumentoMatricula, error) {
+func promoverDocumentoParaOficial(c *gin.Context, codigoAcademia, codigoEstudante, tempPath, tipoDocumento string) (*aggregates.DocumentoMatricula, error) {
 	provider := apoio.GetStorageProvider(c)
 	if provider == nil {
 		return nil, fmt.Errorf("storage não configurado")
@@ -369,11 +359,11 @@ func promoverDocumentoBIParaOficial(c *gin.Context, codigoAcademia, codigoEstuda
 	return &doc, nil
 }
 
-// limparDocumentoBIOrfao remove (best-effort) uma cópia de documento de BI já
+// limparDocumentoOrfao remove (best-effort) uma cópia de documento já
 // promovida para o caminho definitivo quando um passo POSTERIOR falha (a
 // alteração no aggregate ou a gravação do evento) — evita deixar um arquivo
 // órfão sem nenhuma referência no ledger. Não fatal: falha aqui só gera log.
-func limparDocumentoBIOrfao(c *gin.Context, documento *aggregates.DocumentoMatricula, codigoSolicitacao, motivo string) {
+func limparDocumentoOrfao(c *gin.Context, documento *aggregates.DocumentoMatricula, codigoSolicitacao, motivo string) {
 	if documento == nil {
 		return
 	}
@@ -449,27 +439,53 @@ func validarValorSolicitadoEdicao(c *gin.Context, est *projections.EstudanteDTO,
 			utils.RespondWithValidationError(c, err)
 			return "", "", err
 		}
-	case aggregates.CampoEdicaoBI:
-		if est.BilheteIdentidade != nil {
+	case aggregates.CampoEdicaoBI, aggregates.CampoEdicaoPassaporte:
+		tipo, existe := aggregates.TipoDocumentoBI, apoio.GetEstudanteProjection(c).BilheteIdentidadeExists
+		if est.BilheteIdentidade != nil && campo == aggregates.CampoEdicaoBI {
 			atual = *est.BilheteIdentidade
 		}
-		if err := utils.ValidateBilhete(novo); err != nil {
+		if campo == aggregates.CampoEdicaoPassaporte {
+			tipo, existe = aggregates.TipoDocumentoPassaporte, apoio.GetEstudanteProjection(c).PassaporteExists
+			if est.Passaporte != nil {
+				atual = *est.Passaporte
+			}
+		}
+		normalizado, err := aggregates.NormalizarNumeroDocumento(tipo, novo)
+		if err != nil {
 			utils.RespondWithValidationError(c, err)
 			return "", "", err
 		}
-		if exists, err := apoio.GetEstudanteProjection(c).BilheteIdentidadeExists(novo, est.CodigoEstudante); err != nil {
+		novo = normalizado
+		// Passar a usar passaporte exige que a academia atual o aceite; quem já o
+		// usa continua a poder atualizá-lo.
+		vinculado := est.Status == "ativo" || est.Status == "pendente_documentos"
+		if tipo == aggregates.TipoDocumentoPassaporte && est.Passaporte == nil && vinculado && est.CodigoAcademia != nil {
+			aceita, err := apoio.AcademiaAceitaPassaporte(c.Request.Context(), apoio.GetDbClient(c), *est.CodigoAcademia)
+			if err != nil {
+				utils.RespondWithInternalError(c, err)
+				return "", "", err
+			}
+			if !aceita {
+				err := errors.New(apoio.MensagemPassaporteDesativado)
+				utils.RespondWithValidationError(c, err)
+				return "", "", err
+			}
+		}
+		if ja, err := existe(novo, est.CodigoEstudante); err != nil {
 			utils.RespondWithInternalError(c, err)
 			return "", "", err
-		} else if exists {
-			err := fmt.Errorf("bilhete_identidade já usado por outro estudante")
+		} else if ja {
+			err := fmt.Errorf("%s já usado por outro estudante", campo)
 			utils.RespondWithValidationError(c, err)
 			return "", "", err
 		}
-	case aggregates.CampoEdicaoBIEncarregado:
-		if est.BilheteIdentidadeResp != nil {
-			atual = *est.BilheteIdentidadeResp
+		enc, err := apoio.GetContasProjection(c).EncarregadoDoEstudante(est.ID)
+		if err != nil {
+			utils.RespondWithInternalError(c, err)
+			return "", "", err
 		}
-		if err := utils.ValidateBilhete(novo); err != nil {
+		if enc != nil && enc.Documento != nil && enc.Documento.Tipo == tipo && strings.EqualFold(enc.Documento.Numero, novo) {
+			err := fmt.Errorf("o documento do estudante e o do encarregado não podem ser iguais")
 			utils.RespondWithValidationError(c, err)
 			return "", "", err
 		}

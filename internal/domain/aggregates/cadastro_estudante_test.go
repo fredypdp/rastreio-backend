@@ -15,11 +15,10 @@ func estudanteDeCadastroParaTeste(t *testing.T) (*Estudante, string, string, str
 	t.Helper()
 	email, tel, telEnc := "a@example.test", "923000001", "923000002"
 	ano := "1_ano_fundamental"
-	biResp := "001LA103"
 	e := NewEstudante()
-	if err := e.CriarComVinculo("Aluno", "EST2001", strings.Repeat("h", 60), &email, &tel, &telEnc, nil, &biResp,
+	if err := e.CriarComVinculo("Aluno", "EST2001", strings.Repeat("h", 60), &email, &tel, &telEnc, nil, nil,
 		"feminino", time.Now().AddDate(-10, 0, 0), &ano, nil, nil, nil, nil, nil, "ACA2026",
-		map[string]DocumentoMatricula{"bi_encarregado": {Path: "x"}, "cedula_estudante": {Path: "y"}}); err != nil {
+		map[string]DocumentoMatricula{"cedula_estudante": {Path: "y"}}); err != nil {
 		t.Fatal(err)
 	}
 	return e, email, tel, telEnc

@@ -31,7 +31,7 @@ type Estudante struct {
 	CodigoEstudante          string     `json:"codigo_estudante" db:"codigo_estudante"`
 	SenhaHash                string     `json:"-" db:"senha_hash"`
 	BilheteIdentidade        *string    `json:"bilhete_identidade,omitempty" db:"bilhete_identidade"`
-	BilheteIdentidadeResp    *string    `json:"bilhete_identidade_encarregado,omitempty" db:"bilhete_identidade_encarregado"`
+	Passaporte               *string    `json:"passaporte,omitempty" db:"passaporte"`
 	Genero                   string     `json:"genero" db:"genero"`
 	DataNascimento           time.Time  `json:"data_nascimento" db:"data_nascimento"`
 	CodigoAcademia           *string    `json:"codigo_academia,omitempty" db:"codigo_academia"`
@@ -82,17 +82,17 @@ type RegisterAcademiaRequest struct {
 
 // RegisterEstudanteRequest — genero e data_nascimento são obrigatórios.
 type RegisterEstudanteRequest struct {
-	Senha                 string     `json:"senha"            binding:"required"`
-	Nome                  string     `json:"nome"             binding:"required"`
-	Genero                string     `json:"genero"           binding:"required"`
-	DataNascimento        time.Time  `json:"data_nascimento"  binding:"required"`
-	BilheteIdentidade     *string    `json:"bilhete_identidade"`
-	BilheteIdentidadeResp *string    `json:"bilhete_identidade_encarregado"`
-	AnoEscolar            *string    `json:"ano_escolar_fundamental"`
-	AnoEscolarMedio       *string    `json:"ano_escolar_medio"`
-	AnoSuperior           *string    `json:"ano_superior"`
-	CursoMedioID          *uuid.UUID `json:"curso_medio_id"`
-	CursoSuperiorID       *uuid.UUID `json:"curso_superior_id"`
+	Senha             string     `json:"senha"            binding:"required"`
+	Nome              string     `json:"nome"             binding:"required"`
+	Genero            string     `json:"genero"           binding:"required"`
+	DataNascimento    time.Time  `json:"data_nascimento"  binding:"required"`
+	BilheteIdentidade *string    `json:"bilhete_identidade"`
+	Passaporte        *string    `json:"passaporte"`
+	AnoEscolar        *string    `json:"ano_escolar_fundamental"`
+	AnoEscolarMedio   *string    `json:"ano_escolar_medio"`
+	AnoSuperior       *string    `json:"ano_superior"`
+	CursoMedioID      *uuid.UUID `json:"curso_medio_id"`
+	CursoSuperiorID   *uuid.UUID `json:"curso_superior_id"`
 }
 
 type ErrorResponse struct {

@@ -55,7 +55,7 @@ func registerEstudantePorAcademiaMultipart(c *gin.Context) {
 	req := apoio.CadastroEstudanteAcademiaRequest{
 		Nome: get("nome"), Genero: get("genero"), DataNascimento: dataNascimento,
 		Email: get("email"), Telefone: get("telefone"), TelefoneEncarregado: get("telefone_encarregado"),
-		BilheteIdentidade: get("bilhete_identidade"), BilheteEncarregado: get("bilhete_identidade_encarregado"),
+		BilheteIdentidade: get("bilhete_identidade"), Passaporte: get("passaporte"),
 		AnoEscolar: get("ano_escolar_fundamental"), AnoEscolarMedio: get("ano_escolar_medio"), AnoSuperior: get("ano_superior"),
 		CursoMedioID: get("curso_medio_id"), CursoSuperiorID: get("curso_superior_id"), CodigoTurma: get("codigo_turma"),
 		Encarregado: encarregadoDoFormulario(get),
@@ -77,8 +77,9 @@ func registerEstudantePorAcademiaMultipart(c *gin.Context) {
 
 // encarregadoDoFormulario lê o bloco do encarregado do multipart (campos
 // encarregado_nome, encarregado_genero, encarregado_data_nascimento,
-// encarregado_telefone, encarregado_email, encarregado_relacao e
-// encarregado_relacao_outro).
+// encarregado_telefone, encarregado_email, encarregado_relacao,
+// encarregado_relacao_outro, encarregado_bilhete_identidade e
+// encarregado_passaporte).
 func encarregadoDoFormulario(get func(string) string) apoio.BlocoEncarregado {
 	opcional := func(k string) *string {
 		if v := get(k); v != "" {
@@ -90,6 +91,7 @@ func encarregadoDoFormulario(get func(string) string) apoio.BlocoEncarregado {
 		Nome: get("encarregado_nome"), Genero: get("encarregado_genero"), DataNascimento: get("encarregado_data_nascimento"),
 		Telefone: get("encarregado_telefone"), Email: opcional("encarregado_email"),
 		Relacao: opcional("encarregado_relacao"), RelacaoOutro: opcional("encarregado_relacao_outro"),
+		BilheteIdentidade: get("encarregado_bilhete_identidade"), Passaporte: get("encarregado_passaporte"),
 	}
 }
 
@@ -197,6 +199,29 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 		}
 		req.TelefoneEncarregado = req.Encarregado.Telefone
 	}
+	// Parte 9: os PDFs do encarregado são da conta dele, não do estudante.
+	files, arquivosEncarregado := separarArquivosDoEncarregado(files)
+	if !nivelEscolar && len(arquivosEncarregado) > 0 {
+		utils.RespondWithValidationError(c, fmt.Errorf("somente estudantes do nível escolar têm encarregado"))
+		return
+	}
+	for campo := range req.Documentos {
+		if campo == aggregates.CampoArquivoBIEncarregado || campo == aggregates.CampoArquivoPassaporteEncarregado {
+			utils.RespondWithValidationError(c, fmt.Errorf("os documentos do encarregado pertencem à conta do encarregado, não ao estudante"))
+			return
+		}
+	}
+	if strings.TrimSpace(req.Passaporte) != "" {
+		aceita, err := apoio.AcademiaAceitaPassaporte(c.Request.Context(), apoio.GetDbClient(c), academia.CodigoAcademia)
+		if err != nil {
+			utils.RespondWithInternalError(c, err)
+			return
+		}
+		if !aceita {
+			utils.RespondWithValidationError(c, errors.New(apoio.MensagemPassaporteDesativado))
+			return
+		}
+	}
 	documentosParaValidacao := apoio.DocumentosMatriculaParaValidacao(files, declaracaoAnoAcademico)
 	for campo, documento := range req.Documentos {
 		key, doc := apoio.DocumentoMatriculaNormalizadoComBase(campo, declaracaoAnoAcademico, "", documento)
@@ -206,16 +231,12 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 		Contexto: services.MatriculaContextCadastroDireto,
 		Nome:     req.Nome, Genero: req.Genero, DataNascimento: req.DataNascimento,
 		Email: apoio.StringPtrIfNotBlank(req.Email), TelefoneEstudante: apoio.StringPtrIfNotBlank(req.Telefone), TelefoneEncarregado: apoio.StringPtrIfNotBlank(req.TelefoneEncarregado),
-		BilheteIdentidade: apoio.StringPtrIfNotBlank(req.BilheteIdentidade), BilheteIdentidadeEncarregado: apoio.StringPtrIfNotBlank(req.BilheteEncarregado),
+		BilheteIdentidade: apoio.StringPtrIfNotBlank(req.BilheteIdentidade), Passaporte: apoio.StringPtrIfNotBlank(req.Passaporte),
 		AnoEscolarFundamental: apoio.StringPtrIfNotBlank(req.AnoEscolar), AnoEscolarMedio: apoio.StringPtrIfNotBlank(req.AnoEscolarMedio), AnoSuperior: apoio.StringPtrIfNotBlank(req.AnoSuperior),
 		Documentos:               documentosParaValidacao,
 		PularValidacaoDocumentos: pendenteDocumentos,
 	})
 	if err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-	if err := apoio.ValidateBIEncarregadoNaoConflitaComEscolar(c, &req.BilheteEncarregado, nil); err != nil {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
@@ -231,9 +252,29 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 	var contatoEncarregado *services.ContatoPessoa
 	if nivelEscolar {
 		var okPlano bool
-		plano, okPlano = apoio.PlanejarEncarregado(c, req.Encarregado, &quemCadastra)
+		plano, okPlano = apoio.PlanejarEncarregado(c, req.Encarregado, &quemCadastra, apoio.OpcoesPlanoEncarregado{
+			CodigoAcademia: academia.CodigoAcademia, Arquivos: arquivosEncarregado, ExigirDocumento: !pendenteDocumentos,
+		})
 		if !okPlano {
 			return
+		}
+		if tipo, numero := plano.Documento(); numero != "" {
+			proprio := validado.BilheteIdentidade
+			if tipo == aggregates.TipoDocumentoPassaporte {
+				proprio = validado.Passaporte
+			}
+			if proprio != nil && strings.EqualFold(*proprio, numero) {
+				plano.Concluir(false)
+				plano = nil
+				utils.RespondWithValidationError(c, fmt.Errorf("o documento do estudante e o do encarregado não podem ser iguais"))
+				return
+			}
+		}
+		if req.TelefoneEncarregado == "" {
+			// Encarregado achado pelo documento: o contato é o da conta dele.
+			tel := plano.Telefone()
+			validado.TelefoneEncarregado = &tel
+			req.TelefoneEncarregado = tel
 		}
 		// Tarefa 149: o encarregado é sempre mais velho do que o educando.
 		if err := plano.ValidarMaisVelhoQue(req.DataNascimento); err != nil {
@@ -344,7 +385,7 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 	telefonePtr := validado.TelefoneEstudante
 	telefoneRespPtr := validado.TelefoneEncarregado
 	bilhetePtr := validado.BilheteIdentidade
-	bilheteRespPtr := validado.BilheteIdentidadeEncarregado
+	passaportePtr := validado.Passaporte
 	var biGuard *db.UniqueGuardReservation
 	biGuardConsumed := false
 	if bilhetePtr != nil {
@@ -382,6 +423,41 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 			return
 		}
 	}
+	// Passaporte: mesma unicidade do BI.
+	var passGuard *db.UniqueGuardReservation
+	passGuardConsumed := false
+	if passaportePtr != nil {
+		passGuard, err = db.NewUniqueOperationGuard(apoio.GetDbClient(c)).WithContext(c.Request.Context()).Reserve(
+			"estudante:passaporte", db.CanonicalGuardKey(*passaportePtr),
+			db.UniqueGuardOptions{UserID: academiaID.String(), UserType: "academia"},
+		)
+		if errors.Is(err, db.ErrUniqueOperationInProgress) {
+			_ = provider.Delete(dir)
+			utils.RespondWithConflictError(c, "passaporte já está em uso ou em cadastro")
+			return
+		}
+		if err != nil {
+			_ = provider.Delete(dir)
+			utils.RespondWithInternalError(c, err)
+			return
+		}
+		defer func() {
+			if !passGuardConsumed {
+				_ = passGuard.Release()
+			}
+		}()
+		existe, err := apoio.GetEstudanteProjection(c).PassaporteExists(*passaportePtr, codigoEstudante)
+		if err != nil {
+			_ = provider.Delete(dir)
+			utils.RespondWithInternalError(c, err)
+			return
+		}
+		if existe {
+			_ = provider.Delete(dir)
+			utils.RespondWithValidationError(c, fmt.Errorf("passaporte já cadastrado"))
+			return
+		}
+	}
 	anoEscolarPtr := validado.AnoEscolarFundamental
 	anoEscolarMedioPtr := validado.AnoEscolarMedio
 	anoSuperiorPtr := validado.AnoSuperior
@@ -389,9 +465,9 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 	estudante := aggregates.NewEstudante()
 	var criarErr error
 	if pendenteDocumentos {
-		criarErr = estudante.CriarComVinculoPendenteDocumentos(req.Nome, codigoEstudante, string(hashedPassword), emailPtr, telefonePtr, telefoneRespPtr, bilhetePtr, bilheteRespPtr, req.Genero, req.DataNascimento, anoEscolarPtr, anoEscolarMedioPtr, anoSuperiorPtr, cursoMedioUUID, cursoSuperiorUUID, &academiaID, academia.CodigoAcademia, documentos)
+		criarErr = estudante.CriarComVinculoPendenteDocumentos(req.Nome, codigoEstudante, string(hashedPassword), emailPtr, telefonePtr, telefoneRespPtr, bilhetePtr, passaportePtr, req.Genero, req.DataNascimento, anoEscolarPtr, anoEscolarMedioPtr, anoSuperiorPtr, cursoMedioUUID, cursoSuperiorUUID, &academiaID, academia.CodigoAcademia, documentos)
 	} else {
-		criarErr = estudante.CriarComVinculo(req.Nome, codigoEstudante, string(hashedPassword), emailPtr, telefonePtr, telefoneRespPtr, bilhetePtr, bilheteRespPtr, req.Genero, req.DataNascimento, anoEscolarPtr, anoEscolarMedioPtr, anoSuperiorPtr, cursoMedioUUID, cursoSuperiorUUID, &academiaID, academia.CodigoAcademia, documentos)
+		criarErr = estudante.CriarComVinculo(req.Nome, codigoEstudante, string(hashedPassword), emailPtr, telefonePtr, telefoneRespPtr, bilhetePtr, passaportePtr, req.Genero, req.DataNascimento, anoEscolarPtr, anoEscolarMedioPtr, anoSuperiorPtr, cursoMedioUUID, cursoSuperiorUUID, &academiaID, academia.CodigoAcademia, documentos)
 	}
 	if criarErr != nil {
 		_ = provider.Delete(dir)
@@ -408,15 +484,34 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 		// Estudante e encarregado nascem juntos: ou os dois entram no ledger, ou nenhum.
 		enc, errEnc := plano.Agregado(c)
 		if errEnc == nil {
+			if errDoc := plano.GravarDocumento(c, enc, &quemCadastra); errDoc != nil {
+				_ = provider.Delete(dir)
+				plano.DescartarDocumento(c)
+				if permitirPendenciaDocumentosEmFalhaStorage(c, pendenteDocumentos) {
+					log.Printf("[WARN] falha ao guardar o documento do encarregado; cadastrando em pendência documental: %v", errDoc)
+					plano.Concluir(false)
+					planoConcluido = true
+					registerEstudantePorAcademiaComRequestModo(c, req, nil, declaracaoAnoAcademico, true)
+					return
+				}
+				utils.RespondWithInternalError(c, errDoc)
+				return
+			}
 			errEnc = plano.Vincular(enc, estudante.ID, codigoEstudante, &quemCadastra)
 		}
 		if errEnc != nil {
 			_ = provider.Delete(dir)
+			plano.DescartarDocumento(c)
 			utils.RespondWithValidationError(c, errEnc)
 			return
 		}
 		if err := apoio.GetRepository(c).SaveManyWithAudit(audit, estudante, enc); err != nil {
 			_ = provider.Delete(dir)
+			plano.DescartarDocumento(c)
+			if errors.Is(err, db.ErrDocumentoEncarregadoEmUso) {
+				utils.RespondWithConflictError(c, db.ErrDocumentoEncarregadoEmUso.Error())
+				return
+			}
 			utils.RespondWithInternalError(c, err)
 			return
 		}
@@ -434,6 +529,19 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 			return
 		}
 		biGuardConsumed = true
+	}
+	if passGuard != nil {
+		if err := passGuard.Consume(estudante.GetID()); err != nil {
+			log.Printf("[WARN] reserva do passaporte não consumida: %v", err)
+		} else {
+			passGuardConsumed = true
+		}
+	}
+	// Parte 9: se a conta do encarregado ganhou o documento agora, irmãos pendentes podem ativar.
+	if plano != nil && !plano.ContaNova() {
+		if _, numero := plano.Documento(); numero != "" {
+			apoio.AtivarPendentesDoEncarregado(c, plano.ID(), academiaID, academia.CodigoAcademia, audit)
+		}
 	}
 	vaga.Confirmar(c.Request.Context(), estudante.ID)
 	vagaConfirmada = true
@@ -491,7 +599,13 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 		}
 	}
 	if estudante.Status == "pendente_documentos" {
-		data["documentos_faltantes"] = aggregates.DocumentosMatriculaFaltantes(bilhetePtr, bilheteRespPtr, anoEscolarPtr, anoEscolarMedioPtr, anoSuperiorPtr, documentos)
+		faltantes := aggregates.DocumentosMatriculaFaltantes(bilhetePtr, passaportePtr, anoEscolarPtr, anoEscolarMedioPtr, anoSuperiorPtr, documentos)
+		if plano != nil {
+			if enc, errEnc := apoio.GetContasProjection(c).EncarregadoDoEstudante(estudante.ID); errEnc == nil && (enc == nil || !enc.Documento.Completo()) {
+				faltantes = append(faltantes, apoio.CampoDocumentoEncarregadoFaltante)
+			}
+		}
+		data["documentos_faltantes"] = faltantes
 	}
 	c.JSON(http.StatusCreated, gin.H{"message": "estudante registrado com sucesso", "data": data})
 }
@@ -514,7 +628,7 @@ func ListarEstudantes(c *gin.Context) {
 		SELECT e.id, e.nome, e.codigo_estudante, cad.email, cad.telefone,
 			COALESCE((SELECT cr.email_verificado FROM credenciais_conta cr
 			           WHERE cr.conta_tipo = 'estudante' AND cr.conta_id = e.id), FALSE),
-			e.bilhete_identidade, e.bilhete_identidade_encarregado, e.codigo_academia,
+			e.bilhete_identidade, e.passaporte, e.codigo_academia,
 			e.status, e.status_escolar_fundamental, e.status_escolar_medio, e.status_superior,
 			e.ano_escolar_fundamental, e.ano_escolar_medio, e.ano_superior, e.semestre_atual,
 			e.curso_medio_id, e.curso_superior_id,
@@ -630,7 +744,7 @@ func ListarEstudantes(c *gin.Context) {
 	// estudante) — usada pelo seletor de estudante em telas que antes
 	// carregavam uma lista inteira (até um limite fixo) para um <select> no
 	// cliente, sem nenhuma forma de busca real. Um único termo é comparado
-	// contra as 5 colunas (ILIKE, case-insensitive, correspondência
+	// contra as 6 colunas (ILIKE, case-insensitive, correspondência
 	// parcial); não substitui os filtros categóricos acima, que continuam
 	// funcionando normalmente combinados com busca.
 	if busca := strings.TrimSpace(c.Query("busca")); busca != "" {
@@ -638,8 +752,8 @@ func ListarEstudantes(c *gin.Context) {
 		args = append(args, termo)
 		idx := len(args)
 		conditions = append(conditions, fmt.Sprintf(
-			"(e.nome ILIKE $%d OR e.codigo_estudante ILIKE $%d OR e.bilhete_identidade ILIKE $%d OR cad.telefone ILIKE $%d OR cad.email ILIKE $%d)",
-			idx, idx, idx, idx, idx,
+			"(e.nome ILIKE $%d OR e.codigo_estudante ILIKE $%d OR e.bilhete_identidade ILIKE $%d OR e.passaporte ILIKE $%d OR cad.telefone ILIKE $%d OR cad.email ILIKE $%d)",
+			idx, idx, idx, idx, idx, idx,
 		))
 	}
 
@@ -871,7 +985,7 @@ func scanEstudantesRows(rows *sql.Rows) []map[string]interface{} {
 		var semestreAtual sql.NullInt64
 		var nome, codigoEstudante string
 		var status, statusFund, statusMedio, statusSuperior sql.NullString
-		var email, telefone, bilhete, bilheteResp, codigoAcad sql.NullString
+		var email, telefone, bilhete, passaporte, codigoAcad sql.NullString
 		var anoEscolar, anoEscolarMedio, anoSuperior sql.NullString
 		var emailVerif bool
 		var genero sql.NullString
@@ -880,7 +994,7 @@ func scanEstudantesRows(rows *sql.Rows) []map[string]interface{} {
 
 		if err := rows.Scan(
 			&id, &nome, &codigoEstudante,
-			&email, &telefone, &emailVerif, &bilhete, &bilheteResp, &codigoAcad,
+			&email, &telefone, &emailVerif, &bilhete, &passaporte, &codigoAcad,
 			&status, &statusFund, &statusMedio, &statusSuperior,
 			&anoEscolar, &anoEscolarMedio, &anoSuperior, &semestreAtual,
 			&cursoMedioID, &cursoSuperiorID,
@@ -892,31 +1006,31 @@ func scanEstudantesRows(rows *sql.Rows) []map[string]interface{} {
 		}
 
 		estudantes = append(estudantes, map[string]interface{}{
-			"nome":                           nome,
-			"codigo_estudante":               codigoEstudante,
-			"email":                          apoio.GetNullString(email),
-			"telefone":                       apoio.GetNullString(telefone),
-			"email_verificado":               emailVerif,
-			"bilhete_identidade":             apoio.GetNullString(bilhete),
-			"bilhete_identidade_encarregado": apoio.GetNullString(bilheteResp),
-			"codigo_academia":                apoio.GetNullString(codigoAcad),
-			"status":                         apoio.GetNullString(status),
-			"status_escolar_fundamental":     apoio.GetNullString(statusFund),
-			"status_escolar_medio":           apoio.GetNullString(statusMedio),
-			"status_superior":                apoio.GetNullString(statusSuperior),
-			"ano_escolar_fundamental":        apoio.GetNullString(anoEscolar),
-			"ano_escolar_medio":              apoio.GetNullString(anoEscolarMedio),
-			"ano_superior":                   apoio.GetNullString(anoSuperior),
-			"semestre_atual":                 getNullInt64(semestreAtual),
-			"curso_medio_id":                 apoio.GetNullString(cursoMedioID),
-			"curso_superior_id":              apoio.GetNullString(cursoSuperiorID),
-			"genero":                         apoio.GetNullString(genero),
-			"data_nascimento":                formatNullDate(dataNascimento),
-			"created_at":                     formatNullRFC3339(createdAt),
-			"updated_at":                     formatNullRFC3339(updatedAt),
-			"total_notas":                    totalNotas,
-			"total_faltas":                   totalFaltas,
-			"version":                        version,
+			"nome":                       nome,
+			"codigo_estudante":           codigoEstudante,
+			"email":                      apoio.GetNullString(email),
+			"telefone":                   apoio.GetNullString(telefone),
+			"email_verificado":           emailVerif,
+			"bilhete_identidade":         apoio.GetNullString(bilhete),
+			"passaporte":                 apoio.GetNullString(passaporte),
+			"codigo_academia":            apoio.GetNullString(codigoAcad),
+			"status":                     apoio.GetNullString(status),
+			"status_escolar_fundamental": apoio.GetNullString(statusFund),
+			"status_escolar_medio":       apoio.GetNullString(statusMedio),
+			"status_superior":            apoio.GetNullString(statusSuperior),
+			"ano_escolar_fundamental":    apoio.GetNullString(anoEscolar),
+			"ano_escolar_medio":          apoio.GetNullString(anoEscolarMedio),
+			"ano_superior":               apoio.GetNullString(anoSuperior),
+			"semestre_atual":             getNullInt64(semestreAtual),
+			"curso_medio_id":             apoio.GetNullString(cursoMedioID),
+			"curso_superior_id":          apoio.GetNullString(cursoSuperiorID),
+			"genero":                     apoio.GetNullString(genero),
+			"data_nascimento":            formatNullDate(dataNascimento),
+			"created_at":                 formatNullRFC3339(createdAt),
+			"updated_at":                 formatNullRFC3339(updatedAt),
+			"total_notas":                totalNotas,
+			"total_faltas":               totalFaltas,
+			"version":                    version,
 		})
 	}
 	return estudantes
@@ -1301,33 +1415,50 @@ func GetEstudantePorCodigo(c *gin.Context) {
 		}
 	}
 
+	// Parte 9: o documento do encarregado vem da CONTA dele.
+	var encarregadoInfo gin.H
+	if enc, err := apoio.GetContasProjection(c).EncarregadoDoEstudante(estudante.ID); err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	} else if enc != nil {
+		download := "/academia/encarregados/" + enc.Codigo + "/documento"
+		if userType == "admin" {
+			download = "/dominis/encarregados/" + enc.Codigo + "/documento"
+		}
+		encarregadoInfo = gin.H{
+			"id": enc.ID, "codigo": enc.Codigo, "nome": enc.Nome, "telefone": enc.Telefone,
+			"documento": apoio.ResumoDocumentoEncarregado(enc.Documento, download),
+		}
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"estudante": gin.H{
-			"id":                             estudante.ID,
-			"nome":                           estudante.Nome,
-			"codigo_estudante":               estudante.CodigoEstudante,
-			"email":                          estudante.Email,
-			"telefone":                       estudante.Telefone,
-			"email_verificado":               estudante.EmailVerificado,
-			"bilhete_identidade":             estudante.BilheteIdentidade,
-			"bilhete_identidade_encarregado": estudante.BilheteIdentidadeResp,
-			"genero":                         estudante.Genero,
-			"data_nascimento":                estudante.DataNascimento.Format("2006-01-02"),
-			"codigo_academia":                estudante.CodigoAcademia,
-			"academia":                       academiaInfo,
-			"status":                         estudante.Status,
-			"status_escolar_fundamental":     estudante.StatusEscolarFundamental,
-			"status_escolar_medio":           estudante.StatusEscolarMedio,
-			"status_superior":                estudante.StatusSuperior,
-			"ano_escolar_fundamental":        estudante.AnoEscolar,
-			"ano_escolar_medio":              estudante.AnoEscolarMedio,
-			"ano_superior":                   estudante.AnoSuperior,
-			"curso_medio":                    cursoMedioInfo,
-			"curso_superior":                 cursoSuperiorInfo,
-			"created_at":                     estudante.CreatedAt,
-			"updated_at":                     estudante.UpdatedAt,
-			"documentos":                     apoio.DocumentosComDownloadEstudante(estudante.CodigoEstudante, estudante.Documentos),
-			"version":                        estudante.Version,
+			"id":                         estudante.ID,
+			"nome":                       estudante.Nome,
+			"codigo_estudante":           estudante.CodigoEstudante,
+			"email":                      estudante.Email,
+			"telefone":                   estudante.Telefone,
+			"email_verificado":           estudante.EmailVerificado,
+			"bilhete_identidade":         estudante.BilheteIdentidade,
+			"passaporte":                 estudante.Passaporte,
+			"encarregado":                encarregadoInfo,
+			"genero":                     estudante.Genero,
+			"data_nascimento":            estudante.DataNascimento.Format("2006-01-02"),
+			"codigo_academia":            estudante.CodigoAcademia,
+			"academia":                   academiaInfo,
+			"status":                     estudante.Status,
+			"status_escolar_fundamental": estudante.StatusEscolarFundamental,
+			"status_escolar_medio":       estudante.StatusEscolarMedio,
+			"status_superior":            estudante.StatusSuperior,
+			"ano_escolar_fundamental":    estudante.AnoEscolar,
+			"ano_escolar_medio":          estudante.AnoEscolarMedio,
+			"ano_superior":               estudante.AnoSuperior,
+			"curso_medio":                cursoMedioInfo,
+			"curso_superior":             cursoSuperiorInfo,
+			"created_at":                 estudante.CreatedAt,
+			"updated_at":                 estudante.UpdatedAt,
+			"documentos":                 apoio.DocumentosComDownloadEstudante(estudante.CodigoEstudante, estudante.Documentos),
+			"version":                    estudante.Version,
 		},
 		"tipo_acesso": "atual",
 	})
@@ -1380,6 +1511,34 @@ func CompletarDocumentosEstudantePendente(c *gin.Context) {
 			files[field] = pdf
 		}
 	}
+	files, arquivosEncarregado := separarArquivosDoEncarregado(files)
+	// Parte 9: se a conta do encarregado ainda não tem o documento, ele pode vir aqui.
+	encarregadoPendente, err := apoio.DocumentoDoEncarregadoPendente(c, proj)
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
+	get := func(k string) string { return strings.TrimSpace(c.PostForm(k)) }
+	blocoDoc := apoio.BlocoEncarregado{BilheteIdentidade: get("encarregado_bilhete_identidade"), Passaporte: get("encarregado_passaporte")}
+	enviouDocEncarregado := blocoDoc.BilheteIdentidade != "" || blocoDoc.Passaporte != "" || len(arquivosEncarregado) > 0
+	var planoDoc *apoio.PlanoEncarregado
+	if enviouDocEncarregado {
+		conta, err := apoio.GetContasProjection(c).EncarregadoDoEstudante(proj.ID)
+		if err != nil {
+			utils.RespondWithInternalError(c, err)
+			return
+		}
+		if conta == nil {
+			utils.RespondWithConflictError(c, "este estudante não tem encarregado vinculado")
+			return
+		}
+		var ok bool
+		planoDoc, ok = apoio.PlanejarDocumentoDaConta(c, conta, blocoDoc, apoio.OpcoesPlanoEncarregado{CodigoAcademia: academia.CodigoAcademia, Arquivos: arquivosEncarregado, ExigirDocumento: true})
+		if !ok {
+			return
+		}
+		encarregadoPendente = false
+	}
 	docsVal := apoio.DocumentosMatriculaParaValidacao(files, strings.TrimSpace(c.PostForm("declaracao_ano_academico")))
 	docsCompletosVal := map[string]aggregates.DocumentoMatricula{}
 	for k, v := range proj.Documentos {
@@ -1418,9 +1577,16 @@ func CompletarDocumentosEstudantePendente(c *gin.Context) {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
-	if _, err := services.ValidateMatriculaCommon(services.MatriculaCommonInput{Contexto: services.MatriculaContextCadastroDireto, Nome: proj.Nome, Genero: proj.Genero, DataNascimento: proj.DataNascimento, Email: proj.Email, TelefoneEstudante: proj.Telefone, TelefoneEncarregado: proj.TelefoneEncarregado, BilheteIdentidade: proj.BilheteIdentidade, BilheteIdentidadeEncarregado: proj.BilheteIdentidadeResp, AnoEscolarFundamental: proj.AnoEscolar, AnoEscolarMedio: proj.AnoEscolarMedio, AnoSuperior: proj.AnoSuperior, Documentos: docsCompletosVal}); err != nil {
-		faltantes := aggregates.DocumentosMatriculaFaltantes(proj.BilheteIdentidade, proj.BilheteIdentidadeResp, proj.AnoEscolar, proj.AnoEscolarMedio, proj.AnoSuperior, docsCompletosVal)
-		utils.RespondWithErrorData(c, http.StatusBadRequest, err.Error(), err, gin.H{"documentos_faltantes": faltantes})
+	_, errValidacao := services.ValidateMatriculaCommon(services.MatriculaCommonInput{Contexto: services.MatriculaContextCadastroDireto, Nome: proj.Nome, Genero: proj.Genero, DataNascimento: proj.DataNascimento, Email: proj.Email, TelefoneEstudante: proj.Telefone, TelefoneEncarregado: proj.TelefoneEncarregado, BilheteIdentidade: proj.BilheteIdentidade, Passaporte: proj.Passaporte, AnoEscolarFundamental: proj.AnoEscolar, AnoEscolarMedio: proj.AnoEscolarMedio, AnoSuperior: proj.AnoSuperior, Documentos: docsCompletosVal})
+	if errValidacao == nil && encarregadoPendente {
+		errValidacao = fmt.Errorf("o documento do encarregado é obrigatório: informe o número e o PDF do bilhete de identidade ou do passaporte dele")
+	}
+	if errValidacao != nil {
+		faltantes := aggregates.DocumentosMatriculaFaltantes(proj.BilheteIdentidade, proj.Passaporte, proj.AnoEscolar, proj.AnoEscolarMedio, proj.AnoSuperior, docsCompletosVal)
+		if encarregadoPendente {
+			faltantes = append(faltantes, apoio.CampoDocumentoEncarregadoFaltante)
+		}
+		utils.RespondWithErrorData(c, http.StatusBadRequest, errValidacao.Error(), errValidacao, gin.H{"documentos_faltantes": faltantes})
 		return
 	}
 	provider := apoio.GetStorageProvider(c)
@@ -1475,10 +1641,33 @@ func CompletarDocumentosEstudantePendente(c *gin.Context) {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
-	if err := apoio.GetRepository(c).SaveWithAudit(agg, db.AuditContext{UserID: academiaID.String(), UserType: "academia", IP: c.ClientIP()}); err != nil {
+	auditDocs := db.AuditContext{UserID: academiaID.String(), UserType: "academia", IP: c.ClientIP()}
+	salvar := []aggregates.Aggregate{agg}
+	if planoDoc != nil {
+		enc, errEnc := planoDoc.Agregado(c)
+		if errEnc == nil {
+			errEnc = planoDoc.GravarDocumento(c, enc, &academiaID)
+		}
+		if errEnc != nil {
+			_ = provider.Delete(dir)
+			planoDoc.DescartarDocumento(c)
+			utils.RespondWithInternalError(c, errEnc)
+			return
+		}
+		salvar = append(salvar, enc)
+	}
+	if err := apoio.GetRepository(c).SaveManyWithAudit(auditDocs, salvar...); err != nil {
 		_ = provider.Delete(dir)
+		planoDoc.DescartarDocumento(c)
+		if errors.Is(err, db.ErrDocumentoEncarregadoEmUso) {
+			utils.RespondWithConflictError(c, db.ErrDocumentoEncarregadoEmUso.Error())
+			return
+		}
 		utils.RespondWithInternalError(c, err)
 		return
+	}
+	if planoDoc != nil {
+		apoio.AtivarPendentesDoEncarregado(c, planoDoc.ID(), academiaID, academia.CodigoAcademia, auditDocs)
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "documentos carregados com sucesso", "data": gin.H{"codigo_estudante": codigo, "status": "ativo", "documentos": documentos}})
 }
@@ -1637,4 +1826,18 @@ func ptrOuVazio(p *string) string {
 		return ""
 	}
 	return *p
+}
+
+// separarArquivosDoEncarregado tira do conjunto os PDFs que são da conta do
+// encarregado (Parte 9).
+func separarArquivosDoEncarregado(files map[string]apoio.UploadedPDF) (doEstudante, doEncarregado map[string]apoio.UploadedPDF) {
+	doEstudante, doEncarregado = map[string]apoio.UploadedPDF{}, map[string]apoio.UploadedPDF{}
+	for campo, pdf := range files {
+		if campo == aggregates.CampoArquivoBIEncarregado || campo == aggregates.CampoArquivoPassaporteEncarregado {
+			doEncarregado[campo] = pdf
+			continue
+		}
+		doEstudante[campo] = pdf
+	}
+	return doEstudante, doEncarregado
 }

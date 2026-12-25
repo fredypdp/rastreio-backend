@@ -115,7 +115,7 @@ func TestEstudanteAtualizarDadosPessoaisRejeitaCamposImutaveis(t *testing.T) {
 	}{
 		{name: "nome", err: estudante.AtualizarDadosPessoais(&nome, nil, nil, nil, nil, nil, nil)},
 		{name: "bilhete_identidade", err: estudante.AtualizarDadosPessoais(nil, nil, nil, nil, &bi, nil, nil)},
-		{name: "bilhete_identidade_encarregado", err: estudante.AtualizarDadosPessoais(nil, nil, nil, nil, nil, &biResp, nil)},
+		{name: "passaporte", err: estudante.AtualizarDadosPessoais(nil, nil, nil, nil, nil, &biResp, nil)},
 		{name: "data_nascimento", err: estudante.AtualizarDadosPessoais(nil, nil, nil, nil, nil, nil, &dataNascimento)},
 	}
 

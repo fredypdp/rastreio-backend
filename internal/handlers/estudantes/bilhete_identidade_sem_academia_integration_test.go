@@ -50,14 +50,12 @@ func criarEstudanteVinculadoParaTeste(t *testing.T, client *db.Client) (uuid.UUI
 	codigoEstudante := "E" + uuid.New().String()[:6]
 	anoEscolar := "1_ano_fundamental"
 	telefoneEncarregado := fmt.Sprintf("9%08d", time.Now().UnixNano()%100000000)
-	bilheteResp := "999999999999ZZ"
 	documentos := map[string]aggregates.DocumentoMatricula{
-		"bi_encarregado":   {Path: "teste/bi_encarregado.pdf"},
 		"cedula_estudante": {Path: "teste/cedula_estudante.pdf"},
 	}
 	if err := agg.CriarComVinculo(
 		"Estudante Teste "+codigoEstudante, codigoEstudante, "hash",
-		nil, nil, &telefoneEncarregado, nil, &bilheteResp,
+		nil, nil, &telefoneEncarregado, nil, nil,
 		"masculino", time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC),
 		&anoEscolar, nil, nil, nil, nil,
 		&academiaID, codigoAcademia, documentos,

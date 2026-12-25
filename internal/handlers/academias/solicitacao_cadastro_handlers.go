@@ -1,7 +1,6 @@
 package academias
 
 import (
-	"bytes"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -36,7 +35,6 @@ import (
 //
 //	POST /academia/cadastro                                     (pública, oculta, com limite de taxa)
 //	GET  /dominis/solicitacoes-cadastro-academia[?status=]      (FPP)
-//	GET  /dominis/solicitacoes-cadastro-academia/:id/alvara     (FPP)
 //	PUT  /dominis/solicitacoes-cadastro-academia/:id/aprovar    (FPP)
 //	PUT  /dominis/solicitacoes-cadastro-academia/:id/reprovar   (FPP) { "motivo": "..." }
 
@@ -46,7 +44,6 @@ const (
 	solicitacaoReprovada = "reprovada"
 
 	entidadeSolicitacaoCadastro = "SolicitacaoCadastroAcademia"
-	pastaSolicitacoesCadastro   = "Solicitações de cadastro"
 )
 
 // SolicitacaoCadastroAcademia é uma linha da tabela, como a API a devolve.
@@ -65,7 +62,6 @@ type SolicitacaoCadastroAcademia struct {
 	NivelEscolar     *string         `db:"nivel_escolar" json:"nivel_escolar"`
 	Cursos           json.RawMessage `db:"cursos" json:"cursos"`
 	AnosAcademicos   json.RawMessage `db:"anos_academicos" json:"anos_academicos"`
-	AlvaraPath       *string         `db:"alvara_path" json:"-"`
 	CriadaEm         time.Time       `db:"criada_em" json:"criada_em"`
 	AnalisadaPor     *uuid.UUID      `db:"analisada_por" json:"analisada_por"`
 	AnalisadaEm      *time.Time      `db:"analisada_em" json:"analisada_em"`
@@ -74,13 +70,8 @@ type SolicitacaoCadastroAcademia struct {
 	AcademiaID       *uuid.UUID      `db:"academia_id" json:"academia_id"`
 }
 
-type solicitacaoComAlvara struct {
-	SolicitacaoCadastroAcademia
-	TemAlvara bool `json:"documento_nif_anexado"`
-}
-
 const colunasSolicitacao = `id, status, nivel, tipo, nome, nif, provincia, endereco, telefone, email, website, nivel_escolar,
-	cursos, anos_academicos, alvara_path, criada_em, analisada_por, analisada_em, motivo_reprovacao, codigo_academia, academia_id`
+	cursos, anos_academicos, criada_em, analisada_por, analisada_em, motivo_reprovacao, codigo_academia, academia_id`
 
 func provedorDeStorage(c *gin.Context) (storage.StorageProvider, error) {
 	if p := apoio.GetStorageProvider(c); p != nil {
@@ -91,7 +82,7 @@ func provedorDeStorage(c *gin.Context) (storage.StorageProvider, error) {
 
 // SolicitarCadastroAcademia — POST /academia/cadastro (pública, oculta)
 func SolicitarCadastroAcademia(c *gin.Context) {
-	req, alvara, ok := bindRegisterAcademiaRequest(c)
+	req, ok := bindRegisterAcademiaRequest(c)
 	if !ok {
 		return
 	}
@@ -124,13 +115,6 @@ func SolicitarCadastroAcademia(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	var alvaraPDF apoio.UploadedPDF
-	if alvara != nil {
-		if alvaraPDF, err = apoio.ReadAndValidatePDF("alvara", alvara); err != nil {
-			utils.RespondWithValidationError(c, err)
-			return
-		}
-	}
 
 	client := apoio.GetDbClient(c)
 	// Uma solicitação pendente por e-mail (também garantido pelo índice único parcial).
@@ -145,47 +129,24 @@ func SolicitarCadastroAcademia(c *gin.Context) {
 	}
 
 	id := uuid.New()
-	var alvaraPath *string
-	var provider storage.StorageProvider
-	if alvara != nil {
-		if provider, err = provedorDeStorage(c); err != nil {
-			utils.RespondWithError(c, http.StatusServiceUnavailable, err.Error(), err)
-			return
-		}
-		dir := fmt.Sprintf("%s/%s", pastaSolicitacoesCadastro, id)
-		if err := provider.EnsureDir(dir); err != nil {
-			utils.RespondWithInternalError(c, err)
-			return
-		}
-		caminho := dir + "/alvara.pdf"
-		if _, err := provider.Upload(caminho, bytes.NewReader(alvaraPDF.Data), alvaraPDF.Size); err != nil {
-			utils.RespondWithInternalError(c, fmt.Errorf("falha no upload do alvara: %w", err))
-			return
-		}
-		alvaraPath = &caminho
-	}
-
 	cursos, _ := json.Marshal(nonNilStrings(req.Cursos))
 	anos, _ := json.Marshal(nonNilStrings(req.AnosAcademicos))
 	audit := db.AuditContext{UserID: "publico", UserType: "publico", IP: c.ClientIP()}
 	err = client.ComAuditoria(c.Request.Context(), audit, func(tx *sqlx.Tx, aud *db.Auditor) error {
 		if _, err := tx.ExecContext(c.Request.Context(), `
 			INSERT INTO solicitacoes_cadastro_academia
-				(id, nivel, tipo, nome, nif, provincia, endereco, telefone, email, website, nivel_escolar, cursos, anos_academicos, alvara_path, criada_ip, senha_hash)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+				(id, nivel, tipo, nome, nif, provincia, endereco, telefone, email, website, nivel_escolar, cursos, anos_academicos, criada_ip, senha_hash)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
 			id, req.Nivel, req.Type, req.Nome, req.NIF, req.Provincia, req.Endereco, telefone, email, req.Website, req.NivelEscolar,
-			cursos, anos, alvaraPath, c.ClientIP(), string(senhaHash)); err != nil {
+			cursos, anos, c.ClientIP(), string(senhaHash)); err != nil {
 			return err
 		}
 		return aud.Registrar(c.Request.Context(), db.EntradaAuditoria{
 			EntidadeTipo: entidadeSolicitacaoCadastro, EntidadeID: id.String(), Acao: "SolicitacaoCadastroAcademiaCriada",
-			Depois: map[string]any{"nome": req.Nome, "nivel": req.Nivel, "type": req.Type, "com_documento_nif": alvaraPath != nil},
+			Depois: map[string]any{"nome": req.Nome, "nivel": req.Nivel, "type": req.Type},
 		})
 	})
 	if err != nil {
-		if alvaraPath != nil && provider != nil {
-			_ = provider.Delete(fmt.Sprintf("%s/%s", pastaSolicitacoesCadastro, id))
-		}
 		if strings.Contains(err.Error(), "ux_solicitacao_cadastro_academia_pendente_email") {
 			utils.RespondWithConflictError(c, "já existe uma solicitação de cadastro pendente para este e-mail; aguarde a análise")
 			return
@@ -229,10 +190,7 @@ func ListarSolicitacoesCadastroAcademia(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	saida := make([]solicitacaoComAlvara, 0, len(itens))
-	for _, s := range itens {
-		saida = append(saida, solicitacaoComAlvara{SolicitacaoCadastroAcademia: s, TemAlvara: s.AlvaraPath != nil})
-	}
+	saida := itens
 	c.JSON(http.StatusOK, gin.H{"data": saida, "total": len(saida)})
 }
 
@@ -290,19 +248,6 @@ func carregarSolicitacao(c *gin.Context, q sqlx.ExtContext, bloquear bool) (*Sol
 	return s, true
 }
 
-// BaixarAlvaraSolicitacaoCadastro — GET /dominis/solicitacoes-cadastro-academia/:id/alvara (FPP)
-func BaixarAlvaraSolicitacaoCadastro(c *gin.Context) {
-	s, ok := carregarSolicitacao(c, apoio.GetDbClient(c).DB(), false)
-	if !ok {
-		return
-	}
-	if s.AlvaraPath == nil {
-		utils.RespondWithNotFoundError(c, "documento NIF da solicitação")
-		return
-	}
-	apoio.StreamDocumento(c, "alvara_solicitacao_"+s.ID.String()[:8], aggregates.DocumentoMatricula{Path: *s.AlvaraPath, Tipo: "pdf"})
-}
-
 type pedidoReprovarSolicitacao struct {
 	Motivo string `json:"motivo"`
 }
@@ -334,7 +279,7 @@ func ReprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 			return errRespondida
 		}
 		if _, err := tx.ExecContext(c.Request.Context(), `UPDATE solicitacoes_cadastro_academia
-			SET status = 'reprovada', analisada_por = $2, analisada_em = now(), motivo_reprovacao = $3, senha_hash = NULL, alvara_path = NULL WHERE id = $1`, s.ID, adminID, req.Motivo); err != nil {
+			SET status = 'reprovada', analisada_por = $2, analisada_em = now(), motivo_reprovacao = $3, senha_hash = NULL WHERE id = $1`, s.ID, adminID, req.Motivo); err != nil {
 			return err
 		}
 		reprovada = s
@@ -352,26 +297,11 @@ func ReprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 		return
 	}
 	// Remove o documento guardado (a solicitação reprovada não vira academia) e avisa o solicitante.
-	removerDocumentoDaSolicitacao(c, reprovada)
 	enviarEmailSolicitacao(c, reprovada.Email, reprovada.Nome, func(svc *services.EmailService) error {
 		return svc.EnviarSolicitacaoCadastroReprovada(reprovada.Email, reprovada.Nome, req.Motivo)
 	})
 	apoio.RegistrarAcaoAdmin(c, adminID, "reprovar_solicitacao_cadastro_academia", map[string]interface{}{"solicitacao_id": reprovada.ID.String()})
 	c.JSON(http.StatusOK, gin.H{"message": "solicitação reprovada"})
-}
-
-func removerDocumentoDaSolicitacao(c *gin.Context, s *SolicitacaoCadastroAcademia) {
-	if s == nil || s.AlvaraPath == nil {
-		return
-	}
-	provider, err := provedorDeStorage(c)
-	if err != nil {
-		log.Printf("[WARN] documento da solicitação %s não removido: %v", s.ID, err)
-		return
-	}
-	if err := provider.Delete(fmt.Sprintf("%s/%s", pastaSolicitacoesCadastro, s.ID)); err != nil {
-		log.Printf("[WARN] documento da solicitação %s não removido: %v", s.ID, err)
-	}
 }
 
 // enviarEmailSolicitacao envia o e-mail sem nunca falhar o pedido (só registra).
@@ -500,36 +430,7 @@ func AprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 		}
 		return
 	}
-	// 5. O documento NIF da solicitação vira o da academia. Só DEPOIS da decisão gravada (sob
-	// trava): assim duas aprovações ao mesmo tempo nunca disputam o arquivo. Se a mudança do
-	// arquivo falhar, a academia já existe e o PDF continua guardado na solicitação (o
-	// caminho dele fica registado) para o FPP resolver; a academia segue como "pendente".
-	if s.AlvaraPath != nil {
-		moveuDocumento := false
-		if provider, errProv := provedorDeStorage(c); errProv != nil {
-			log.Printf("[WARN] documento NIF da solicitação %s não movido: %v", s.ID, errProv)
-		} else {
-			dir := fmt.Sprintf("%s/Documentação formal", codigoAcademia)
-			destino := fmt.Sprintf("%s/alvara_%s.pdf", dir, codigoAcademia)
-			if err := provider.EnsureDir(dir); err == nil {
-				if err := provider.Move(*s.AlvaraPath, destino); err == nil {
-					moveuDocumento = true
-				} else {
-					log.Printf("[WARN] documento NIF da solicitação %s não movido para %s: %v", s.ID, codigoAcademia, err)
-				}
-			}
-		}
-		if moveuDocumento {
-			if _, err := client.DB().ExecContext(ctx, `UPDATE solicitacoes_cadastro_academia SET alvara_path = NULL WHERE id = $1`, s.ID); err != nil {
-				log.Printf("[WARN] solicitação %s: alvara_path não limpo: %v", s.ID, err)
-			}
-			if err := apoio.RegistrarDocumentoNIFAnexado(ctx, client, audit, academia.ID, codigoAcademia, "admin:"+adminID.String()); err != nil {
-				log.Printf("[WARN] documento NIF de %s movido mas não registado como anexado: %v", codigoAcademia, err)
-			}
-		}
-	}
-
-	// 6. Avisa a instituição. Só a solicitação sem senha própria recebe credenciais temporárias
+	// 5. Avisa a instituição. Só a solicitação sem senha própria recebe credenciais temporárias
 	// por e-mail (a falha não desfaz a aprovação: reenvio pelo FPP).
 	var credenciais any
 	if !senhaPropria {
@@ -541,14 +442,9 @@ func AprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 	apoio.RegistrarAcaoAdmin(c, adminID, "aprovar_solicitacao_cadastro_academia", map[string]interface{}{
 		"solicitacao_id": s.ID.String(), "academia_id": academia.ID.String(), "codigo_academia": codigoAcademia,
 	})
-	statusNIF := apoio.DocumentoNIFStatus(ctx, client, codigoAcademia, req.NIF)
 	resp := gin.H{
 		"message": "solicitação aprovada; academia criada e ativa", "codigo_academia": codigoAcademia, "credenciais": credenciais, "senha_definida_pela_academia": senhaPropria,
-		"data":                 gin.H{"id": academia.ID, "nome": req.Nome, "codigo_academia": codigoAcademia},
-		"documento_nif_status": statusNIF,
-	}
-	if statusNIF == apoio.DocumentoNIFPendente {
-		resp["documento_nif_rotulo"] = apoio.RotuloDocumentoNIFPendente
+		"data": gin.H{"id": academia.ID, "nome": req.Nome, "codigo_academia": codigoAcademia},
 	}
 	c.JSON(http.StatusOK, resp)
 }

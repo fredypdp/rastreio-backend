@@ -85,7 +85,7 @@ func (p *EstudanteProjection) Handle(event db.Event) error {
 		return p.handleEstudanteDeletado(event)
 	case "EstudanteReintegrado":
 		return p.handleEstudanteReintegrado(event)
-	case "DadosPessoaisAtualizados", "NomeEstudanteAlteradoPorSolicitacao", "BilheteIdentidadeEstudanteAlteradoPorSolicitacao", "BilheteIdentidadeEstudanteAlteradoDiretamente", "BilheteIdentidadeEncarregadoAlteradoPorSolicitacao", "DataNascimentoEstudanteAlteradaPorSolicitacao", "TelefoneEncarregadoAlterado":
+	case "DadosPessoaisAtualizados", "NomeEstudanteAlteradoPorSolicitacao", "BilheteIdentidadeEstudanteAlteradoPorSolicitacao", "BilheteIdentidadeEstudanteAlteradoDiretamente", "BilheteIdentidadeEncarregadoAlteradoPorSolicitacao", "PassaporteEstudanteAlteradoPorSolicitacao", "PassaporteEstudanteAlteradoDiretamente", "DataNascimentoEstudanteAlteradaPorSolicitacao", "TelefoneEncarregadoAlterado":
 		return p.handleDadosPessoaisAtualizados(event)
 	case "DadosAcademicosAtualizados":
 		return p.handleDadosAcademicosAtualizados(event)
@@ -233,7 +233,7 @@ func (p *EstudanteProjection) applyEstudanteCriadoComVinculo(
 		Nome                     string                                   `json:"Nome"`
 		CodigoEstudante          string                                   `json:"CodigoEstudante"`
 		BilheteIdentidade        *string                                  `json:"BilheteIdentidade"`
-		BilheteIdentidadeResp    *string                                  `json:"BilheteIdentidadeResp"`
+		Passaporte               *string                                  `json:"Passaporte"`
 		Genero                   string                                   `json:"Genero"`
 		DataNascimento           time.Time                                `json:"DataNascimento"`
 		StatusEscolarFundamental string                                   `json:"StatusEscolarFundamental"`
@@ -253,7 +253,10 @@ func (p *EstudanteProjection) applyEstudanteCriadoComVinculo(
 	if err := json.Unmarshal(event.Payload, &payload); err != nil {
 		return fmt.Errorf("handleEstudanteCriadoComVinculo: parse error: %w", err)
 	}
-	applyEstudantePayloadHistoricalNames(event.Payload, nil, &payload.BilheteIdentidadeResp, &payload.Documentos)
+	applyEstudantePayloadHistoricalNames(event.Payload, nil, &payload.Documentos)
+	// Parte 9: o documento do encarregado é da conta dele; eventos antigos que o
+	// levam não voltam a gravá-lo no estudante.
+	delete(payload.Documentos, aggregates.CampoArquivoBIEncarregado)
 
 	if payload.StatusGeral == "" {
 		payload.StatusGeral = "ativo"
@@ -322,7 +325,7 @@ func (p *EstudanteProjection) applyEstudanteCriadoComVinculo(
 	_, err = p.client.DB().Exec(`
 		INSERT INTO projection_estudantes (
 			id, nome, codigo_estudante,
-			bilhete_identidade, bilhete_identidade_encarregado, genero,
+			bilhete_identidade, passaporte, genero,
 			data_nascimento,
 			status, status_escolar_fundamental, status_escolar_medio, status_superior,
 			ano_escolar_fundamental, ano_escolar_medio, ano_superior, semestre_atual, curso_medio_id, curso_superior_id,
@@ -339,7 +342,7 @@ func (p *EstudanteProjection) applyEstudanteCriadoComVinculo(
 			nome                           = EXCLUDED.nome,
 			codigo_estudante               = EXCLUDED.codigo_estudante,
 			bilhete_identidade             = EXCLUDED.bilhete_identidade,
-			bilhete_identidade_encarregado = EXCLUDED.bilhete_identidade_encarregado,
+			passaporte                     = EXCLUDED.passaporte,
 			genero                         = EXCLUDED.genero,
 			data_nascimento                = EXCLUDED.data_nascimento,
 			status                         = EXCLUDED.status,
@@ -360,7 +363,7 @@ func (p *EstudanteProjection) applyEstudanteCriadoComVinculo(
 			documentos                     = EXCLUDED.documentos
 	`,
 		event.AggregateID, payload.Nome, payload.CodigoEstudante,
-		payload.BilheteIdentidade, payload.BilheteIdentidadeResp, payload.Genero,
+		payload.BilheteIdentidade, payload.Passaporte, payload.Genero,
 		payload.DataNascimento,
 		payload.StatusEscolarFundamental, payload.StatusEscolarMedio, payload.StatusSuperior,
 		payload.AnoEscolar, payload.AnoEscolarMedio, payload.AnoSuperior, payload.SemestreAtual,
@@ -648,20 +651,17 @@ func (p *EstudanteProjection) handleEstudanteReintegrado(event db.Event) error {
 
 func (p *EstudanteProjection) handleDadosPessoaisAtualizados(event db.Event) error {
 	var payload struct {
-		Nome                  *string    `json:"Nome"`
-		BilheteIdentidade     *string    `json:"BilheteIdentidade"`
-		BilheteIdentidadeResp *string    `json:"BilheteIdentidadeResp"`
-		DataNascimento        *time.Time `json:"DataNascimento"`
+		Nome              *string    `json:"Nome"`
+		BilheteIdentidade *string    `json:"BilheteIdentidade"`
+		Passaporte        *string    `json:"Passaporte"`
+		DataNascimento    *time.Time `json:"DataNascimento"`
 		// DocumentoBI (Tarefa 98): presente somente quando o evento de
 		// origem é BilheteIdentidadeEstudanteAlteradoPorSolicitacao com
 		// documento anexo — substitui Documentos["bi_estudante"] na
 		// projeção, espelhando applyDadosPessoaisAtualizados no aggregate.
 		DocumentoBI *aggregates.DocumentoMatricula `json:"DocumentoBI"`
-		// DocumentoBIEncarregado: presente somente quando o evento de
-		// origem é BilheteIdentidadeEncarregadoAlteradoPorSolicitacao com
-		// documento anexo — substitui Documentos["bi_encarregado"] na
-		// projeção, espelhando applyDadosPessoaisAtualizados no aggregate.
-		DocumentoBIEncarregado *aggregates.DocumentoMatricula `json:"DocumentoBIEncarregado"`
+		// DocumentoPassaporte: documento do passaporte anexado (Parte 9).
+		DocumentoPassaporte *aggregates.DocumentoMatricula `json:"DocumentoPassaporte"`
 	}
 	if err := json.Unmarshal(event.Payload, &payload); err != nil {
 		return fmt.Errorf("handleDadosPessoaisAtualizados: parse error: %w", err)
@@ -677,14 +677,19 @@ func (p *EstudanteProjection) handleDadosPessoaisAtualizados(event db.Event) err
 		idx++
 	}
 	// 2B-5: o contato (e-mail, telefones) não é projetado: vive em estudante_cadastro.
+	// Parte 9: cada pessoa tem BI ou passaporte; definir um retira o outro (e o
+	// documento dele). Uma coluna só pode ter uma atribuição por UPDATE.
+	documentosExpr := "documentos"
 	if payload.BilheteIdentidade != nil {
-		setClauses = append(setClauses, fmt.Sprintf("bilhete_identidade = $%d", idx))
+		setClauses = append(setClauses, fmt.Sprintf("bilhete_identidade = $%d", idx), "passaporte = NULL")
 		args = append(args, *payload.BilheteIdentidade)
+		documentosExpr = "(" + documentosExpr + " - 'passaporte_estudante')"
 		idx++
 	}
-	if payload.BilheteIdentidadeResp != nil {
-		setClauses = append(setClauses, fmt.Sprintf("bilhete_identidade_encarregado = $%d", idx))
-		args = append(args, *payload.BilheteIdentidadeResp)
+	if payload.Passaporte != nil {
+		setClauses = append(setClauses, fmt.Sprintf("passaporte = $%d", idx), "bilhete_identidade = NULL")
+		args = append(args, *payload.Passaporte)
+		documentosExpr = "(" + documentosExpr + " - 'bi_estudante')"
 		idx++
 	}
 	if payload.DataNascimento != nil {
@@ -692,28 +697,18 @@ func (p *EstudanteProjection) handleDadosPessoaisAtualizados(event db.Event) err
 		args = append(args, *payload.DataNascimento)
 		idx++
 	}
-	// DocumentoBI e DocumentoBIEncarregado, quando presentes, acumulam-se
-	// numa ÚNICA expressão/atribuição à coluna documentos (em vez de dois
-	// setClauses independentes) — um UPDATE não pode ter duas atribuições
-	// separadas à mesma coluna. Na prática os dois nunca vêm preenchidos no
-	// mesmo evento hoje (vêm de solicitações de campos diferentes), mas a
-	// combinação abaixo é segura mesmo se isso mudar no futuro.
-	documentosExpr := "documentos"
-	if payload.DocumentoBI != nil {
-		docJSON, err := json.Marshal(payload.DocumentoBI)
-		if err != nil {
-			return fmt.Errorf("handleDadosPessoaisAtualizados: falha ao serializar DocumentoBI: %w", err)
+	for _, d := range []struct {
+		campo string
+		doc   *aggregates.DocumentoMatricula
+	}{{aggregates.CampoArquivoBIEstudante, payload.DocumentoBI}, {aggregates.CampoArquivoPassaporteEstudante, payload.DocumentoPassaporte}} {
+		if d.doc == nil {
+			continue
 		}
-		documentosExpr += fmt.Sprintf(" || jsonb_build_object('bi_estudante', $%d::jsonb)", idx)
-		args = append(args, string(docJSON))
-		idx++
-	}
-	if payload.DocumentoBIEncarregado != nil {
-		docJSON, err := json.Marshal(payload.DocumentoBIEncarregado)
+		docJSON, err := json.Marshal(d.doc)
 		if err != nil {
-			return fmt.Errorf("handleDadosPessoaisAtualizados: falha ao serializar DocumentoBIEncarregado: %w", err)
+			return fmt.Errorf("handleDadosPessoaisAtualizados: falha ao serializar documento: %w", err)
 		}
-		documentosExpr += fmt.Sprintf(" || jsonb_build_object('bi_encarregado', $%d::jsonb)", idx)
+		documentosExpr += fmt.Sprintf(" || jsonb_build_object('%s', $%d::jsonb)", d.campo, idx)
 		args = append(args, string(docJSON))
 		idx++
 	}
@@ -1068,7 +1063,7 @@ type EstudanteDTO struct {
 	TelefoneEncarregadoVerificado bool                                     `json:"telefone_encarregado_verificado"`
 	EmailVerificado               bool                                     `json:"email_verificado"`
 	BilheteIdentidade             *string                                  `json:"bilhete_identidade,omitempty"`
-	BilheteIdentidadeResp         *string                                  `json:"bilhete_identidade_encarregado,omitempty"`
+	Passaporte                    *string                                  `json:"passaporte,omitempty"`
 	Genero                        string                                   `json:"genero"`
 	DataNascimento                time.Time                                `json:"data_nascimento"`
 	CodigoAcademia                *string                                  `json:"codigo_academia,omitempty"`
@@ -1090,7 +1085,7 @@ type EstudanteDTO struct {
 
 const estudanteCols = `
 	id, nome, codigo_estudante, cad.email, cad.telefone, COALESCE(cad.telefone_verificado, FALSE), cad.telefone_encarregado, COALESCE(cad.telefone_encarregado_verificado, FALSE), COALESCE(email_verificado, FALSE),
-	bilhete_identidade, bilhete_identidade_encarregado, genero,
+	bilhete_identidade, passaporte, genero,
 	data_nascimento,
 	codigo_academia, status, status_escolar_fundamental, status_escolar_medio, status_superior,
 	ano_escolar_fundamental, ano_escolar_medio, ano_superior, semestre_atual, curso_medio_id, curso_superior_id,
@@ -1102,7 +1097,7 @@ func scanEstudante(row *sql.Row) (*EstudanteDTO, error) {
 	var documentosRaw []byte
 	err := row.Scan(
 		&e.ID, &e.Nome, &e.CodigoEstudante, &e.Email, &e.Telefone, &e.TelefoneVerificado, &e.TelefoneEncarregado, &e.TelefoneEncarregadoVerificado, &e.EmailVerificado,
-		&e.BilheteIdentidade, &e.BilheteIdentidadeResp, &e.Genero,
+		&e.BilheteIdentidade, &e.Passaporte, &e.Genero,
 		&e.DataNascimento,
 		&e.CodigoAcademia, &e.Status, &e.StatusEscolarFundamental, &e.StatusEscolarMedio, &e.StatusSuperior,
 		&e.AnoEscolar, &e.AnoEscolarMedio, &e.AnoSuperior, &e.SemestreAtual, &e.CursoMedioID, &e.CursoSuperiorID,
@@ -1125,7 +1120,7 @@ func scanEstudanteRows(rows *sql.Rows) ([]EstudanteDTO, error) {
 		var documentosRaw []byte
 		if err := rows.Scan(
 			&e.ID, &e.Nome, &e.CodigoEstudante, &e.Email, &e.Telefone, &e.TelefoneVerificado, &e.TelefoneEncarregado, &e.TelefoneEncarregadoVerificado, &e.EmailVerificado,
-			&e.BilheteIdentidade, &e.BilheteIdentidadeResp, &e.Genero,
+			&e.BilheteIdentidade, &e.Passaporte, &e.Genero,
 			&e.DataNascimento,
 			&e.CodigoAcademia, &e.Status, &e.StatusEscolarFundamental, &e.StatusEscolarMedio, &e.StatusSuperior,
 			&e.AnoEscolar, &e.AnoEscolarMedio, &e.AnoSuperior, &e.SemestreAtual, &e.CursoMedioID, &e.CursoSuperiorID,
@@ -1222,31 +1217,26 @@ func decodeDocumentosEstudante(raw []byte) map[string]aggregates.DocumentoMatric
 	return normalizeDocumentoEncarregadoKey(docs)
 }
 
+// normalizeDocumentoEncarregadoKey retira dos documentos do estudante o
+// documento do encarregado que eventos antigos ainda levam: desde a Parte 9 ele
+// pertence à conta do encarregado.
 func normalizeDocumentoEncarregadoKey(documentos map[string]aggregates.DocumentoMatricula) map[string]aggregates.DocumentoMatricula {
 	if documentos == nil {
 		return nil
 	}
-	if doc, ok := documentos["bi_responsavel"]; ok {
-		if _, exists := documentos["bi_encarregado"]; !exists {
-			documentos["bi_encarregado"] = doc
-		}
-		delete(documentos, "bi_responsavel")
-	}
+	delete(documentos, "bi_responsavel")
+	delete(documentos, aggregates.CampoArquivoBIEncarregado)
 	return documentos
 }
 
-func applyEstudantePayloadHistoricalNames(payloadBytes []byte, telefoneEncarregado **string, bilheteEncarregado **string, documentos *map[string]aggregates.DocumentoMatricula) {
+func applyEstudantePayloadHistoricalNames(payloadBytes []byte, telefoneEncarregado **string, documentos *map[string]aggregates.DocumentoMatricula) {
 	// Interpreta exclusivamente eventos históricos imutáveis anteriores à mudança de nomenclatura.
 	var historical struct {
-		TelefoneResponsavel          *string `json:"TelefoneResponsavel"`
-		BilheteIdentidadeResponsavel *string `json:"BilheteIdentidadeResponsavel"`
+		TelefoneResponsavel *string `json:"TelefoneResponsavel"`
 	}
 	_ = json.Unmarshal(payloadBytes, &historical)
 	if telefoneEncarregado != nil && *telefoneEncarregado == nil && historical.TelefoneResponsavel != nil {
 		*telefoneEncarregado = historical.TelefoneResponsavel
-	}
-	if bilheteEncarregado != nil && *bilheteEncarregado == nil && historical.BilheteIdentidadeResponsavel != nil {
-		*bilheteEncarregado = historical.BilheteIdentidadeResponsavel
 	}
 	if documentos != nil {
 		*documentos = normalizeDocumentoEncarregadoKey(*documentos)
@@ -1345,28 +1335,6 @@ func (p *EstudanteProjection) GetByBilheteIdentidadePrincipalExcludingID(bilhete
 	))
 }
 
-func (p *EstudanteProjection) GetEscolarByBilheteIdentidadePrincipal(bilhete string) (*EstudanteDTO, error) {
-	return scanEstudante(p.client.DB().QueryRow(
-		`SELECT `+estudanteCols+` FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+db.JoinCadastroEstudante("projection_estudantes.id")+`
-		 WHERE lower(btrim(bilhete_identidade)) = lower(btrim($1))
-		   AND (ano_escolar_fundamental IS NOT NULL OR ano_escolar_medio IS NOT NULL)
-		 LIMIT 1`,
-		bilhete,
-	))
-}
-
-func (p *EstudanteProjection) GetEscolarByBilheteIdentidadePrincipalExcludingID(bilhete string, estudanteID uuid.UUID) (*EstudanteDTO, error) {
-	return scanEstudante(p.client.DB().QueryRow(
-		`SELECT `+estudanteCols+` FROM projection_estudantes`+db.JoinCredenciaisEstudante("projection_estudantes.id")+db.JoinCadastroEstudante("projection_estudantes.id")+`
-		 WHERE lower(btrim(bilhete_identidade)) = lower(btrim($1))
-		   AND (ano_escolar_fundamental IS NOT NULL OR ano_escolar_medio IS NOT NULL)
-		   AND id <> $2
-		 LIMIT 1`,
-		bilhete,
-		estudanteID,
-	))
-}
-
 func (p *EstudanteProjection) CountByCurso(cursoID uuid.UUID) (int, error) {
 	var count int
 	err := p.client.DB().QueryRow(
@@ -1443,5 +1411,26 @@ func (p *EstudanteProjection) CountActiveByFundamentalAnos(codigoAcademia string
 func (p *EstudanteProjection) BilheteIdentidadeExists(bilhete, excluirCodigoEstudante string) (bool, error) {
 	var exists bool
 	err := p.client.DB().QueryRow(`SELECT EXISTS(SELECT 1 FROM projection_estudantes WHERE lower(btrim(bilhete_identidade)) = lower(btrim($1)) AND codigo_estudante <> $2)`, bilhete, excluirCodigoEstudante).Scan(&exists)
+	return exists, err
+}
+
+// PassaporteExists diz se o passaporte já é de outro estudante.
+func (p *EstudanteProjection) PassaporteExists(passaporte, excluirCodigoEstudante string) (bool, error) {
+	var exists bool
+	err := p.client.DB().QueryRow(`SELECT EXISTS(SELECT 1 FROM projection_estudantes WHERE lower(btrim(passaporte)) = lower(btrim($1)) AND codigo_estudante <> $2)`, passaporte, excluirCodigoEstudante).Scan(&exists)
+	return exists, err
+}
+
+// DocumentoPrincipalDeEstudanteEscolar diz se o número é o documento principal
+// de um estudante do nível escolar (um educando não é o próprio encarregado).
+func (p *EstudanteProjection) DocumentoPrincipalDeEstudanteEscolar(tipo, numero string) (bool, error) {
+	coluna := "bilhete_identidade"
+	if tipo == aggregates.TipoDocumentoPassaporte {
+		coluna = "passaporte"
+	}
+	var exists bool
+	err := p.client.DB().QueryRow(`SELECT EXISTS(SELECT 1 FROM projection_estudantes
+		WHERE lower(btrim(`+coluna+`)) = lower(btrim($1))
+		  AND (ano_escolar_fundamental IS NOT NULL OR ano_escolar_medio IS NOT NULL))`, numero).Scan(&exists)
 	return exists, err
 }

@@ -92,7 +92,13 @@ func init() {
 		"GET /academia/documentos/estudantes/:codigo/:campo/download",
 		"GET /turmas-estudante/:codigo",
 		"GET /academia/documentos-extra",
+		// Plano 2, Parte 9: a academia só abre o documento de encarregado de um
+		// educando atual; a configuração diz se o cadastro oferece passaporte.
+		"GET /academia/encarregados/:codigo/documento", "GET /academia/configuracao/passaporte",
 	)
+	// Plano 2, Parte 15: página de encarregados.
+	exige(EncarregadosVer, "GET /academia/encarregados", "GET /academia/encarregados/:codigo")
+	exige(EstudantesDados, "PUT /academia/encarregados/:codigo/documento")
 	exige(EstudantesCadastrar,
 		"POST /academia/estudante/register", "POST /academia/estudante/register/async",
 		"POST /academia/estudante/:codigo/documentos",
@@ -114,8 +120,8 @@ func init() {
 		"PUT /academia/solicitacoes-edicao-estudante/nome/:codigo/reprovar",
 		"PUT /academia/solicitacoes-edicao-estudante/bilhete-identidade/:codigo/aprovar",
 		"PUT /academia/solicitacoes-edicao-estudante/bilhete-identidade/:codigo/reprovar",
-		"PUT /academia/solicitacoes-edicao-estudante/bilhete-identidade-encarregado/:codigo/aprovar",
-		"PUT /academia/solicitacoes-edicao-estudante/bilhete-identidade-encarregado/:codigo/reprovar",
+		"PUT /academia/solicitacoes-edicao-estudante/passaporte/:codigo/aprovar",
+		"PUT /academia/solicitacoes-edicao-estudante/passaporte/:codigo/reprovar",
 		"PUT /academia/solicitacoes-edicao-estudante/data-nascimento/:codigo/aprovar",
 		"PUT /academia/solicitacoes-edicao-estudante/data-nascimento/:codigo/reprovar",
 		"PUT /academia/estudante/:codigo/encarregado",
@@ -269,9 +275,9 @@ func init() {
 	reservada(
 		"PUT /academia/dados", "PUT /academia/dados/async", "PUT /academia/nivel-escolar",
 		"POST /academia/solicitacoes-nif", "GET /academia/solicitacoes-nif",
-		"GET /academia/documentos", "GET /academia/documentos/academia/:campo/download",
-		"GET /documentos/academias/:codigo/:campo/download", "POST /documentos/academias/:codigo/:campo/upload",
+		"GET /academia/documentos",
 		"GET /academia/permissoes",
+		"PUT /academia/configuracao/passaporte",
 		"POST /academia/secretarios", "GET /academia/secretarios", "GET /academia/secretarios/:id",
 		"PUT /academia/secretarios/:id", "PUT /academia/secretarios/:id/ativar",
 		"PUT /academia/secretarios/:id/desativar", "DELETE /academia/secretarios/:id",

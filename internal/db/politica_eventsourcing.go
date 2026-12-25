@@ -138,6 +138,8 @@ var EventosEventSourcingAprovados = setDe(
 	"NomeEstudanteAlteradoPorSolicitacao", "BilheteIdentidadeEstudanteAlteradoPorSolicitacao",
 	"BilheteIdentidadeEstudanteAlteradoDiretamente", "BilheteIdentidadeEncarregadoAlteradoPorSolicitacao",
 	"DataNascimentoEstudanteAlteradaPorSolicitacao",
+	// Plano 2, Parte 9: o passaporte é dado crítico do estudante, como o BI.
+	"PassaporteEstudanteAlteradoPorSolicitacao", "PassaporteEstudanteAlteradoDiretamente",
 
 	// ── Academia: ano letivo e solicitação de alteração de NIF ──
 	// O ano letivo condiciona a validade das notas e das faltas, e finalizar
@@ -251,10 +253,12 @@ var (
 		"EncarregadoEducandoVinculado":    true,
 		"EncarregadoEducandoDesvinculado": true,
 		"EncarregadoRelacaoAtualizada":    true,
-		"ProfessorVinculoAtribuido":       true,
-		"ProfessorVinculoRemovido":        true,
-		"ProfessorDisciplinaAtribuida":    true,
-		"ProfessorDisciplinaRemovida":     true,
+		// Parte 9 (Plano 2): comando CRUD do documento do encarregado.
+		"EncarregadoDocumentoDefinido": true,
+		"ProfessorVinculoAtribuido":    true,
+		"ProfessorVinculoRemovido":     true,
+		"ProfessorDisciplinaAtribuida": true,
+		"ProfessorDisciplinaRemovida":  true,
 
 		// ── 2B-4, grupo 3: academia ──
 		// Ciclo de vida, dados, NIF, cursos e documentos obrigatórios da academia
@@ -311,7 +315,9 @@ var TabelasCRUD = []string{
 	// Tarefa 148: credenciais pendentes (demonstração) e guias de avaliação final.
 	"credenciais_envio_pendente", "guias_avaliacao_final",
 	// Tarefa 149: solicitações de cadastro de academia e documento NIF anexado.
-	"solicitacoes_cadastro_academia", "academia_documento_nif",
+	"solicitacoes_cadastro_academia",
+	// Parte 27: inventário dos PDFs de alvará que ficaram sem uso no armazenamento.
+	"arquivos_alvara_sem_uso",
 	// 2B-4, grupo 1: administradores (registro oficial; o nome é histórico).
 	TabelaAdmins,
 	// 2B-4, grupo 2: contas de pessoa, vínculos de professor e educandos.
@@ -327,6 +333,9 @@ var TabelasCRUD = []string{
 	"facturacao_emissores", "facturacao_documentos", "facturacao_envios_email",
 	// Parte 13 (regra 21): períodos de vínculo do professor e do secretário com a academia.
 	TabelaVinculosConta,
+	// Plano 2, Parte 9: documento do encarregado a resolver (migração) e
+	// configuração de documentos da academia.
+	"encarregado_documentos_a_resolver", "academia_config_documentos",
 }
 
 const (

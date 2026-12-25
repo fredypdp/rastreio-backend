@@ -1,29 +1,21 @@
 package documentos
 
 import (
-	"bytes"
 	"database/sql"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
-	"spuri/internal/db"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/middleware"
-	"spuri/internal/storage"
 	"spuri/internal/utils"
 )
 
 func estudanteDocumentoProprioDownloadURL(campo string) string {
 	return fmt.Sprintf("/estudante/documentos/%s/download", campo)
-}
-
-func academiaDocumentoProprioDownloadURL(campo string) string {
-	return fmt.Sprintf("/academia/documentos/academia/%s/download", campo)
 }
 
 func academiaEstudanteDocumentoDownloadURL(codigoEstudante, campo string) string {
@@ -116,7 +108,6 @@ func ListarDocumentosAcademia(c *gin.Context) {
 			"academia": gin.H{
 				"codigo_academia": academia.CodigoAcademia,
 				"nome":            academia.Nome,
-				"documentos":      documentosComDownloadAcademiaPropria(academia.CodigoAcademia),
 			},
 			"estudantes":       estudantesDocs,
 			"total_estudantes": len(estudantesDocs),
@@ -142,30 +133,6 @@ func DownloadMeuDocumentoEstudante(c *gin.Context) {
 		return
 	}
 	streamDocumentoEstudante(c, estudante.CodigoEstudante, strings.TrimSpace(c.Param("campo")))
-}
-
-// DownloadDocumentoAcademiaPropria streams the authenticated academy's own
-// formal document. Admins may use codigo_academia as a query parameter.
-func DownloadDocumentoAcademiaPropria(c *gin.Context) {
-	codigoAcademia := strings.TrimSpace(c.Query("codigo_academia"))
-	userType, _ := middleware.GetUserType(c)
-	if userType == "academia" {
-		userID, _ := middleware.GetUserID(c)
-		academia, err := apoio.GetAcademiaProjection(c).GetByID(userID)
-		if err != nil {
-			utils.RespondWithInternalError(c, err)
-			return
-		}
-		if academia == nil {
-			utils.RespondWithNotFoundError(c, "academia")
-			return
-		}
-		codigoAcademia = academia.CodigoAcademia
-	} else if codigoAcademia == "" {
-		utils.RespondWithValidationError(c, fmt.Errorf("codigo_academia é obrigatório para administradores"))
-		return
-	}
-	streamDocumentoAcademiaPorCodigo(c, codigoAcademia, strings.TrimSpace(c.Param("campo")))
 }
 
 func DownloadDocumentoEstudanteAcademia(c *gin.Context) {
@@ -231,120 +198,6 @@ func streamDocumentoSolicitacaoEdicao(c *gin.Context, codigoSolicitacao string, 
 	apoio.StreamDocumento(c, "documento_"+sol.Campo, doc)
 }
 
-// DownloadDocumentoAcademia streams formal academy documents, such as the
-// alvará uploaded at registration, through the backend-owned storage boundary.
-func DownloadDocumentoAcademia(c *gin.Context) {
-	streamDocumentoAcademiaPorCodigo(c, strings.TrimSpace(c.Param("codigo")), strings.TrimSpace(c.Param("campo")))
-}
-
-func streamDocumentoAcademiaPorCodigo(c *gin.Context, codigoAcademia, campo string) {
-	if strings.ToLower(campo) != "alvara" {
-		utils.RespondWithNotFoundError(c, "documento")
-		return
-	}
-
-	academia, err := apoio.GetAcademiaProjection(c).GetByCodigo(codigoAcademia)
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-	if academia == nil {
-		utils.RespondWithNotFoundError(c, "academia")
-		return
-	}
-	if !canAccessAcademiaDocument(c, academia.CodigoAcademia) {
-		utils.RespondWithForbiddenError(c, "sem permissão para baixar documento desta academia")
-		return
-	}
-
-	path := fmt.Sprintf("%s/Documentação formal/alvara_%s.pdf", academia.CodigoAcademia, academia.CodigoAcademia)
-	apoio.StreamDocumento(c, campo, aggregates.DocumentoMatricula{
-		Path:        path,
-		FileURL:     path,
-		DownloadURL: apoio.AcademiaDocumentoDownloadURL(academia.CodigoAcademia, campo),
-	})
-}
-
-// UploadDocumentoAcademia permite anexar — ou substituir — um documento
-// formal da academia (hoje apenas "alvara") depois do cadastro, quando ele
-// não foi enviado no momento do registo (POST /dominis/academia/cadastro ou
-// POST /academia/cadastro, ambos com alvara agora opcional). Apenas a própria
-// academia dona do codigo_academia pode enviá-lo; admins mantêm acesso somente
-// para download. Reenviar para uma academia que já tem alvara substitui o
-// arquivo existente (mesmo path determinístico usado no cadastro e no download).
-func UploadDocumentoAcademia(c *gin.Context) {
-	codigoAcademia := strings.TrimSpace(c.Param("codigo"))
-	campo := strings.TrimSpace(c.Param("campo"))
-	if strings.ToLower(campo) != "alvara" {
-		utils.RespondWithNotFoundError(c, "documento")
-		return
-	}
-
-	academia, err := apoio.GetAcademiaProjection(c).GetByCodigo(codigoAcademia)
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-	if academia == nil {
-		utils.RespondWithNotFoundError(c, "academia")
-		return
-	}
-	if !canUploadAcademiaDocument(c, academia.CodigoAcademia) {
-		utils.RespondWithForbiddenError(c, "apenas a própria academia pode enviar ou atualizar este documento")
-		return
-	}
-
-	fh, err := c.FormFile("alvara")
-	if err != nil {
-		utils.RespondWithValidationError(c, fmt.Errorf("alvara é obrigatório"))
-		return
-	}
-	alvaraPDF, err := apoio.ReadAndValidatePDF("alvara", fh)
-	if err != nil {
-		utils.RespondWithValidationError(c, err)
-		return
-	}
-
-	provider := apoio.GetStorageProvider(c)
-	if provider == nil {
-		p, err := storage.NewStorageProvider()
-		if err != nil {
-			utils.RespondWithError(c, http.StatusServiceUnavailable, err.Error(), err)
-			return
-		}
-		provider = p
-	}
-
-	dir := fmt.Sprintf("%s/Documentação formal", academia.CodigoAcademia)
-	if err := provider.EnsureDir(dir); err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-	path := fmt.Sprintf("%s/alvara_%s.pdf", dir, academia.CodigoAcademia)
-	// Delete-then-upload garante substituição limpa caso já exista um alvara
-	// no mesmo path (correção de um envio anterior); ErrNotFound (primeiro
-	// envio) é ignorado de propósito, mesmo padrão usado no resto do pacote.
-	_ = provider.Delete(path)
-	if _, err := provider.Upload(path, bytes.NewReader(alvaraPDF.Data), alvaraPDF.Size); err != nil {
-		utils.RespondWithInternalError(c, fmt.Errorf("falha no upload do alvara: %w", err))
-		return
-	}
-	// Tarefa 149: com o PDF anexado, a "anexação do documento NIF pendente" deixa de valer.
-	// Falha ao registrar não desfaz o upload (o arquivo já está guardado); só é registada.
-	userID, _ := middleware.GetUserID(c)
-	userType, _ := middleware.GetUserType(c)
-	if err := apoio.RegistrarDocumentoNIFAnexado(c.Request.Context(), apoio.GetDbClient(c), db.AuditContext{UserID: userID.String(), UserType: userType, IP: c.ClientIP()}, academia.ID, academia.CodigoAcademia, userType+":"+userID.String()); err != nil {
-		log.Printf("[WARN] documento NIF de %s enviado mas não registado como anexado: %v", academia.CodigoAcademia, err)
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"message":              "alvará enviado com sucesso",
-		"documento_nif_status": apoio.DocumentoNIFAnexado,
-		"codigo_academia":      academia.CodigoAcademia,
-		"download_url":         apoio.AcademiaDocumentoDownloadURL(academia.CodigoAcademia, "alvara"),
-	})
-}
-
 func canAccessEstudanteDocument(c *gin.Context, estudanteID string, codigoAcademia *string) bool {
 	userType, _ := middleware.GetUserType(c)
 	userID, _ := middleware.GetUserID(c)
@@ -362,33 +215,6 @@ func canAccessEstudanteDocument(c *gin.Context, estudanteID string, codigoAcadem
 	default:
 		return false
 	}
-}
-
-func canAccessAcademiaDocument(c *gin.Context, codigoAcademia string) bool {
-	userType, _ := middleware.GetUserType(c)
-	if userType == "admin" {
-		return true
-	}
-	if userType != "academia" {
-		return false
-	}
-	userID, _ := middleware.GetUserID(c)
-	academia, _ := apoio.GetAcademiaProjection(c).GetByID(userID)
-	return academia != nil && academia.CodigoAcademia == codigoAcademia
-}
-
-// canUploadAcademiaDocument, diferente de canAccessAcademiaDocument, NÃO
-// concede acesso a admin: enviar/substituir um documento formal da academia
-// (ex.: alvará) é uma escrita nos dados da própria academia, exclusiva dela
-// — admin pode consultar (canAccessAcademiaDocument), mas não alterar.
-func canUploadAcademiaDocument(c *gin.Context, codigoAcademia string) bool {
-	userType, _ := middleware.GetUserType(c)
-	if userType != "academia" {
-		return false
-	}
-	userID, _ := middleware.GetUserID(c)
-	academia, _ := apoio.GetAcademiaProjection(c).GetByID(userID)
-	return academia != nil && academia.CodigoAcademia == codigoAcademia
 }
 
 func canAccessSolicitacaoEdicaoDocument(c *gin.Context, codigoEstudante, codigoAcademia string) bool {
@@ -443,12 +269,6 @@ func documentoCorrespondeEscopo(doc aggregates.DocumentoMatricula, nivel, anoAca
 		return false
 	}
 	return true
-}
-
-func documentosComDownloadAcademiaPropria(codigoAcademia string) map[string]aggregates.DocumentoMatricula {
-	return apoio.DocumentosComDownloadAcademiaComURL(codigoAcademia, func(campo string) string {
-		return academiaDocumentoProprioDownloadURL(campo)
-	})
 }
 
 func documentosComDownloadEstudanteProprio(documentos map[string]aggregates.DocumentoMatricula) map[string]aggregates.DocumentoMatricula {

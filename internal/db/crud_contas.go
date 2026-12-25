@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -41,6 +42,8 @@ const (
 var (
 	// ErrEmailContaEmUso: o e-mail novo já pertence a outra conta de pessoa.
 	ErrEmailContaEmUso = errors.New("e-mail já pertence a outra conta")
+	// ErrDocumentoEncarregadoEmUso: o BI/passaporte já é de outro encarregado.
+	ErrDocumentoEncarregadoEmUso = errors.New("este documento de identificação já pertence a outro encarregado")
 	// ErrContaTipoDiferente: o id existe, mas é de outro tipo de conta.
 	errContaTipoDiferente = errors.New("a conta é de outro tipo")
 )
@@ -72,11 +75,30 @@ type linhaConta struct {
 	CreatedAt      time.Time      `db:"created_at"`
 	Version        int            `db:"version"`
 	DeletadoPor    sql.NullString `db:"deletado_por"`
+	// Parte 9: documento de identificação do encarregado.
+	DocumentoTipo    sql.NullString `db:"documento_tipo"`
+	DocumentoNumero  sql.NullString `db:"documento_numero"`
+	DocumentoArquivo []byte         `db:"documento_arquivo"`
+}
+
+func (l *linhaConta) documento() (*aggregates.DocumentoIdentificacao, error) {
+	if !l.DocumentoTipo.Valid {
+		return nil, nil
+	}
+	d := &aggregates.DocumentoIdentificacao{Tipo: l.DocumentoTipo.String, Numero: l.DocumentoNumero.String}
+	if len(l.DocumentoArquivo) > 0 {
+		var a aggregates.DocumentoMatricula
+		if err := json.Unmarshal(l.DocumentoArquivo, &a); err != nil {
+			return nil, fmt.Errorf("documento do encarregado: %w", err)
+		}
+		d.Arquivo = &a
+	}
+	return d, nil
 }
 
 const colunasConta2B4 = `id, codigo, nome, genero, data_nascimento, email, telefone, status,
 	academia_id::text AS academia_id, codigo_academia, permissoes, criado_por::text AS criado_por,
-	created_at, version, deletado_por::text AS deletado_por`
+	created_at, version, deletado_por::text AS deletado_por, documento_tipo, documento_numero, documento_arquivo`
 
 func (s armazenamentoConta) lerLinha(ctx context.Context, q sqlx.QueryerContext, id uuid.UUID) (*linhaConta, error) {
 	var l linhaConta
@@ -165,6 +187,11 @@ func (s armazenamentoConta) Carregar(ctx context.Context, q sqlx.QueryerContext,
 			a.Disciplinas[d.ID] = aggregates.DisciplinaProfessor{DisciplinaID: d.ID, MateriaID: d.MateriaID, AnoAcademico: d.AnoAcademico}
 		}
 	case *aggregates.Encarregado:
+		doc, err := l.documento()
+		if err != nil {
+			return nil, err
+		}
+		a.Documento = doc
 		var es []struct {
 			EstudanteID     uuid.UUID      `db:"estudante_id"`
 			CodigoEstudante string         `db:"codigo_estudante"`
@@ -216,6 +243,14 @@ func (s armazenamentoConta) Snapshot(ctx context.Context, q sqlx.QueryerContext,
 	}
 	if l.DeletadoPor.Valid {
 		m["deletado_por"] = l.DeletadoPor.String
+	}
+	if doc, err := l.documento(); err != nil {
+		return nil, err
+	} else if doc != nil {
+		m["documento_tipo"], m["documento_numero"] = doc.Tipo, doc.Numero
+		if doc.Arquivo != nil {
+			m["documento_path"] = doc.Arquivo.Path
+		}
 	}
 	return m, nil
 }
@@ -333,6 +368,37 @@ func (s armazenamentoConta) Efeito(ctx context.Context, tx *sqlx.Tx, agg aggrega
 			WHERE encarregado_id = $3 AND desvinculado_em IS NULL`, e.DeletedAt, motivoVinculoContaFora, id)
 		return err
 
+	case *aggregates.EncarregadoDocumentoDefinidoEvent:
+		arquivo, err := json.Marshal(e.Documento.Arquivo)
+		if err != nil {
+			return err
+		}
+		var outro int
+		err = tx.GetContext(ctx, &outro, `SELECT 1 FROM `+tabelaContasPessoa+`
+			WHERE tipo = 'encarregado' AND status <> 'deletado' AND id <> $1
+			  AND documento_tipo = $2 AND lower(btrim(documento_numero)) = lower(btrim($3))`,
+			id, e.Documento.Tipo, e.Documento.Numero)
+		if err == nil {
+			return ErrDocumentoEncarregadoEmUso
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("verificar unicidade do documento: %w", err)
+		}
+		if err := exigeLinha(tx.ExecContext(ctx, `UPDATE `+tabelaContasPessoa+`
+			SET documento_tipo = $1, documento_numero = $2, documento_arquivo = $3, version = version + 1, updated_at = CURRENT_TIMESTAMP
+			WHERE id = $4 AND tipo = 'encarregado' AND status <> 'deletado'`,
+			e.Documento.Tipo, e.Documento.Numero, arquivoParaSQL(e.Documento.Arquivo, arquivo), id)); err != nil {
+			var pqErr *pq.Error
+			if errors.As(err, &pqErr) && pqErr.Constraint == "uq_encarregado_documento" {
+				return ErrDocumentoEncarregadoEmUso
+			}
+			return err
+		}
+		// Os conflitos de migração desta conta ficam resolvidos por quem definiu o documento.
+		_, err = tx.ExecContext(ctx, `UPDATE encarregado_documentos_a_resolver SET resolvido_em = CURRENT_TIMESTAMP
+			WHERE encarregado_id = $1 AND resolvido_em IS NULL`, id)
+		return err
+
 	case *aggregates.SecretarioPermissoesDefinidasEvent:
 		perms := e.Permissoes
 		if perms == nil {
@@ -389,6 +455,14 @@ func (s armazenamentoConta) Efeito(ctx context.Context, tx *sqlx.Tx, agg aggrega
 			WHERE encarregado_id = $3 AND estudante_id = $4 AND desvinculado_em IS NULL`, e.Relacao, e.RelacaoOutro, id, e.EstudanteID))
 	}
 	return fmt.Errorf("comando %T não é tratado pelo armazenamento de %s", ev, s.aggType)
+}
+
+// arquivoParaSQL grava NULL (e não o JSON "null") quando não há arquivo.
+func arquivoParaSQL(a *aggregates.DocumentoMatricula, serializado []byte) any {
+	if a == nil {
+		return nil
+	}
+	return string(serializado)
 }
 
 // encerrarVinculosDoEstudanteTx: a exclusão da conta de um estudante (que
