@@ -65,6 +65,8 @@ func ehContaPessoa(tipo string) bool {
 func rotaDeContaPropria(method, fullPath string) bool {
 	switch method + " " + fullPath {
 	case "POST /logout", "PUT /alterar-senha", "GET /meu-perfil", "PUT /me/email", "PUT /me/telefone",
+		"POST /me/contato/confirmar",
+		"GET /me/telefone/verificacao", "POST /me/telefone/verificacao/solicitar", "POST /me/telefone/verificacao/confirmar",
 		"GET /dois-fatores",
 		"POST /dois-fatores/ativacao/solicitar", "POST /dois-fatores/ativacao/confirmar",
 		"POST /dois-fatores/desativacao/solicitar", "POST /dois-fatores/desativacao/confirmar",

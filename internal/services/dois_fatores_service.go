@@ -49,6 +49,12 @@ const (
 	DoisFatoresFinalidadeAlteracaoPreco = "alteracao_preco"
 	// Parte 11: confirmação da marcação de pagamento manual (cobrança do Spuri) pelo FPP.
 	DoisFatoresFinalidadePagamentoManual = "pagamento_manual"
+	// Plano 1, Parte 22: códigos por SMS (verificação de telefone e recuperação
+	// de senha) e confirmação da troca de contacto no contacto antigo.
+	DoisFatoresFinalidadeVerificacaoTelefone = "verificacao_telefone"
+	DoisFatoresFinalidadeRecuperacaoSMS      = "recuperacao_sms"
+	DoisFatoresFinalidadeTrocaEmail          = "troca_email"
+	DoisFatoresFinalidadeTrocaTelefone       = "troca_telefone"
 
 	// DoisFatoresValidadeCodigo é o tempo de vida de um código.
 	DoisFatoresValidadeCodigo = 10 * time.Minute
@@ -163,11 +169,24 @@ func NewDoisFatoresService(db *sqlx.DB, sender DoisFatoresSender) *DoisFatoresSe
 var regexCodigoSeisDigitos = regexp.MustCompile(`^[0-9]{6}$`)
 
 func finalidadeValida(f string) bool {
-	return f == DoisFatoresFinalidadeAtivacao || f == DoisFatoresFinalidadeDesativacao || f == DoisFatoresFinalidadeLogin || f == DoisFatoresFinalidadeAlteracaoPreco || f == DoisFatoresFinalidadePagamentoManual
+	switch f {
+	case DoisFatoresFinalidadeAtivacao, DoisFatoresFinalidadeDesativacao, DoisFatoresFinalidadeLogin,
+		DoisFatoresFinalidadeAlteracaoPreco, DoisFatoresFinalidadePagamentoManual,
+		DoisFatoresFinalidadeVerificacaoTelefone, DoisFatoresFinalidadeRecuperacaoSMS,
+		DoisFatoresFinalidadeTrocaEmail, DoisFatoresFinalidadeTrocaTelefone:
+		return true
+	}
+	return false
 }
 
+// tipoUsuarioValido: os seis tipos de conta (a tabela já os aceita desde a
+// migration 140; faltavam aqui, e o 2FA deles falhava).
 func tipoUsuarioValido(t string) bool {
-	return t == "admin" || t == "academia" || t == "estudante"
+	switch t {
+	case "admin", "academia", "estudante", "secretario", "professor", "encarregado":
+		return true
+	}
+	return false
 }
 
 // gerarCodigoNumerico devolve um código uniforme entre 000000 e 999999 usando

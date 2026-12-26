@@ -40,14 +40,6 @@ func (p *AnoLetivoAcademiaProjection) TabelasReconstruidas() []string {
 	return []string{"projection_anos_letivos_academia", "projection_anos_letivos_academia_finalizacoes"}
 }
 
-func (p *RemetenteComunicacaoProjection) TabelasReconstruidas() []string {
-	return []string{"projection_remetentes_comunicacao"}
-}
-
-func (p *MensagemComunicacaoProjection) TabelasReconstruidas() []string {
-	return []string{"projection_mensagens_comunicacao"}
-}
-
 // O Rebuild de solicitações de serviço extra não apaga nada: as escritas do
 // Handle são idempotentes (ON CONFLICT DO NOTHING / UPDATE por id).
 func (p *SolicitacaoServicoExtraProjection) TabelasReconstruidas() []string { return nil }

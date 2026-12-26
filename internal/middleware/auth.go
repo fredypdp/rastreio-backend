@@ -167,6 +167,7 @@ func rotaPermitidaEstudanteInativo(method, fullPath string) bool {
 	switch method + " " + fullPath {
 	// Conta
 	case "POST /logout", "PUT /alterar-senha", "PUT /me/email", "PUT /me/telefone",
+		"POST /me/contato/confirmar", "POST /me/telefone/verificacao/solicitar", "POST /me/telefone/verificacao/confirmar",
 		"POST /dois-fatores/ativacao/solicitar", "POST /dois-fatores/ativacao/confirmar",
 		"POST /dois-fatores/desativacao/solicitar", "POST /dois-fatores/desativacao/confirmar":
 		return true

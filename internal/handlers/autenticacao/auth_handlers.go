@@ -3,6 +3,7 @@ package autenticacao
 import (
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -48,6 +49,10 @@ func Login(c *gin.Context) {
 	var req LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.RespondWithValidationError(c, err)
+		return
+	}
+
+	if loginBloqueado(c, req.Usuario) {
 		return
 	}
 
@@ -197,14 +202,17 @@ func Login(c *gin.Context) {
 	// resposta. O motivo real só vai para o log do servidor.
 	if !userFound {
 		log.Printf("[INFO] [Login] Falha de autenticação: usuário não encontrado")
+		registrarFalhaLogin(c, req.Usuario)
 		utils.RespondWithError(c, http.StatusUnauthorized, mensagemCredenciaisInvalidas, nil)
 		return
 	}
 	if bcryptErr != nil {
 		log.Printf("[INFO] [Login] Falha de autenticação: senha incorreta (tipo %s)", userType)
+		registrarFalhaLogin(c, req.Usuario)
 		utils.RespondWithError(c, http.StatusUnauthorized, mensagemCredenciaisInvalidas, nil)
 		return
 	}
+	limitadorLoginOrigem.limpar(c.ClientIP() + "|" + strings.ToLower(strings.TrimSpace(req.Usuario)))
 	// Senha correta: só agora é seguro dizer que o e-mail ainda não foi verificado.
 	if emailNaoVerificado {
 		log.Printf("[INFO] [Login] %s tentou login com e-mail não verificado", userType)

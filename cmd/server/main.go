@@ -44,6 +44,7 @@ import (
 	"spuri/internal/middleware"
 	"spuri/internal/modulos"
 	"spuri/internal/monitoring"
+	"spuri/internal/notificacoes"
 	"spuri/internal/projections"
 	"spuri/internal/services"
 	"spuri/internal/storage"
@@ -102,6 +103,8 @@ func main() {
 	defer recalculoWorker.Stop()
 	initReconciliacao(ctx)
 	initFacturacao(ctx)
+	// Parte 21: fila de notificações e tarefas agendadas (sem polling).
+	notificacoes.Para(dbClient).Iniciar(ctx)
 
 	if env == "production" {
 		gin.SetMode(gin.ReleaseMode)
@@ -206,8 +209,6 @@ func logStorageProviderStartup(provider storage.StorageProvider) {
 func registrarProjecoes(pm *projections.Manager, client *db.Client) {
 	// ── Tier 1 — sem dependências externas ───────────────────────────────
 	pm.RegisterProjection("anos_letivos_academia", projections.NewAnoLetivoAcademiaProjection(client)) // 2B-4
-	pm.RegisterProjection("remetentes_comunicacao", projections.NewRemetenteComunicacaoProjection(client))
-	pm.RegisterProjection("mensagens_comunicacao", projections.NewMensagemComunicacaoProjection(client))
 	pm.RegisterProjection("solicitacoes_servico_extra", projections.NewSolicitacaoServicoExtraProjection(client))
 
 	// ── Tier 2 — dependem de academias/cursos ────────────────────────────
@@ -369,11 +370,19 @@ func setupRouter() *gin.Engine {
 		}
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
-	router.POST("/login", autenticacao.Login)
+	// Parte 21: limites reais por rota (por origem) nas rotas públicas que podem
+	// disparar e-mail ou SMS. Os limites por conta estão nos próprios handlers.
+	limite := func(intervalo time.Duration, rajada int) gin.HandlerFunc {
+		return middleware.RateLimitMiddleware(middleware.NewRateLimiter(rate.Every(intervalo), rajada, time.Hour))
+	}
+	router.POST("/login", limite(time.Second, 60), autenticacao.Login)
 	// Segunda etapa do login com verificação em duas etapas (tarefa 122). Públicas:
 	// o desafio_id devolvido por POST /login é a prova de que a senha estava correta.
-	router.POST("/login/dois-fatores/verificar", autenticacao.VerificarLoginDoisFatores)
-	router.POST("/login/dois-fatores/reenviar", autenticacao.ReenviarLoginDoisFatores)
+	router.POST("/login/dois-fatores/verificar", limite(3*time.Second, 30), autenticacao.VerificarLoginDoisFatores)
+	router.POST("/login/dois-fatores/reenviar", limite(10*time.Second, 20), autenticacao.ReenviarLoginDoisFatores)
+	// Parte 22: recuperação de senha por SMS (só telefone verificado).
+	router.POST("/telefone/recuperar-senha/solicitar", limite(30*time.Second, 10), autenticacao.SolicitarRecuperacaoSenhaSMS)
+	router.POST("/telefone/recuperar-senha/confirmar", limite(5*time.Second, 20), autenticacao.ConfirmarRecuperacaoSenhaSMS)
 	router.POST("/bootstrap", administradores.BootstrapAdminFPP)
 	// SEC-08 (Tarefa 127): cada cadastro público dispara um e-mail aos admins; o
 	// limite por IP (rajada de 10, reposição de 1 a cada 3 min) trava o envio em
@@ -397,9 +406,9 @@ func setupRouter() *gin.Engine {
 	// estava fora do grupo autenticado e falhava sempre no handler).
 	emailGroup := router.Group("/email")
 	{
-		emailGroup.POST("/verificar-email/:token", autenticacao.VerificarEmail)
-		emailGroup.POST("/recuperar-senha/solicitar", autenticacao.SolicitarRecuperacaoSenha)
-		emailGroup.POST("/recuperar-senha/:token", autenticacao.ResetarSenha)
+		emailGroup.POST("/verificar-email/:token", limite(5*time.Second, 20), autenticacao.VerificarEmail)
+		emailGroup.POST("/recuperar-senha/solicitar", limite(30*time.Second, 10), autenticacao.SolicitarRecuperacaoSenha)
+		emailGroup.POST("/recuperar-senha/:token", limite(5*time.Second, 20), autenticacao.ResetarSenha)
 
 		emailAuthGroup := emailGroup.Group("/")
 		emailAuthGroup.Use(middleware.AuthMiddleware())
@@ -482,6 +491,11 @@ func setupRouter() *gin.Engine {
 		conta.GET("/modulos/ativos", assinaturas.ModulosAtivos)
 		conta.PUT("/me/email", autenticacao.AtualizarMeuEmail)
 		conta.PUT("/me/telefone", autenticacao.AtualizarMeuTelefone)
+		// Parte 22: troca confirmada no contacto antigo e verificação de telefone.
+		conta.POST("/me/contato/confirmar", autenticacao.ConfirmarTrocaContato)
+		conta.GET("/me/telefone/verificacao", autenticacao.ObterVerificacaoTelefone)
+		conta.POST("/me/telefone/verificacao/solicitar", autenticacao.SolicitarVerificacaoTelefone)
+		conta.POST("/me/telefone/verificacao/confirmar", autenticacao.ConfirmarVerificacaoTelefone)
 		// Verificação em duas etapas por e-mail (tarefa 122)
 		conta.GET("/dois-fatores", autenticacao.ObterDoisFatores)
 		conta.POST("/dois-fatores/ativacao/solicitar", autenticacao.SolicitarAtivacaoDoisFatores)
@@ -734,6 +748,10 @@ func setupRouter() *gin.Engine {
 		academia.GET("/modulos/pedidos", assinaturas.ListarPedidosModulos)
 		academia.GET("/modulos/pedidos/:id", assinaturas.ObterPedidoModulo)
 		academia.POST("/modulos/pedidos/:id/cancelar", assinaturas.CancelarPedidoModulo)
+
+		// Parte 21: SMS por evento (módulo Comunicação; só a conta da academia).
+		academia.GET("/notificacoes/configuracao", comunicacao.ObterConfiguracaoNotificacoes)
+		academia.PUT("/notificacoes/configuracao", comunicacao.AtualizarConfiguracaoNotificacoes)
 
 		academia.POST("/secretarios", contas.CriarSecretario)
 		academia.GET("/secretarios", contas.ListarSecretarios)

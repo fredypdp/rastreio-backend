@@ -1,6 +1,7 @@
 package administradores
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/middleware"
+	"spuri/internal/notificacoes"
 	"spuri/internal/services"
 	"spuri/internal/utils"
 )
@@ -564,6 +566,9 @@ func DesativarAdmin(c *gin.Context) {
 		return
 	}
 
+	apoio.Notificar(c, func(ctx context.Context, s *notificacoes.Servico) error {
+		return s.AvisarContaAdmin(ctx, targetID, notificacoes.AdminDesativado, req.Motivo)
+	})
 	apoio.RegistrarAcaoAdmin(c, userID, "admin_desativado", map[string]interface{}{
 		"target_admin_id": targetID.String(),
 		"target_email":    targetAdmin.Email,
@@ -654,6 +659,9 @@ func DeletarAdmin(c *gin.Context) {
 		return
 	}
 
+	apoio.Notificar(c, func(ctx context.Context, s *notificacoes.Servico) error {
+		return s.AvisarContaAdmin(ctx, targetID, notificacoes.AdminDeletado, req.Motivo)
+	})
 	apoio.RegistrarAcaoAdmin(c, userID, "admin_deletado", map[string]interface{}{
 		"target_admin_id": targetID.String(),
 		"target_email":    targetAdmin.Email,
@@ -743,6 +751,11 @@ func AtualizarRoleAdmin(c *gin.Context) {
 		return
 	}
 
+	if roleAnterior != req.NovoRole {
+		apoio.Notificar(c, func(ctx context.Context, s *notificacoes.Servico) error {
+			return s.AvisarContaAdmin(ctx, adminID, notificacoes.AdminRoleAlterada, req.NovoRole)
+		})
+	}
 	apoio.RegistrarAcaoAdmin(c, userID, "admin_role_atualizado", map[string]interface{}{
 		"target_admin_id": adminID.String(),
 		"target_email":    admin.Email,

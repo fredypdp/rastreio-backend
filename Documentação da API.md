@@ -2,7 +2,7 @@
 modificado: 25-12-2026 12:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 11.0.0
+Versão atual: 12.0.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,8 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **12.0.0** | 161 | **Notificações de segurança e conta** (Parte 22 do Plano 1), **breaking**: `PUT /me/email` e `PUT /me/telefone` passam a responder **`202`** (a troca não vale ainda) quando o contacto atual está **verificado**, e exigem `POST /me/contato/confirmar`. Novas: verificação de telefone (`/me/telefone/verificacao...`), recuperação de senha por SMS (`/telefone/recuperar-senha/...`) e avisos por e-mail/SMS (seção 35). Corrigido: o 2FA de secretário, professor e encarregado falhava. Migration `168`. |
+| **11.1.0** | 160 | **Núcleo de notificações** (Parte 21 do Plano 1): fila com idempotência, histórico, SMS por evento configurável pela academia (`/academia/notificacoes/configuracao`, seção 25.6), tarefas agendadas e resumos, limites (`429`) nas rotas públicas e no login. Remetentes e mensagens passam a CRUD. **Corrigido (segurança):** o histórico de SMS guardava a senha temporária; agora guarda só "conteúdo protegido" e a migration `167` apaga o que estava na tabela. |
 | **11.0.0** | 159 | Decisões sobre a Fase 3, **breaking**: **só o próprio encarregado altera o documento dele**. Removida `PUT /academia/encarregados/:codigo/documento`. Sem academias em produção, saem os conflitos de migração: o filtro `documento=conflito`, `sem_encarregado` e `documentos_a_resolver`. Migration `166`. |
 | **10.0.0** | 158 | **Plano 2, Fase 3** (Partes 9, 15, 27 e 31), **breaking**. (1) O documento do encarregado passa para a **conta dele**: saem `bilhete_identidade_encarregado` (cadastro e consultas; agora `encarregado_bilhete_identidade` ou `encarregado_passaporte`), `bi_encarregado` dos documentos do estudante e as rotas de solicitação/decisão do BI do encarregado (404). (2) **Passaporte** como equivalente do BI (seção 34). (3) **Página de encarregados** e permissão `encarregados.ver` (seção 34). (4) Removido o envio/download do **alvará** e os campos `documentos`, `documento_nif_*` das academias. (5) **E-mail do secretário obrigatório**; as credenciais vão por e-mail. Corrigido: e-mail com hífen deixa de ser recusado; mensagens de validação que citavam "bilhete" deixam de ser trocadas por um texto genérico. Migrations `164` e `165`. |
 | **9.0.0** | 157 | **Avaliação final do superior fixa no código** (Parte 3 do Plano 2), **breaking**. Removidas (404): `POST`/`GET`/`PUT`/`DELETE /academia/avaliacao-final/regras`, `POST`/`DELETE /academia/categorias-nota` e os `/async`. `configuracao-status` deixa de devolver `guia-avaliacao-final`, `categorias-superiores` e `regras-superiores`. Novas: `GET /academia/avaliacao-final/disponibilidade` e `GET /dominis/avaliacao-final/sem-mecanismo`. **Limite de faltas sem teto de 500** e passo opcional `limite-faltas` (Parte 35, migration `163`). **Recálculo visível** (Parte 32): `recalculo_pendente`, `so_recalculadas`, `avaliacoes_anuladas` e novo formato de `motivo_recalculo` |
@@ -1292,13 +1294,30 @@ Atualiza o email do usuário autenticado (estudante, academia ou admin), identif
 
 **Regras:** email válido e único no sistema. Se o valor mudar de fato, `email_verificado` volta para `false`; reenviar o mesmo email não altera a flag. **Com a verificação em duas etapas ativa, a troca de e-mail é recusada (`400`)**: o e-mail é o canal do código, então o titular deve desativar o 2FA antes (ver [Verificação em duas etapas](#verificação-em-duas-etapas-2fa-por-e-mail)). A mesma regra vale para qualquer edição de e-mail da conta feita por outro caminho (ex.: admin editando outro admin).
 
-**Response 200:**
+**Response 200** (contacto atual ausente, não verificado ou igual):
 
 ```json
 {
   "message": "email atualizado com sucesso"
 }
 ```
+
+**Response 202** (o e-mail atual está verificado): nada mudou ainda. Um código de 6 dígitos foi enviado ao e-mail **atual**; conclua em `POST /me/contato/confirmar`.
+
+```json
+{
+  "confirmacao_necessaria": true,
+  "desafio_id": "uuid",
+  "campo": "email",
+  "canal": "email",
+  "destino_mascarado": "j***@exemplo.com",
+  "expira_em_segundos": 600,
+  "reenvio_em_segundos": 60,
+  "message": "Para concluir a troca, informe o código enviado para j***@exemplo.com."
+}
+```
+
+`429` (intervalo entre envios ou teto por hora) e `503` (envio falhou) seguem o formato dos códigos do 2FA. Em toda troca efetiva o contacto **antigo** é avisado.
 
 ### PUT /me/telefone
 
@@ -1314,7 +1333,7 @@ Atualiza o telefone do usuário autenticado (estudante, academia ou admin), iden
 }
 ```
 
-**Regras:** telefone deve ser uma string com exatamente 9 dígitos do número nacional, sem DDI, sem `+`, sem espaços, sem hífens, sem parênteses e sem letras. Valores como `+244923456789`, `244923456789`, `923 456 789`, `923-456-789`, `(923)456789`, `923abc789` e número JSON sem aspas são rejeitados. Se o valor mudar de fato, `telefone_verificado` volta para `false`; reenviar o mesmo telefone não altera a flag.
+**Regras:** telefone deve ser uma string com exatamente 9 dígitos do número nacional, sem DDI, sem `+`, sem espaços, sem hífens, sem parênteses e sem letras. Valores como `+244923456789`, `244923456789`, `923 456 789`, `923-456-789`, `(923)456789`, `923abc789` e número JSON sem aspas são rejeitados. Se o valor mudar de fato, `telefone_verificado` volta para `false`; reenviar o mesmo telefone não altera a flag. Quando o telefone atual está **verificado**, a resposta é `202` (mesmo formato de `PUT /me/email`, com `campo: "telefone"`, `canal: "sms"`): o código vai por SMS para o número **atual** e a troca só vale em `POST /me/contato/confirmar`.
 
 **Response 200:**
 
@@ -9198,7 +9217,7 @@ Módulo de envio de SMS institucional via GoSMS ou Ziett. O remetente (Sender ID
 ### 25.1 Cadastrar remetente
 `POST /comunicacao/remetentes` (admin FPP). Rota única para GOSMS ou ZIETT. **Request body:** `provedor` (`GOSMS` ou `ZIETT`), `identificador` (nome do Sender ID de 1 a 11 caracteres alfanuméricos maiúsculos para GOSMS; UUID do remitter_id para ZIETT), `token_api` (texto plano — é cifrado antes de ser gravado e nunca é devolvido em nenhuma resposta).
 
-Existe no máximo um remetente por provedor. Cadastrar novamente para um provedor que já tem remetente configurado **substitui** o remetente existente (mesmo registo, histórico preservado no ledger de auditoria). Retorna `201` na primeira configuração de um provedor, `200` nas seguintes. A resposta nunca inclui o token — apenas `token_configurado: true`.
+Existe no máximo um remetente por provedor. Cadastrar novamente para um provedor que já tem remetente configurado **substitui** o remetente existente (mesmo registo; a alteração fica na `auditoria_crud`). Retorna `201` na primeira configuração de um provedor, `200` nas seguintes. A resposta nunca inclui o token — apenas `token_configurado: true`.
 
 ### 25.2 Listar remetentes
 `GET /comunicacao/remetentes` (qualquer administrador). Devolve os remetentes configurados (no máximo dois — um por provedor), sem o token de API.
@@ -9209,12 +9228,27 @@ Existe no máximo um remetente por provedor. Cadastrar novamente para um provedo
 ### 25.4 Enviar mensagem
 `POST /comunicacao/mensagens` (administrador ou academia autenticada). Rota única — envia para **um** destinatário por chamada. **Request body:** `destinatario` (número móvel angolano; aceita com ou sem prefixo `+244`/`0`), `conteudo` (texto da SMS, até 1000 caracteres).
 
-O sistema tenta primeiro o provedor padrão; se esse provedor não tiver remetente configurado, ou a tentativa de envio falhar, tenta automaticamente o outro provedor. A mensagem é sempre registada (`enviada` ou `falhou`), com o detalhe de cada tentativa (`provedor`, `sucesso`, `mensagem_externa_id` ou `erro_mensagem`) em `detalhes_tentativas`. Responde `201` quando pelo menos um provedor teve sucesso; `502` quando ambos falharam (o corpo da resposta de erro ainda inclui o registo completo da mensagem e das tentativas).
+O sistema tenta primeiro o provedor padrão; se esse provedor não tiver remetente configurado, ou a tentativa de envio falhar, tenta automaticamente o outro provedor. A mensagem é sempre registada em tabela (`enviada` ou `falhou`), com auditoria, com o detalhe de cada tentativa (`provedor`, `sucesso`, `mensagem_externa_id` ou `erro_mensagem`) em `detalhes_tentativas`. Responde `201` quando pelo menos um provedor teve sucesso; `502` quando ambos falharam (o corpo da resposta de erro ainda inclui o registo completo da mensagem e das tentativas).
 
 ### 25.5 Listar mensagens
-`GET /comunicacao/mensagens` (administrador ou academia autenticada). Aceita paginação (`?limit=&offset=`, limite padrão e máximo iguais aos demais endpoints de listagem do sistema). Uma academia só vê as mensagens que ela própria enviou; um administrador vê todas, com filtro opcional `?codigo_academia=`.
+`GET /comunicacao/mensagens` (administrador ou academia autenticada). Aceita paginação (`?limit=&offset=`, limite padrão e máximo iguais aos demais endpoints de listagem do sistema). Uma academia só vê as mensagens do código dela; um administrador vê todas, com filtro opcional `?codigo_academia=`. Filtro opcional `?canal=sms|email`. Desde a 11.1.0 a lista é o **histórico de todas as notificações** e cada item traz também `canal`, `evento` (número do Anexo A do Plano 1), `assunto`, `pagador` (`spuri` ou `academia`), `segmentos`, `custo` (`null` enquanto não houver preço por SMS) e `status` (`pendente`, `enviando`, `enviada`, `falhou`, `nao_enviada`; o motivo vai em `detalhes_tentativas[].erro_codigo`: `sem_cota_sms`, `teto_diario`, `limite_por_destinatario`, `canal_indisponivel`, `ambiente_nao_producao`, `envio_interrompido_nao_repetido`). Mensagens do sistema guardam só o assunto em `conteudo`; **senhas e códigos nunca são guardados**. Os avisos de segurança de utilizadores não têm `codigo_academia` (a academia não os vê).
 
 **Protecção:** `/comunicacao/mensagens` (enviar e listar) exige autenticação de administrador (qualquer role) ou academia. `/comunicacao/remetentes` exige autenticação de administrador — cadastrar exige especificamente role FPP. `/admin/comunicacao/provedor-padrao` exige role FPP tanto para consultar quanto para definir.
+
+### 25.6 SMS por evento da academia
+`GET` e `PUT /academia/notificacoes/configuracao`. **Só a conta da academia** (o secretário recebe `403`) e **só com o módulo Comunicação ativo** (hoje o módulo fica `oculto` até a cota de SMS, Parte 23: as rotas respondem `403 modulo_inativo`).
+
+**Response 200** (igual no PUT):
+```json
+{
+  "eventos": [{"evento": 21, "nome": "Notas registradas", "permite_resumo": true, "ativo": false, "destinatario": "encarregado", "modo": "imediato"}],
+  "teto_diario": 500,
+  "limite_por_destinatario": 3,
+  "destinatarios_permitidos": ["encarregado", "estudante"],
+  "cota_disponivel": false
+}
+```
+**PUT:** `eventos[]` (`evento`, `ativo`, `destinatario`, `modo`), `teto_diario` (1 a 100000), `limite_por_destinatario` (1 a 20). Eventos configuráveis: 21, 22, 23, 24, 25, 27, 30, 31, 32 e 39, todos **desligados** de início. `modo: "resumo"` só em 21 e 23; no ensino superior `destinatario` é sempre `estudante`. A alteração é auditada. Sem cota não sai SMS Academia (o e-mail continua). Os factos académicos que disparam estes avisos são das Partes 24 e 25.
 
 ---
 
@@ -9799,3 +9833,42 @@ Um professor por turma + matéria. A troca retira o vínculo do professor antigo
 
 O BI que estava no estudante vai para a conta do encarregado quando há **um só** número e ele não é de outro encarregado; nos outros casos (dados de teste) a conta fica sem documento, que é pedido no próximo cadastro ou enviado pelo encarregado. A migration `166` retira as tabelas de espera das `164` e `165`. Solicitações pendentes do BI do encarregado são reprovadas no arranque.
 
+---
+
+## 35. Segurança da conta (Plano 1, Partes 21 e 22)
+
+### 35.1 Confirmar a troca de contacto
+`POST /me/contato/confirmar` (autenticado; conta própria). Body: `{"desafio_id":"uuid","codigo":"123456"}`. O código vale só para o novo valor pedido, é de uso único, expira e tem limite de tentativas. `200` troca e avisa o contacto antigo; `400` código/desafio inválido; `409` o contacto mudou desde o pedido ou o e-mail passou a estar em uso.
+
+### 35.2 Verificação de telefone
+- `GET /me/telefone/verificacao` → `{"telefone_mascarado":"92*****89","verificado":false,"pode_verificar":true,"disponivel":true}`.
+- `POST /me/telefone/verificacao/solicitar` → `200 {"desafio_id","telefone_mascarado","expira_em_segundos","reenvio_em_segundos","message"}`; `400` sem telefone válido ou estudante do nível escolar (o contacto é o do encarregado, que verifica o seu); `409` já verificado; `429`; `503`.
+- `POST /me/telefone/verificacao/confirmar` `{"desafio_id","codigo"}` → `200` marca `telefone_verificado`; `409` o número mudou ou já está verificado noutra conta.
+
+Mudar o telefone volta a `telefone_verificado: false`.
+
+### 35.3 Recuperação de senha por SMS (pública)
+Só para contas com o **próprio telefone verificado** (estudante do superior, academia, secretário, professor, encarregado). **Administradores não** (só e-mail).
+- `POST /telefone/recuperar-senha/solicitar` `{"identificador","tipo"?}` → sempre `200` com a mesma mensagem, exista a conta ou não (`503` se o ambiente não envia SMS).
+- `POST /telefone/recuperar-senha/confirmar` `{"identificador","tipo"?,"codigo","nova_senha"}` → `200`. Toda recusa é `400 "código inválido ou expirado. Peça um novo código"`. A troca encerra as sessões como na recuperação por e-mail e o 2FA continua a ser pedido no login.
+
+A senha nunca vai por SMS.
+
+### 35.4 Avisos enviados (e-mail; SMS do Spuri só nesta lista)
+| Evento | E-mail | SMS |
+| --- | --- | --- |
+| 3 2FA ativado | sim | não |
+| 4 2FA desativado | sim | sempre |
+| 6 senha alterada ou redefinida | sim | só sem e-mail verificado |
+| 7 e-mail trocado | ao endereço **antigo** | ao telefone |
+| 8 telefone trocado | ao e-mail da conta | ao número **antigo** |
+| 11 administrador: role mudada, desativado, eliminado | sim | não |
+| 12 e 13 academia ativada/desativada (com o motivo) | sim | sempre |
+
+Em estudantes do nível escolar os eventos 3, 4 e 6 vão ao contacto do **encarregado**; 7 e 8 vão aos contactos antigos da própria conta. A falha de um aviso nunca desfaz a alteração. SMS só sai em produção.
+
+### 35.5 Limites de pedidos (`429`, com `Retry-After`)
+- Por origem: `/login` (rajada 60, depois 1 por segundo), códigos do 2FA no login, verificação de e-mail, redefinição por token e os dois pedidos de recuperação (rajada 10, depois 1 a cada 30 s).
+- Login: 10 falhas em 15 minutos por conta e origem (100 por conta, de qualquer origem).
+- Recuperação por e-mail: no máximo 3 links por conta por hora (a resposta não muda).
+- Códigos por SMS e por e-mail: 60 s entre envios e 5 não usados por hora.

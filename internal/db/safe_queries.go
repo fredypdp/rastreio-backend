@@ -188,9 +188,7 @@ var validEventTypes = map[string]bool{
 	// ── Descobertos por varredura estática (ver internal/db/safe_queries_test.go) ──
 	// Tinham a mesma classe de bug — emitidos pelo domínio, tratados pela
 	// projeção correspondente, mas nunca chegaram a esta whitelist:
-	"RemetenteComunicacaoConfigurado": true,
 	// Tarefa 117: configuração de limite de faltas e reprovação por faltas.
-	"MensagemComunicacaoRegistrada": true,
 	// ── Documentos extra (catálogo por academia) ─────────────────────────────
 }
 
@@ -210,8 +208,6 @@ var validAggregateTypes = map[string]bool{
 	// SolicitacaoAlteracaoNIFAcademia (Tarefas 81-82): ver comentário
 	// equivalente em validEventTypes acima sobre o mesmo bug de registro.
 	"SolicitacaoAlteracaoNIFAcademia": true,
-	"RemetenteComunicacao":            true,
-	"MensagemComunicacao":             true,
 }
 
 // ValidateEventType verifica se o tipo de evento é permitido.

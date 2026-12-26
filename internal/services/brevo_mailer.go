@@ -111,9 +111,9 @@ func sendBrevoEmailToURL(cfg BrevoConfig, url, toEmail, toName, subject, textBod
 	var apiErr brevoErrorResponse
 	_ = json.NewDecoder(resp.Body).Decode(&apiErr)
 	if apiErr.Message != "" {
-		return fmt.Errorf("brevo respondeu %d: %s (%s)", resp.StatusCode, apiErr.Message, apiErr.Code)
+		return &ErroBrevo{Status: resp.StatusCode, texto: fmt.Sprintf("brevo respondeu %d: %s (%s)", resp.StatusCode, apiErr.Message, apiErr.Code)}
 	}
-	return fmt.Errorf("brevo respondeu status %d", resp.StatusCode)
+	return &ErroBrevo{Status: resp.StatusCode, texto: fmt.Sprintf("brevo respondeu status %d", resp.StatusCode)}
 }
 
 // LoadBrevoConfigForAsync carrega a configuração do Brevo sem depender de DB.

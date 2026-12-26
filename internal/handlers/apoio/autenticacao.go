@@ -14,7 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/lib/pq"
 	"spuri/internal/db"
-	"spuri/internal/domain/aggregates"
+	"spuri/internal/notificacoes"
 	"spuri/internal/services"
 	"spuri/internal/utils"
 )
@@ -118,11 +118,12 @@ func EnviarCredenciaisSMS(ctx context.Context, c *gin.Context, ator AtorComunica
 	if reenvio {
 		texto = services.MensagemCredenciaisReenviadasSMS(nomeCurto, identificador, senha)
 	}
-	msg, err := EnviarSMSComunicacao(ctx, c, ator, telefone, texto, audit)
+	historico := "Credenciais enviadas por SMS (conteúdo protegido)"
+	msg, err := EnviarSMSProtegido(ctx, c, ator, telefone, texto, historico, audit)
 	switch {
 	case errors.Is(err, ErrProvedorPadraoNaoConfigurado):
 		return ResultadoCredenciais{Canal: "sms", Motivo: motivoProvedorNaoConfigurado}
-	case err != nil || msg == nil || msg.Status != aggregates.StatusMensagemComunicacaoEnviada:
+	case err != nil || msg == nil || msg.Status != notificacoes.StatusEnviada:
 		// Sem telefone/senha no log: só a categoria da falha.
 		log.Printf("[credenciais] SMS de credenciais não enviado (ator %s): falha de envio", ator.Tipo)
 		return ResultadoCredenciais{Canal: "sms", Motivo: MotivoFalhaEnvio}

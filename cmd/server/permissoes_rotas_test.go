@@ -78,4 +78,5 @@ var publicasConhecidas = map[string]bool{
 	"POST /email/recuperar-senha/:token": true, "POST /email/recuperar-senha/solicitar": true,
 	"POST /email/verificar-email/:token": true, "POST /login": true,
 	"POST /login/dois-fatores/reenviar": true, "POST /login/dois-fatores/verificar": true,
+	"POST /telefone/recuperar-senha/solicitar": true, "POST /telefone/recuperar-senha/confirmar": true,
 }

@@ -277,6 +277,7 @@ func EditarSecretario(c *gin.Context) {
 		utils.RespondWithInternalError(c, fmt.Errorf("tipo de aggregate inesperado"))
 		return
 	}
+	antes := apoio.ContatoAntes(c, "secretario", dto.ID)
 	if !aplicarEdicaoDados(c, &sec.ContaPessoa, req) {
 		return
 	}
@@ -290,6 +291,7 @@ func EditarSecretario(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
+	apoio.AvisarContatosAlterados(c, antes, req.Email, req.Telefone)
 	h := dtoDaConta(&sec.ContaPessoa)
 	h["permissoes"] = sec.Permissoes
 	c.JSON(http.StatusOK, gin.H{"message": "secretário atualizado com sucesso", "data": h})
@@ -573,6 +575,7 @@ func EditarProfessor(c *gin.Context) {
 	if !ok {
 		return
 	}
+	antes := apoio.ContatoAntes(c, "professor", dto.ID)
 	if !aplicarEdicaoDados(c, &prof.ContaPessoa, req) {
 		return
 	}
@@ -580,6 +583,7 @@ func EditarProfessor(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
+	apoio.AvisarContatosAlterados(c, antes, req.Email, req.Telefone)
 	c.JSON(http.StatusOK, gin.H{"message": "professor atualizado com sucesso", "data": dtoDaConta(&prof.ContaPessoa)})
 }
 

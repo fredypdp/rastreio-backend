@@ -1,6 +1,7 @@
 package academias
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -19,6 +20,7 @@ import (
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/middleware"
+	"spuri/internal/notificacoes"
 	"spuri/internal/services"
 	"spuri/internal/storage"
 	"spuri/internal/utils"
@@ -430,6 +432,10 @@ func AprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 		}
 		return
 	}
+	// Parte 22, evento 12: SMS (o e-mail da aprovação segue abaixo).
+	apoio.Notificar(c, func(ctx context.Context, s *notificacoes.Servico) error {
+		return s.AvisarAcademiaAprovada(ctx, academia.ID)
+	})
 	// 5. Avisa a instituição. Só a solicitação sem senha própria recebe credenciais temporárias
 	// por e-mail (a falha não desfaz a aprovação: reenvio pelo FPP).
 	var credenciais any

@@ -16,6 +16,8 @@
 
 > **Sincronização de 2026-12-17:** `rastreio-backend`, `main` @ `5f8a8e9` (Tarefa 150, API **7.4.0**) e `rastreio-frontend`, `main` @ `87ac444` (Tarefa 53), por clonagem. As Tarefas 148 a 150 (back-end) e 52 e 53 (front-end) são do **Plano de Atualizações 2** (demonstração do ensino superior, cadastro de academia por solicitação, professor por disciplina, subtelas e módulos no painel) e **não fecharam Partes deste plano**; só foram corrigidos aqui a numeração das próximas tarefas e o registro. Nada foi executado.
 
+> **Atualização de 2026-12-26 (Partes 21 e 22, Tarefas 160 e 161 no back-end; 65 e 66 no front-end):** `rastreio-backend`, base `a281076`, e `rastreio-frontend`, base `a0d4560`, clonados do GitHub. Back-end: `gofmt`, `go build`, `go vet` e `go test -p 1 ./...` limpos num clone novo (33 pacotes, Go 1.24.11, PostgreSQL 16, integração ligada). Front-end: `tsc`, `eslint` e 171 testes. Brevo e SMS simulados.
+
 ## O que mudou nesta versão
 
 1. Plano conferido com o back-end: cada Parte tem **Estado** e o que **já existe** no código. Várias partes ficaram menores.
@@ -92,8 +94,8 @@ Este documento é a fonte do que falta fazer. **Sempre que uma atualização ou 
 | 12 | Facturação com Ulemo | 8, 9, 10, 11 | Implementada (FR/RC automático, factura, nota de crédito, e-mail e cópia no Mega); falta ligar os pacotes de SMS (Parte 23) e **validar a primeira emissão real com o Ulemo** (ver as perguntas) | 147 (back) · 51 (front) |
 | **Fase 6 — Gestão acadêmica** (movida para o `Plano de Atualizações 2.md`: Partes 2 a 9 de lá; as Partes 13 a 20 não existem mais aqui) | | | | |
 | **Fase 7 — Comunicação e notificações** | | | | |
-| 21 | Núcleo de notificações (e-mail e SMS) | 3, 5 | Parcial | |
-| 22 | Notificações de segurança e conta | 21, 2B-4 (a 2B-2 já está feita) | Pendente | |
+| 21 | Núcleo de notificações (e-mail e SMS) ✅ | 3, 5 | Implementado ✅ | 160 (back) · 65 (front) |
+| 22 | Notificações de segurança e conta | 21, 2B-4 (a 2B-2 já está feita) | Parcial (falta login suspeito) | 161 (back) · 66 (front) |
 | 23 | Pacotes de SMS: cota de envio da academia | 8, 9, 10, 11, 21 | Pendente | |
 | 24 | Notificações acadêmicas | 4, Parte 2 do Plano 2 (antiga 13), 21, 23 | Pendente | |
 | 25 | Notificações financeiras e de serviços | 7, 8, 21, 23 | Pendente | |
@@ -906,9 +908,9 @@ Onde este plano dependia de uma dessas partes, a dependência aponta para a Part
 
 O catálogo completo de eventos está no **Anexo A**.
 
-### Parte 21 — Núcleo de notificações (e-mail e SMS)
+### Parte 21 — Núcleo de notificações (e-mail e SMS) ✅
 
-**Estado:** Parcial · **Depende de:** 3, 5
+**Estado:** Implementado ✅ · **Depende de:** 3, 5
 
 **Regras**
 - **Disparo pós-commit com chave de idempotência** (evento + canal + destinatário). **Não** usar Projection: um `rebuild` reenviaria tudo.
@@ -926,20 +928,20 @@ O catálogo completo de eventos está no **Anexo A**.
 
 **Entregas**
 - [x] Envio de SMS com GoSMS/Ziett e fallback; histórico básico (Tarefa 93)
-- [ ] Migration de comunicação (tipo `sistema`, canal, e-mail, segmentos, custo, estados); remetente e mensagens passam a CRUD (2B)
-- [ ] Disparo pós-commit com chave de idempotência e fila
-- [ ] Lista fechada de SMS do Spuri em código
-- [ ] Configuração por academia (liga/desliga por evento, destinatário, modo, tetos, 160 caracteres, alternativa por e-mail)
-- [ ] Executor de tarefas agendadas e resumos
-- [ ] Limitadores reais nas rotas públicas que disparam e-mail/SMS
-- [ ] Front-end: tela de configuração de notificações da academia
-- [ ] Documentação da API atualizada
+- [x] ✅ Migration de comunicação (tipo `sistema`, canal, e-mail, segmentos, custo, estados); remetente e mensagens passam a CRUD (2B) (Tarefa 160)
+- [x] ✅ Disparo pós-commit com chave de idempotência e fila (Tarefa 160)
+- [x] ✅ Lista fechada de SMS do Spuri em código (Tarefa 160)
+- [x] ✅ Configuração por academia (liga/desliga por evento, destinatário, modo, tetos, 160 caracteres, alternativa por e-mail) (Tarefa 160). A cota que libera o SMS é da Parte 23; sem ela não sai SMS Academia
+- [x] ✅ Executor de tarefas agendadas e resumos (Tarefa 160)
+- [x] ✅ Limitadores reais nas rotas públicas que disparam e-mail/SMS (Tarefa 160)
+- [x] ✅ Front-end: tela de configuração de notificações da academia (Tarefa 65 do front-end). Só aparece com o módulo Comunicação ativo (Parte 23)
+- [x] ✅ Documentação da API atualizada (11.1.0)
 
 ---
 
 ### Parte 22 — Notificações de segurança e conta
 
-**Estado:** Pendente · **Depende de:** 21, 2B (2B-2 e 2B-4, já feitas; resta a 21)
+**Estado:** Parcial (falta só o login suspeito, adiado) · **Depende de:** 21, 2B (2B-2 e 2B-4, já feitas)
 
 Eventos **1 a 14** do Anexo A. Rodam por e-mail; o SMS é pago pelo Spuri **só** nesta lista fechada:
 
@@ -963,13 +965,13 @@ Eventos **1 a 14** do Anexo A. Rodam por e-mail; o SMS é pago pelo Spuri **só*
 - O evento 14 (cota de SMS baixa ou esgotada) fica na Parte 23.
 
 **Entregas**
-- [ ] Notificações dos eventos 3, 4, 6, 10, 11, 12, 13 (e-mail e SMS conforme a tabela)
-- [ ] Verificação de telefone (código de 6 dígitos) e marcação de `telefone_verificado`
-- [ ] Recuperação de senha com canal SMS (telefone verificado)
-- [ ] Avisos de troca de e-mail e de telefone ao contato antigo
-- [ ] Login suspeito
-- [ ] SMS do código de 2FA (opcional, só se for criado)
-- [ ] Testes e Documentação da API
+- [x] ✅ Notificações dos eventos 3, 4, 6, 10, 11, 12, 13 (e-mail e SMS conforme a tabela) (Tarefa 161; o 10 já existia)
+- [x] ✅ Verificação de telefone (código de 6 dígitos) e marcação de `telefone_verificado` (Tarefa 161; telas na 66 do front-end)
+- [x] ✅ Recuperação de senha com canal SMS (telefone verificado) (Tarefa 161 / 66)
+- [x] ✅ Avisos de troca de e-mail e de telefone ao contato antigo, com código de confirmação quando ele está verificado (Tarefa 161 / 66)
+- [ ] Login suspeito — **adiado** (2026-12-25): o sistema não tem mecanismo para detectar dispositivo novo ou padrão suspeito
+- [ ] SMS do código de 2FA (opcional, só se for criado) — não criado
+- [x] ✅ Testes e Documentação da API (12.0.0)
 
 ---
 
@@ -1445,4 +1447,4 @@ Preencher a cada entrega (ver "Como acompanhar o andamento").
 | 2026-12-12 | Parte 12 (Facturação com Ulemo: credenciais cifradas por emissor, FR/RC automático no pagamento confirmado, factura, nota de crédito, reemissão segura com verificação de falha incerta, e-mail ao endereço verificado, cópia no Mega, fila sem polling); front-end: página `/facturacao`, recibo e factura no detalhe do pagamento | 147 (back) · 51 (front) | ver o texto do commit da Tarefa 147 | Migration 156. **API 7.1.0 (MINOR)**. Ulemo simulado do contrato (`ulemosim`): o Ulemo não tem ambiente de testes. Provadas com revert: comprovativo único em simultâneo, nunca reenviar às cegas, nota de crédito sem passar do original, módulo inativo sem recibo, isolamento entre emissores, imutabilidade, gancho do pagamento. **Pendente:** responder às 14 perguntas (FR sem factura, NIF de consumidor final, isenção do ensino, IVA dos módulos) e acompanhar a primeira emissão real |
 | 2026-12-17 | — | 148 a 150 | 52 e 53 | Sincronização com o `main`: tarefas do Plano 2, sem Parte deste plano fechada. API em 7.4.0. Ver o `Plano de Atualizações 2.md` |
 | 2026-12-19 | Parte 28 (reenvio de credenciais de secretário, professor e encarregado; tela do encarregado fica na Parte 15 do Plano 2) | 152 (back) · 55 (front) | ver o texto do commit da Tarefa 152 | API 7.6.0 (MINOR, só rotas novas). Secretário por e-mail quando tem e-mail; academia do educando lida do ledger. Na mesma tarefa, Parte 30 do Plano 2. Sem migration |
-| | | | | |
+| 2026-12-25 | Parte 21 (núcleo de notificações: fila idempotente, histórico, SMS por academia, tarefas agendadas, limites; remetentes e mensagens em CRUD; correção da senha temporária gravada no histórico) e Parte 22 sem o login suspeito (avisos de segurança, verificação de telefone, recuperação por SMS, troca de contacto confirmada no antigo) | 160 e 161 (back) · 65 e 66 (front) | ver o texto do commit | API 12.0.0; migrations 167 e 168. **Decisões a confirmar:** o código no contacto antigo só é exigido quando ele está verificado; estudante do nível escolar não verifica o próprio telefone; administrador não recupera por SMS; SMS do 2FA não foi criado |

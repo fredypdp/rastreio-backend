@@ -1,6 +1,7 @@
 package academias
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -20,6 +21,7 @@ import (
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/middleware"
+	"spuri/internal/notificacoes"
 	"spuri/internal/projections"
 	"spuri/internal/services"
 	"spuri/internal/storage"
@@ -407,6 +409,9 @@ func AtivarAcademia(c *gin.Context) {
 		return
 	}
 
+	apoio.Notificar(c, func(ctx context.Context, s *notificacoes.Servico) error {
+		return s.AvisarEstadoAcademia(ctx, academiaDTO.ID, true, "") // Parte 22, evento 12
+	})
 	apoio.RegistrarAcaoAdmin(c, adminUserID, "ativar_academia", map[string]interface{}{
 		"academia_id":     academiaDTO.ID.String(),
 		"codigo_academia": codigoAcademia,
@@ -470,6 +475,9 @@ func DesativarAcademia(c *gin.Context) {
 		return
 	}
 
+	apoio.Notificar(c, func(ctx context.Context, s *notificacoes.Servico) error {
+		return s.AvisarEstadoAcademia(ctx, academiaDTO.ID, false, req.Motivo) // Parte 22, evento 13
+	})
 	apoio.RegistrarAcaoAdmin(c, adminUserID, "desativar_academia", map[string]interface{}{
 		"academia_id":     academiaDTO.ID.String(),
 		"codigo_academia": codigoAcademia,

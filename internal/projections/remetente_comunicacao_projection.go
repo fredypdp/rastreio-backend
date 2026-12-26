@@ -1,8 +1,10 @@
 package projections
 
+// Remetentes de comunicação: CRUD desde a Parte 21 (regra 17). Aqui ficam só as
+// consultas; a tabela mantém o nome histórico e nunca é reconstruída.
+
 import (
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"time"
 
@@ -14,53 +16,6 @@ type RemetenteComunicacaoProjection struct{ client *db.Client }
 
 func NewRemetenteComunicacaoProjection(c *db.Client) *RemetenteComunicacaoProjection {
 	return &RemetenteComunicacaoProjection{c}
-}
-func (p *RemetenteComunicacaoProjection) Name() string { return "remetentes_comunicacao" }
-func (p *RemetenteComunicacaoProjection) GetLastProcessedEventID() (int64, error) {
-	var v int64
-	err := p.client.DB().QueryRow(`SELECT last_processed_event_id FROM projection_checkpoints WHERE projection_name=$1`, p.Name()).Scan(&v)
-	if err == sql.ErrNoRows {
-		return 0, nil
-	}
-	return v, err
-}
-func (p *RemetenteComunicacaoProjection) UpdateCheckpoint(id int64) error {
-	_, err := p.client.DB().Exec(`INSERT INTO projection_checkpoints (projection_name,last_processed_event_id,last_processed_at,events_processed) VALUES($1,$2,CURRENT_TIMESTAMP,1) ON CONFLICT(projection_name) DO UPDATE SET last_processed_event_id=$2,last_processed_at=CURRENT_TIMESTAMP,events_processed=projection_checkpoints.events_processed+1`, p.Name(), id)
-	return err
-}
-func (p *RemetenteComunicacaoProjection) Handle(e db.Event) error {
-	if e.AggregateType != "RemetenteComunicacao" {
-		return nil
-	}
-	switch e.EventType {
-	case "RemetenteComunicacaoConfigurado":
-		return p.configurado(e)
-	}
-	return nil
-}
-func (p *RemetenteComunicacaoProjection) Rebuild() error {
-	if _, err := p.client.DB().Exec(`TRUNCATE projection_remetentes_comunicacao CASCADE`); err != nil {
-		return err
-	}
-	rows, err := p.client.DB().Query(`SELECT id,event_id,aggregate_id,aggregate_type,event_type,event_version,payload,metadata,occurred_at,recorded_at,ledger_hash,previous_hash FROM spuri_ledger WHERE aggregate_type='RemetenteComunicacao' ORDER BY id`)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var e db.Event
-		var prev sql.NullString
-		if err = rows.Scan(&e.ID, &e.EventID, &e.AggregateID, &e.AggregateType, &e.EventType, &e.EventVersion, &e.Payload, &e.Metadata, &e.OccurredAt, &e.RecordedAt, &e.LedgerHash, &prev); err != nil {
-			return err
-		}
-		if prev.Valid {
-			e.PreviousHash = &prev.String
-		}
-		if err = p.Handle(e); err != nil {
-			return err
-		}
-	}
-	return rows.Err()
 }
 
 // RemetenteComunicacaoDTO é a representação PÚBLICA (usada nas respostas
@@ -83,33 +38,6 @@ type RemetenteComunicacaoDTO struct {
 type RemetenteComunicacaoCredenciais struct {
 	Identificador   string
 	TokenAPICifrado string
-}
-
-func (p *RemetenteComunicacaoProjection) configurado(e db.Event) error {
-	var x struct {
-		Provedor           string
-		Identificador      string
-		TokenAPICifrado    string
-		ConfiguradoPor     uuid.UUID
-		ConfiguradoPorTipo string
-		ConfiguradoEm      time.Time
-	}
-	if err := json.Unmarshal(e.Payload, &x); err != nil {
-		return err
-	}
-	_, err := p.client.DB().Exec(`
-		INSERT INTO projection_remetentes_comunicacao (id, provedor, identificador, token_api_cifrado, configurado_por, configurado_por_tipo, created_at, updated_at, version, last_event_id)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9)
-		ON CONFLICT (id) DO UPDATE SET
-			identificador = EXCLUDED.identificador,
-			token_api_cifrado = EXCLUDED.token_api_cifrado,
-			configurado_por = EXCLUDED.configurado_por,
-			configurado_por_tipo = EXCLUDED.configurado_por_tipo,
-			updated_at = EXCLUDED.updated_at,
-			version = EXCLUDED.version,
-			last_event_id = EXCLUDED.last_event_id
-	`, e.AggregateID, x.Provedor, x.Identificador, x.TokenAPICifrado, x.ConfiguradoPor, x.ConfiguradoPorTipo, x.ConfiguradoEm, e.EventVersion, e.EventID)
-	return err
 }
 
 const remetenteComunicacaoCols = `id,provedor,identificador,configurado_por,configurado_por_tipo,created_at,updated_at`

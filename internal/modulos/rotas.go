@@ -289,6 +289,8 @@ var rotasServicos = []string{
 var rotasComunicacao = []string{
 	"GET /comunicacao/mensagens",
 	"POST /comunicacao/mensagens",
+	"GET /academia/notificacoes/configuracao",
+	"PUT /academia/notificacoes/configuracao",
 }
 
 // Isentas: autenticação, conta, "Minha assinatura / Módulos", pagamento de módulos, webhooks,
@@ -432,6 +434,12 @@ var rotasIsentas = []string{
 	"GET /dominis/encarregados/:codigo/documento",
 	"PUT /me/email",
 	"PUT /me/telefone",
+	"POST /me/contato/confirmar",
+	"GET /me/telefone/verificacao",
+	"POST /me/telefone/verificacao/solicitar",
+	"POST /me/telefone/verificacao/confirmar",
+	"POST /telefone/recuperar-senha/solicitar",
+	"POST /telefone/recuperar-senha/confirmar",
 }
 
 // rotasPostConsulta são rotas POST que só consultam (uma busca): passam como consulta.

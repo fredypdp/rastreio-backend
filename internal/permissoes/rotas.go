@@ -239,6 +239,8 @@ func init() {
 		"PUT /facturacao/configuracao", "PUT /facturacao/credenciais", "DELETE /facturacao/credenciais",
 		"POST /facturacao/documentos/:id/notas-credito",
 	)
+	// Parte 21: o SMS por evento gasta a cota paga pela academia: só a conta dela.
+	reservada("GET /academia/notificacoes/configuracao", "PUT /academia/notificacoes/configuracao")
 	// Pagar é do estudante (e do encarregado): a academia e o secretário não pagam.
 	negada(
 		"POST /financeiro/mensalidades/pagamento",

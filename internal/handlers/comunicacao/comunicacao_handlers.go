@@ -9,10 +9,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
 	"spuri/internal/db"
-	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/middleware"
+	"spuri/internal/notificacoes"
 	"spuri/internal/projections"
 	"spuri/internal/services"
 	"spuri/internal/utils"
@@ -45,28 +46,6 @@ func comunicacaoActor(c *gin.Context) (userID uuid.UUID, userType string, codigo
 	return id, "admin", "", true
 }
 
-// resolverRemetenteAggregate carrega o RemetenteComunicacao existente do
-// provedor (via ledger) ou cria um novo com o ID determinístico do
-// provedor, caso ainda não exista nenhum. Nunca cria um agregado com ID
-// aleatório para este tipo.
-func resolverRemetenteAggregate(c *gin.Context, provedor string) (*aggregates.RemetenteComunicacao, error) {
-	aggID, known := aggregates.RemetenteAggregateID(provedor)
-	if !known {
-		return nil, fmt.Errorf("provedor inválido: use GOSMS ou ZIETT")
-	}
-	loaded, err := apoio.GetRepository(c).Load(aggID, "RemetenteComunicacao")
-	if err != nil {
-		novo := aggregates.NewRemetenteComunicacao()
-		novo.SetID(aggID)
-		return novo, nil
-	}
-	agg, ok := loaded.(*aggregates.RemetenteComunicacao)
-	if !ok {
-		return nil, fmt.Errorf("tipo inesperado ao carregar RemetenteComunicacao")
-	}
-	return agg, nil
-}
-
 // ── 1. Cadastrar remetente (rota única — FPP admin, GOSMS ou ZIETT) ────
 
 type criarRemetenteComunicacaoRequest struct {
@@ -97,27 +76,55 @@ func CriarRemetenteComunicacao(c *gin.Context) {
 		return
 	}
 
-	agg, err := resolverRemetenteAggregate(c, strings.ToUpper(strings.TrimSpace(req.Provedor)))
-	if err != nil {
-		utils.RespondWithValidationError(c, err)
+	provedor := strings.ToUpper(strings.TrimSpace(req.Provedor))
+	if provedor != notificacoes.ProvedorGoSMS && provedor != notificacoes.ProvedorZiett {
+		utils.RespondWithValidationError(c, fmt.Errorf("provedor inválido: use GOSMS ou ZIETT"))
 		return
 	}
-	eraNovo := agg.Version == 0
-
+	identificador := strings.TrimSpace(req.Identificador)
+	if identificador == "" || len(identificador) > 100 || strings.TrimSpace(req.TokenAPI) == "" {
+		utils.RespondWithValidationError(c, fmt.Errorf("identificador (até 100 caracteres) e token_api são obrigatórios"))
+		return
+	}
 	tokenCifrado, err := services.EncryptComunicacaoSegredo(req.TokenAPI)
 	if err != nil {
 		utils.RespondWithInternalError(c, fmt.Errorf("falha ao cifrar o token de API: %w", err))
 		return
 	}
 
-	if err := agg.Configurar(req.Provedor, req.Identificador, tokenCifrado, userID); err != nil {
-		utils.RespondWithValidationError(c, err)
+	client := apoio.GetDbClient(c)
+	audit := apoio.AuditoriaDaRequisicao(c, userID, "admin")
+	var eraNovo bool
+	err = client.ComAuditoria(c.Request.Context(), audit, func(tx *sqlx.Tx, aud *db.Auditor) error {
+		var antes string
+		errAnt := tx.GetContext(c.Request.Context(), &antes, `SELECT identificador FROM projection_remetentes_comunicacao WHERE provedor = $1 FOR UPDATE`, provedor)
+		if errAnt != nil && !errors.Is(errAnt, sql.ErrNoRows) {
+			return errAnt
+		}
+		eraNovo = errors.Is(errAnt, sql.ErrNoRows)
+		var id string
+		if err := tx.GetContext(c.Request.Context(), &id, `
+			INSERT INTO projection_remetentes_comunicacao (id, provedor, identificador, token_api_cifrado, configurado_por, configurado_por_tipo, created_at, updated_at)
+			VALUES ($1,$2,$3,$4,$5,'admin',now(),now())
+			ON CONFLICT (provedor) DO UPDATE SET identificador = $3, token_api_cifrado = $4, configurado_por = $5,
+			       updated_at = now(), version = projection_remetentes_comunicacao.version + 1
+			RETURNING id::text`, uuid.New(), provedor, identificador, tokenCifrado, userID); err != nil {
+			return err
+		}
+		entrada := db.EntradaAuditoria{EntidadeTipo: "RemetenteComunicacao", EntidadeID: id, Acao: "RemetenteComunicacaoConfigurado",
+			Depois: map[string]any{"provedor": provedor, "identificador": identificador}}
+		if !eraNovo {
+			entrada.Antes = map[string]any{"identificador": antes}
+		}
+		return aud.Registrar(c.Request.Context(), entrada)
+	})
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
 		return
 	}
-
-	audit := db.AuditContext{UserID: userID.String(), UserType: "admin", IP: c.ClientIP()}
-	if err := apoio.GetRepository(c).SaveWithAudit(agg, audit); err != nil {
-		utils.RespondWithInternalError(c, err)
+	dto, err := apoio.GetRemetentesComunicacaoProjection(c).GetByProvedor(provedor)
+	if err != nil || dto == nil {
+		utils.RespondWithInternalError(c, fmt.Errorf("remetente gravado não encontrado: %v", err))
 		return
 	}
 
@@ -125,16 +132,7 @@ func CriarRemetenteComunicacao(c *gin.Context) {
 	if eraNovo {
 		status = http.StatusCreated
 	}
-	c.JSON(status, gin.H{
-		"id":                   agg.ID,
-		"provedor":             agg.Provedor,
-		"identificador":        agg.Identificador,
-		"token_configurado":    true,
-		"configurado_por":      agg.ConfiguradoPor,
-		"configurado_por_tipo": agg.ConfiguradoPorTipo,
-		"created_at":           agg.CreatedAt,
-		"updated_at":           agg.UpdatedAt,
-	})
+	c.JSON(status, dto)
 }
 
 // ── 3. Listar remetentes (rota única — apenas administradores) ─────────
@@ -179,7 +177,8 @@ func EnviarMensagemComunicacao(c *gin.Context) {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
-	audit := db.AuditContext{UserID: userID.String(), UserType: userType, IP: c.ClientIP()}
+	audit := apoio.AuditoriaDaRequisicao(c, userID, userType)
+	audit.Ator = apoio.AtorDaRequisicao(c)
 	msg, err := apoio.EnviarSMSComunicacao(c.Request.Context(), c, apoio.AtorComunicacao{ID: userID, Tipo: userType, CodigoAcademia: codigoAcademia}, req.Destinatario, req.Conteudo, audit)
 	if err != nil {
 		var entrada apoio.ErroEntradaComunicacao
@@ -201,7 +200,7 @@ func EnviarMensagemComunicacao(c *gin.Context) {
 		"detalhes_tentativas": msg.DetalhesTentativas,
 		"created_at":          msg.CreatedAt,
 	}
-	if status == aggregates.StatusMensagemComunicacaoFalhou {
+	if status == notificacoes.StatusFalhou {
 		utils.RespondWithErrorData(c, http.StatusBadGateway, "não foi possível enviar a mensagem em nenhum dos provedores configurados", fmt.Errorf("todas as tentativas de envio falharam"), resposta)
 		return
 	}
@@ -223,6 +222,11 @@ func ListarMensagensComunicacao(c *gin.Context) {
 		filtro.CodigoAcademia = codigoAcademia
 	} else {
 		filtro.CodigoAcademia = strings.TrimSpace(c.Query("codigo_academia"))
+	}
+	filtro.Canal = strings.TrimSpace(c.Query("canal"))
+	if filtro.Canal != "" && filtro.Canal != notificacoes.CanalSMS && filtro.Canal != notificacoes.CanalEmail {
+		utils.RespondWithValidationError(c, fmt.Errorf("canal deve ser 'sms' ou 'email'"))
+		return
 	}
 	filtro.Limit, filtro.Offset = apoio.GetPaginationParams(c)
 
@@ -254,7 +258,7 @@ func DefinirProvedorPadraoComunicacao(c *gin.Context) {
 		return
 	}
 	provedor := strings.ToUpper(strings.TrimSpace(req.ProvedorPadrao))
-	if provedor != aggregates.ProvedorComunicacaoGoSMS && provedor != aggregates.ProvedorComunicacaoZiett {
+	if provedor != notificacoes.ProvedorGoSMS && provedor != notificacoes.ProvedorZiett {
 		utils.RespondWithValidationError(c, fmt.Errorf("provedor_padrao deve ser GOSMS ou ZIETT"))
 		return
 	}

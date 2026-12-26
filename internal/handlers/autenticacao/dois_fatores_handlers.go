@@ -20,6 +20,7 @@ import (
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/middleware"
+	"spuri/internal/notificacoes"
 	"spuri/internal/services"
 	"spuri/internal/utils"
 )
@@ -179,11 +180,47 @@ type falhasSenha struct {
 }
 
 type limitadorSenha struct {
-	mu sync.Mutex
-	m  map[string]*falhasSenha
+	mu  sync.Mutex
+	m   map[string]*falhasSenha
+	max int // 0 = maxFalhasSenhaDoisFatores
 }
 
 var limitadorSenhaDoisFatores = &limitadorSenha{m: map[string]*falhasSenha{}}
+
+// Parte 21: falhas de login por conta, em 15 minutos. O primeiro limite conta
+// por origem (não deixa um terceiro bloquear a vítima); o segundo, maior, vale
+// mesmo que o IP seja forjado.
+var (
+	limitadorLoginOrigem = &limitadorSenha{m: map[string]*falhasSenha{}, max: 10}
+	limitadorLoginConta  = &limitadorSenha{m: map[string]*falhasSenha{}, max: 100}
+)
+
+func (l *limitadorSenha) maximo() int {
+	if l.max > 0 {
+		return l.max
+	}
+	return maxFalhasSenhaDoisFatores
+}
+
+// loginBloqueado responde 429 quando a conta já falhou demasiadas vezes. Não
+// revela se a conta existe: o identificador é contado exista ou não.
+func loginBloqueado(c *gin.Context, identificador string) bool {
+	id := strings.ToLower(strings.TrimSpace(identificador))
+	seg := max(limitadorLoginOrigem.segundosBloqueado(c.ClientIP()+"|"+id), limitadorLoginConta.segundosBloqueado(id))
+	if seg == 0 {
+		return false
+	}
+	c.Header("Retry-After", strconv.Itoa(seg))
+	utils.RespondWithErrorData(c, http.StatusTooManyRequests,
+		"Muitas tentativas de login. Aguarde alguns minutos e tente novamente.", nil, gin.H{"retry_after_segundos": seg})
+	return true
+}
+
+func registrarFalhaLogin(c *gin.Context, identificador string) {
+	id := strings.ToLower(strings.TrimSpace(identificador))
+	limitadorLoginOrigem.registrarFalha(c.ClientIP() + "|" + id)
+	limitadorLoginConta.registrarFalha(id)
+}
 
 // segundosBloqueado devolve >0 quando o usuário está bloqueado.
 func (l *limitadorSenha) segundosBloqueado(chave string) int {
@@ -198,7 +235,7 @@ func (l *limitadorSenha) segundosBloqueado(chave string) int {
 		delete(l.m, chave)
 		return 0
 	}
-	if f.contagem >= maxFalhasSenhaDoisFatores {
+	if f.contagem >= l.maximo() {
 		return int(restante.Seconds()) + 1
 	}
 	return 0
@@ -609,6 +646,10 @@ func confirmarMudancaDoisFatores(c *gin.Context, ativar bool) {
 		}
 		return
 	}
+
+	apoio.Notificar(c, func(ctx context.Context, s *notificacoes.Servico) error {
+		return s.AvisarDoisFatores(ctx, userType, userID, ativar) // Parte 22, eventos 3 e 4
+	})
 
 	msg := "Verificação em duas etapas ativada com sucesso."
 	if !ativar {

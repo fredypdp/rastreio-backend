@@ -451,6 +451,7 @@ func contaComSenhaTemporaria(client *db.Client, userType string, id uuid.UUID) b
 // troca da senha temporária as sessões anteriores foram encerradas, por isso a
 // resposta traz um token novo (emitido depois do evento) para o próprio titular.
 func responderSenhaAlterada(c *gin.Context, motivo string, uid uuid.UUID, userType string) {
+	avisarSenhaAlterada(c, userType, uid) // Parte 22, evento 6
 	resposta := gin.H{"message": "Senha alterada com sucesso!"}
 	if motivo == aggregates.MotivoSenhaTrocaTemporaria {
 		if token, err := middleware.GenerateToken(uid, userType); err == nil {

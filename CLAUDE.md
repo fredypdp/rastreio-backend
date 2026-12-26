@@ -27,6 +27,7 @@ Se o código faz algo que o plano não diz: vai para a seção 6. Se o código c
 | `internal/finance/`, `internal/modulos/`, `internal/cadastros/` | financeiro e provedores, módulos e assinaturas, cadastros em CRUD (cursos, matérias, turmas, sumários, serviços…) |
 | `internal/facturacao/` | Facturação com o Ulemo (Parte 12): cliente HTTP, pedidos, serviço, fila em memória sem polling, cópia no Mega, e-mail; `ulemosim/` é o Ulemo **simulado** dos testes. HTTP em `internal/handlers/facturacao/` |
 | `internal/services/` | e-mail (Brevo), SMS (Ziett/GoSMS), 2FA, senha temporária, contato do estudante |
+| `internal/notificacoes/` | núcleo de notificações (Parte 21): fila idempotente, SMS, tarefas agendadas, resumos, SMS por academia e avisos de segurança (Parte 22) |
 | `internal/permissoes/`, `internal/middleware/`, `internal/sysconfig/` | catálogo de permissões do secretário, autenticação e sessão, configurações editáveis do sistema |
 | `migrations/` | SQL numerado; **rodam do zero** em banco vazio |
 | `docs/` | plano, tarefas, modelo de tarefa, depurações, integrações |
@@ -38,7 +39,7 @@ Se o código faz algo que o plano não diz: vai para a seção 6. Se o código c
 - **Como o agregado de conta é gravado** (2B-4): o handler continua fazendo `repository.Load(id, "Admin")`, chamando o comando e `SaveWithAudit`. O repositório (`db/crud_agregados.go`) lê a linha, aplica o efeito de cada comando como `UPDATE/INSERT` **na mesma transação** da auditoria e das credenciais, e **não escreve no ledger**. Os "eventos" levantados pelo agregado só descrevem o comando (viram a ação da auditoria). Eventos antigos seguem legíveis no ledger (o admin FPP real os tem).
 - **Como o contato do estudante é gravado** (2B-5): o agregado `Estudante` segue decidindo as regras (telefones diferentes, e-mail bloqueado com 2FA), mas os comandos de contato registram uma `CadastroOp` em vez de levantar evento; o repositório (`db/estudante_cadastro.go`) as grava **na mesma transação** do evento, com a auditoria só com os **nomes** dos campos, e o `Load` preenche o contato (campos `json:"-"`). Leituras usam `db.JoinCadastroEstudante` (alias `cad`). `DadosPessoaisAtualizados` e `TelefoneEncarregadoAlterado` são tipos convertidos (só leitura); `EstudanteDocumentosCompletados` e `DadosAcademicosAtualizados` ficam em event sourcing.
 - **Efeitos de eventos do ledger sobre tabelas** (`efeitosEmTabelaDoEventoTx`, mesma transação do evento): `EstudanteCriadoComVinculo` soma 1 em `total_estudantes` da academia; `EstudanteDeletado` encerra o vínculo do estudante com o encarregado (motivo `conta_do_estudante_excluida`) e audita.
-- **Projeções reconstruíveis que restam:** `anos_letivos_academia`, `estudantes`, `estudante_vinculos`, `turmas` (só leitura), `solicitacoes_edicao_dados_estudante`, `notas`, `faltas`, `avaliacao_final`, financeiro, comunicação, módulos. Rebuild: `POST /dominis/projections/rebuild/:name` (só `fpp`).
+- **Projeções reconstruíveis que restam:** `anos_letivos_academia`, `estudantes`, `estudante_vinculos`, `turmas` (só leitura), `solicitacoes_edicao_dados_estudante`, `notas`, `faltas`, `avaliacao_final`, financeiro, módulos. Rebuild: `POST /dominis/projections/rebuild/:name` (só `fpp`).
 
 ## 3. Regras transversais (resumo; o texto completo está em "Regras que valem para todas as partes" do Plano 1)
 
@@ -55,7 +56,7 @@ Se o código faz algo que o plano não diz: vai para a seção 6. Se o código c
 | 9 | Menor de idade: contato do estudante do nível escolar é o do encarregado | `ResolverContatoPorNivel`, `ResolverContatoTelefoneInvalidoDoEncarregadoNaoCaiNoDoEstudante` |
 | 10 | Mensagens sensíveis de assinatura são genéricas (exceção: o aviso de contratação à academia) | `ModulosSemAssinaturaBloqueiaAcaoEPermiteConsulta` |
 | 11 | Todo recurso novo declara o módulo que o protege | `ModulosTodaRotaDeclaraModuloOuIsencao` |
-| 12 | SMS pago pela academia nasce desligado | **a confirmar** (Parte 23 ainda não implementada) |
+| 12 | SMS pago pela academia nasce desligado | `Parte21ConfiguracaoExigeModuloEValida`, `Parte21SMSDaAcademiaRespeitaCotaELimites` (a cota em si é da Parte 23) |
 | 13 | Toda parte atualiza a `Documentação da API.md` e a versão (SemVer) e entrega migrations que rodam do zero | processo (seção 8) |
 | 14 | Toda parte atualiza o plano | processo (seção 8) |
 | 15 | Módulos por estudante cobram pelo **limite contratado**; passar dele exige pagar o excedente | `LimiteDeCadastroAtomicoSobConcorrencia`, `ExcedenteUsaPrecoCongeladoENuncaOPrecoNovo`, `ModulosLimiteDeEstudantesIndividualELote` |
@@ -195,7 +196,12 @@ Formato: **regra** · quem pode · estados e transições · invariantes · **pr
 | --- | --- | --- |
 | E-mail | Só pelo **Brevo**, falhando fechado sem configuração e sem logar segredo ou link; HTML escapa o nome do usuário; envio rejeita destinatário vazio | `SendAdminWelcomeEmailSemBrevoNaoLogaSenha`, `EnviosRejeitamEmailVazio`, `RenderVerificationEmailHTML_EscapesUserName`, `SendBrevoEmailWithBCCEnviaUmSoPedidoComBcc` |
 | SMS | Telefone no formato nacional de 9 dígitos, convertido para E.164; mensagem de credenciais cabe em **um segmento ASCII**; remetente e chave guardados cifrados | `ValidatePhoneStrictNationalAcceptsOnlyNineNationalDigits`, `FormatAngolanMobileE164`, `MensagemCredenciaisSMSAsciiEUmSegmento`, `ComunicacaoCryptoRoundTrip` |
-| Remetente e mensagem | Remetente configurado por academia (agregado `RemetenteComunicacao`) e mensagem registrada (`MensagemComunicacao`) — ainda em event sourcing até a Parte 21 | `RemetenteComunicacaoConfigurar`, `MensagemComunicacaoRegistrar` |
+| Remetente e mensagem | Remetentes e histórico em **tabela** (CRUD com `auditoria_crud`); texto com segredo usa `EnviarSMSProtegido` e **nunca** fica no histórico | `Parte21SenhaTemporariaNuncaFicaNoHistorico` |
+| Núcleo de notificações (Parte 21) | `internal/notificacoes`: disparo **pós-commit** no handler (nunca por projeção), chave evento+canal+destinatário+ocorrência, corpo cifrado só na fila, sem polling; interrompido **não** se repete; e-mail só repete quando o Brevo recusa (429/5xx) | `Parte21FilaIdempotente…`, `Parte21EnvioInterrompido…`, `Parte21EmailSoRepete…` |
+| SMS do Spuri | **Lista fechada** (`smsSpuri`: 1, 4, 5, 6, 7, 8, 12, 13); o resto é SMS Academia: nasce desligado, exige módulo Comunicação, cota (Parte 23), teto diário e limite por destinatário | `Parte21SMSDoSpuriSoNaListaFechada`, `Parte21SMSDaAcademiaRespeitaCotaELimites` |
+| Tarefas agendadas | Reivindicação, trabalho e conclusão na mesma transação (corre uma vez); resumo de notas diário e de faltas semanal | `Parte21TarefaAgendadaCorreUmaVez…` |
+| Avisos de segurança (Parte 22) | Sem segredo nem o novo contacto; falha do aviso não desfaz a ação; troca de contacto **verificado** exige código no antigo; recuperação por SMS só com telefone próprio verificado, **nunca** para administrador, resposta sempre igual | `Parte22…` |
+| Limites | Rotas públicas por origem; login 10 falhas/15 min; recuperação 3 links/h por conta | `Parte21LimitesNasRotasPublicas` |
 
 ### 5.10 Administração, auditoria e sistema (API §16, §17, §18, §20)
 
@@ -207,6 +213,7 @@ Formato: **regra** · quem pode · estados e transições · invariantes · **pr
 | Deleções (`GET /dominis/auditoria/delecoes`) | Exige papel `adm` ou superior (`RequireAdm`); junta **ledger** (antigas e de estudante) e **`auditoria_crud`** (administrador e academia); mais recentes primeiro | `AdminDeletadoFicaForaDoLedgerEApareceNaAuditoriaDeDelecoes` |
 | Configurações do sistema | Lista aprovada de chaves, segredos mascarados, banco vence o ambiente e remover volta ao ambiente; mudança auditada "de X para Y"; algumas só valem no reinício (avisa) | `IntegrationConfiguracaoSistemaDefineEAuditaDeXParaY`, `IntegrationConfiguracaoSistemaRemoverVoltaAoAmbiente`, `IntegrationConfiguracaoSistemaAvisaQuandoSoValeNoReinicio`, `BancoVenceSobreOAmbienteEORemocaoVoltaAoAmbiente` |
 | Armazenamento | Mega obrigatório (sem queda para disco local em produção); credenciais do Mega nunca aparecem em erro | `NewStorageProviderRequiresMegaCredentials`, `SanitizeMegaErrorRedigeCredenciaisDoBanco`, `InitStorageDoesNotFallbackToLocalWhenMegaConfigurationFails` |
+- **Partes 21 e 22 (a confirmar):** código no contacto antigo só quando verificado; estudante escolar não verifica o próprio telefone; administrador não recupera por SMS; `ClientIP` confia em qualquer proxy, por isso os limites por origem podem ser contornados (os por conta não).
 
 ---
 
@@ -234,7 +241,7 @@ O Ulemo emite **facturas e recibos** (não é provedor de pagamento). O Spuri (p
 ## 6. A confirmar (o código faz, o plano não diz — não foi inventado)
 
 1. **Quem pode cada ação do financeiro** (alguns recursos têm a proteção só na API §19; os testes provam o isolamento por escopo, não a matriz completa de papéis).
-2. **Regra 12** (SMS pago nasce desligado): depende das Partes 23 e 27, ainda não implementadas.
+2. **SMS por academia** (regra 12): o envio automático e a cota são das Partes 23 e 27, ainda não implementadas.
 3. **Catálogo exato de permissões do secretário**: está em `internal/permissoes`; este arquivo não o reproduz. Conferir lá antes de afirmar uma permissão.
 4. **E-mail em conflito e vínculo em conflito**: a projeção antiga descartava em silêncio; na 2B-4 passaram a **ser recusados com erro** (decisão de segurança desta tarefa). Confirmar se algum fluxo dependia do silêncio.
 5. **Agregados convertidos ainda têm `Apply`/replay** para ler eventos antigos (o admin FPP real tem eventos no ledger). Os testes de agregado que "recarregam do ledger" (ex.: `SecretarioCriarNormalizaPermissoesERecarregaDoLedger`) exercitam esse caminho, que **não é mais o de produção**. Limpeza candidata (a 2B-5 também deixou `DadosPessoaisAtualizadosEvent` e `TelefoneEncarregadoAlteradoEvent` só para ler o ledger antigo).

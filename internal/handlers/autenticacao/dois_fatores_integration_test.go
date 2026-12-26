@@ -80,6 +80,14 @@ func instalarCapturaDF(t *testing.T) *capturaDF {
 	return captura
 }
 
+// outroCodigo devolve um código de 6 dígitos diferente do certo.
+func outroCodigo(certo string) string {
+	if certo == "000000" {
+		return "111111"
+	}
+	return "000000"
+}
+
 func routerDoisFatores(client *db.Client) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
@@ -96,6 +104,7 @@ func routerDoisFatores(client *db.Client) *gin.Engine {
 	protected.Use(middleware.AuthMiddleware())
 	{
 		protected.PUT("/me/email", AtualizarMeuEmail)
+		protected.POST("/me/contato/confirmar", ConfirmarTrocaContato)
 		protected.GET("/dois-fatores", ObterDoisFatores)
 		protected.POST("/dois-fatores/ativacao/solicitar", SolicitarAtivacaoDoisFatores)
 		protected.POST("/dois-fatores/ativacao/confirmar", ConfirmarAtivacaoDoisFatores)
@@ -352,8 +361,44 @@ func TestIntegrationDoisFatoresFluxoCompletoAdmin(t *testing.T) {
 	if body["token"] == nil || body["requer_dois_fatores"] != nil {
 		t.Fatalf("após desativar o login deveria ser direto: %v", body)
 	}
-	rec, _ = chamar(router, http.MethodPut, "/me/email", body["token"].(string), map[string]any{"email": emailNovoValido()})
+	// Parte 22, eventos 3 e 4: ativar e desativar o 2FA avisam o utilizador.
+	for _, evento := range []int{3, 4} {
+		var n int
+		if err := client.DB().QueryRow(`SELECT COUNT(*) FROM projection_mensagens_comunicacao
+			WHERE usuario_id = $1 AND evento = $2 AND canal = 'email'`, userID, evento).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n == 0 {
+			t.Fatalf("faltou o aviso do evento %d", evento)
+		}
+	}
+
+	// Parte 22: o e-mail atual está verificado, por isso a troca pede o código
+	// enviado a ELE e só então vale.
+	tokenFinal := body["token"].(string)
+	novo := emailNovoValido()
+	rec, body = chamar(router, http.MethodPut, "/me/email", tokenFinal, map[string]any{"email": novo})
+	exigirStatus(t, rec, http.StatusAccepted)
+	envioTroca := captura.ultimo(t)
+	if envioTroca.Finalidade != services.DoisFatoresFinalidadeTrocaEmail || envioTroca.Destinatario != email {
+		t.Fatalf("o código da troca deveria ir para o e-mail antigo: %+v", envioTroca)
+	}
+	emailAtual := func() (v string) {
+		if err := client.DB().QueryRow(`SELECT email FROM projection_admins WHERE id = $1`, userID).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if emailAtual() != email {
+		t.Fatal("a troca não pode valer antes do código")
+	}
+	rec, _ = chamar(router, http.MethodPost, "/me/contato/confirmar", tokenFinal, map[string]any{"desafio_id": body["desafio_id"], "codigo": outroCodigo(envioTroca.Codigo)})
+	exigirStatus(t, rec, http.StatusBadRequest)
+	rec, _ = chamar(router, http.MethodPost, "/me/contato/confirmar", tokenFinal, map[string]any{"desafio_id": body["desafio_id"], "codigo": envioTroca.Codigo})
 	exigirStatus(t, rec, http.StatusOK)
+	if emailAtual() != novo {
+		t.Fatalf("o e-mail deveria ser o novo, é %s", emailAtual())
+	}
 }
 
 // ── Regras de ativação/desativação ──────────────────────────────────────────

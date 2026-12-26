@@ -156,7 +156,7 @@ func aplicarEventosAdmin(t *testing.T, fx *turmaVinculoFixture, id string, depoi
 func totalMensagensRegistadas(t *testing.T, fx *turmaVinculoFixture) int {
 	t.Helper()
 	var n int
-	if err := fx.client.DB().QueryRow(`SELECT count(*) FROM spuri_ledger WHERE event_type = 'MensagemComunicacaoRegistrada'`).Scan(&n); err != nil {
+	if err := fx.client.DB().QueryRow(`SELECT count(*) FROM projection_mensagens_comunicacao WHERE canal = 'sms' AND evento IS NULL`).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n

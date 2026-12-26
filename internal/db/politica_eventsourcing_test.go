@@ -242,9 +242,15 @@ func TestPoliticaDestinosDeEstudanteEComunicacao(t *testing.T) {
 	if len(EventosPendentesDeConversao(EntregaConversao2B5)) != 0 {
 		t.Errorf("a 2B-5 está concluída: não pode haver evento pendente dela")
 	}
+	// Parte 21 concluída: remetente e mensagens saíram do ledger e da whitelist.
 	for _, e := range []string{"RemetenteComunicacaoConfigurado", "MensagemComunicacaoRegistrada"} {
-		if EntregaDeConversaoDoEvento(e) != EntregaConversaoParte21 {
-			t.Errorf("evento %s deveria ser da Parte 21", e)
+		if ClassificarEventType(e) != ESNaoClassificado || validEventTypes[e] {
+			t.Errorf("evento %s não deveria mais existir na whitelist nem na política", e)
+		}
+	}
+	for _, a := range []string{"RemetenteComunicacao", "MensagemComunicacao"} {
+		if validAggregateTypes[a] {
+			t.Errorf("agregado %s não deveria mais existir na whitelist", a)
 		}
 	}
 	for _, e := range []string{"EstudanteCriadoComVinculo", "EstudanteDeletado", "EstudanteDesvinculadoDaAcademia",

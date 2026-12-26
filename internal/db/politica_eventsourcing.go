@@ -84,8 +84,7 @@ var AgregadosEventSourcingAprovados = setDe(
 
 // ConversaoPendenteAgregados são os aggregate types inteiros que vão para CRUD.
 var ConversaoPendenteAgregados = map[string]string{
-	"RemetenteComunicacao": EntregaConversaoParte21,
-	"MensagemComunicacao":  EntregaConversaoParte21,
+	// Parte 21 concluída: remetente e mensagens de comunicação são CRUD.
 }
 
 // EventosEventSourcingAprovados são os event types que continuam no ledger.
@@ -174,9 +173,7 @@ var ConversaoPendenteEventos = map[string]string{
 
 	// ── 2B-5: concluída (Tarefa 146). Nada mais pendente aqui. ──
 
-	// ── Parte 21: comunicação ──
-	"RemetenteComunicacaoConfigurado": EntregaConversaoParte21,
-	"MensagemComunicacaoRegistrada":   EntregaConversaoParte21,
+	// ── Parte 21: concluída (comunicação em CRUD). Nada mais pendente aqui. ──
 
 	// ── 2B-3 (condicional): pagamentos, parte operacional ──
 	"CredenciaisAppyPayConfiguradas":       EntregaConversao2B3,
@@ -329,6 +326,9 @@ var TabelasCRUD = []string{
 	TabelaEstudanteCadastro,
 	// Parte 12: facturação (emissores e credenciais Ulemo, documentos fiscais, envios de e-mail).
 	"facturacao_emissores", "facturacao_documentos", "facturacao_envios_email",
+	// Parte 21: comunicação, configuração de notificações, tarefas e resumos.
+	"projection_remetentes_comunicacao", "projection_mensagens_comunicacao",
+	"notificacoes_config_academia", "contato_alteracoes_pendentes", "notificacoes_limites_academia", "notificacoes_tarefas", "notificacoes_resumo_itens",
 	// Parte 13 (regra 21): períodos de vínculo do professor e do secretário com a academia.
 	TabelaVinculosConta,
 	// Plano 2, Parte 9: configuração de documentos da academia.

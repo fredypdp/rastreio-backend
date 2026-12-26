@@ -1,6 +1,7 @@
 package autenticacao
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -13,6 +14,7 @@ import (
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/middleware"
+	"spuri/internal/notificacoes"
 	"spuri/internal/services"
 	"spuri/internal/utils"
 )
@@ -350,13 +352,20 @@ func SolicitarRecuperacaoSenha(c *gin.Context) {
 
 	// Conta elegível = existe, tem e-mail cadastrado e esse e-mail foi verificado.
 	// Qualquer outro caso responde exatamente igual, sem enviar nada.
-	if encontrado && email != "" && emailVerificado {
+	// Parte 21: no máximo 3 links por conta em uma hora (não depende do IP). A
+	// resposta é a mesma quando o limite é atingido.
+	if encontrado && email != "" && emailVerificado && linksDeRecuperacaoNaHora(c, userID, tipoEncontrado) < maxLinksRecuperacaoPorHora {
 		emailSvc := apoio.GetEmailService(c)
+		historico := notificacoes.Para(client)
 		apoio.ExecutarEnvioRecuperacao(func() {
-			if err := emailSvc.SendPasswordResetLinkEmail(userID, tipoEncontrado, email, nome); err != nil {
+			err := emailSvc.SendPasswordResetLinkEmail(userID, tipoEncontrado, email, nome)
+			if err != nil {
 				// Sem e-mail nem identificador no log: só a causa técnica.
 				log.Printf("[recuperacao-senha] falha ao enviar o link de recuperação (tipo %s): %v", tipoEncontrado, err)
 			}
+			historico.Registrar(context.Background(), notificacoes.Mensagem{Evento: notificacoes.EvRecuperacaoSenha,
+				Canal: notificacoes.CanalEmail, Destinatario: email, Assunto: "Link de recuperação de senha",
+				UsuarioID: userID, UsuarioTipo: tipoEncontrado}, err == nil)
 		})
 	}
 
@@ -364,6 +373,21 @@ func SolicitarRecuperacaoSenha(c *gin.Context) {
 		"success": true,
 		"message": mensagemRecuperacaoSenha,
 	})
+}
+
+const maxLinksRecuperacaoPorHora = 3
+
+// linksDeRecuperacaoNaHora conta os links já pedidos; em erro devolve o teto
+// (falha fechada: não envia).
+func linksDeRecuperacaoNaHora(c *gin.Context, userID uuid.UUID, userType string) int {
+	var n int
+	if err := apoio.GetDbClient(c).DB().QueryRowContext(c.Request.Context(), `SELECT COUNT(*) FROM auth_tokens
+		WHERE user_id = $1 AND user_type = $2 AND tipo = 'recuperacao_senha' AND created_at > CURRENT_TIMESTAMP - INTERVAL '1 hour'`,
+		userID, userType).Scan(&n); err != nil {
+		log.Printf("[recuperacao-senha] não foi possível contar os pedidos: %v", err)
+		return maxLinksRecuperacaoPorHora
+	}
+	return n
 }
 
 // ============================================================================
@@ -416,6 +440,8 @@ func ResetarSenha(c *gin.Context) {
 		if err := emailSvc.InvalidarTokensPendentes(tokenInfo.UserID, tokenInfo.UserType, "recuperacao_senha"); err != nil {
 			log.Printf("[WARN] ResetarSenha: %v", err)
 		}
+		// Só é chamada depois de a senha nova estar gravada (Parte 22, evento 6).
+		avisarSenhaAlterada(c, tokenInfo.UserType, tokenInfo.UserID)
 	}
 
 	switch tokenInfo.UserType {
