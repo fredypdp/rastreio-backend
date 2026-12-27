@@ -177,6 +177,20 @@ func TestContas01SecretarioTrabalhaEmNomeDaAcademiaSoComAsPermissoesConcedidas(t
 	if perms, _ := perfil["permissoes"].([]any); len(perms) != 3 {
 		t.Fatalf("o perfil deveria trazer 3 permissões (sumarios.gerir, sumarios.ver, turmas.ver): %v", perfil["permissoes"])
 	}
+	// Parte 46: cada permissão que ele tem vem com nome, descrição e grupo.
+	detalhes, _ := perfil["permissoes_detalhes"].([]any)
+	if len(detalhes) != 3 {
+		t.Fatalf("permissoes_detalhes: %v", perfil["permissoes_detalhes"])
+	}
+	for _, d := range detalhes {
+		m, _ := d.(map[string]any)
+		for _, campo := range []string{"nome", "descricao", "grupo"} {
+			texto, _ := m[campo].(string)
+			if texto == "" || strings.Contains(texto, "sumarios.") || strings.Contains(texto, "turmas.") || strings.Contains(strings.ToLower(texto), "matéria") {
+				t.Fatalf("%s de %v: %q", campo, m["chave"], texto)
+			}
+		}
+	}
 }
 
 func TestContas02PermissoesDoSecretarioSaoValidadasPeloCatalogo(t *testing.T) {

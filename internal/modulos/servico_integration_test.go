@@ -108,8 +108,8 @@ func ledgerCount(t *testing.T, c *db.Client, id uuid.UUID) int {
 func TestPrecosIniciaisCarregadosNoBanco(t *testing.T) {
 	s, _ := ambiente(t)
 	ps, err := s.ListarPrecos(context.Background())
-	if err != nil || len(ps) != 13 {
-		t.Fatalf("esperava 13 preços editáveis, veio %d: %v", len(ps), err)
+	if err != nil || len(ps) != 10 {
+		t.Fatalf("esperava 10 preços editáveis, veio %d: %v", len(ps), err)
 	}
 	for _, p := range ps {
 		if p.Modulo == "" || p.Descricao == "" || p.Valor <= 0 || p.Versao < 1 {
@@ -371,8 +371,8 @@ func TestExcedenteAplicadoSomaAoLimiteUmaVezEUsaPrecoCongelado(t *testing.T) {
 	ctx := context.Background()
 	_, cod := novaAcademia(t, c, "ativo")
 	pr, _ := s.PrecosVigentes(ctx)
-	cg, _ := CotarPlano(GestaoAcademica, PlanoAnual, 500, pr)
-	cf, _ := CotarPlano(Financas, PlanoAnual, 500, pr)
+	cg, _ := CotarPlano(GestaoAcademica, PlanoAnual, 1200, pr)
+	cf, _ := CotarPlano(Financas, PlanoAnual, 1200, pr)
 	s.Ativar(ctx, entrada(cod, GestaoAcademica, PlanoAnual, uuid.NewString(), cg))
 	s.Ativar(ctx, entrada(cod, Financas, PlanoAnual, uuid.NewString(), cf))
 	cot, err := s.CotarExcedenteDaAcademia(ctx, cod, 100)
@@ -391,7 +391,7 @@ func TestExcedenteAplicadoSomaAoLimiteUmaVezEUsaPrecoCongelado(t *testing.T) {
 	}
 	g, _ := s.Estado(ctx, cod, GestaoAcademica)
 	f, _ := s.Estado(ctx, cod, Financas)
-	if g.Limite != 600 || g.LimiteContratado != 500 || f.Limite != 600 {
+	if g.Limite != 1300 || g.LimiteContratado != 1200 || f.Limite != 1300 {
 		t.Fatalf("E soma ao limite de cada módulo cobrado, uma vez só: gestão=%+v finanças=%+v", g, f)
 	}
 }

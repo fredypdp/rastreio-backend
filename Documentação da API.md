@@ -1,8 +1,8 @@
 ---
-modificado: 26-12-2026 12:00
+modificado: 27-12-2026 12:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 13.0.0
+Versão atual: 14.0.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **14.0.0** | 163 | **A Gestão Acadêmica é a base dos módulos** (Partes 39, 41, 46 e 47 do Plano 2), **breaking**. (1) Nenhum outro módulo se contrata, cota, renova ou atribui sem período **pago** de Gestão Acadêmica em curso: `409 gestao_academica_obrigatoria`. (2) `limite` só na Gestão Acadêmica: enviá-lo nos outros módulos dá `400`. (3) A **Facturação** passa a custar 10 Kz por estudante e mês (chave `facturacao.por_estudante`; as quatro chaves de preço fixo saem). (4) Excedente: na Gestão só se cobra o que passa de 1.000; os outros módulos pagam o que ainda não cobrem; aumento de 0 Kz sobe na hora, sem pedido (`limite_atual` obrigatório). (5) A diferença de cobertura vai no mesmo pedido (`diferencas`, `total_a_pagar`). (6) `GET /meu-perfil` do secretário ganha `permissoes_detalhes`. Sem migration. |
 | **13.0.0** | 162 | Nada de detalhe interno para o cliente, **breaking**: `credenciais.motivo` só tem `falha_envio`, `em_fila`, `telefone_invalido`, `conta_ainda_nao_disponivel` e `demonstracao_credenciais_pendentes`; falhas de armazenamento respondem uma frase neutra; o erro do provedor de SMS só vai para o administrador. Encarregados: `turma`, `ano`, `nome_academia`, `deve_alterar_senha` e `pode_reenviar_credenciais`. Sem migration. |
 | **12.0.0** | 161 | **Notificações de segurança e conta** (Parte 22 do Plano 1), **breaking**: `PUT /me/email` e `PUT /me/telefone` passam a responder **`202`** (a troca não vale ainda) quando o contacto atual está **verificado**, e exigem `POST /me/contato/confirmar`. Novas: verificação de telefone (`/me/telefone/verificacao...`), recuperação de senha por SMS (`/telefone/recuperar-senha/...`) e avisos por e-mail/SMS (seção 35). Corrigido: o 2FA de secretário, professor e encarregado falhava. Migration `168`. |
 | **11.1.0** | 160 | **Núcleo de notificações** (Parte 21 do Plano 1): fila com idempotência, histórico, SMS por evento configurável pela academia (`/academia/notificacoes/configuracao`, seção 25.6), tarefas agendadas e resumos, limites (`429`) nas rotas públicas e no login. Remetentes e mensagens passam a CRUD. **Corrigido (segurança):** o histórico de SMS guardava a senha temporária; agora guarda só "conteúdo protegido" e a migration `167` apaga o que estava na tabela. |
@@ -1142,6 +1143,15 @@ Retorna os dados do usuário autenticado. O formato da resposta varia por tipo. 
     "created_at": "2025-01-01T00:00:00Z"
   }
 }
+```
+
+
+**Secretário: nomes das permissões** (14.0.0). Além de `permissoes` (chaves, de que o menu depende), vem `permissoes_detalhes`: uma entrada por permissão que ele tem, na ordem do catálogo, já com os termos do nível da academia (Disciplina ou Cadeira). Chaves fora do catálogo não entram. O front mostra `nome` e nunca a chave.
+
+```json
+"permissoes_detalhes": [
+  { "chave": "turmas.ver", "nome": "…", "descricao": "…", "grupo": "…" }
+]
 ```
 
 ---
@@ -9436,7 +9446,7 @@ O **estudante** desvincula-se do encarregado, e só **depois de concluir o níve
 
 ## 29. Módulos e assinatura (Partes 9 e 10)
 
-A academia contrata **módulos**. Cada módulo tem o seu prazo e é independente dos outros. Esta seção descreve o catálogo, o estado de cada módulo, o bloqueio, o limite de estudantes, a demonstração gratuita e a edição de preços pelo FPP. A **contratação por pagamento** (cobrança do módulo, ativação e excedente pagos) é a Parte 10 e está descrita em 29.10: a academia cria um pedido, paga a cobrança do Spuri e o módulo ativa quando o pagamento é confirmado. A demonstração gratuita continua a ativar sem cobrança. O **pagamento manual** (o FPP marca como paga uma cobrança paga por fora, ou atribui o módulo) é a Parte 11 e está em 29.11.
+A academia contrata **módulos**. Cada módulo tem o seu prazo. A **Gestão Acadêmica é a base**: os outros só se contratam, renovam ou atribuem com ela **paga** em curso, e usam o limite de estudantes dela. Esta seção descreve o catálogo, o estado de cada módulo, o bloqueio, o limite de estudantes, a demonstração gratuita e a edição de preços pelo FPP. A **contratação por pagamento** (cobrança do módulo, ativação e excedente pagos) é a Parte 10 e está descrita em 29.10: a academia cria um pedido, paga a cobrança do Spuri e o módulo ativa quando o pagamento é confirmado. A demonstração gratuita continua a ativar sem cobrança. O **pagamento manual** (o FPP marca como paga uma cobrança paga por fora, ou atribui o módulo) é a Parte 11 e está em 29.11.
 
 ### 29.1 Catálogo
 
@@ -9444,14 +9454,17 @@ A academia contrata **módulos**. Cada módulo tem o seu prazo e é independente
 | --- | --- | --- |
 | `gestao_academica` | Valor mensal **fixo** (30.000 Kz) até 1.000 estudantes; acima disso, **30 Kz × limite** | mensal, semestral, anual, `demonstracao` |
 | `financas` | **15 Kz × limite** por mês | mensal, semestral, anual, `demonstracao` |
-| `facturacao` | Preço fixo por plano (mensal 5.000, trimestral 10.000, semestral 19.000, anual 35.000 Kz) | mensal, trimestral, semestral, anual |
+| `facturacao` | **10 Kz × limite** por mês (os prazos são os pacotes do Ulemo) | mensal, trimestral, semestral, anual |
 | `comunicacao` | Pacotes de SMS (Básico 1.000 · Start 10.000 · Pro 30.000 · Pro Max 50.000 · Ultra 500.000 SMS), preço por SMS (8,80 · 8,80 · 7,98 · 7,98 · 7,80 Kz) | pacotes; ativo enquanto houver cota (Parte 23, ainda não implementada: hoje fica inativo) |
 | `servicos` | **15 Kz × limite** por mês | mensal, semestral, anual |
 
 - Prazos: um mês comercial tem **30 dias** (mensal 30, trimestral 90, semestral 180, anual 360). A demonstração dura **15 dias corridos**.
 - O **limite** é o número de estudantes ativos que o contrato cobre (só nos módulos que cobram por estudante). **Estudante ativo** é o estudante com vínculo atual com a academia (status `ativo` ou `pendente_documentos`) e pelo menos um status por nível em `em_andamento`. Finalizado, inativo e desvinculado liberam a vaga.
 - Os valores acima são os **iniciais**: ficam na tabela `modulos_precos` e o FPP os altera (29.7). O período contratado **congela** os preços da contratação.
-- Cálculo do **excedente** (cobrado na Parte 10, seção 29.10): por módulo que cobra por estudante e tem período **pago** em curso, `preço unitário congelado no período × estudantes a mais × meses que faltam`, em que meses que faltam = `dias restantes ÷ 30` arredondado para cima. Módulo cujo período já acabou não paga. O excedente de Gestão Acadêmica exige período pago em curso.
+- **Gestão Acadêmica obrigatória:** contratar, cotar, renovar ou atribuir `financas`, `facturacao` ou `servicos` exige um período **pago** (plataforma ou manual) de `gestao_academica` em curso e não cancelado; senão `409` com `code: "gestao_academica_obrigatoria"`. A **demonstração não conta**, nem um pedido por pagar. Se a Gestão acabar depois, os módulos já pagos continuam a funcionar (não entram estudantes novos). Se acabar **entre o pedido e o pagamento**, o pagamento ativa na mesma e o `resultado` traz `sem_gestao_academica: true`.
+- **Limite:** só se informa na Gestão Acadêmica. Os complementares (`financas`, `facturacao`, `servicos`) herdam o limite da Gestão que valer **no início** do período novo (sem Gestão paga para essa data, o último contratado) e custam `preço unitário × limite × meses do seu plano`. Enviar `limite` para eles dá `400`.
+- **Cobertura:** nenhum período complementar fica a cobrir menos estudantes do que o limite da Gestão na mesma data. Quando o limite sobe (excedente, contratação ou renovação maior), cada período complementar pago paga `máx(0, novo limite − cobertura atual) × preço congelado × meses que faltam` a partir de quando o limite maior passa a valer, **no mesmo pedido**. Renovar com limite menor não devolve nada.
+- **Excedente:** na Gestão Acadêmica cobra-se `máx(0, novo limite − máx(limite atual, 1.000))`; meses que faltam = `dias restantes ÷ 30` arredondado para cima. Períodos terminados, a demonstração e períodos antigos de Facturação de preço fixo (sem limite) não pagam. Total de 0 Kz: o limite sobe sem pedido.
 
 ### 29.2 Estado de um módulo
 
@@ -9523,9 +9536,9 @@ Qualquer usuário autenticado (academia, secretário, professor, estudante, enca
 
 | Rota | O que faz |
 | --- | --- |
-| `GET /academia/modulos` | Tela "Minha assinatura / Módulos": `limite` (`vigente`, `anterior`, `estudantes_ativos`, `vagas_restantes`), `demonstracao` (`disponivel`, `usada`, `em_curso`, `plano_pago_em_curso`, `motivo_indisponivel`: `"ja_usada"` \| `"plano_pago_em_curso"` \| `""`; `disponivel` é `false` se já foi usada **ou** se há plano/módulo pago em curso), `estados`, `periodos` (histórico, com `limite`, `limite_contratado`, preços congelados, `valor`, `origem`, `cobranca_id`, `cancelado_em`) e `modulos` (catálogo com `planos`, `pacotes` e `precos` ao preço vigente) |
-| `GET /academia/modulos/cotacao?modulo=&plano=&limite=` | Preço de um plano ao preço **vigente** (`data`: `valor_mensal`, `total`, `meses`, `dias`, `preco_fixo`, `preco_unitario`), mais `estudantes_ativos` e `limite_anterior`. `400` se o limite for menor que os estudantes ativos ou o plano for a demonstração |
-| `GET /academia/modulos/excedente/cotacao?quantidade=` | Excedente com os preços **congelados** nos períodos pagos em curso: `data.linhas[]` (`modulo`, `plano`, `preco_unitario`, `quantidade`, `meses_restantes`, `valor`) e `data.total`. `409` com `code: "sem_gestao_em_curso"` sem Gestão paga em curso |
+| `GET /academia/modulos` | Tela "Minha assinatura / Módulos": `gestao_academica_contratada` (há Gestão paga em curso), `limite` (`vigente`, `anterior`, `estudantes_ativos`, `vagas_restantes`), `demonstracao` (`disponivel`, `usada`, `em_curso`, `plano_pago_em_curso`, `motivo_indisponivel`: `"ja_usada"` \| `"plano_pago_em_curso"` \| `""`; `disponivel` é `false` se já foi usada **ou** se há plano/módulo pago em curso), `estados`, `periodos` (histórico, com `limite`, `limite_contratado`, preços congelados, `valor`, `origem`, `cobranca_id`, `cancelado_em`) e `modulos` (catálogo com `planos`, `pacotes` e `precos` ao preço vigente) |
+| `GET /academia/modulos/cotacao?modulo=&plano=&limite=` | Preço de um plano ao preço **vigente** (`data`: `valor_mensal`, `total`, `meses`, `dias`, `limite`, `preco_fixo`, `preco_unitario`, `diferencas[]` e `total_a_pagar`), mais `estudantes_ativos` e `limite_anterior`. `limite` só com `modulo=gestao_academica`; nos complementares vem o herdado. `400` se o limite for menor que os estudantes ativos, enviado num complementar, ou o plano for a demonstração; `409 gestao_academica_obrigatoria` |
+| `GET /academia/modulos/excedente/cotacao?quantidade=` | Excedente com os preços **congelados**: `data` com `quantidade`, `limite_atual`, `limite_novo`, `linhas[]` (`modulo`, `plano`, `preco_unitario`, `quantidade` somada ao limite, `quantidade_cobrada`, `meses_restantes`, `valor`, `periodo_id`), `total` e `requer_pagamento`. `409` com `code: "sem_gestao_em_curso"` sem Gestão paga em curso |
 | `POST /academia/modulos/demonstracao` | Ativa **uma única vez** por academia aprovada os 15 dias gratuitos de Gestão Acadêmica e Finanças. `201`; `409` com `code: "demonstracao_ja_usada"` ou `"demonstracao_indisponivel_com_plano_pago"` (a demonstração é só para quem ainda não paga: período **pago** — plataforma ou manual — não cancelado e vigente em qualquer módulo bloqueia; plano vencido ou cancelado não); `403` se a academia não está aprovada |
 
 ### 29.7 Credenciais na demonstração
@@ -9536,13 +9549,13 @@ Enquanto a academia está em demonstração, a conta de **secretário** e a de *
 
 | Rota | O que faz |
 | --- | --- |
-| `GET /admin/modulos/precos` | Os 13 preços editáveis: `chave`, `modulo`, `descricao`, `valor`, `versao`, `atualizado_em` |
+| `GET /admin/modulos/precos` | Os 10 preços editáveis: `chave`, `modulo`, `descricao`, `valor`, `versao`, `atualizado_em` |
 | `GET /admin/modulos/precos/:chave/versoes?limit=&offset=` | Histórico do preço, da versão mais nova à mais antiga: `valor_anterior`, `valor_novo`, `motivo`, `alterado_por`, `alterado_por_nome`, `criado_em`. Nunca é apagado |
 | `POST /admin/modulos/precos/alteracoes` | Pede a alteração: `{ "chave", "valor", "motivo" }`. Valida (validador monetário único: positivo, até 2 casas, no máximo `999999999999.99`; motivo obrigatório, até 500 caracteres; valor diferente do atual) e envia um **código de 6 dígitos por e-mail** ao FPP. O preço **não muda** ainda. Resposta: `alteracao_id`, `valor_anterior`, `valor_novo`, `email_mascarado`, `expira_em_segundos`, `reenvio_em_segundos`. `403` se o e-mail do administrador não está verificado |
 | `POST /admin/modulos/precos/alteracoes/:id/confirmar` | `{ "codigo" }`. Com o código certo cria a nova versão e atualiza o preço, na mesma transação da auditoria (`auditoria_crud`, entidade `ModuloPreco`). Só então saem os avisos. Erros do código: os mesmos da verificação em duas etapas (400/429). `404` se o pedido já foi concluído ou é de outro administrador; `409` com `code: "preco_mudou"` se o preço mudou depois do pedido |
 | `GET /admin/academias/:codigo/modulos` | Limite, estudantes ativos, demonstração, estados e períodos de qualquer academia |
 
-Chaves: `gestao_academica.fixo_ate_1000`, `gestao_academica.por_estudante`, `financas.por_estudante`, `servicos.por_estudante`, `facturacao.mensal|trimestral|semestral|anual`, `comunicacao.sms.basico|start|pro|pro_max|ultra`.
+Chaves: `gestao_academica.fixo_ate_1000`, `gestao_academica.por_estudante`, `financas.por_estudante`, `servicos.por_estudante`, `facturacao.por_estudante` (nasce com 10 Kz no arranque do servidor; as antigas `facturacao.mensal|trimestral|semestral|anual` ficam no banco como histórico), `comunicacao.sms.basico|start|pro|pro_max|ultra`.
 
 **Avisos por e-mail** (um por alteração e por destinatário, de melhor esforço): os **outros FPP** recebem o aviso **com o nome de quem alterou**; as **academias com o módulo contratado** (período pago em curso, e-mail verificado) recebem o aviso **sem** dizer quem alterou. O preço novo vale só para quem ainda não contratou: o período em curso mantém o preço contratado, inclusive no excedente.
 
@@ -9559,8 +9572,8 @@ A academia **paga o Spuri**. A cobrança nasce no contexto `spuri`, no **provedo
 | Rota | O que faz |
 | --- | --- |
 | `GET /academia/modulos/pagamento` | O que a academia pode usar para pagar: `data.configurado`, `data.provedor` e `data.metodos` (ordenados). Sem provedor do Spuri configurado, `configurado: false` e `metodos: []` |
-| `POST /academia/modulos/contratacoes` | `{ "modulo", "plano", "limite", "metodo", "telefone" }`. Cria o pedido **ao preço vigente** (congelado nele) e emite a cobrança. `limite` é obrigatório nos módulos que cobram por estudante e ignorado na Facturação; `telefone` só é exigido no `GPO`. `201` com o pedido e como pagar; `200` com `reaproveitado: true` se o mesmo pedido já estava aberto |
-| `POST /academia/modulos/excedente` | `{ "quantidade", "metodo", "telefone" }`. Cobrança **única** do excedente, com uma linha por módulo que tem período pago em curso (mesma cotação de `GET /academia/modulos/excedente/cotacao`). `201` ou `200` (`reaproveitado`) como acima |
+| `POST /academia/modulos/contratacoes` | `{ "modulo", "plano", "limite", "metodo", "telefone" }`. Cria o pedido **ao preço vigente** (congelado nele) e emite a cobrança pelo `total_a_pagar` (plano mais diferenças de cobertura). `limite` é obrigatório na Gestão Acadêmica e **recusado** (`400`) nos outros módulos; `telefone` só é exigido no `GPO`. `201` com o pedido e como pagar; `200` com `reaproveitado: true` se o mesmo pedido já estava aberto; `409 gestao_academica_obrigatoria` |
+| `POST /academia/modulos/excedente` | `{ "quantidade", "limite_atual", "metodo", "telefone" }`. Com valor a pagar: cobrança **única**, `201` ou `200` (`reaproveitado`) como acima. **Sem valor a pagar:** `200` com `sem_pagamento: true` e `data` (a cotação): o limite já subiu, sem pedido; `limite_atual` é **obrigatório** neste caso. `limite_atual` diferente do limite em vigor dá `409 limite_mudou` (repetir o envio não soma duas vezes) |
 | `GET /academia/modulos/pedidos?limit=&offset=` | Pedidos da academia, do mais recente ao mais antigo: `data`, `total`, `limit`, `offset` (limite máximo 50) |
 | `GET /academia/modulos/pedidos/:id?atualizar=true` | Um pedido. Com `atualizar=true` pergunta ao provedor o estado da cobrança (o mesmo caminho do webhook) e aplica o pagamento se já foi confirmado. `404` se o pedido não existe ou é de outra academia |
 | `POST /academia/modulos/pedidos/:id/cancelar` | `{ "motivo" }` opcional (até 300 caracteres). Fecha a cobrança aberta e libera o módulo para um pedido novo. Idempotente. `409` com `code: "pedido_ja_pago"` se já foi pago ou tem pagamento em andamento |
@@ -9576,11 +9589,13 @@ A academia **paga o Spuri**. A cobrança nasce no contexto `spuri`, no **provedo
 - O módulo **só ativa com o pagamento confirmado** (webhook, consulta ou reconciliação, o mesmo gancho dos outros pagamentos). A resposta de `POST` nunca ativa nada. O preço do pedido é o da criação: se o FPP muda o preço depois, o pedido paga o que foi cotado.
 - **Uma cobrança aberta por academia e módulo** (e uma para o excedente). O mesmo pedido enquanto a cobrança está aberta devolve o existente; um pedido **diferente** (plano, limite, método ou quantidade) recebe `409` com `code: "pedido_pendente"` e `data` com o pedido aberto, para a tela oferecer pagar ou cancelar. Se a cobrança aberta já expirou, falhou ou foi cancelada, o pedido é encerrado e o novo nasce.
 - **Renovação**: pagar com período pago em curso **soma** o prazo ao fim atual e o limite novo vale para o período novo. A demonstração do módulo é substituída pelo período pago. A ativação é idempotente pelo id da cobrança: repetir o webhook, a consulta ou a reconciliação não soma o prazo duas vezes.
-- **Excedente**: o limite só sobe **depois do pagamento completo** e só nos módulos da cotação. Um módulo cujo período acabou entre o pedido e o pagamento não recebe o limite e fica em `resultado.linhas_sem_periodo` (o dinheiro entrou; o FPP trata). Sem Gestão Acadêmica paga em curso o pedido falha com `409` e `code: "sem_gestao_em_curso"`.
+- **Pedidos que se atravessam:** não coexistem um pedido por pagar de um módulo complementar e um que eleve o limite acima do que ele cobre (excedente ou Gestão maior): o segundo recebe `409 pedido_pendente` com o primeiro.
+- **Diferenças de cobertura:** aplicam-se antes da Gestão Acadêmica, de modo que uma falha a meio nunca deixa um módulo a cobrir menos; a repetição conclui sem somar duas vezes. O `resultado` lista `linhas_aplicadas` e `linhas_sem_periodo`.
+- **Excedente**: o limite só sobe **depois do pagamento completo** (salvo aumento de 0 Kz) e só nos períodos da cotação. Um módulo cujo período acabou entre o pedido e o pagamento não recebe o limite e fica em `resultado.linhas_sem_periodo` (o dinheiro entrou; o FPP trata). Sem Gestão Acadêmica paga em curso o pedido falha com `409` e `code: "sem_gestao_em_curso"`.
 - **Pagamento depois de a cobrança expirar** ativa mesmo assim (a consulta promove a cobrança para paga). **Pagamento depois de a academia cancelar** o pedido não ativa nada: o núcleo financeiro regista o conflito para o FPP.
 - Valor confirmado que não bate com o do pedido não ativa nada (o núcleo financeiro também não quita a cobrança).
 
-**Erros:** `400` método fora de `REF`/`GPO`/`GPO_QR`, `GPO` sem telefone, limite inválido ou menor que os estudantes ativos, plano gratuito, quantidade inválida e `code: "metodo_indisponivel"` (o provedor não aceita o método); `404` módulo, plano ou pedido desconhecido; `409` `pedido_pendente`, `pedido_ja_pago`, `sem_gestao_em_curso`; `503` com `code: "pagamento_indisponivel"` (sem provedor do Spuri configurado ou provedor fora do ar).
+**Erros:** `400` método fora de `REF`/`GPO`/`GPO_QR`, `GPO` sem telefone, limite inválido ou menor que os estudantes ativos, plano gratuito, quantidade inválida e `code: "metodo_indisponivel"` (o provedor não aceita o método); `404` módulo, plano ou pedido desconhecido; `409` `pedido_pendente`, `pedido_ja_pago`, `sem_gestao_em_curso`, `gestao_academica_obrigatoria`, `limite_mudou`; `503` com `code: "pagamento_indisponivel"` (sem provedor do Spuri configurado ou provedor fora do ar).
 
 **Cobrança:** o payload da cobrança do Spuri ganha `academia_pagadora` (código da academia) e `modulo_pedido_id`. Esses campos só o servidor preenche; `POST /financeiro/cobrancas` não os aceita. O FPP vê estas cobranças na lista do contexto `spuri` (seção 19).
 
@@ -9596,7 +9611,7 @@ Só o **FPP**. O FPP marca como paga, fora do sistema, a cobrança de um pedido 
 
 **Solicitação, tipo `cobranca`:** `{ "tipo": "cobranca", "pedido_id" }` + os dados da marcação (seção 19, Pagamento fora da plataforma: `motivo` obrigatório, `forma_pagamento`, `referencia_externa`, `data_pagamento`, `valor`). Aceita a cobrança do pedido **pendente, expirada ou falhada**; recusa pedido já pago, cancelado ou sem cobrança (`409 pedido_nao_marcavel`).
 
-**Solicitação, tipo `atribuicao`:** `{ "tipo": "atribuicao", "codigo_academia", "modulo", "plano", "limite", "data_inicio" }` + os dados da marcação. O servidor cota ao **preço vigente** (congelado na solicitação), exige academia **ativa**, `limite` nos módulos que cobram por estudante (não menor que os estudantes ativos) e plano pago. `data_inicio` (`AAAA-MM-DD`) é opcional: **não futura**, no máximo **30 dias** atrás e dentro do prazo do plano; só vale **sem período pago em curso** (`409 periodo_pago_em_curso`; uma renovação soma sempre ao fim atual). Uma academia com pedido em aberto para o módulo recebe `409 pedido_aberto_do_modulo` (marque essa cobrança em vez de atribuir). Os pacotes de SMS ficam para a Parte do módulo Comunicação.
+**Solicitação, tipo `atribuicao`:** `{ "tipo": "atribuicao", "codigo_academia", "modulo", "plano", "limite", "data_inicio" }` + os dados da marcação. O servidor cota ao **preço vigente** (congelado na solicitação), exige academia **ativa** e plano pago. `limite` só na `gestao_academica` (não menor que os estudantes ativos; nos outros dá `400`). Os complementares exigem Gestão Acadêmica paga em curso (`409 gestao_academica_obrigatoria`, conferido no pedido e na confirmação). `data.previa.valor` é o total, com as `diferencas` de cobertura. `data_inicio` (`AAAA-MM-DD`) é opcional: **não futura**, no máximo **30 dias** atrás e dentro do prazo do plano; só vale **sem período pago em curso** (`409 periodo_pago_em_curso`; uma renovação soma sempre ao fim atual). Uma academia com pedido em aberto para o módulo recebe `409 pedido_aberto_do_modulo` (marque essa cobrança em vez de atribuir). Os pacotes de SMS ficam para a Parte do módulo Comunicação.
 
 **O que a confirmação faz:**
 
@@ -9607,7 +9622,7 @@ Só o **FPP**. O FPP marca como paga, fora do sistema, a cobrança de um pedido 
 
 **Auditoria:** `auditoria_crud`, entidade `ModuloPagamentoManual` (`PagamentoManualSolicitado` e `PagamentoManualConfirmado`, com o motivo) e `ModuloPedido` (`ModuloPedidoCriadoManualmente`). Tabela CRUD `modulos_pagamentos_manuais` (migration 152). O pedido ganha `inicio_manual` e o método `MANUAL`.
 
-**Erros:** `400` motivo, forma, datas ou valor inválidos, código errado ou expirado, `data_inicio` inválida; `403` quem não é FPP e e-mail não verificado; `404` pedido, academia, módulo, plano ou solicitação desconhecidos (ou de outro administrador); `409` `pedido_nao_marcavel`, `pedido_aberto_do_modulo`, `periodo_pago_em_curso`, `pagamento_existente`; `503` `pagamento_indisponivel`.
+**Erros:** `400` motivo, forma, datas ou valor inválidos, código errado ou expirado, `data_inicio` inválida; `403` quem não é FPP e e-mail não verificado; `404` pedido, academia, módulo, plano ou solicitação desconhecidos (ou de outro administrador); `409` `pedido_nao_marcavel`, `pedido_aberto_do_modulo`, `gestao_academica_obrigatoria`, `pedido_pendente`, `periodo_pago_em_curso`, `pagamento_existente`; `503` `pagamento_indisponivel`.
 
 
 ## 30. Facturação (Ulemo) (Parte 12)

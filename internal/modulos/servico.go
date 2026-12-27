@@ -577,7 +577,10 @@ func (s *Servico) Ativar(ctx context.Context, in EntradaAtivacao) (*ResultadoAti
 	if !ok || pl.Gratuito || (in.Origem != OrigemPlataforma && in.Origem != OrigemManual) {
 		return nil, ErrEntradaAtivacaoInvalida
 	}
-	if mod.CobraPorEstudante && in.Cotacao.Limite <= 0 {
+	// Um pedido de Facturação feito antes da Parte 47 congelou um preço fixo,
+	// sem limite: paga-se e ativa como foi pedido.
+	precoFixoAntigo := in.Modulo == Facturacao && in.Cotacao.PrecoFixo != nil && in.Cotacao.PrecoUnitario == nil
+	if mod.CobraPorEstudante && in.Cotacao.Limite <= 0 && !precoFixoAntigo {
 		return nil, fmt.Errorf("%w: limite de estudantes", ErrEntradaAtivacaoInvalida)
 	}
 	id := IDPeriodo(in.Chave, in.Modulo)
@@ -750,11 +753,12 @@ func (s *Servico) EmDemonstracao(ctx context.Context, codigo string) (bool, erro
 
 // ─────────────────────────────── excedente ───────────────────────────────────
 
-// PeriodosEmCurso devolve, por módulo que cobra por estudante, o período PAGO em curso.
-func (s *Servico) PeriodosEmCurso(ctx context.Context, codigo string) ([]PeriodoEmCurso, error) {
+// PeriodosPagos devolve os períodos PAGOS ainda não terminados (em curso e os
+// já renovados para depois).
+func (s *Servico) PeriodosPagos(ctx context.Context, codigo string) ([]PeriodoEmCurso, error) {
 	var ps []Periodo
 	if err := s.dbx().SelectContext(ctx, &ps, `SELECT `+colunasPeriodo+` FROM modulos_periodos
-		WHERE codigo_academia = $1 AND cancelado_em IS NULL AND origem <> 'demonstracao' AND inicio <= $2 AND fim > $2`, codigo, s.agora()); err != nil {
+		WHERE codigo_academia = $1 AND cancelado_em IS NULL AND origem <> 'demonstracao' AND fim > $2 ORDER BY modulo, inicio`, codigo, s.agora()); err != nil {
 		return nil, err
 	}
 	out := make([]PeriodoEmCurso, 0, len(ps))
@@ -763,7 +767,8 @@ func (s *Servico) PeriodosEmCurso(ctx context.Context, codigo string) ([]Periodo
 		if p.PrecoUnitario != nil {
 			u = *p.PrecoUnitario
 		}
-		out = append(out, PeriodoEmCurso{Modulo: p.Modulo, Plano: p.Plano, Origem: p.Origem, Fim: p.Fim, PrecoUnitario: u})
+		out = append(out, PeriodoEmCurso{ID: p.ID, Modulo: p.Modulo, Plano: p.Plano, Origem: p.Origem, Inicio: p.Inicio, Fim: p.Fim,
+			Limite: p.Limite, PrecoUnitario: u})
 	}
 	return out, nil
 }
@@ -771,36 +776,38 @@ func (s *Servico) PeriodosEmCurso(ctx context.Context, codigo string) ([]Periodo
 // CotarExcedenteDaAcademia calcula o excedente com os preços CONGELADOS nos
 // períodos em curso (nunca o preço novo).
 func (s *Servico) CotarExcedenteDaAcademia(ctx context.Context, codigo string, quantidade int) (CotacaoExcedente, error) {
-	ps, err := s.PeriodosEmCurso(ctx, codigo)
+	ps, err := s.PeriodosPagos(ctx, codigo)
 	if err != nil {
 		return CotacaoExcedente{}, err
 	}
 	return CotarExcedente(quantidade, ps, s.agora())
 }
 
-// AplicarExcedente soma E ao limite de cada período pago em curso listado nas
-// linhas, depois do PAGAMENTO COMPLETO da cobrança única (chamada pela Parte
-// 10/11). Idempotente por Chave: repetir não soma o excedente duas vezes.
+// idLinhaExcedente é o id determinístico do evento de uma linha paga. Linhas
+// sem período (pedidos anteriores à Parte 41) usam só o módulo.
+func idLinhaExcedente(chave string, l LinhaExcedente) uuid.UUID {
+	alvo := l.Modulo
+	if l.PeriodoID != "" {
+		alvo += "|" + l.PeriodoID
+	}
+	return IDPeriodo("excedente|"+chave, alvo)
+}
+
+// AplicarExcedente soma a quantidade de cada linha ao limite do seu período,
+// depois do PAGAMENTO COMPLETO da cobrança única (ou sem cobrança, quando o
+// aumento vale 0 Kz). A Gestão Acadêmica é aplicada por ÚLTIMO: uma falha a meio
+// nunca deixa um módulo a cobrir menos do que o limite de cadastro. Idempotente
+// por Chave.
 func (s *Servico) AplicarExcedente(ctx context.Context, codigo, chave string, cobrancaID *uuid.UUID, c CotacaoExcedente, autorID, autorTipo, ip string) (aplicados int, err error) {
 	if strings.TrimSpace(chave) == "" || len(c.Linhas) == 0 {
 		return 0, ErrEntradaAtivacaoInvalida
 	}
+	linhas := append([]LinhaExcedente(nil), c.Linhas...)
+	sort.SliceStable(linhas, func(i, j int) bool { return linhas[i].Modulo != GestaoAcademica && linhas[j].Modulo == GestaoAcademica })
 	err = s.comTrava(ctx, "excedente:"+chave, func() error {
 		agora := s.agora()
-		for _, l := range c.Linhas {
-			var p Periodo
-			e := s.dbx().GetContext(ctx, &p, `SELECT `+colunasPeriodo+` FROM modulos_periodos
-				WHERE codigo_academia = $1 AND modulo = $2 AND cancelado_em IS NULL AND origem <> 'demonstracao' AND inicio <= $3 AND fim > $3`, codigo, l.Modulo, agora)
-			if errors.Is(e, sql.ErrNoRows) {
-				// O período terminou entre a cotação e o pagamento: o dinheiro entrou e
-				// não há onde somar. Fica registrado no log para o FPP tratar; os demais
-				// módulos seguem.
-				continue
-			}
-			if e != nil {
-				return e
-			}
-			id := IDPeriodo("excedente|"+chave, l.Modulo)
+		for _, l := range linhas {
+			id := idLinhaExcedente(chave, l)
 			if existe, e := s.existeNoLedger(ctx, id); e != nil {
 				return e
 			} else if existe {
@@ -808,6 +815,23 @@ func (s *Servico) AplicarExcedente(ctx context.Context, codigo, chave string, co
 					return e
 				}
 				continue
+			}
+			var p Periodo
+			var e error
+			if l.PeriodoID != "" {
+				e = s.dbx().GetContext(ctx, &p, `SELECT `+colunasPeriodo+` FROM modulos_periodos
+					WHERE codigo_academia = $1 AND modulo = $2 AND id = $3 AND cancelado_em IS NULL AND fim > $4`, codigo, l.Modulo, l.PeriodoID, agora)
+			} else {
+				e = s.dbx().GetContext(ctx, &p, `SELECT `+colunasPeriodo+` FROM modulos_periodos
+					WHERE codigo_academia = $1 AND modulo = $2 AND cancelado_em IS NULL AND origem <> 'demonstracao' AND inicio <= $3 AND fim > $3`, codigo, l.Modulo, agora)
+			}
+			if errors.Is(e, sql.ErrNoRows) {
+				// O período terminou entre a cotação e o pagamento: o dinheiro entrou e
+				// não há onde somar. O resultado do pedido lista a linha para o FPP.
+				continue
+			}
+			if e != nil {
+				return e
 			}
 			payload := map[string]any{"periodo_id": p.ID.String(), "codigo_academia": codigo, "modulo": l.Modulo,
 				"quantidade": l.Quantidade, "meses_restantes": l.MesesRestantes, "valor": l.Valor}

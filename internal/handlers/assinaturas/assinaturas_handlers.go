@@ -127,6 +127,10 @@ func montarAssinatura(ctx context.Context, svc *modulos.Servico, codigo string, 
 	if err != nil {
 		return nil, err
 	}
+	contratada, err := svc.GestaoContratada(ctx, codigo)
+	if err != nil {
+		return nil, err
+	}
 	motivoIndisponivel := ""
 	switch {
 	case usada:
@@ -141,8 +145,11 @@ func montarAssinatura(ctx context.Context, svc *modulos.Servico, codigo string, 
 			"disponivel": !usada && !planoPago, "usada": usada, "em_curso": emDemo,
 			"plano_pago_em_curso": planoPago, "motivo_indisponivel": motivoIndisponivel,
 		},
-		"estados":  estados,
-		"periodos": periodos,
+		// Parte 39: sem Gestão Acadêmica paga em curso os outros módulos não se
+		// contratam (a demonstração não conta).
+		"gestao_academica_contratada": contratada,
+		"estados":                     estados,
+		"periodos":                    periodos,
 	}
 	if !comCatalogo {
 		return out, nil
@@ -168,12 +175,7 @@ func montarAssinatura(ctx context.Context, svc *modulos.Servico, codigo string, 
 			}
 		}
 		for _, pl := range m.Planos {
-			pv := planoView{Plano: pl}
-			if pl.ChavePreco != "" {
-				val := vigentes[pl.ChavePreco]
-				pv.Valor = &val
-			}
-			v.Planos = append(v.Planos, pv)
+			v.Planos = append(v.Planos, planoView{Plano: pl})
 		}
 		if m.ID == modulos.Comunicacao {
 			for _, p := range modulos.PacotesSMS {
@@ -254,8 +256,11 @@ func responderErroCotacao(c *gin.Context, err error) bool {
 	case errors.Is(err, modulos.ErrModuloDesconhecido), errors.Is(err, modulos.ErrPlanoDesconhecido):
 		utils.RespondWithNotFoundError(c, "plano")
 	case errors.Is(err, modulos.ErrPlanoGratuito), errors.Is(err, modulos.ErrLimiteInvalido),
-		errors.Is(err, modulos.ErrQuantidadeInvalida), errors.Is(err, modulos.ErrLimiteAbaixoDosAtivos):
+		errors.Is(err, modulos.ErrQuantidadeInvalida), errors.Is(err, modulos.ErrLimiteAbaixoDosAtivos),
+		errors.Is(err, modulos.ErrLimiteNaoSeInforma):
 		utils.RespondWithValidationError(c, err)
+	case errors.Is(err, modulos.ErrGestaoObrigatoria):
+		utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "gestao_academica_obrigatoria"})
 	case errors.Is(err, modulos.ErrSemGestaoEmCurso):
 		utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "sem_gestao_em_curso"})
 	default:
@@ -273,24 +278,14 @@ func CotarPlano(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	limite, _ := strconv.Atoi(strings.TrimSpace(c.Query("limite")))
+	limiteTexto, informado := c.GetQuery("limite")
+	limite, _ := strconv.Atoi(strings.TrimSpace(limiteTexto))
 	modulo, plano := c.Query("modulo"), c.Query("plano")
-	if m, achou := modulos.BuscarModulo(modulo); achou && m.CobraPorEstudante {
-		if err := svc.ValidarLimiteNovo(ctx, codigo, limite); responderErroCotacao(c, err) {
-			return
-		}
-	}
-	precos, err := svc.PrecosVigentes(ctx)
-	if err == nil && len(precos) == 0 {
-		if err = svc.GarantirPrecosIniciais(ctx); err == nil {
-			precos, err = svc.PrecosVigentes(ctx)
-		}
-	}
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
+	if informado && modulos.EhComplementar(modulo) {
+		responderErroCotacao(c, modulos.ErrLimiteNaoSeInforma)
 		return
 	}
-	cot, err := modulos.CotarPlano(modulo, plano, limite, precos)
+	cot, err := svc.CotarContratacao(ctx, codigo, modulo, plano, limite, nil)
 	if responderErroCotacao(c, err) {
 		return
 	}

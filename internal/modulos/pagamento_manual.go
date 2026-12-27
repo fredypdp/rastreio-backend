@@ -93,6 +93,8 @@ type PreviaManual struct {
 	Limite         *int      `json:"limite,omitempty"`
 	Valor          float64   `json:"valor"`
 	Inicio         *string   `json:"inicio,omitempty"`
+	// Diferencas: linhas de cobertura incluídas no valor (Parte 41).
+	Diferencas []LinhaExcedente `json:"diferencas,omitempty"`
 
 	academiaID uuid.UUID
 	cotacao    []byte
@@ -171,32 +173,19 @@ func (s *Servico) PrepararAtribuicao(ctx context.Context, in EntradaAtribuicao, 
 	if !ok {
 		return nil, ErrModuloDesconhecido
 	}
-	if mod.CobraPorEstudante {
-		if err := s.ValidarLimiteNovo(ctx, in.CodigoAcademia, in.Limite); err != nil {
-			return nil, err
-		}
-	}
-	precos, err := s.PrecosVigentes(ctx)
-	if err == nil && len(precos) == 0 {
-		if err = s.GarantirPrecosIniciais(ctx); err == nil {
-			precos, err = s.PrecosVigentes(ctx)
-		}
-	}
-	if err != nil {
-		return nil, err
-	}
-	cot, err := CotarPlano(in.Modulo, in.Plano, in.Limite, precos)
-	if err != nil {
-		return nil, err
-	}
-	if err = d.ConferirValor(cot.Total); err != nil {
-		return nil, err
-	}
-	if err = s.garantirSemPedidoAberto(ctx, in.CodigoAcademia, in.Modulo, uuid.Nil); err != nil {
+	if err := s.garantirSemPedidoAberto(ctx, in.CodigoAcademia, in.Modulo, uuid.Nil); err != nil {
 		return nil, err
 	}
 	inicio, err := s.validarInicioManual(ctx, in, mod)
 	if err != nil {
+		return nil, err
+	}
+	// Parte 39 e 41: a mesma cotação da academia (também para o FPP).
+	cot, err := s.CotarContratacao(ctx, in.CodigoAcademia, in.Modulo, in.Plano, in.Limite, inicio)
+	if err != nil {
+		return nil, err
+	}
+	if err = d.ConferirValor(cot.TotalAPagar); err != nil {
 		return nil, err
 	}
 	cotJSON, err := json.Marshal(cot)
@@ -204,10 +193,14 @@ func (s *Servico) PrepararAtribuicao(ctx context.Context, in EntradaAtribuicao, 
 		return nil, err
 	}
 	pv := &PreviaManual{Tipo: TipoManualAtribuicao, CodigoAcademia: in.CodigoAcademia, PedidoID: uuid.New(), Modulo: in.Modulo, Plano: in.Plano,
-		Valor: cot.Total, academiaID: ac.ID, cotacao: cotJSON, inicio: inicio, dados: d}
+		Valor: cot.TotalAPagar, Diferencas: cot.Diferencas, academiaID: ac.ID, cotacao: cotJSON, inicio: inicio, dados: d}
 	if mod.CobraPorEstudante {
-		l := in.Limite
+		l := cot.Limite
 		pv.Limite = &l
+	}
+	if err = s.garantirSemPedidoQueSeAtravessa(ctx, Pedido{Tipo: PedidoContratacao, CodigoAcademia: in.CodigoAcademia,
+		Modulo: sql.NullString{String: in.Modulo, Valid: true}, Cotacao: cotJSON}, uuid.Nil); err != nil {
+		return nil, err
 	}
 	if inicio != nil {
 		t := inicio.In(luandaTZ).Format("2006-01-02")
@@ -225,6 +218,17 @@ func (s *Servico) garantirSemPedidoAberto(ctx context.Context, codigo, modulo st
 	}
 	if n > 0 {
 		return ErrPedidoAbertoDoModulo
+	}
+	return nil
+}
+
+func (s *Servico) garantirSemPedidoQueSeAtravessa(ctx context.Context, novo Pedido, exceto uuid.UUID) error {
+	abertos, err := s.pedidosQueSeAtravessam(ctx, novo, exceto)
+	if err != nil {
+		return err
+	}
+	if len(abertos) > 0 {
+		return ErrPedidoAbertoIncompativel
 	}
 	return nil
 }
@@ -441,10 +445,33 @@ func (s *Servico) executarMarcacao(ctx context.Context, fin Financeiro, sol Soli
 func (s *Servico) executarAtribuicao(ctx context.Context, fin Financeiro, audit db.AuditContext, sol SolicitacaoManual, d finance.DadosPagamentoManual, adminID uuid.UUID, ip string) (uuid.UUID, error, error) {
 	cobrancaID := uuid.NewSHA1(nsAtivacao, []byte("pagamento-manual|"+sol.ID.String()))
 	var negocio error
-	err := s.comTrava(ctx, "pedido|"+sol.CodigoAcademia+"|"+PedidoContratacao+"|"+sol.Modulo.String, func() error {
+	err := s.comTravas(ctx, []string{chaveAssinatura(sol.CodigoAcademia), "pedido|" + sol.CodigoAcademia + "|" + PedidoContratacao + "|" + sol.Modulo.String}, func() error {
 		if e := s.garantirSemPedidoAberto(ctx, sol.CodigoAcademia, sol.Modulo.String, sol.PedidoID); e != nil {
 			negocio = e
 			return nil
+		}
+		// Parte 39 e 41: conferido de novo na confirmação, salvo se o pedido desta
+		// solicitação já existe (repetição depois de uma falha).
+		var jaCriado int
+		if e := s.dbx().GetContext(ctx, &jaCriado, `SELECT COUNT(*) FROM modulos_pedidos WHERE id = $1`, sol.PedidoID); e != nil {
+			return e
+		}
+		if jaCriado == 0 {
+			if sol.Modulo.String != GestaoAcademica {
+				contratada, e := s.GestaoContratada(ctx, sol.CodigoAcademia)
+				if e != nil {
+					return e
+				}
+				if !contratada {
+					negocio = ErrGestaoObrigatoria
+					return nil
+				}
+			}
+			if e := s.garantirSemPedidoQueSeAtravessa(ctx, Pedido{Tipo: PedidoContratacao, CodigoAcademia: sol.CodigoAcademia,
+				Modulo: sol.Modulo, Cotacao: sol.Cotacao}, sol.PedidoID); e != nil {
+				negocio = e
+				return nil
+			}
 		}
 		return s.client.ComAuditoria(ctx, audit, func(tx *sqlx.Tx, aud *db.Auditor) error {
 			r, e := tx.ExecContext(ctx, `INSERT INTO modulos_pedidos

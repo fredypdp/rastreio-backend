@@ -41,7 +41,7 @@ func prepararFacturacaoHTTP(t *testing.T) *factHTTP {
 
 func (h *factHTTP) academiaEmitindo(t *testing.T) {
 	t.Helper()
-	ativarParaTeste(t, h.fx, modulos.Facturacao, modulos.PlanoMensal, 0)
+	ativarParaTeste(t, h.fx, modulos.Facturacao, modulos.PlanoMensal, 500)
 	code, resp := statusDe(t, h.fx, http.MethodPut, "/facturacao/credenciais", h.fx.token, map[string]any{"chave_distribuidor": "dist-valida-1", "chave_comerciante": "com-valida-1"})
 	if code != http.StatusOK {
 		t.Fatalf("credenciais: %d %v", code, resp)
@@ -72,7 +72,7 @@ func TestFacturacaoHTTPSemModuloConsultaPassaEAcaoBarra(t *testing.T) {
 func TestFacturacaoHTTPCredenciaisNuncaVoltamNaRespostaNemSaemParaOutros(t *testing.T) {
 	h := prepararFacturacaoHTTP(t)
 	fx := h.fx
-	ativarParaTeste(t, fx, modulos.Facturacao, modulos.PlanoMensal, 0)
+	ativarParaTeste(t, fx, modulos.Facturacao, modulos.PlanoMensal, 500)
 
 	// Chaves recusadas pelo Ulemo: 422 e nada guardado.
 	code, resp := statusDe(t, fx, http.MethodPut, "/facturacao/credenciais", fx.token, map[string]any{"chave_distribuidor": "dist-errada-77", "chave_comerciante": "com-errada-77"})

@@ -49,6 +49,12 @@ func responderErroPedido(c *gin.Context, err error) bool {
 		utils.RespondWithNotFoundError(c, "pedido")
 	case errors.Is(err, modulos.ErrPedidoJaPago):
 		utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "pedido_ja_pago"})
+	case errors.Is(err, modulos.ErrGestaoObrigatoria):
+		utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "gestao_academica_obrigatoria"})
+	case errors.Is(err, modulos.ErrLimiteMudou):
+		utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "limite_mudou"})
+	case errors.Is(err, modulos.ErrPedidoAbertoIncompativel):
+		utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "pedido_pendente"})
 	case errors.Is(err, modulos.ErrSemGestaoEmCurso):
 		utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "sem_gestao_em_curso"})
 	case errors.Is(err, modulos.ErrPagamentoIndisponivel):
@@ -56,7 +62,8 @@ func responderErroPedido(c *gin.Context, err error) bool {
 	case errors.Is(err, finance.ErrMetodoIndisponivel):
 		utils.RespondWithErrorData(c, http.StatusBadRequest, err.Error(), err, gin.H{"code": "metodo_indisponivel"})
 	case errors.Is(err, modulos.ErrPlanoGratuito), errors.Is(err, modulos.ErrLimiteInvalido), errors.Is(err, modulos.ErrQuantidadeInvalida),
-		errors.Is(err, modulos.ErrLimiteAbaixoDosAtivos), errors.Is(err, modulos.ErrMetodoInvalido), errors.Is(err, modulos.ErrTelefoneObrigatorio):
+		errors.Is(err, modulos.ErrLimiteAbaixoDosAtivos), errors.Is(err, modulos.ErrMetodoInvalido), errors.Is(err, modulos.ErrTelefoneObrigatorio),
+		errors.Is(err, modulos.ErrLimiteNaoSeInforma), errors.Is(err, modulos.ErrLimiteAtualObrigatorio):
 		utils.RespondWithValidationError(c, err)
 	case errors.Is(err, finance.ErrCobrancaEmAberto), errors.Is(err, finance.ErrConflict):
 		utils.RespondWithErrorData(c, http.StatusConflict, "já existe uma cobrança em aberto para este pedido", err, gin.H{"code": "pedido_pendente"})
@@ -92,9 +99,10 @@ func MetodosPagamentoModulos(c *gin.Context) {
 }
 
 type corpoContratacao struct {
-	Modulo   string `json:"modulo"`
-	Plano    string `json:"plano"`
-	Limite   int    `json:"limite"`
+	Modulo string `json:"modulo"`
+	Plano  string `json:"plano"`
+	// Limite só se envia na Gestão Acadêmica (Parte 41).
+	Limite   *int   `json:"limite"`
 	Metodo   string `json:"metodo"`
 	Telefone string `json:"telefone"`
 }
@@ -113,9 +121,18 @@ func ContratarModulo(c *gin.Context) {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
+	modulo := strings.TrimSpace(body.Modulo)
+	limite := 0
+	if body.Limite != nil {
+		if modulos.EhComplementar(modulo) {
+			responderErroPedido(c, modulos.ErrLimiteNaoSeInforma)
+			return
+		}
+		limite = *body.Limite
+	}
 	v, reaproveitado, err := svc.CriarContratacao(c.Request.Context(), apoio.FinanceiroService, modulos.EntradaContratacao{
-		AcademiaID: academiaID, CodigoAcademia: codigo, Modulo: strings.TrimSpace(body.Modulo), Plano: strings.TrimSpace(body.Plano),
-		Limite: body.Limite, Metodo: body.Metodo, Telefone: body.Telefone, IP: c.ClientIP()})
+		AcademiaID: academiaID, CodigoAcademia: codigo, Modulo: modulo, Plano: strings.TrimSpace(body.Plano),
+		Limite: limite, Metodo: body.Metodo, Telefone: body.Telefone, IP: c.ClientIP()})
 	if responderErroPedido(c, err) {
 		return
 	}
@@ -123,9 +140,10 @@ func ContratarModulo(c *gin.Context) {
 }
 
 type corpoExcedente struct {
-	Quantidade int    `json:"quantidade"`
-	Metodo     string `json:"metodo"`
-	Telefone   string `json:"telefone"`
+	Quantidade  int    `json:"quantidade"`
+	LimiteAtual *int   `json:"limite_atual"`
+	Metodo      string `json:"metodo"`
+	Telefone    string `json:"telefone"`
 }
 
 // ComprarExcedente — POST /academia/modulos/excedente. Cobrança única do
@@ -142,8 +160,23 @@ func ComprarExcedente(c *gin.Context) {
 		utils.RespondWithValidationError(c, err)
 		return
 	}
-	v, reaproveitado, err := svc.CriarExcedente(c.Request.Context(), apoio.FinanceiroService, modulos.EntradaExcedente{
-		AcademiaID: academiaID, CodigoAcademia: codigo, Quantidade: body.Quantidade, Metodo: body.Metodo, Telefone: body.Telefone, IP: c.ClientIP()})
+	entrada := modulos.EntradaExcedente{AcademiaID: academiaID, CodigoAcademia: codigo, Quantidade: body.Quantidade,
+		LimiteAtual: body.LimiteAtual, Metodo: body.Metodo, Telefone: body.Telefone, IP: c.ClientIP()}
+	// Aumento de 0 Kz (só Gestão Acadêmica, até 1.000): o limite sobe na hora,
+	// sem pedido nem método de pagamento.
+	previa, err := svc.CotarExcedenteDaAcademia(c.Request.Context(), codigo, body.Quantidade)
+	if responderErroPedido(c, err) {
+		return
+	}
+	if !previa.RequerPagamento {
+		cot, err := svc.ExpandirSemCobranca(c.Request.Context(), apoio.FinanceiroService, entrada)
+		if responderErroPedido(c, err) {
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"message": "limite de estudantes aumentado, sem valor a pagar", "sem_pagamento": true, "data": cot})
+		return
+	}
+	v, reaproveitado, err := svc.CriarExcedente(c.Request.Context(), apoio.FinanceiroService, entrada)
 	if responderErroPedido(c, err) {
 		return
 	}

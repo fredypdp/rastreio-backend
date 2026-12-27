@@ -28,7 +28,8 @@ func responderErroPagamentoManual(c *gin.Context, err error) bool {
 	case errors.Is(err, finance.ErrMotivoPagamentoManual), errors.Is(err, finance.ErrFormaPagamentoInvalida), errors.Is(err, finance.ErrDataPagamentoInvalida),
 		errors.Is(err, finance.ErrDataPagamentoFutura), errors.Is(err, finance.ErrDataPagamentoAntiga), errors.Is(err, finance.ErrValorPagamentoManual),
 		errors.Is(err, modulos.ErrInicioManualInvalido), errors.Is(err, modulos.ErrSolicitacaoManualExpirada), errors.Is(err, modulos.ErrAcademiaNaoAprovada),
-		errors.Is(err, modulos.ErrPlanoGratuito), errors.Is(err, modulos.ErrLimiteInvalido), errors.Is(err, modulos.ErrLimiteAbaixoDosAtivos):
+		errors.Is(err, modulos.ErrPlanoGratuito), errors.Is(err, modulos.ErrLimiteInvalido), errors.Is(err, modulos.ErrLimiteAbaixoDosAtivos),
+		errors.Is(err, modulos.ErrLimiteNaoSeInforma):
 		utils.RespondWithValidationError(c, err)
 	case errors.Is(err, modulos.ErrPedidoNaoEncontrado):
 		utils.RespondWithNotFoundError(c, "pedido")
@@ -42,6 +43,10 @@ func responderErroPagamentoManual(c *gin.Context, err error) bool {
 		utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "pedido_nao_marcavel"})
 	case errors.Is(err, modulos.ErrPedidoAbertoDoModulo):
 		utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "pedido_aberto_do_modulo"})
+	case errors.Is(err, modulos.ErrGestaoObrigatoria):
+		utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "gestao_academica_obrigatoria"})
+	case errors.Is(err, modulos.ErrPedidoAbertoIncompativel):
+		utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "pedido_pendente"})
 	case errors.Is(err, modulos.ErrPeriodoPagoEmCurso):
 		utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "periodo_pago_em_curso"})
 	case errors.Is(err, finance.ErrPagamentoExistente):
@@ -89,7 +94,7 @@ func SolicitarPagamentoManual(c *gin.Context) {
 		CodigoAcademia string `json:"codigo_academia"`
 		Modulo         string `json:"modulo"`
 		Plano          string `json:"plano"`
-		Limite         int    `json:"limite"`
+		Limite         *int   `json:"limite"` // só na Gestão Acadêmica
 		DataInicio     string `json:"data_inicio"`
 		finance.DadosPagamentoManual
 	}
@@ -111,9 +116,17 @@ func SolicitarPagamentoManual(c *gin.Context) {
 		}
 		pv, err = svc.PrepararMarcacaoDeCobranca(ctx, apoio.FinanceiroService, pid, req.DadosPagamentoManual)
 	case modulos.TipoManualAtribuicao:
+		limite := 0
+		if req.Limite != nil {
+			if modulos.EhComplementar(req.Modulo) {
+				responderErroPagamentoManual(c, modulos.ErrLimiteNaoSeInforma)
+				return
+			}
+			limite = *req.Limite
+		}
 		if err = svc.GarantirPrecosIniciais(ctx); err == nil {
 			pv, err = svc.PrepararAtribuicao(ctx, modulos.EntradaAtribuicao{CodigoAcademia: req.CodigoAcademia, Modulo: req.Modulo, Plano: req.Plano,
-				Limite: req.Limite, DataInicio: req.DataInicio}, req.DadosPagamentoManual)
+				Limite: limite, DataInicio: req.DataInicio}, req.DadosPagamentoManual)
 		}
 	default:
 		utils.RespondWithValidationError(c, fmt.Errorf("tipo deve ser %q ou %q", modulos.TipoManualCobranca, modulos.TipoManualAtribuicao))

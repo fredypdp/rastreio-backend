@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -286,9 +287,12 @@ type EntradaExcedente struct {
 	AcademiaID     uuid.UUID
 	CodigoAcademia string
 	Quantidade     int
-	Metodo         string
-	Telefone       string
-	IP             string
+	// LimiteAtual é o limite que a tela mostrou (obrigatório quando o aumento
+	// não tem valor a pagar; opcional nos outros casos).
+	LimiteAtual *int
+	Metodo      string
+	Telefone    string
+	IP          string
 }
 
 func (s *Servico) auditoriaDaAcademia(academiaID uuid.UUID, ip string) db.AuditContext {
@@ -327,21 +331,7 @@ func (s *Servico) CriarContratacao(ctx context.Context, fin Financeiro, in Entra
 	if !ok {
 		return nil, false, ErrModuloDesconhecido
 	}
-	if mod.CobraPorEstudante {
-		if err = s.ValidarLimiteNovo(ctx, in.CodigoAcademia, in.Limite); err != nil {
-			return nil, false, err
-		}
-	}
-	precos, err := s.PrecosVigentes(ctx)
-	if err == nil && len(precos) == 0 {
-		if err = s.GarantirPrecosIniciais(ctx); err == nil {
-			precos, err = s.PrecosVigentes(ctx)
-		}
-	}
-	if err != nil {
-		return nil, false, err
-	}
-	cot, err := CotarPlano(in.Modulo, in.Plano, in.Limite, precos)
+	cot, err := s.CotarContratacao(ctx, in.CodigoAcademia, in.Modulo, in.Plano, in.Limite, nil)
 	if err != nil {
 		return nil, false, err
 	}
@@ -353,9 +343,9 @@ func (s *Servico) CriarContratacao(ctx context.Context, fin Financeiro, in Entra
 		return nil, false, err
 	}
 	novo := Pedido{Tipo: PedidoContratacao, Modulo: sql.NullString{String: in.Modulo, Valid: true}, Plano: sql.NullString{String: in.Plano, Valid: true},
-		Valor: cot.Total, Metodo: metodo, Cotacao: cotJSON}
+		Valor: cot.TotalAPagar, Metodo: metodo, Cotacao: cotJSON}
 	if mod.CobraPorEstudante {
-		novo.Limite = sql.NullInt64{Int64: int64(in.Limite), Valid: true}
+		novo.Limite = sql.NullInt64{Int64: int64(cot.Limite), Valid: true}
 	}
 	return s.criarPedido(ctx, fin, in.AcademiaID, in.CodigoAcademia, in.Telefone, in.IP, novo,
 		chaveReservaContratacao(in.CodigoAcademia, in.Modulo), descricaoDoPedidoContratacao(cot))
@@ -372,8 +362,11 @@ func (s *Servico) CriarExcedente(ctx context.Context, fin Financeiro, in Entrada
 	if err != nil {
 		return nil, false, err
 	}
+	if in.LimiteAtual != nil && *in.LimiteAtual != cot.LimiteAtual {
+		return nil, false, ErrLimiteMudou
+	}
 	if cot.Total <= 0 {
-		return nil, false, ErrQuantidadeInvalida
+		return nil, false, ErrExcedenteSemCobranca
 	}
 	if err = validarMetodoDisponivel(ctx, fin, metodo); err != nil {
 		return nil, false, err
@@ -403,7 +396,15 @@ func (s *Servico) criarPedido(ctx context.Context, fin Financeiro, academiaID uu
 		reusado    bool
 		falhaEmite error
 	)
-	err := s.comTrava(ctx, "pedido|"+codigo+"|"+novo.Tipo+"|"+novo.Modulo.String, func() error {
+	err := s.comTravas(ctx, []string{chaveAssinatura(codigo), "pedido|" + codigo + "|" + novo.Tipo + "|" + novo.Modulo.String}, func() error {
+		// Parte 39: conferido de novo dentro da trava.
+		if novo.Tipo == PedidoContratacao && novo.Modulo.String != GestaoAcademica {
+			if contratada, e := s.GestaoContratada(ctx, codigo); e != nil {
+				return e
+			} else if !contratada {
+				return ErrGestaoObrigatoria
+			}
+		}
 		// 1) Pedido aberto: reaproveita se for igual, recusa se for outro.
 		var aberto Pedido
 		e := s.dbx().GetContext(ctx, &aberto, `SELECT `+colunasPedido+` FROM modulos_pedidos
@@ -423,6 +424,21 @@ func (s *Servico) criarPedido(ctx context.Context, fin Financeiro, academiaID uu
 					resultado, reusado = v, true
 					return nil
 				}
+				return &ErrPedidoPendente{Pedido: v}
+			}
+		}
+		// Parte 41: um pedido de outro módulo (ou do excedente) que, pago, deixaria
+		// a cobertura abaixo do limite impede este.
+		atravessados, e := s.pedidosQueSeAtravessam(ctx, novo, novo.ID)
+		if e != nil {
+			return e
+		}
+		for _, a := range atravessados {
+			livre, v, e2 := s.resolverPedidoAberto(ctx, fin, a, ip)
+			if e2 != nil {
+				return e2
+			}
+			if !livre {
 				return &ErrPedidoPendente{Pedido: v}
 			}
 		}
@@ -667,6 +683,8 @@ type ResultadoAplicacao struct {
 	// curso (o dinheiro entrou e não havia onde somar: o FPP resolve).
 	LinhasAplicadas  []string `json:"linhas_aplicadas,omitempty"`
 	LinhasSemPeriodo []string `json:"linhas_sem_periodo,omitempty"`
+	// SemGestaoAcademica: ativado depois de a Gestão Acadêmica acabar (Parte 39).
+	SemGestaoAcademica bool `json:"sem_gestao_academica,omitempty"`
 }
 
 // AplicarPagamento aplica o efeito de uma cobrança paga: ativa o módulo ou
@@ -770,12 +788,53 @@ func (s *Servico) efeitoDoPedido(ctx context.Context, p Pedido, cobrancaID uuid.
 				entrada.Inicio = &t
 			}
 		}
+		// Parte 41: primeiro as diferenças dos períodos que já existem, depois a
+		// ativação. Assim uma falha a meio nunca deixa um módulo descoberto.
+		var antes, depois []LinhaExcedente
+		for _, d := range cot.Diferencas {
+			if d.PeriodoNovo {
+				d.PeriodoID = IDPeriodo(chave, p.Modulo.String).String()
+				depois = append(depois, d)
+			} else {
+				antes = append(antes, d)
+			}
+		}
+		res := ResultadoAplicacao{Tipo: p.Tipo}
+		aplicar := func(linhas []LinhaExcedente) error {
+			if len(linhas) == 0 {
+				return nil
+			}
+			if _, err := s.AplicarExcedente(ctx, p.CodigoAcademia, chave, &cobrancaID, CotacaoExcedente{Linhas: linhas},
+				autorDoPagamento(est), tipoAutorDoPagamento(est), ip); err != nil {
+				return err
+			}
+			return s.anotarLinhas(ctx, chave, linhas, &res)
+		}
+		if err := aplicar(antes); err != nil {
+			return ResultadoAplicacao{}, err
+		}
 		r, err := s.Ativar(ctx, entrada)
 		if err != nil {
 			return ResultadoAplicacao{}, err
 		}
+		if err := aplicar(depois); err != nil {
+			return ResultadoAplicacao{}, err
+		}
+		// Parte 39: a Gestão Acadêmica acabou ou foi cancelada entre o pedido e o
+		// pagamento. O dinheiro entrou: o módulo ativa e o FPP fica avisado.
+		if p.Modulo.String != GestaoAcademica {
+			contratada, err := s.GestaoContratada(ctx, p.CodigoAcademia)
+			if err != nil {
+				return ResultadoAplicacao{}, err
+			}
+			if !contratada {
+				res.SemGestaoAcademica = true
+				log.Printf("[MODULOS] pedido %s ativado sem Gestão Acadêmica em curso (academia %s, módulo %s)", p.ID, p.CodigoAcademia, p.Modulo.String)
+			}
+		}
 		novo := r.Criado
-		return ResultadoAplicacao{Tipo: p.Tipo, PeriodoID: r.Periodo.ID.String(), PeriodoNovo: &novo}, nil
+		res.PeriodoID, res.PeriodoNovo = r.Periodo.ID.String(), &novo
+		return res, nil
 	case PedidoExcedente:
 		var cot CotacaoExcedente
 		if err := json.Unmarshal(p.Cotacao, &cot); err != nil {
@@ -785,16 +844,8 @@ func (s *Servico) efeitoDoPedido(ctx context.Context, p Pedido, cobrancaID uuid.
 			return ResultadoAplicacao{}, err
 		}
 		res := ResultadoAplicacao{Tipo: p.Tipo}
-		for _, l := range cot.Linhas {
-			existe, err := s.existeNoLedger(ctx, IDPeriodo("excedente|"+chave, l.Modulo))
-			if err != nil {
-				return ResultadoAplicacao{}, err
-			}
-			if existe {
-				res.LinhasAplicadas = append(res.LinhasAplicadas, l.Modulo)
-			} else {
-				res.LinhasSemPeriodo = append(res.LinhasSemPeriodo, l.Modulo)
-			}
+		if err := s.anotarLinhas(ctx, chave, cot.Linhas, &res); err != nil {
+			return ResultadoAplicacao{}, err
 		}
 		return res, nil
 	}
@@ -816,3 +867,23 @@ func tipoAutorDoPagamento(est finance.CobrancaModuloEstado) string {
 	}
 	return "sistema"
 }
+
+// anotarLinhas regista no resultado do pedido que linhas entraram e quais já não
+// tinham período onde somar.
+func (s *Servico) anotarLinhas(ctx context.Context, chave string, linhas []LinhaExcedente, res *ResultadoAplicacao) error {
+	for _, l := range linhas {
+		existe, err := s.existeNoLedger(ctx, idLinhaExcedente(chave, l))
+		if err != nil {
+			return err
+		}
+		if existe {
+			res.LinhasAplicadas = append(res.LinhasAplicadas, l.Modulo)
+		} else {
+			res.LinhasSemPeriodo = append(res.LinhasSemPeriodo, l.Modulo)
+		}
+	}
+	return nil
+}
+
+func marshalCotacao(v any) ([]byte, error)   { return json.Marshal(v) }
+func unmarshalCotacao(b []byte, v any) error { return json.Unmarshal(b, v) }

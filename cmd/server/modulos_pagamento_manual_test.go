@@ -46,13 +46,15 @@ func TestModulosPagamentoManualAtribuicaoComCodigoPorEmail(t *testing.T) {
 	}
 
 	corpo := func(extra map[string]any) map[string]any {
-		m := map[string]any{"tipo": "atribuicao", "codigo_academia": codigo, "modulo": modulos.Financas, "plano": modulos.PlanoMensal, "limite": 100,
+		m := map[string]any{"tipo": "atribuicao", "codigo_academia": codigo, "modulo": modulos.Financas, "plano": modulos.PlanoMensal,
 			"motivo": "Pagou em numerário no escritório", "forma_pagamento": "dinheiro"}
 		for k, v := range extra {
 			m[k] = v
 		}
 		return m
 	}
+	// Parte 39: a Gestão Acadêmica paga vem primeiro (e dá o limite, Parte 41).
+	ativarParaTeste(t, fx, modulos.GestaoAcademica, modulos.PlanoAnual, 100)
 	invalidos := []struct {
 		corpo map[string]any
 		code  int
@@ -64,6 +66,7 @@ func TestModulosPagamentoManualAtribuicaoComCodigoPorEmail(t *testing.T) {
 		{corpo(map[string]any{"tipo": "outro"}), 400},
 		{corpo(map[string]any{"codigo_academia": "NAOEXISTE"}), 404},
 		{corpo(map[string]any{"modulo": "inexistente"}), 404},
+		{corpo(map[string]any{"limite": 100}), 400},
 		{corpo(map[string]any{"data_inicio": "2999-01-01"}), 400},
 	}
 	for i, p := range invalidos {

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // Precos são os preços vigentes (chave → valor), lidos do banco.
@@ -45,11 +47,15 @@ type Cotacao struct {
 	Total         float64  `json:"total"`
 	PrecoFixo     *float64 `json:"preco_fixo,omitempty"`
 	PrecoUnitario *float64 `json:"preco_unitario,omitempty"`
+	// Diferencas são as linhas de cobertura cobradas no mesmo pedido (Parte 41).
+	// Total é o deste plano; TotalAPagar soma as diferenças.
+	Diferencas  []LinhaExcedente `json:"diferencas,omitempty"`
+	TotalAPagar float64          `json:"total_a_pagar"`
 }
 
 // ValorMensal é o valor de um mês do módulo para o limite N.
 //   - Gestão Acadêmica: preço fixo se N ≤ 1.000; senão unitário × N.
-//   - Finanças e Serviços: unitário × N.
+//   - Finanças, Facturação e Serviços: unitário × N.
 func ValorMensal(m Modulo, limite int, p Precos) (valor float64, fixo, unitario *float64, err error) {
 	if !m.CobraPorEstudante {
 		return 0, nil, nil, fmt.Errorf("o módulo %s não cobra por limite de estudantes", m.ID)
@@ -75,8 +81,8 @@ func ValorMensal(m Modulo, limite int, p Precos) (valor float64, fixo, unitario 
 	return arredondar(u * float64(limite)), fixo, unitario, nil
 }
 
-// CotarPlano calcula o total de um plano pago. Nos módulos por estudante o
-// limite é obrigatório; na Facturação o limite é ignorado (preço fixo).
+// CotarPlano calcula o total de um plano pago para um limite de estudantes. É a
+// conta pura; a cotação de uma academia é CotarContratacao.
 func CotarPlano(moduloID, planoID string, limite int, p Precos) (Cotacao, error) {
 	m, ok := BuscarModulo(moduloID)
 	if !ok {
@@ -98,17 +104,10 @@ func CotarPlano(moduloID, planoID string, limite int, p Precos) (Cotacao, error)
 		}
 		c.Limite, c.ValorMensal, c.PrecoFixo, c.PrecoUnitario = limite, mensal, fixo, unit
 		c.Total = arredondar(mensal * float64(pl.Meses))
-	case PrecoFixoPorPlano:
-		v, err := preco(p, pl.ChavePreco)
-		if err != nil {
-			return Cotacao{}, err
-		}
-		c.PrecoFixo = &v
-		c.Total = arredondar(v)
-		c.ValorMensal = arredondar(v / float64(pl.Meses))
 	default:
 		return Cotacao{}, fmt.Errorf("o módulo %s não se contrata por plano de prazo", m.ID)
 	}
+	c.TotalAPagar = c.Total
 	return c, nil
 }
 
@@ -122,63 +121,82 @@ func MesesRestantes(agora, fim time.Time) int {
 	return int(math.Ceil(float64(dias) / DiasPorMes))
 }
 
-// PeriodoEmCurso é o que o excedente precisa saber do período de cada módulo.
+// PeriodoEmCurso é um período PAGO ainda não terminado (em curso ou já
+// renovado para depois), como o excedente e a cobertura o veem.
 type PeriodoEmCurso struct {
+	ID            uuid.UUID // zero = período que o próprio pedido vai criar
 	Modulo        string
 	Plano         string
 	Origem        string
+	Inicio        time.Time
 	Fim           time.Time
+	Limite        int
 	PrecoUnitario float64 // congelado no período (nunca o preço novo)
 }
 
-// LinhaExcedente é a parcela de um módulo na cobrança única do excedente.
+// LinhaExcedente é a parcela de um período na cobrança única. Quantidade é o que
+// o limite do período ganha; QuantidadeCobrada é o que se paga (na Gestão
+// Acadêmica, só o que passa de 1.000).
 type LinhaExcedente struct {
-	Modulo         string  `json:"modulo"`
-	Plano          string  `json:"plano"`
-	PrecoUnitario  float64 `json:"preco_unitario"`
-	Quantidade     int     `json:"quantidade"`
-	MesesRestantes int     `json:"meses_restantes"`
-	Valor          float64 `json:"valor"`
+	Modulo            string  `json:"modulo"`
+	Plano             string  `json:"plano"`
+	PrecoUnitario     float64 `json:"preco_unitario"`
+	Quantidade        int     `json:"quantidade"`
+	QuantidadeCobrada int     `json:"quantidade_cobrada"`
+	MesesRestantes    int     `json:"meses_restantes"`
+	Valor             float64 `json:"valor"`
+	PeriodoID         string  `json:"periodo_id,omitempty"`
+	PeriodoNovo       bool    `json:"periodo_novo,omitempty"`
 }
 
-// CotacaoExcedente é a cobrança única do excedente (uma linha por módulo).
+// CotacaoExcedente é a cobrança única do excedente.
 type CotacaoExcedente struct {
-	Quantidade int              `json:"quantidade"`
-	Linhas     []LinhaExcedente `json:"linhas"`
-	Total      float64          `json:"total"`
+	Quantidade      int              `json:"quantidade"`
+	LimiteAtual     int              `json:"limite_atual"`
+	LimiteNovo      int              `json:"limite_novo"`
+	Linhas          []LinhaExcedente `json:"linhas"`
+	Total           float64          `json:"total"`
+	RequerPagamento bool             `json:"requer_pagamento"`
 }
 
-// CotarExcedente calcula, por módulo que cobra por estudante e tem período
-// PAGO em curso, preço unitário congelado × E × meses que faltam. Módulo cujo
-// período já terminou não cobra. Sem Gestão Acadêmica paga em curso não há
-// excedente; a demonstração não tem preço e não entra.
+// CotarExcedente aumenta o limite da Gestão Acadêmica paga em curso em
+// quantidade estudantes, com os preços congelados e os meses que faltam:
+//   - Gestão Acadêmica: paga só o que passar de 1.000 (os primeiros 1.000 são o
+//     valor fixo): máx(0, novo − máx(atual, 1.000));
+//   - cada período complementar paga só o que falta cobrir (Parte 41).
+//
+// Sem Gestão Acadêmica paga em curso não há excedente.
 func CotarExcedente(quantidade int, periodos []PeriodoEmCurso, agora time.Time) (CotacaoExcedente, error) {
 	if quantidade <= 0 {
 		return CotacaoExcedente{}, ErrQuantidadeInvalida
 	}
-	c := CotacaoExcedente{Quantidade: quantidade}
-	temGestao := false
-	for _, m := range Catalogo {
-		if !m.CobraPorEstudante {
-			continue
-		}
-		for _, p := range periodos {
-			if p.Modulo != m.ID || p.Origem == OrigemDemonstracao || !p.Fim.After(agora) {
-				continue
-			}
-			meses := MesesRestantes(agora, p.Fim)
-			l := LinhaExcedente{Modulo: m.ID, Plano: p.Plano, PrecoUnitario: p.PrecoUnitario, Quantidade: quantidade,
-				MesesRestantes: meses, Valor: arredondar(p.PrecoUnitario * float64(quantidade) * float64(meses))}
-			c.Linhas = append(c.Linhas, l)
-			c.Total = arredondar(c.Total + l.Valor)
-			if m.ID == GestaoAcademica {
-				temGestao = true
-			}
+	var gestao *PeriodoEmCurso
+	for i, p := range periodos {
+		if p.Modulo == GestaoAcademica && p.Origem != OrigemDemonstracao && !p.Inicio.After(agora) && p.Fim.After(agora) {
+			gestao = &periodos[i]
 			break
 		}
 	}
-	if !temGestao {
+	if gestao == nil {
 		return CotacaoExcedente{}, ErrSemGestaoEmCurso
 	}
+	c := CotacaoExcedente{Quantidade: quantidade, LimiteAtual: gestao.Limite, LimiteNovo: gestao.Limite + quantidade}
+	cobrada := c.LimiteNovo - max(gestao.Limite, LimiteCorteGestao)
+	if cobrada < 0 {
+		cobrada = 0
+	}
+	meses := MesesRestantes(agora, gestao.Fim)
+	linha := LinhaExcedente{Modulo: GestaoAcademica, Plano: gestao.Plano, PrecoUnitario: gestao.PrecoUnitario, Quantidade: quantidade,
+		QuantidadeCobrada: cobrada, MesesRestantes: meses, Valor: arredondar(gestao.PrecoUnitario * float64(cobrada) * float64(meses))}
+	if gestao.ID != uuid.Nil {
+		linha.PeriodoID = gestao.ID.String()
+	}
+	janela := *gestao
+	janela.Limite = c.LimiteNovo
+	c.Linhas = append([]LinhaExcedente{linha}, DiferencasDeCobertura([]PeriodoEmCurso{janela}, periodos, agora)...)
+	for _, l := range c.Linhas {
+		c.Total = arredondar(c.Total + l.Valor)
+	}
+	c.RequerPagamento = c.Total > 0
 	return c, nil
 }

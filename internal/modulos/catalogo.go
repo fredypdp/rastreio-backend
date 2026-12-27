@@ -78,15 +78,14 @@ const (
 	ChaveGestaoPorEstudante   = "gestao_academica.por_estudante"
 	ChaveFinancasPorEstudante = "financas.por_estudante"
 	ChaveServicosPorEstudante = "servicos.por_estudante"
-	ChaveFacturacaoMensal     = "facturacao.mensal"
-	ChaveFacturacaoTrimestral = "facturacao.trimestral"
-	ChaveFacturacaoSemestral  = "facturacao.semestral"
-	ChaveFacturacaoAnual      = "facturacao.anual"
-	ChaveSMSBasico            = "comunicacao.sms.basico"
-	ChaveSMSStart             = "comunicacao.sms.start"
-	ChaveSMSPro               = "comunicacao.sms.pro"
-	ChaveSMSProMax            = "comunicacao.sms.pro_max"
-	ChaveSMSUltra             = "comunicacao.sms.ultra"
+	// Facturação: por estudante desde a Parte 47 do Plano 2. As antigas chaves de
+	// preço fixo (facturacao.mensal…anual) ficam no banco só como histórico.
+	ChaveFacturacaoPorEstudante = "facturacao.por_estudante"
+	ChaveSMSBasico              = "comunicacao.sms.basico"
+	ChaveSMSStart               = "comunicacao.sms.start"
+	ChaveSMSPro                 = "comunicacao.sms.pro"
+	ChaveSMSProMax              = "comunicacao.sms.pro_max"
+	ChaveSMSUltra               = "comunicacao.sms.ultra"
 )
 
 // TipoPreco diz como o preço do módulo é calculado.
@@ -95,7 +94,6 @@ type TipoPreco string
 const (
 	PrecoPorLimite    TipoPreco = "por_limite"    // Gestão: fixo até o corte, senão unitário × limite
 	PrecoPorEstudante TipoPreco = "por_estudante" // unitário × limite
-	PrecoFixoPorPlano TipoPreco = "fixo_por_plano"
 	PrecoPacotes      TipoPreco = "pacotes"
 )
 
@@ -107,8 +105,6 @@ type Plano struct {
 	Dias              int      `json:"dias"`
 	Gratuito          bool     `json:"gratuito"`
 	RecursosExcluidos []string `json:"recursos_excluidos"`
-	// ChavePreco é o preço fixo do plano (Facturação); vazio nos demais.
-	ChavePreco string `json:"-"`
 }
 
 // Modulo é um conjunto de recursos vendido à academia.
@@ -149,15 +145,6 @@ func demonstracao() Plano {
 		RecursosExcluidos: []string{RecursoEnvioCredenciais}}
 }
 
-func facturacaoPlanos() []Plano {
-	p := planosPrazo(1, 3, 6, 12)
-	chaves := map[string]string{PlanoMensal: ChaveFacturacaoMensal, PlanoTrimestral: ChaveFacturacaoTrimestral, PlanoSemestral: ChaveFacturacaoSemestral, PlanoAnual: ChaveFacturacaoAnual}
-	for i := range p {
-		p[i].ChavePreco = chaves[p[i].ID]
-	}
-	return p
-}
-
 // Catalogo é a lista oficial de módulos (ordem de exibição).
 var Catalogo = []Modulo{
 	{ID: GestaoAcademica, Nome: "Gestão Acadêmica", Tipo: PrecoPorLimite, CobraPorEstudante: true,
@@ -165,7 +152,9 @@ var Catalogo = []Modulo{
 		Planos: append(planosPrazo(1, 6, 12), demonstracao())},
 	{ID: Financas, Nome: "Finanças", Tipo: PrecoPorEstudante, CobraPorEstudante: true, ChaveUnitario: ChaveFinancasPorEstudante,
 		Planos: append(planosPrazo(1, 6, 12), demonstracao())},
-	{ID: Facturacao, Nome: "Facturação", Tipo: PrecoFixoPorPlano, Planos: facturacaoPlanos()},
+	// Os prazos da Facturação são os pacotes do Ulemo (mensal a anual).
+	{ID: Facturacao, Nome: "Facturação", Tipo: PrecoPorEstudante, CobraPorEstudante: true, ChaveUnitario: ChaveFacturacaoPorEstudante,
+		Planos: planosPrazo(1, 3, 6, 12)},
 	{ID: Comunicacao, Nome: "Comunicação", Tipo: PrecoPacotes},
 	{ID: Servicos, Nome: "Serviços", Tipo: PrecoPorEstudante, CobraPorEstudante: true, ChaveUnitario: ChaveServicosPorEstudante,
 		Planos: planosPrazo(1, 6, 12)},
@@ -183,19 +172,16 @@ var PacotesSMS = []Pacote{
 // PrecosIniciais são os valores do catálogo, carregados no banco na primeira
 // vez; depois disso o banco é a fonte dos preços vigentes.
 var PrecosIniciais = map[string]float64{
-	ChaveGestaoFixoAte1000:    30000,
-	ChaveGestaoPorEstudante:   30,
-	ChaveFinancasPorEstudante: 15,
-	ChaveServicosPorEstudante: 15,
-	ChaveFacturacaoMensal:     5000,
-	ChaveFacturacaoTrimestral: 10000,
-	ChaveFacturacaoSemestral:  19000,
-	ChaveFacturacaoAnual:      35000,
-	ChaveSMSBasico:            8.80,
-	ChaveSMSStart:             8.80,
-	ChaveSMSPro:               7.98,
-	ChaveSMSProMax:            7.98,
-	ChaveSMSUltra:             7.80,
+	ChaveGestaoFixoAte1000:      30000,
+	ChaveGestaoPorEstudante:     30,
+	ChaveFinancasPorEstudante:   15,
+	ChaveServicosPorEstudante:   15,
+	ChaveFacturacaoPorEstudante: 10,
+	ChaveSMSBasico:              8.80,
+	ChaveSMSStart:               8.80,
+	ChaveSMSPro:                 7.98,
+	ChaveSMSProMax:              7.98,
+	ChaveSMSUltra:               7.80,
 }
 
 // DescricaoChave descreve cada preço editável (módulo e plano, para telas e e-mails).
@@ -209,14 +195,8 @@ func DescricaoChave(chave string) (modulo, descricao string, ok bool) {
 		return Financas, "Finanças: valor mensal por estudante", true
 	case ChaveServicosPorEstudante:
 		return Servicos, "Serviços: valor mensal por estudante", true
-	case ChaveFacturacaoMensal:
-		return Facturacao, "Facturação: plano mensal", true
-	case ChaveFacturacaoTrimestral:
-		return Facturacao, "Facturação: plano trimestral", true
-	case ChaveFacturacaoSemestral:
-		return Facturacao, "Facturação: plano semestral", true
-	case ChaveFacturacaoAnual:
-		return Facturacao, "Facturação: plano anual", true
+	case ChaveFacturacaoPorEstudante:
+		return Facturacao, "Facturação: valor mensal por estudante", true
 	}
 	for _, p := range PacotesSMS {
 		if p.ChavePreco == chave {

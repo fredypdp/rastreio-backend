@@ -102,3 +102,15 @@ func TestRegrasDeRotaSaoCoerentes(t *testing.T) {
 		t.Error("rota desconhecida não pode ter regra (negar por padrão)")
 	}
 }
+
+// Parte 46: só as concedidas, na ordem do catálogo, e a chave desconhecida fica
+// de fora (nunca serve de texto).
+func TestDetalhesSoDasPermissoesConcedidasENuncaDeChaveDesconhecida(t *testing.T) {
+	d := Detalhes([]string{"inventada.chave", Catalogo[1].Chave, Catalogo[0].Chave})
+	if len(d) != 2 || d[0].Chave != Catalogo[0].Chave || d[0].Nome != Catalogo[0].Rotulo || d[1].Grupo != Catalogo[1].Grupo {
+		t.Fatalf("%+v", d)
+	}
+	if len(Detalhes(nil)) != 0 {
+		t.Fatal("sem permissões, lista vazia")
+	}
+}

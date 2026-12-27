@@ -130,8 +130,26 @@ func TestIntegrationEfeitosPagamentoAtivamOModuloDoPedidoUmaVezSo(t *testing.T) 
 	if err := svc.GarantirPrecosIniciais(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// Parte 39 e 41: a Gestão Acadêmica paga vem primeiro e dá o limite.
+	precosGestao, err := svc.PrecosVigentes(ctx)
+	if err == nil && len(precosGestao) == 0 {
+		if err = svc.GarantirPrecosIniciais(ctx); err == nil {
+			precosGestao, err = svc.PrecosVigentes(ctx)
+		}
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	cotGestao, err := modulos.CotarPlano(modulos.GestaoAcademica, modulos.PlanoAnual, 200, precosGestao)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Ativar(ctx, modulos.EntradaAtivacao{CodigoAcademia: codigo, Modulo: modulos.GestaoAcademica, Plano: modulos.PlanoAnual,
+		Origem: modulos.OrigemPlataforma, Chave: uuid.NewString(), Cotacao: cotGestao, AutorID: "teste", AutorTipo: "sistema", IP: "127.0.0.1"}); err != nil {
+		t.Fatal(err)
+	}
 	view, _, err := svc.CriarContratacao(ctx, service, modulos.EntradaContratacao{AcademiaID: academiaID, CodigoAcademia: codigo,
-		Modulo: modulos.Financas, Plano: modulos.PlanoSemestral, Limite: 200, Metodo: "REF", IP: "127.0.0.1"})
+		Modulo: modulos.Financas, Plano: modulos.PlanoSemestral, Metodo: "REF", IP: "127.0.0.1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,6 +178,13 @@ func TestIntegrationEfeitosPagamentoAtivamOModuloDoPedidoUmaVezSo(t *testing.T) 
 		t.Fatal("o pagamento confirmado não ativou o módulo")
 	}
 	ps, err := svc.PeriodosDaAcademia(ctx, codigo)
+	soFinancas := ps[:0]
+	for _, p := range ps {
+		if p.Modulo == modulos.Financas {
+			soFinancas = append(soFinancas, p)
+		}
+	}
+	ps = soFinancas
 	if err != nil || len(ps) != 1 || ps[0].Modulo != modulos.Financas || ps[0].LimiteContratado != 200 || ps[0].CobrancaID == nil || *ps[0].CobrancaID != cobranca {
 		t.Fatalf("períodos = %+v %v", ps, err)
 	}

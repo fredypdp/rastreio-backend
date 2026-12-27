@@ -126,6 +126,31 @@ var indice = func() map[string]Permissao {
 	return m
 }()
 
+// Detalhe é uma permissão como o próprio secretário a lê: nome, descrição e
+// grupo, sem depender do catálogo completo (reservado à academia).
+type Detalhe struct {
+	Chave     string `json:"chave"`
+	Nome      string `json:"nome"`
+	Descricao string `json:"descricao"`
+	Grupo     string `json:"grupo"`
+}
+
+// Detalhes devolve, na ordem do catálogo, as permissões concedidas. Uma chave
+// fora do catálogo não entra: a chave nunca serve de texto para mostrar.
+func Detalhes(concedidas []string) []Detalhe {
+	tem := make(map[string]bool, len(concedidas))
+	for _, c := range concedidas {
+		tem[c] = true
+	}
+	out := []Detalhe{}
+	for _, p := range Catalogo {
+		if tem[p.Chave] {
+			out = append(out, Detalhe{Chave: p.Chave, Nome: p.Rotulo, Descricao: p.Descricao, Grupo: p.Grupo})
+		}
+	}
+	return out
+}
+
 // Existe diz se a chave pertence ao catálogo.
 func Existe(chave string) bool {
 	_, ok := indice[chave]

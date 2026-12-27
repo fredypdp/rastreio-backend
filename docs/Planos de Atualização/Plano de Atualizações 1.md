@@ -75,23 +75,23 @@ Este documento é a fonte do que falta fazer. **Sempre que uma atualização ou 
 | Parte | O que é | Depende de | Estado | Tarefa |
 |---|---|---|---|---|
 | **Fase 1 — Fundações** | | | | |
-| 1 ✅ | Remover a matrícula pública | — | Implementado | 128 (back) · 38 (front) |
+| 1 ✅ | Remover a matrícula pública | — | Implementado ✅ | 128 (back) · 38 (front) |
 | 2 | Back-end em pacotes (refatoração) | 1 | Parcial (falta o pacote `finance`) | 129 (back) |
-| 2B | Modelo híbrido: event sourcing só no que é sensível (2B-0 a 2B-2, 2B-4 e 2B-5; 2B-3 condicional) | 2 (2B-3: 8) | Implementado, exceto a 2B-3 (condicional) | 132 (back: regra 17 e auditoria), 133 (back: cursos e matérias), 134 (back: turmas e sumários), 135 (back: configuração de faltas), 145 (back: 2B-4), 146 (back: 2B-5) |
-| 3 ✅ | Configurações do sistema (variáveis de ambiente → banco) | 2 | Implementado | 129 (back) · 39 (front) |
-| 4 ✅ | Usuários e permissões (encarregado, secretário, professor) | 2, 3 | Implementado | 130 (back) · 40 (front) |
+| 2B | Modelo híbrido: event sourcing só no que é sensível (2B-0 a 2B-2, 2B-4 e 2B-5; 2B-3 condicional) | 2 (2B-3: 8) | Implementado ✅, exceto a 2B-3 (condicional) | 132 (back: regra 17 e auditoria), 133 (back: cursos e matérias), 134 (back: turmas e sumários), 135 (back: configuração de faltas), 145 (back: 2B-4), 146 (back: 2B-5) |
+| 3 ✅ | Configurações do sistema (variáveis de ambiente → banco) | 2 | Implementado ✅ | 129 (back) · 39 (front) |
+| 4 ✅ | Usuários e permissões (encarregado, secretário, professor) | 2, 3 | Implementado ✅ | 130 (back) · 40 (front) |
 | **Fase 2 — Credenciais** | | | | |
-| 5 ✅ | Credenciais temporárias: ajustes do cadastro e do reset | 4 | Implementado | 131 (back) · 41 (front) |
+| 5 ✅ | Credenciais temporárias: ajustes do cadastro e do reset | 4 | Implementado ✅ | 131 (back) · 41 (front) |
 | **Fase 3 — Finanças** | | | | |
-| 6 ✅ | Provedor PayPay e troca de provedor | 2 (inclui `finance`), 4 | Implementado (validado contra servidor simulado; falta só o teste com credenciais reais do PayPay) | 136 (back) · 42 (front) |
-| 7 | Serviços: catálogo fixo (Transporte e Atividade extracurricular) | 2 (inclui `finance`) | Implementada | 137 (back) · 43 (front) |
-| 8 ✅ | Validação do módulo financeiro | 6, 7 | Implementada | 140 (back) · 44 (front) |
+| 6 ✅ | Provedor PayPay e troca de provedor | 2 (inclui `finance`), 4 | Implementado ✅ (validado contra servidor simulado; falta só o teste com credenciais reais do PayPay) | 136 (back) · 42 (front) |
+| 7 | Serviços: catálogo fixo (Transporte e Atividade extracurricular) | 2 (inclui `finance`) | Implementada ✅ | 137 (back) · 43 (front) |
+| 8 ✅ | Validação do módulo financeiro | 6, 7 | Implementada ✅ | 140 (back) · 44 (front) |
 | **Fase 4 — Assinaturas e pagamento manual** | | | | |
-| 9 ✅ | Módulos e assinaturas: catálogo no código, preço por limite de estudantes, demonstração, bloqueio e ativação | 4 | Implementada | 141 (back) · 45 (front) |
-| 10 ✅ | Contratação paga de módulos e de excedente de estudantes | 8, 9 | Implementada | 142 (back) · 46 (front) |
-| 11 ✅ | Pagamento manual (fora do sistema) | 4, 8, 10 | Implementada para estudantes e para módulos e excedente; falta só ligar os pacotes de SMS (Parte 23) e o recibo (Parte 12) ao mesmo gancho | 143 (back) · 47 (front) |
+| 9 ✅ | Módulos e assinaturas: catálogo no código, preço por limite de estudantes, demonstração, bloqueio e ativação | 4 | Implementada ✅ | 141 (back) · 45 (front) |
+| 10 ✅ | Contratação paga de módulos e de excedente de estudantes | 8, 9 | Implementada ✅ | 142 (back) · 46 (front) |
+| 11 ✅ | Pagamento manual (fora do sistema) | 4, 8, 10 | Implementada ✅ para estudantes e para módulos e excedente; falta só ligar os pacotes de SMS (Parte 23) e o recibo (Parte 12) ao mesmo gancho | 143 (back) · 47 (front) |
 | **Fase 5 — Facturação** | | | | |
-| 12 | Facturação com Ulemo | 8, 9, 10, 11 | Implementada (FR/RC automático, factura, nota de crédito, e-mail e cópia no Mega); falta ligar os pacotes de SMS (Parte 23) e **validar a primeira emissão real com o Ulemo** (ver as perguntas) | 147 (back) · 51 (front) |
+| 12 | Facturação com Ulemo | 8, 9, 10, 11 | Implementada ✅ (FR/RC automático, factura, nota de crédito, e-mail e cópia no Mega); falta ligar os pacotes de SMS (Parte 23) e **validar a primeira emissão real com o Ulemo** (ver as perguntas) | 147 (back) · 51 (front) |
 | **Fase 6 — Gestão acadêmica** (movida para o `Plano de Atualizações 2.md`: Partes 2 a 9 de lá; as Partes 13 a 20 não existem mais aqui) | | | | |
 | **Fase 7 — Comunicação e notificações** | | | | |
 | 21 | Núcleo de notificações (e-mail e SMS) ✅ | 3, 5 | Implementado ✅ | 160 (back) · 65 (front) |
@@ -104,7 +104,7 @@ Este documento é a fonte do que falta fazer. **Sempre que uma atualização ou 
 | **Fase 8 — Credenciais complementares** | | | | |
 | 28 | Reset de credenciais de encarregado, professor e secretário | 4, 5 (a 2B-2 e a 2B-4 já estão feitas) | Parcial | 152 (back) · 55 (front) |
 | **Fase 9 — Ferramentas de trabalho** | | | | |
-| 29 ✅ | Documentação de trabalho para o Claude (`CLAUDE.md` do back-end e do front-end) e correção do erro da página de assinatura | — (29-1 acompanha a 2B-5) | Implementado | 145 (back) · 49 (front) |
+| 29 ✅ | Documentação de trabalho para o Claude (`CLAUDE.md` do back-end e do front-end) e correção do erro da página de assinatura | — (29-1 acompanha a 2B-5) | Implementado ✅ | 145 (back) · 49 (front) |
 
 ### Ordem de execução
 
@@ -153,7 +153,7 @@ Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 →
 - **Eventos (Comunidade)**: tratados no `Plano de Atualizações 2.md`.
 - **Módulo**: conjunto de recursos vendido à academia (Gestão Acadêmica, Finanças, Facturação, Comunicação, Serviços). Definido no código (Parte 9).
 - **Estudante ativo**: estudante **vinculado à academia** (vínculo atual; desvinculado ou de outra academia não conta) e com pelo menos um dos status por nível (`status_escolar_fundamental`, `status_escolar_medio`, `status_superior`) em `em_andamento`. `inativo` e `finalizado` não contam. Nomes e valores conferidos em `main` @ `ffc13e2`; a Parte 9 confirma a regra no código.
-- **Limite de estudantes**: número que a academia define ao contratar um módulo que cobra por estudante; é o máximo de estudantes ativos que ela pode cadastrar no período. **Excedente** = quantos a mais ela quer cadastrar, pago por módulo (Parte 9).
+- **Limite de estudantes**: número que a academia define ao contratar ou expandir a **Gestão Acadêmica**; é o máximo de estudantes ativos que ela pode cadastrar no período, e os outros módulos cobrados por estudante herdam-no. **Excedente** = quantos a mais ela quer cadastrar (Parte 9; alterado em 2026-12-27 pela Parte 41 do Plano 2).
 - **Pagamento manual**: cobrança paga **fora do sistema** e marcada como paga por quem tem permissão (Parte 11). Gera os mesmos efeitos de um pagamento confirmado pelo provedor.
 
 ## Regras que valem para todas as partes
@@ -172,7 +172,7 @@ Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 →
 12. **Notificação de SMS paga pela academia nasce desligada.** O que o sistema "recomenda" não vem ligado por padrão (evita gasto indesejado).
 13. **Cada parte atualiza a Documentação da API.md** (e a sua versão, no formato de Versionamento Semântico) e entrega migrations que rodam do zero.
 14. **Cada parte atualiza este plano** (ver "Como acompanhar o andamento").
-15. **Módulos que cobram por número de estudantes cobram pelo limite contratado**: o número que a academia define ao contratar, que é o **máximo de estudantes ativos** que ela pode cadastrar durante o período do plano. Passar dele exige pagar o **excedente**, por módulo (Parte 9). A contagem de estudantes ativos serve só para conferir o limite.
+15. **Módulos que cobram por número de estudantes cobram pelo limite da Gestão Acadêmica** (alterado em 2026-12-27, Partes 39 e 41 do Plano 2): só a Gestão Acadêmica define o limite (o **máximo de estudantes ativos** que a academia pode cadastrar no período); Finanças, Facturação e Serviços herdam-no, só se contratam com a Gestão paga em curso, e nenhum fica a cobrir menos do que ela. Passar do limite exige pagar o **excedente** (Parte 9). A contagem de estudantes ativos serve só para conferir o limite.
 16. **Toda cobrança pode ser marcada como paga manualmente** (estudante → academia e academia → Spuri), com a mesma sequência de efeitos de um pagamento por provedor (Parte 11).
 17. **Event sourcing só no que é sensível** (Parte 2B). Só entra em event sourcing o que (a) **serve de prova de um fato** e é **base para reconstruir outros dados** (dinheiro, nota, falta, avaliação, ano letivo, identidade e trajetória do estudante) e (b) precisa responder "qual era o estado em tal data e quem mudou". O resto é CRUD, com a auditoria da Parte 2B (`auditoria_crud`: só inserção, hash encadeado, na mesma transação). Contas, acesso e permissões são CRUD: a auditoria dá a história e a alteração vale na hora. Nenhum agregado nem evento novo entra em event sourcing fora da lista aprovada (teste-guarda), e um evento que depende de dado em CRUD grava o valor do momento (snapshot). Vale para todas as partes.
 18. **Uma tabela é do ledger ou é CRUD, nunca as duas.** Tabela reconstruída a partir do ledger não recebe coluna escrita por handler, e tabela CRUD não é esvaziada por reconstrução. Exceção declarada: a **projeção de efeito** (Tarefa 134), que continua registrada só para aplicar o efeito de um evento do ledger numa tabela CRUD, com auditoria e `Rebuild()` vazio.
@@ -185,7 +185,7 @@ Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 →
 
 ### Parte 1 — Remover a matrícula pública ✅
 
-**Estado:** Implementado (Tarefa 128 no back-end, Tarefa 38 no front-end) · **Depende de:** —
+**Estado:** Implementado ✅ (Tarefa 128 no back-end, Tarefa 38 no front-end) · **Depende de:** —
 
 **Já existe (a remover):** rotas públicas `/solicitacao-matricula` (criar, busca, status, pagamento da matrícula); rotas de academia (aprovar, reprovar, cancelar, listar) e de admin; download de documentos da solicitação; agregado e projeção `SolicitacaoMatricula`; taxa de matrícula no módulo financeiro (`finance/matricula.go`, configurações em `/financeiro/matriculas/configuracoes`, efeitos de pagamento). Cerca de 2,5 mil linhas, fora os testes.
 
@@ -317,7 +317,7 @@ Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 →
 
 ### Parte 3 — Configurações do sistema (variáveis de ambiente → banco) ✅
 
-**Estado:** Implementado (Tarefa 129 no back-end, Tarefa 39 no front-end) · **Depende de:** 2 (liberada)
+**Estado:** Implementado ✅ (Tarefa 129 no back-end, Tarefa 39 no front-end) · **Depende de:** 2 (liberada)
 
 **Já existe**
 - [x] **Cofre de segredos** cifrado para credenciais de provedores (chave derivada do `JWT_SECRET`; Tarefas 101 e 120).
@@ -354,7 +354,7 @@ Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 →
 
 > **Acréscimo do Plano 2, Parte 15 (Tarefas 158 a 162):** há a página **Encarregados** (Estudantes → Encarregados) e a permissão `encarregados.ver`, que inclui `estudantes.ver`. O reenvio a partir dela continua a exigir `estudantes.credenciais`.
 
-**Estado:** Implementado (Tarefas 130 e 40) · **Depende de:** 2, 3
+**Estado:** Implementado ✅ (Tarefas 130 e 40) · **Depende de:** 2, 3
 
 **Já existia (antes da Tarefa 130):** só três tipos de login: **admin** (`gerente`/`adm`/`fpp`), **academia** e **estudante**. O **encarregado** era apenas o telefone e o BI dentro do cadastro do estudante (sem nome, sem login). Não existiam professor nem secretário. **Agora:** os três tipos existem (`secretario`, `professor`, `encarregado`); o BI do encarregado segue nos documentos de matrícula do estudante e o telefone passou a ser da conta do encarregado.
 
@@ -421,7 +421,7 @@ _Nota (2026-11-21): a última linha mudou porque os planos agora são fixos no c
 
 > **Correção do Plano 2, Parte 31 (Tarefa 158):** o e-mail do **secretário** é obrigatório e as credenciais vão por e-mail no cadastro e no reenvio (`apoio.CredenciaisPorEmail`). SMS só no reenvio a contas antigas sem e-mail. Professor e encarregado mantêm a regra desta Parte.
 
-**Estado:** Implementado (Tarefas 131 e 41) · **Depende de:** 4
+**Estado:** Implementado ✅ (Tarefas 131 e 41) · **Depende de:** 4
 
 **Já existe (Tarefa 123 / SEC-04)**
 - [x] Cadastro do estudante envia as credenciais por SMS ao telefone certo: **superior → estudante; escolar → encarregado** (`TelefoneDestinoCredenciaisEstudante`).
@@ -453,7 +453,7 @@ _Nota (2026-11-21): a última linha mudou porque os planos agora são fixos no c
 
 ### Parte 6 — Provedor PayPay e troca de provedor ✅
 
-**Estado:** Implementado (Tarefas 136 no back-end e 42 no front-end, 2026-11-26) · **Depende de:** 2 (inclusive o pacote `finance` na pasta nova), 4
+**Estado:** Implementado ✅ (Tarefas 136 no back-end e 42 no front-end, 2026-11-26) · **Depende de:** 2 (inclusive o pacote `finance` na pasta nova), 4
 
 **Já existe (Tarefas 119 a 121)**
 - [x] Módulo financeiro dividido por provedores: interface `Provedor` (`finance/provedor.go`), AppyPay em `provedor_appypay.go`, **provedor novo = um arquivo `provedor_<nome>.go` + uma linha em `fabricasProvedores`**.
@@ -506,7 +506,7 @@ _Nota (2026-11-21): a última linha mudou porque os planos agora são fixos no c
 
 ### Parte 7 — Serviços: catálogo fixo (Transporte e Atividade extracurricular) ✅
 
-**Estado:** Implementada (back-end na Tarefa 137; front-end na Tarefa 43) · **Depende de:** 2 (inclusive o pacote `finance` na pasta nova)
+**Estado:** Implementada ✅ (back-end na Tarefa 137; front-end na Tarefa 43) · **Depende de:** 2 (inclusive o pacote `finance` na pasta nova)
 
 **Substitui** a antiga Parte 7 ("mês de início da cobrança dos serviços extras"), que deixa de existir: o prazo agora é a lista de meses de cada serviço.
 
@@ -558,7 +558,7 @@ _Nota (2026-11-21): a última linha mudou porque os planos agora são fixos no c
 
 ### Parte 8 — Validação do módulo financeiro ✅
 
-**Estado:** Implementada · **Depende de:** 6, 7
+**Estado:** Implementada ✅ · **Depende de:** 6, 7
 
 **Já existe (a auditar, não refazer):** guarda de operação única (`unique_operation_guard.go`), idempotência em `aplicarEfeitosPagamento`, conferência ao vivo no provedor antes de confirmar (Tarefa 79), bloqueio de anular/reativar/cancelar cobrança paga (Tarefa 114), reconciliação (Tarefa 121), auditorias anteriores (Tarefas 40 a 46), convenção do valor monetário (Tarefa 26: `roundAmount`, rejeição de mais de 2 casas na cobrança, no QR Code e na mensalidade; coluna `NUMERIC(14,2)`).
 
@@ -617,7 +617,7 @@ Na Parte 6 ficou escrito que, na troca de provedor, a cobrança nova fecha e can
 
 ### Parte 9 — Módulos e assinaturas: catálogo no código, preço por limite de estudantes, demonstração, bloqueio e ativação ✅
 
-**Estado:** Implementada (Tarefa 141 no back-end e Tarefa 45 no front-end) · **Depende de:** 4
+**Estado:** Implementada ✅ (Tarefa 141 no back-end e Tarefa 45 no front-end) · **Depende de:** 4
 
 **Como o back-end ficou (Tarefa 141, API 6.0.0):** pacote `internal/modulos` (catálogo, cálculo, rotas declaradas, serviço) e `internal/handlers/assinaturas`; migration 150; eventos `ModuloPeriodoAtivado`, `ModuloExcedenteAplicado` e `ModuloPeriodoCancelado` no agregado `Financeiro` (projeção `modulos_periodos` e `modulos_excedentes`); preços, versões, pedido pendente e reservas de vaga em tabelas CRUD; bloqueio dentro do `AuthMiddleware`, depois da identidade efetiva; teste que percorre o router e exige o módulo (ou a isenção) de cada rota; reserva atómica de vaga por advisory lock de transação; alteração de preço com o código do 2FA (finalidade nova `alteracao_preco`). **Não existia** nesta parte (a cobrança e o pagamento do módulo, a ativação por pagamento e o excedente pago vieram na Parte 10, Tarefa 142): cancelamento e ativação manual pelo FPP com código (Parte 11) e a cota de SMS da Comunicação (Parte 23: até lá o módulo Comunicação fica inativo e `POST /comunicacao/mensagens` é recusado).
 
@@ -631,7 +631,7 @@ Na Parte 6 ficou escrito que, na troca de provedor, a cobrança nova fecha e can
 |---|---|---|---|
 | Gestão Acadêmica (`gestao_academica`) | Gestão Acadêmica, Matrículas e Inscrições, Avaliação, Notas e Assiduidade, Sumários e tudo que envolve diretamente os processos acadêmicos (horários, grupos, material de apoio, refazer matrícula) | **30.000 Kz/mês** fixos se o limite contratado for de até **1.000 estudantes**; acima de 1.000, **30 Kz/mês por estudante** do limite (30 × limite) | Mensal (1 mês): preço × 1 · Semestral (6 meses): preço × 6 · Anual (12 meses): preço × 12 |
 | Finanças (`financas`) | Receber pagamentos, configurar cobranças, gestão de propinas, credenciais dos provedores, pagamento manual etc. | **15 Kz/mês por estudante** do limite contratado (15 × limite) | Mensal × 1 · Semestral × 6 · Anual × 12 |
-| Facturação (`facturacao`) | Todas as funcionalidades de facturação (Parte 12) | Valor fixo por plano | Mensal (1 mês): 5.000 Kz · Trimestral (3 meses): 10.000 Kz · Semestral (6 meses): 19.000 Kz · Anual (12 meses): 35.000 Kz |
+| Facturação (`facturacao`) | Todas as funcionalidades de facturação (Parte 12) | **10 Kz/mês por estudante** do limite da Gestão Acadêmica (desde 2026-12-27, Parte 47 do Plano 2; antes, preço fixo por plano) | Mensal × 1 · Trimestral × 3 · Semestral × 6 · Anual × 12 (os pacotes do Ulemo) |
 | Comunicação (`comunicacao`) | Comunicação e Notificações (SMS manual, agendado e automático, configuração de notificações da academia; Partes 23 a 27) | Pacotes de SMS (não é por prazo) | Pacotes na tabela abaixo |
 | Serviços (`servicos`) | Transporte e Atividade extracurricular (Parte 7) | **15 Kz/mês por estudante** do limite contratado (15 × limite) | Mensal × 1 · Semestral × 6 · Anual × 12 |
 
@@ -670,13 +670,13 @@ O módulo **Comunidade** e seus recursos ficam no `Plano de Atualizações 2.md`
 - Ao atingir o limite, o cadastro é recusado com mensagem clara e um aviso (CTA) para comprar o excedente. Estudante finalizado, inativo ou desvinculado libera vaga (sugestão).
 - **Mecanismo de histórico:** cada período da Gestão Acadêmica guarda seu **limite** (o contratado mais os excedentes pagos). Assim o módulo sabe **quantos estudantes poderiam ser cadastrados em um contrato anterior**: o limite do contrato anterior vem como valor sugerido na renovação e fica visível à academia e ao FPP. Um limite novo não pode ser menor que o número de estudantes ativos já cadastrados (sugestão).
 
-**Excedente: cadastrar mais estudantes com contrato em curso**
-- A academia define o **excedente** (E: quantos estudantes a mais quer cadastrar) e paga por **cada módulo que cobra por estudante e tem período em curso**, **separadamente**: preço unitário **congelado no período contratado** daquele módulo (valores iniciais: 30 Kz na Gestão Acadêmica; 15 Kz em Finanças e Serviços) × E × **meses que faltam** para o período daquele módulo acabar.
-- **Meses que faltam** = dias restantes do período ÷ 30, arredondando para cima (mês comercial; sugestão).
-- O cálculo é por módulo porque cada um tem seu valor, prazo e plano: nem sempre quando um esgotou o outro também esgotou. **Módulo cujo período já terminou não cobra excedente.**
-- Como os módulos que cobram por estudante dependem do **cadastro de estudantes** da Gestão Acadêmica, **acrescentar excedente na Gestão Acadêmica obriga a pagar também os outros módulos com período em curso**. Isso mantém o funcionamento dos recursos que têm custo unitário por estudante (como SMS). Uma **única cobrança**, com uma linha por módulo; o limite só sobe depois de **todo o pagamento** confirmado (pelo provedor ou marcado como pago manualmente, Parte 11) (sugestão).
-- Depois de pago, E soma ao limite da Gestão Acadêmica e ao limite de cada módulo cobrado, até o fim do período de cada um.
-- Com a Gestão Acadêmica sem período em curso não há excedente: é preciso contratar um plano novo (Parte 10).
+**Excedente: cadastrar mais estudantes com contrato em curso** *(regra atual desde 2026-12-27, Partes 39, 41 e 47 do Plano 2)*
+- A academia define o **excedente** (E: quantos estudantes a mais quer cadastrar). Ele aumenta o **limite da Gestão Acadêmica** paga em curso.
+- **Na Gestão Acadêmica só se cobra o que passar de 1.000** (os primeiros 1.000 são o valor fixo mensal): `máx(0, novo limite − máx(limite atual, 1.000)) × preço unitário congelado × meses que faltam`. De 600 para 800 não paga; de 600 para 1.200 paga 200; de 1.500 para 1.700 paga 200.
+- **Finanças, Facturação e Serviços** pagam, ao preço unitário congelado de cada período e pelos meses que faltam dele, **cada estudante que ainda não cobrem**: `máx(0, novo limite − cobertura atual)`. Módulo terminado não paga.
+- **Meses que faltam** = dias restantes do período ÷ 30, arredondando para cima (mês comercial).
+- Uma **única cobrança**, com uma linha por módulo; o limite só sobe depois de **todo o pagamento** confirmado (pelo provedor ou marcado como pago manualmente, Parte 11). Se o total for **0 Kz**, o limite sobe na hora, sem pedido de pagamento, com registo de quem pediu.
+- Com a Gestão Acadêmica paga sem período em curso não há excedente: é preciso contratar um plano novo (Parte 10).
 
 **Exemplos**
 
@@ -685,7 +685,7 @@ O módulo **Comunidade** e seus recursos ficam no `Plano de Atualizações 2.md`
 | Gestão Acadêmica e Finanças, anuais, em janeiro, N = 500 | Gestão: 30.000 × 12 = **360.000 Kz**; Finanças: 15 × 500 × 12 = **90.000 Kz** | Em junho, E = 100: Gestão 30 × 100 × 6 = **18.000 Kz**; Finanças 15 × 100 × 6 = **9.000 Kz** |
 | Gestão Acadêmica anual e Finanças mensal, em janeiro, N = 1.200 | Gestão: 30 × 1.200 × 12 = **432.000 Kz**; Finanças: 15 × 1.200 × 1 = **18.000 Kz** | Em fevereiro, E = 100: Gestão 30 × 100 × 11 = **33.000 Kz**; Finanças **não paga**, o plano já terminou |
 
-Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no sistema vale a regra dos dias restantes ÷ 30, arredondando para cima. O excedente é sempre cobrado pelo preço unitário, mesmo com o limite abaixo de 1.000, como nos exemplos; por isso definir 1.000 de início sai mais barato que 500 mais excedente (o front pode avisar disso; sugestão).
+Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no sistema vale a regra dos dias restantes ÷ 30, arredondando para cima. **Os exemplos acima são anteriores a 2026-12-27:** hoje, no primeiro, a Gestão Acadêmica não pagaria nada (600 não passa de 1.000) e Finanças pagaria os mesmos 9.000 Kz.
 
 **Plano de demonstração gratuita**
 - Plano `demonstracao`: **15 dias** (dias corridos, não mês comercial), **sem preço**, para os módulos **Gestão Acadêmica e Finanças**.
@@ -744,7 +744,7 @@ Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no si
 
 ### Parte 10 — Contratação paga de módulos e de excedente de estudantes ✅
 
-**Estado:** Implementada (Tarefa 142 no back-end e Tarefa 46 no front-end) · **Depende de:** 8, 9
+**Estado:** Implementada ✅ (Tarefa 142 no back-end e Tarefa 46 no front-end) · **Depende de:** 8, 9
 
 
 **Como o back-end ficou (Tarefa 142, API 6.1.0 MINOR):** `internal/finance/cobranca_modulo.go` é a única porta do pacote `modulos` no financeiro (emitir, consultar e cancelar a cobrança do contexto `spuri`, estado lido do payload, métodos do provedor do Spuri); `gerarCobranca` passou a aceitar o contexto e a academia pagadora, e o payload ganhou `academia_pagadora` e `modulo_pedido_id` (campos `json:"-"`, que só o servidor preenche). `internal/modulos/pedidos.go` guarda o pedido em `modulos_pedidos` (migration 151, CRUD com auditoria `ModuloPedido`) com a cotação congelada, e faz criar, reaproveitar, consultar, cancelar e **aplicar o pagamento** (chama `Ativar` ou `AplicarExcedente` com o id da cobrança como chave). O gancho `aplicarEfeitosPagamento` chama a aplicação, então webhook, consulta e reconciliação ativam o módulo pelo mesmo caminho. Rotas novas em `internal/handlers/assinaturas/pedidos_handlers.go` (seção 29.10 da API), todas só da academia e isentas do bloqueio.
@@ -756,7 +756,7 @@ Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no si
 - O módulo só ativa **depois do pagamento confirmado pelo provedor** (regras da Parte 8), pela função idempotente da Parte 9.
 - Pagamento confirmado depois de a cobrança expirar: ativa mesmo assim, o dinheiro entrou.
 - Renovação soma ao fim atual; o limite novo vale para o período novo. Mudar o preço no catálogo depois não afeta cobrança já criada.
-- **Excedente de estudantes** (Parte 9): a academia define quantos a mais quer; o sistema calcula, por módulo com período em curso, preço unitário × excedente × meses que faltam, numa **única cobrança**. O limite só sobe depois do pagamento. Paga pelo mesmo caminho.
+- **Excedente de estudantes** (Parte 9): a academia define quantos a mais quer; o sistema calcula o que falta pagar em cada módulo (regra atual na Parte 9), numa **única cobrança**. O limite só sobe depois do pagamento, salvo quando não há nada a pagar. Paga pelo mesmo caminho.
 - A **demonstração gratuita** (Parte 9) se ativa sem cobrança e sem passar por aqui.
 - Uma cobrança pendente por (academia, módulo) de cada vez, para não duplicar (sugestão).
 - Pagamento de módulo (Academia → Spuri) nunca se mistura com pagamentos de estudantes (Estudante → Academia).
@@ -773,7 +773,7 @@ Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no si
 
 ### Parte 11 — Pagamento manual (fora do sistema) ✅
 
-**Estado:** Implementada (Tarefa 143 no back-end; 47 no front-end). Os pacotes de SMS (Parte 23) e o recibo (Parte 12) ligam-se ao mesmo gancho quando essas partes existirem · **Depende de:** 4, 8, 10
+**Estado:** Implementada ✅ (Tarefa 143 no back-end; 47 no front-end). Os pacotes de SMS (Parte 23) e o recibo (Parte 12) ligam-se ao mesmo gancho quando essas partes existirem · **Depende de:** 4, 8, 10
 
 **Já existe:** o **pagamento externo** das cobranças do estudante: a academia marca pendências como pagas fora da plataforma (`finance/pagamento_externo.go`, método `EXTERNO`, com observação e referência; handlers em `financeiro_pagamento_externo_handlers.go`; evento 31 do Anexo A). Não existe nada do lado do Spuri. A tarefa começa lendo o que o mecanismo atual cobre (mensalidades, serviços) e o **generaliza**.
 
@@ -832,7 +832,7 @@ Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no si
 
 > **Revisão decidida em 2026-12-15 (Plano de Atualizações 2, Partes 19 a 21):** a FR deixa de ser emitida (cada pagamento gera a FT e depois o RC), a factura só sai se o pagador tem NIF (sai o consumidor final) e a regra fiscal passa a ser por item cobrado. As perguntas 1, 2 e 3 abaixo ficam respondidas por essa decisão. **O texto desta Parte descreve o que está implementado até essa revisão.**
 
-**Estado:** Implementada (Tarefa 147 no back-end; 51 no front-end). Os pacotes de SMS (Parte 23) geram recibo do Spuri quando a cobrança deles levar `academia_pagadora`, como a dos módulos. A **primeira emissão real deve ser acompanhada** e as perguntas da seção "Parte 12 — perguntas para o suporte do Ulemo e para o contabilista" respondidas · **Depende de:** 8, 9, 10, 11
+**Estado:** Implementada ✅ (Tarefa 147 no back-end; 51 no front-end). Os pacotes de SMS (Parte 23) geram recibo do Spuri quando a cobrança deles levar `academia_pagadora`, como a dos módulos. A **primeira emissão real deve ser acompanhada** e as perguntas da seção "Parte 12 — perguntas para o suporte do Ulemo e para o contabilista" respondidas · **Depende de:** 8, 9, 10, 11
 
 **Posição (2026-11-21):** subiu para logo depois das Partes 8 a 11, de que depende (estava no fim do plano). A Parte 11 entra porque o recibo também vale para pagamento manual.
 
@@ -1157,7 +1157,7 @@ Vem depois da Parte 5 (implementada), que trata só do reset do **estudante**. E
 
 ### Parte 29 ✅ — Documentação de trabalho para o Claude (`CLAUDE.md`) e correção da página de assinatura
 
-**Estado:** Implementado (Tarefa 145 no back-end, Tarefa 49 no front-end) · **Depende de:** — (a entrega 29-1 deve ser atualizada junto da conversão da 2B-5 e de cada Parte que mude onde as regras são aplicadas; a 2B-4 já está refletida)
+**Estado:** Implementado ✅ (Tarefa 145 no back-end, Tarefa 49 no front-end) · **Depende de:** — (a entrega 29-1 deve ser atualizada junto da conversão da 2B-5 e de cada Parte que mude onde as regras são aplicadas; a 2B-4 já está refletida)
 
 Pedido de 2026-12-06. Tira do chat as instruções que hoje só existem nas instruções do projeto Claude e cria uma **fonte fixa e confiável** para conferir se o código continua de acordo com o planejado. Não muda API nem banco.
 
@@ -1260,7 +1260,7 @@ Onde a lista original ou o arquivo de notificações deixava dúvida, usei o pad
 | 31 | Onde mora o pacote `finance` | Um só pacote, `internal/handlers/finance/` (serviço + HTTP), antes das Partes 6 e 7; os imports de `apoio` e `servicosextras` a tarefa resolve | 2 |
 | 32 | "Estudante ativo" | **Vinculado à academia** (vínculo atual; desvinculado ou de outra academia não conta) e com pelo menos um dos status por nível (`status_escolar_fundamental`, `status_escolar_medio`, `status_superior`) em `em_andamento`; `inativo` e `finalizado` não contam | 9 |
 | 33 | Preço da Gestão Acadêmica | **Confirmado por você (2026-11-22):** 30.000 Kz/mês fixos para limite de até 1.000 estudantes; acima de 1.000, 30 Kz por estudante do limite (30 × limite). São valores iniciais: o FPP pode alterá-los | 9 |
-| 34 | Estudantes além do limite | **Novo modelo (2026-11-22):** a academia define o limite ao contratar; para cadastrar mais, paga **excedente** por módulo com período em curso (preço unitário × excedente × meses que faltam), e pagar o excedente da Gestão Acadêmica obriga a pagar os outros módulos em curso | 9, 10 |
+| 34 | Estudantes além do limite | **Alterado em 2026-12-27 (Plano 2, Parte 41):** o limite é o da Gestão Acadêmica; o excedente cobra na Gestão só o que passa de 1.000 e nos outros módulos cada estudante ainda não coberto, numa só cobrança | 9, 10 |
 | 35 | Preços dos pacotes de SMS | **Confirmado por você:** são os preços do **Intelize**; o Spuri recebe da academia e depois paga ao Intelize. A cota conta SMS enviados | 9, 23 |
 | 36 | Pagamento manual | Total (sem parcial), motivo obrigatório, sem "desfazer"; academia e secretário nas cobranças do estudante, só FPP com código nas do Spuri | 11 |
 | 37 | Atribuição manual de módulo | Cria a cobrança e a marca como paga (recibo emitido como em qualquer pagamento); substitui a "atribuição sem cobrança nem recibo" | 11, 12 |

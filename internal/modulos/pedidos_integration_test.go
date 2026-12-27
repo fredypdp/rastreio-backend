@@ -436,8 +436,8 @@ func TestExcedenteCobrancaUnicaSomaLimiteSoDepoisDoPagamentoEUmaVez(t *testing.T
 		t.Fatalf("sem gestão em curso = %v", err)
 	}
 	pr, _ := s.PrecosVigentes(ctx)
-	cg, _ := CotarPlano(GestaoAcademica, PlanoAnual, 500, pr)
-	cf, _ := CotarPlano(Financas, PlanoAnual, 500, pr)
+	cg, _ := CotarPlano(GestaoAcademica, PlanoAnual, 1200, pr)
+	cf, _ := CotarPlano(Financas, PlanoAnual, 1200, pr)
 	_, _ = s.Ativar(ctx, entrada(cod, GestaoAcademica, PlanoAnual, uuid.NewString(), cg))
 	_, _ = s.Ativar(ctx, entrada(cod, Financas, PlanoAnual, uuid.NewString(), cf))
 
@@ -452,7 +452,7 @@ func TestExcedenteCobrancaUnicaSomaLimiteSoDepoisDoPagamentoEUmaVez(t *testing.T
 	if v.Tipo != PedidoExcedente || v.Valor != 36000+18000 || v.Quantidade == nil || *v.Quantidade != 100 {
 		t.Fatalf("pedido de excedente = %+v", v)
 	}
-	if g, _ := s.Estado(ctx, cod, GestaoAcademica); g.Limite != 500 {
+	if g, _ := s.Estado(ctx, cod, GestaoAcademica); g.Limite != 1200 {
 		t.Fatalf("o limite subiu antes do pagamento: %+v", g)
 	}
 	// Mesmo pedido: reaproveitado; outra quantidade: conflito.
@@ -472,7 +472,7 @@ func TestExcedenteCobrancaUnicaSomaLimiteSoDepoisDoPagamentoEUmaVez(t *testing.T
 	}
 	g, _ := s.Estado(ctx, cod, GestaoAcademica)
 	f, _ := s.Estado(ctx, cod, Financas)
-	if g.Limite != 600 || g.LimiteContratado != 500 || f.Limite != 600 {
+	if g.Limite != 1300 || g.LimiteContratado != 1200 || f.Limite != 1300 {
 		t.Fatalf("E soma ao limite de cada módulo cobrado, uma vez só: gestão=%+v finanças=%+v", g, f)
 	}
 	got, _ := s.ObterPedido(ctx, fin, cod, v.ID, false, "127.0.0.1")
@@ -621,27 +621,27 @@ func TestCancelarPedidoComCobrancaJaPagaAplicaERecusa(t *testing.T) {
 	}
 }
 
-// Facturação tem preço fixo por plano: contrata-se sem informar limite e o
-// pedido não guarda limite. Comunicação (pacotes de SMS) não se contrata por
-// plano: é a Parte 23.
-func TestContratacaoDeModuloDePrecoFixoNaoPedeLimite(t *testing.T) {
+// Parte 47: a Facturação cobra por estudante, com o limite da Gestão Acadêmica.
+// Comunicação (pacotes de SMS) não se contrata por plano: é a Parte 23.
+func TestFacturacaoHerdaOLimiteDaGestao(t *testing.T) {
 	s, c, fin, prov := ambientePedidos(t)
 	ctx := context.Background()
 	id, cod := novaAcademia(t, c, "ativo")
-	in := EntradaContratacao{AcademiaID: id, CodigoAcademia: cod, Modulo: Facturacao, Plano: PlanoMensal, Metodo: "REF", IP: "127.0.0.1"}
+	ativarGestao(t, s, cod, PlanoAnual, 300)
+	in := EntradaContratacao{AcademiaID: id, CodigoAcademia: cod, Modulo: Facturacao, Plano: PlanoTrimestral, Metodo: "REF", IP: "127.0.0.1"}
 	v, _, err := s.CriarContratacao(ctx, fin, in)
 	if err != nil {
-		t.Fatalf("facturação sem limite: %v", err)
+		t.Fatal(err)
 	}
-	if v.Limite != nil || v.Valor <= 0 {
-		t.Fatalf("pedido de preço fixo = %+v", v)
+	if v.Limite == nil || *v.Limite != 300 || v.Valor != 9000 {
+		t.Fatalf("pedido = %+v", v)
 	}
 	prov.definir("Success")
 	if got, err := s.ObterPedido(ctx, fin, cod, v.ID, true, "127.0.0.1"); err != nil || got.Estado != EstadoPedidoPago {
 		t.Fatalf("pagamento: %+v %v", got, err)
 	}
-	if ativo, _ := s.ModuloAtivo(ctx, cod, Facturacao); !ativo {
-		t.Fatal("a Facturação não ativou")
+	if e, _ := s.Estado(ctx, cod, Facturacao); !e.Ativo || e.Limite != 300 {
+		t.Fatalf("a Facturação: %+v", e)
 	}
 	// Comunicação não tem plano por período.
 	in.Modulo = Comunicacao

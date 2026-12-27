@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 func iniciais() Precos {
@@ -78,33 +80,25 @@ func TestPrecoServicosPorEstudante(t *testing.T) {
 	}
 }
 
-func testFacturacao(t *testing.T, chave, plano string, inicial, total float64, alterado float64) {
-	t.Helper()
-	if PrecosIniciais[chave] != inicial {
-		t.Fatalf("%s valor inicial = %v", chave, PrecosIniciais[chave])
+// Parte 47: 10 Kz × limite × meses, nos quatro prazos do Ulemo.
+func TestPrecoFacturacaoPorEstudanteNosQuatroPrazos(t *testing.T) {
+	if PrecosIniciais[ChaveFacturacaoPorEstudante] != 10 {
+		t.Fatal("valor inicial")
 	}
-	c, err := CotarPlano(Facturacao, plano, 0, iniciais())
-	if err != nil || c.Total != total || c.PrecoFixo == nil || *c.PrecoFixo != total {
-		t.Fatalf("%s: %+v %v", plano, c, err)
+	for _, c := range []struct {
+		plano  string
+		limite int
+		total  float64
+	}{{PlanoMensal, 300, 3000}, {PlanoTrimestral, 300, 9000}, {PlanoSemestral, 300, 18000}, {PlanoAnual, 300, 36000},
+		{PlanoMensal, 3000, 30000}, {PlanoAnual, 3000, 360000}} {
+		cot, err := CotarPlano(Facturacao, c.plano, c.limite, iniciais())
+		if err != nil || cot.Total != c.total || cot.TotalAPagar != c.total || cot.PrecoFixo != nil || cot.Limite != c.limite {
+			t.Fatalf("%s %d: %+v %v", c.plano, c.limite, cot, err)
+		}
 	}
-	p := iniciais()
-	p[chave] = alterado
-	if c, _ := CotarPlano(Facturacao, plano, 0, p); c.Total != alterado {
-		t.Fatalf("%s alterado: %+v", plano, c)
+	if m, _ := BuscarModulo(Facturacao); !m.CobraPorEstudante || m.TemDemonstracao() {
+		t.Fatalf("catálogo: %+v", m)
 	}
-}
-
-func TestPrecoFacturacaoMensal(t *testing.T) {
-	testFacturacao(t, ChaveFacturacaoMensal, PlanoMensal, 5000, 5000, 5500)
-}
-func TestPrecoFacturacaoTrimestral(t *testing.T) {
-	testFacturacao(t, ChaveFacturacaoTrimestral, PlanoTrimestral, 10000, 10000, 11000)
-}
-func TestPrecoFacturacaoSemestral(t *testing.T) {
-	testFacturacao(t, ChaveFacturacaoSemestral, PlanoSemestral, 19000, 19000, 20000)
-}
-func TestPrecoFacturacaoAnual(t *testing.T) {
-	testFacturacao(t, ChaveFacturacaoAnual, PlanoAnual, 35000, 35000, 36000)
 }
 
 func TestPrecosPacotesSMS(t *testing.T) {
@@ -135,8 +129,8 @@ func TestPrecosPacotesSMS(t *testing.T) {
 }
 
 func TestTodaChaveDePrecoTemDescricaoEModulo(t *testing.T) {
-	if len(PrecosIniciais) != 13 {
-		t.Fatalf("o catálogo tem 13 preços editáveis, tem %d", len(PrecosIniciais))
+	if len(PrecosIniciais) != 10 {
+		t.Fatalf("o catálogo tem 10 preços editáveis, tem %d", len(PrecosIniciais))
 	}
 	for _, k := range ChavesDePreco() {
 		if m, d, ok := DescricaoChave(k); !ok || m == "" || d == "" {
@@ -185,51 +179,91 @@ func TestMesesRestantesArredondaParaCima(t *testing.T) {
 	}
 }
 
-// Exemplo 1 do plano: Gestão e Finanças anuais em janeiro, N = 500; em junho, E = 100.
-func TestExemploPlano1ContratacaoEExcedente(t *testing.T) {
-	p := iniciais()
-	g, _ := CotarPlano(GestaoAcademica, PlanoAnual, 500, p)
-	f, _ := CotarPlano(Financas, PlanoAnual, 500, p)
-	if g.Total != 360000 || f.Total != 90000 {
-		t.Fatalf("contratação: gestão %v, finanças %v", g.Total, f.Total)
+// pago monta um período pago que começou há 1 dia e acaba daqui a "dias".
+func pago(modulo string, limite, dias int, unit float64, agora time.Time) PeriodoEmCurso {
+	return PeriodoEmCurso{ID: uuid.New(), Modulo: modulo, Plano: PlanoAnual, Origem: OrigemPlataforma,
+		Inicio: agora.Add(-24 * time.Hour), Fim: agora.Add(time.Duration(dias) * 24 * time.Hour), Limite: limite, PrecoUnitario: unit}
+}
+
+// Decisão de 2026-12-27: na Gestão Acadêmica o excedente só cobra o que passar
+// de 1.000; os outros módulos pagam cada estudante que ainda não cobrem.
+func TestExcedenteDaGestaoSoCobraAcimaDeMil(t *testing.T) {
+	agora := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
+	for _, c := range []struct{ atual, quantidade, cobrada int }{
+		{600, 200, 0}, {600, 400, 0}, {600, 600, 200}, {1000, 1, 1}, {1500, 200, 200},
+	} {
+		cot, err := CotarExcedente(c.quantidade, []PeriodoEmCurso{pago(GestaoAcademica, c.atual, 30, 30, agora)}, agora)
+		if err != nil || len(cot.Linhas) != 1 || cot.Linhas[0].Quantidade != c.quantidade || cot.Linhas[0].QuantidadeCobrada != c.cobrada ||
+			cot.Total != float64(c.cobrada*30) || cot.RequerPagamento != (c.cobrada > 0) || cot.LimiteAtual != c.atual || cot.LimiteNovo != c.atual+c.quantidade {
+			t.Fatalf("%d+%d: %+v %v", c.atual, c.quantidade, cot, err)
+		}
 	}
-	inicio := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
-	fim := inicio.Add(360 * 24 * time.Hour)
-	agora := fim.Add(-175 * 24 * time.Hour) // faltam 6 meses
-	c, err := CotarExcedente(100, []PeriodoEmCurso{
-		{Modulo: GestaoAcademica, Plano: PlanoAnual, Origem: OrigemPlataforma, Fim: fim, PrecoUnitario: *g.PrecoUnitario},
-		{Modulo: Financas, Plano: PlanoAnual, Origem: OrigemPlataforma, Fim: fim, PrecoUnitario: *f.PrecoUnitario},
-	}, agora)
-	if err != nil || len(c.Linhas) != 2 {
-		t.Fatalf("%+v %v", c, err)
-	}
-	if c.Linhas[0].Modulo != GestaoAcademica || c.Linhas[0].Valor != 18000 || c.Linhas[1].Valor != 9000 || c.Total != 27000 {
-		t.Fatalf("excedente: %+v", c)
+	// Abaixo de 1.000 a Gestão não cobra, mas Finanças paga a diferença.
+	cot, err := CotarExcedente(200, []PeriodoEmCurso{pago(GestaoAcademica, 600, 30, 30, agora), pago(Financas, 600, 30, 15, agora)}, agora)
+	if err != nil || len(cot.Linhas) != 2 || cot.Linhas[0].Valor != 0 || cot.Linhas[1].Valor != 3000 || cot.Total != 3000 {
+		t.Fatalf("600 → 800 com Finanças: %+v %v", cot, err)
 	}
 }
 
-// Exemplo 2: Gestão anual e Finanças mensal, N = 1.200; em fevereiro, E = 100.
-func TestExemploPlano2FinancasJaTerminadaNaoPaga(t *testing.T) {
-	p := iniciais()
-	g, _ := CotarPlano(GestaoAcademica, PlanoAnual, 1200, p)
-	f, _ := CotarPlano(Financas, PlanoMensal, 1200, p)
-	if g.Total != 432000 || f.Total != 18000 {
-		t.Fatalf("contratação: gestão %v, finanças %v", g.Total, f.Total)
+// Parte 41: o caso da tabela (3.000 / 4.000 / 2.000) e a expansão de 4.000.
+func TestExcedenteCadaComplementarPagaSoOQueFaltaCobrir(t *testing.T) {
+	agora := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
+	ps := []PeriodoEmCurso{pago(GestaoAcademica, 3000, 360, 30, agora), pago(Financas, 4000, 360, 15, agora), pago(Servicos, 2000, 30, 15, agora)}
+	cot, err := CotarExcedente(4000, ps, agora)
+	if err != nil || len(cot.Linhas) != 3 {
+		t.Fatalf("%+v %v", cot, err)
 	}
-	inicio := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
-	agora := inicio.Add(55 * 24 * time.Hour) // fevereiro: faltam 305 dias → 11 meses
-	c, err := CotarExcedente(100, []PeriodoEmCurso{
-		{Modulo: GestaoAcademica, Plano: PlanoAnual, Origem: OrigemPlataforma, Fim: inicio.Add(360 * 24 * time.Hour), PrecoUnitario: 30},
-		{Modulo: Financas, Plano: PlanoMensal, Origem: OrigemPlataforma, Fim: inicio.Add(30 * 24 * time.Hour), PrecoUnitario: 15},
-	}, agora)
-	if err != nil || len(c.Linhas) != 1 || c.Linhas[0].Modulo != GestaoAcademica || c.Linhas[0].Valor != 33000 || c.Total != 33000 {
-		t.Fatalf("Finanças já terminou e não paga: %+v %v", c, err)
+	porModulo := map[string]LinhaExcedente{}
+	for _, l := range cot.Linhas {
+		porModulo[l.Modulo] = l
+	}
+	if porModulo[GestaoAcademica].Valor != 1440000 || porModulo[Financas].Quantidade != 3000 || porModulo[Financas].Valor != 540000 ||
+		porModulo[Servicos].Quantidade != 5000 || porModulo[Servicos].Valor != 75000 {
+		t.Fatalf("linhas: %+v", cot.Linhas)
+	}
+	// Exemplo do pagamento unificado: todos com 3.000, mais 1.000.
+	ps = []PeriodoEmCurso{pago(GestaoAcademica, 3000, 360, 30, agora), pago(Financas, 3000, 360, 15, agora), pago(Servicos, 3000, 30, 15, agora)}
+	if cot, err = CotarExcedente(1000, ps, agora); err != nil || cot.Total != 555000 {
+		t.Fatalf("555.000: %+v %v", cot, err)
+	}
+}
+
+func TestExcedenteModuloTerminadoEFacturacaoDePrecoFixoNaoPagam(t *testing.T) {
+	agora := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
+	terminado := pago(Financas, 1200, 30, 15, agora)
+	terminado.Fim = agora.Add(-time.Hour)
+	antiga := pago(Facturacao, 0, 300, 0, agora) // preço fixo, sem limite
+	cot, err := CotarExcedente(100, []PeriodoEmCurso{pago(GestaoAcademica, 1200, 305, 30, agora), terminado, antiga}, agora)
+	if err != nil || len(cot.Linhas) != 1 || cot.Total != 33000 {
+		t.Fatalf("%+v %v", cot, err)
+	}
+}
+
+// Parte 41, regra 5: renovação da Gestão com limite maior cobra a diferença a
+// partir do início do novo período; com limite menor não devolve nada.
+func TestDiferencaDeCoberturaNaRenovacao(t *testing.T) {
+	agora := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
+	financas := pago(Financas, 1000, 360, 15, agora)
+	inicio := agora.Add(60 * 24 * time.Hour)
+	nova := PeriodoEmCurso{Modulo: GestaoAcademica, Inicio: inicio, Fim: inicio.Add(360 * 24 * time.Hour), Limite: 1500}
+	l := DiferencasDeCobertura([]PeriodoEmCurso{nova}, []PeriodoEmCurso{financas}, agora)
+	// Faltam 300 dias de Finanças a partir do início do novo período: 10 meses.
+	if len(l) != 1 || l[0].Quantidade != 500 || l[0].MesesRestantes != 10 || l[0].Valor != 75000 || l[0].PeriodoID != financas.ID.String() {
+		t.Fatalf("%+v", l)
+	}
+	nova.Limite = 800
+	if l = DiferencasDeCobertura([]PeriodoEmCurso{nova}, []PeriodoEmCurso{financas}, agora); len(l) != 0 {
+		t.Fatalf("limite menor não gera linha: %+v", l)
+	}
+	nova.Limite, nova.Inicio = 1500, financas.Fim
+	if l = DiferencasDeCobertura([]PeriodoEmCurso{nova}, []PeriodoEmCurso{financas}, agora); len(l) != 0 {
+		t.Fatalf("período que acaba antes não paga: %+v", l)
 	}
 }
 
 func TestExcedenteUsaPrecoCongeladoENuncaOPrecoNovo(t *testing.T) {
 	agora := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
-	c, err := CotarExcedente(10, []PeriodoEmCurso{{Modulo: GestaoAcademica, Plano: PlanoMensal, Origem: OrigemPlataforma, Fim: agora.Add(10 * 24 * time.Hour), PrecoUnitario: 30}}, agora)
+	c, err := CotarExcedente(10, []PeriodoEmCurso{pago(GestaoAcademica, 1000, 10, 30, agora)}, agora)
 	if err != nil || c.Total != 300 {
 		t.Fatalf("30 × 10 × 1 mês: %+v %v", c, err)
 	}
@@ -237,12 +271,18 @@ func TestExcedenteUsaPrecoCongeladoENuncaOPrecoNovo(t *testing.T) {
 
 func TestExcedenteSemGestaoPagaEmCursoNaoExiste(t *testing.T) {
 	agora := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
-	fim := agora.Add(10 * 24 * time.Hour)
+	demo := pago(GestaoAcademica, 0, 10, 0, agora)
+	demo.Origem = OrigemDemonstracao
+	acabada := pago(GestaoAcademica, 500, 10, 30, agora)
+	acabada.Fim = agora.Add(-time.Hour)
+	futura := pago(GestaoAcademica, 500, 40, 30, agora)
+	futura.Inicio = agora.Add(time.Hour)
 	casos := map[string][]PeriodoEmCurso{
 		"sem períodos":              nil,
-		"só Finanças":               {{Modulo: Financas, Plano: PlanoMensal, Origem: OrigemPlataforma, Fim: fim, PrecoUnitario: 15}},
-		"Gestão só em demonstração": {{Modulo: GestaoAcademica, Plano: PlanoDemonstracao, Origem: OrigemDemonstracao, Fim: fim}},
-		"Gestão já terminada":       {{Modulo: GestaoAcademica, Plano: PlanoMensal, Origem: OrigemPlataforma, Fim: agora.Add(-time.Hour), PrecoUnitario: 30}},
+		"só Finanças":               {pago(Financas, 100, 10, 15, agora)},
+		"Gestão só em demonstração": {demo},
+		"Gestão já terminada":       {acabada},
+		"Gestão só para depois":     {futura},
 	}
 	for nome, ps := range casos {
 		if _, err := CotarExcedente(5, ps, agora); !errors.Is(err, ErrSemGestaoEmCurso) {

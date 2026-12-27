@@ -15,7 +15,9 @@ import (
 	"spuri/internal/db"
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
+	"spuri/internal/permissoes"
 	"spuri/internal/services"
+	"spuri/internal/termos"
 	"spuri/internal/utils"
 )
 
@@ -209,6 +211,17 @@ func perfilContaPessoa(c *gin.Context, tipo string, id uuid.UUID) {
 	}
 	if tipo == aggregates.TipoContaSecretario {
 		resp["permissoes"] = conta.Permissoes
+		// Plano 2, Parte 46: nomes legíveis das permissões que ele tem, nos termos
+		// do nível da academia. "permissoes" continua, porque o menu depende dele.
+		nivel := ""
+		if ac, ok := resp["academia"].(gin.H); ok {
+			nivel = fmt.Sprint(ac["nivel"])
+		}
+		detalhes := permissoes.Detalhes(conta.Permissoes)
+		for i, d := range detalhes {
+			detalhes[i].Nome, detalhes[i].Descricao, detalhes[i].Grupo = termos.Aplicar(nivel, d.Nome), termos.Aplicar(nivel, d.Descricao), termos.Aplicar(nivel, d.Grupo)
+		}
+		resp["permissoes_detalhes"] = detalhes
 	}
 	if tipo == aggregates.TipoContaEncarregado {
 		educandos, _ := apoio.GetContasProjection(c).EducandosDoEncarregado(conta.ID)

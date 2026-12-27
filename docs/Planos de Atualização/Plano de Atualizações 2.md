@@ -4,6 +4,8 @@ Atualizado em 2026-12-27. Este plano e o `Plano de Atualizações 1.md` são **p
 
 Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano de cursos técnicos, antiga 16) já tem itens implementados (Tarefas 116, 117 e 134).
 
+**Atualização de 2026-12-27 (Tarefa 163 no back-end, API 14.0.0, sem migration; Tarefa 68 no front-end):** as Partes **46**, **39**, **41** e **47** estão **implementadas ✅** e a **Parte 3** passa a **implementada ✅** (a base está criada; o mecanismo de cada instituição é tarefa própria). Na Gestão Acadêmica o excedente passa a cobrar só acima de 1.000. Base: back-end e front-end `main` clonados do GitHub em 2026-12-27.
+
 **Atualização de 2026-12-26 (só plano):** entraram as **Partes 46 a 53**: nomes legíveis em «Minhas permissões» (Fase 0); Facturação cobrada por número de estudantes e mensagens de erro por pacote (Fase 2); link de ativação no lugar da senha por e-mail, academia sem conta própria com secretário administrador, verificação de contatos do secretário e do professor um só login com vários perfis e login por e-mail ou telefone (Fase 3). A Parte 41 passa a incluir a Facturação. Decidido no mesmo dia: a academia deixa de ter login, e a Facturação passa a 10 Kz por estudante por mês e mantém os prazos do Ulemo (mensal, trimestral, semestral e anual). Juntado ao que as Tarefas 162 e 67 publicaram. Base: back-end `main` @ `ca4f119` e front-end `main` @ `af80586`, por leitura do código; **nada foi executado**.
 
 **Atualização de 2026-12-26 (Tarefas 162 e 67, API 13.0.0):** Partes **15** e **31** **implementadas ✅**; corrigidos na página de secretários o motivo interno exposto no reenvio, as confirmações em pop-up e o texto ilegível no tema escuro. Na Fase 3 faltam as Partes **44** e **45**.
@@ -58,20 +60,20 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 |---|---|---|---|---|---|
 | **0 — Correções imediatas** | 33 | Situação acadêmica: corrigir o «Cancelar» que aprova, bloquear as ações e dar nomes completos *(urgente)* | — | **Implementado ✅** (front-end Tarefas 59 e 60) | 59 · 60 (front) |
 | | 34 | Pagamento por referência: entidade e referência sempre devolvidas, guardadas e mostradas; documentação de finanças *(urgente)* | Parte 8 do Plano 1 (feita) | **Parcial** (falta o pagamento de ponta a ponta no ambiente de teste) | 156 (back) · 60 (front) |
-| | 46 | «Minhas permissões» com nomes legíveis, sem códigos internos *(urgente)* | — | Pendente | |
+| | 46 | «Minhas permissões» com nomes legíveis, sem códigos internos *(urgente)* | — | **Implementado ✅** (2026-12-27) | 163 (back) · 68 (front) |
 | **1 — Notas e avaliação final do superior (antes da primeira instituição)** | 2 | Notas e faltas só por professores + recálculo da avaliação final *(antiga 13)* | Parte 4 do Plano 1 | **Implementado ✅** (back-end Tarefa 153; front-end Tarefa 56) | |
-| | 3 | Avaliação final do ensino superior fixa no código *(antiga 14)* | Parte 2 do Plano 1; Parte 2 | **Parcial** (falta o mecanismo da primeira instituição) | 157 (back) · 61 (front) |
+| | 3 | Avaliação final do ensino superior fixa no código *(antiga 14)* | Parte 2 do Plano 1; Parte 2 | **Implementado ✅** | 157 (back) · 61 (front) |
 | | 35 | Limite de faltas sem teto e passo opcional no Guia de Configuração | Tarefa 117 (feita) | **Implementado ✅** | 157 (back) · 61 (front) |
 | | 32 | Mostrar o recálculo da avaliação final nas telas (resultado anterior, motivo e aviso) *(criada em 2026-12-20)* | Parte 2 (feita); Parte 3 (as telas do superior mudam com ela) | **Implementado ✅** | 157 (back) · 61 (front) |
 | **2 — Urgências e fundações do painel** | 11 | Cache do painel com invalidação por aviso do servidor *(urgente)* | — | Pendente | |
-| | 30 | **Urgente:** demonstração gratuita não pode estar habilitada quando a academia tem plano ou módulo pago em curso | Parte 9 do Plano 1 (feita) | Implementado | 152 (back) · 55 (front) |
+| | 30 | **Urgente:** demonstração gratuita não pode estar habilitada quando a academia tem plano ou módulo pago em curso | Parte 9 do Plano 1 (feita) | **Implementado ✅** | 152 (back) · 55 (front) |
 | | 12 | Terminologia e textos (Disciplina e Cadeira; "sistema de gestão"; frase da assinatura) | — | Implementado ✅ (2026-12-22) | 154 (back) · 57 (front) |
 | | 13 | Acesso por período de vínculo (regra 21) e referência da academia em todo registro (regra 22) | — | Implementado ✅ (2026-12-22) | 154 (back) |
-| | 14 | Navegação por manifesto de páginas e processos em etapas (passo a passo) | — | Parcial (2026-12-18) | |
-| | 29 | Pendências da Tarefa 53 (front-end): revisão visual, modais que sobraram, ajustes de tela e testes automatizados | Tarefa 53 (feita) | Parcial (2026-12-18) | |
-| | 39 | Nenhum módulo sem a Gestão Acadêmica *(urgente)* | Partes 9 a 11 do Plano 1 (feitas) | Pendente | |
-| | 41 | Limite de estudantes só pela Gestão Acadêmica *(urgente)* | 39 | Pendente | |
-| | 47 | Facturação também cobrada por número de estudantes, 10 Kz *(urgente)* | 39, 41 | Pendente | |
+| | 14 | Navegação por manifesto de páginas e processos em etapas (passo a passo) | — | **Implementado ✅** (2026-12-22) | 155 (back) · 58 (front) |
+| | 29 | Pendências da Tarefa 53 (front-end): revisão visual, modais que sobraram, ajustes de tela e testes automatizados | Tarefa 53 (feita) | **Implementado ✅** (2026-12-22) | 59 (front) |
+| | 39 | Nenhum módulo sem a Gestão Acadêmica *(urgente)* | Partes 9 a 11 do Plano 1 (feitas) | **Implementado ✅** (2026-12-27) | 163 (back) · 68 (front) |
+| | 41 | Limite de estudantes só pela Gestão Acadêmica *(urgente)* | 39 | **Implementado ✅** (2026-12-27) | 163 (back) · 68 (front) |
+| | 47 | Facturação também cobrada por número de estudantes, 10 Kz *(urgente)* | 39, 41 | **Implementado ✅** (2026-12-27) | 163 (back) · 68 (front) |
 | | 42 | Datas: só o DatePicker da KendoReact | — | Pendente | |
 | | 43 | Seletores: só o `SearchableSelect` | — | Pendente | |
 | | 52 | Mensagens de erro em `mensagens_de_erro.json` por pacote do back-end *(melhoria; por etapas)* | — | Pendente | |
@@ -226,6 +228,18 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 ---
 
+## Interpretações adotadas em 2026-12-27
+
+| Item | Leitura adotada | Parte |
+|---|---|---|
+| Excedente abaixo de 1.000 | **Decidido:** a Gestão Acadêmica só cobra o que passar de 1.000; total 0 Kz sobe sem pedido | 41 |
+| Pedidos por pagar que se atravessam | O segundo é recusado (`pedido_pendente`) para nenhum módulo ficar a cobrir menos | 41 |
+| Excedente e renovação da Gestão já paga para depois | O excedente sobe só o período em curso; a renovação conserva o limite dela **(a confirmar)** | 41 |
+| Cobertura subida por uma renovação futura | A diferença soma ao período do complementar inteiro, não só a partir da data da renovação; uma expansão antes dessa data não volta a cobrar esses estudantes **(a confirmar)** | 41 |
+| Chave `facturacao.por_estudante` | Semeada no arranque, como os outros preços, sem migration | 47 |
+
+---
+
 ## Módulo Comunidade no catálogo
 
 - **Id:** `comunidade`. É um **módulo independente**, como todo módulo: só depende da própria assinatura e nenhum outro módulo precisa estar ativo.
@@ -242,7 +256,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 *Defeitos que afetam o uso de hoje: passam à frente das outras fases.*
 
 
-### Parte 33 — Situação acadêmica: «Cancelar» que aprova, bloqueio e nomes   *(urgente; criada em 2026-12-22)*
+### Parte 33 — Situação acadêmica: «Cancelar» que aprova, bloqueio e nomes ✅   *(urgente; criada em 2026-12-22)*
 
 **Estado:** Implementado ✅ em 2026-12-22 («Cancelar»: Tarefa 59; bloqueio, nomes e textos: Tarefa 60, ambas no front-end) · **Depende de:** nada · **Só front-end**
 
@@ -305,9 +319,9 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 ---
 
-### Parte 46 — «Minhas permissões» com nomes legíveis   *(urgente; criada em 2026-12-26)*
+### Parte 46 — «Minhas permissões» com nomes legíveis ✅   *(urgente; criada em 2026-12-26)*
 
-**Estado:** Pendente · **Depende de:** nada.
+**Estado:** Implementado ✅ em 2026-12-27 (back-end: Tarefa 163, API 14.0.0; front-end: Tarefa 68) · **Depende de:** nada.
 
 **Já existe (conferido em 2026-12-26):** `ContaPessoaCard.tsx` escreve na tela cada item de `profile.permissoes`, que são chaves internas (`estudantes.ver`, `financeiro.gerir`). `GET /meu-perfil` devolve só as chaves. O catálogo com nomes (`GET /academia/permissoes`) é **reservado à academia** (`permissoes/rotas.go`), por isso o secretário não o pode consultar.
 
@@ -318,8 +332,10 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 4. Conferir no perfil os outros valores mostrados em bruto (estado e tipo da conta) e dar-lhes nome legível.
 
 **Entregas**
-- [ ] Nomes das permissões em `GET /meu-perfil` e `Documentação da API.md`
-- [ ] Perfil e lista de secretários sem chaves, com teste que reprova chave em texto visível
+- [x] ✅ Nomes das permissões em `GET /meu-perfil` e `Documentação da API.md`
+- [x] ✅ Perfil e lista de secretários sem chaves, com teste que reprova chave em texto visível
+
+**Como ficou (2026-12-27):** `GET /meu-perfil` do secretário ganhou `permissoes_detalhes` (nome, descrição e grupo, nos termos do nível); o perfil agrupa por grupo e a dica da lista de secretários deixou de cair na chave. Estado e tipo da conta passaram a ter nome legível.
 
 ---
 
@@ -379,9 +395,9 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 ---
 
 
-### Parte 3 — Avaliação final do ensino superior fixa no código   *(antiga Parte 14 do Plano 1)*
+### Parte 3 — Avaliação final do ensino superior fixa no código ✅   *(antiga Parte 14 do Plano 1)*
 
-**Estado:** Parcial (2026-12-23, back-end Tarefa 157, API 9.0.0; front-end Tarefa 61; falta o mecanismo da primeira instituição) · **Depende de:** Parte 2 do Plano 1 e Parte 2 deste plano (antiga 13)
+**Estado:** Implementado ✅ em 2026-12-23 (back-end Tarefa 157, API 9.0.0; front-end Tarefa 61; marcada como implementada em 2026-12-27 por decisão do dono do produto: a base está criada) · **Depende de:** Parte 2 do Plano 1 e Parte 2 deste plano (antiga 13)
 
 **Já existe:** o modelo do **escolar já é fixo** (`regraAvaliacaoFinalEscolarFixa`). O **superior é configurável** pela academia (`POST/PUT/DELETE /academia/avaliacao-final/regras` com fórmula, e `/academia/categorias-nota`); há um manual em `docs/`. O código morto do registro manual da avaliação final (`RegistrarAvaliacaoFinal` e afins) **sai na Parte 2 deste plano (antiga 13)**; aqui só sobram as rotas e a lógica de regras configuráveis (`avaliacao_final_regras.go`, incluindo `getRegraAvaliacaoFinalPorID`).
 
@@ -398,7 +414,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 **Entregas**
 - [x] Contrato do mecanismo e registro por academia
-- [ ] Mecanismo da primeira instituição a partir da guia dela, com testes (e preservação de qualquer dado de demonstração, regra 23), e só depois a remoção **Pendente: aguarda a guia.**
+*O mecanismo de cada instituição (a começar pela primeira) **não é entrega desta Parte**: é uma tarefa própria, pequena, feita quando a instituição for integrada e a guia dela for entregue (decisão de 2026-12-27).*
 - [x] Quatro categorias fixas (`pp1`, `pp2`, `exame_final`, `exame_recurso`) mais as adicionais do mecanismo (recuperações); leitura mantida; escrita e página removidas; mapa de códigos antigos só se houver notas de demonstração com outros códigos
 - [x] Página própria da guia de avaliação final; passo e campo removidos do Guia de Configuração e do `configuracao-status` (remoção de campo: versão MAJOR da API, junto dos campos obsoletos já marcados)
 - [x] Rotas de configuração do superior removidas
@@ -415,7 +431,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - `avaliacoes.configurar` fica só para o envio da guia.
 
 
-### Parte 35 — Limite de faltas sem teto e passo opcional no Guia   *(criada em 2026-12-22)*
+### Parte 35 — Limite de faltas sem teto e passo opcional no Guia ✅   *(criada em 2026-12-22)*
 
 **Estado:** Implementado ✅ em 2026-12-23 (back-end Tarefa 157, migration 163; front-end Tarefa 61) · **Depende de:** Tarefa 117 (feita)
 
@@ -437,7 +453,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 ---
 
 
-### Parte 32 — Mostrar o recálculo da avaliação final nas telas   *(criada em 2026-12-20)*
+### Parte 32 — Mostrar o recálculo da avaliação final nas telas ✅   *(criada em 2026-12-20)*
 
 **Estado:** Implementado ✅ em 2026-12-23 (back-end Tarefa 157; front-end Tarefa 61) · **Depende de:** Parte 2 (feita) · **Convém depois da Parte 3**, porque as telas de avaliação do superior mudam com ela e não vale a pena mexer nelas duas vezes
 
@@ -529,7 +545,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 ### Parte 30 ✅ — Demonstração gratuita só para quem não paga   *(urgente; criada em 2026-12-18)*
 
-**Estado:** Implementado (Tarefa 152 no back-end e 55 no front-end) · **Depende de:** Parte 9 do Plano 1 (módulos e assinaturas, feita). Registrada em 2026-12-18 a pedido do dono do produto.
+**Estado:** Implementado ✅ (Tarefa 152 no back-end e 55 no front-end) · **Depende de:** Parte 9 do Plano 1 (módulos e assinaturas, feita). Registrada em 2026-12-18 a pedido do dono do produto.
 
 **Regra, em uma linha:** se a academia tem **plano ou módulo pago em curso**, ela **não pode pedir a demonstração gratuita**. Simples assim.
 
@@ -688,9 +704,9 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 ---
 
-### Parte 39 — Nenhum módulo é contratado sem a Gestão Acadêmica   *(urgente; criada em 2026-12-24)*
+### Parte 39 — Nenhum módulo é contratado sem a Gestão Acadêmica ✅   *(urgente; criada em 2026-12-24)*
 
-**Estado:** Pendente · **Depende de:** Partes 9 a 11 do Plano 1 (feitas) · **Motivo:** todos os outros módulos dependem da Gestão Acadêmica.
+**Estado:** Implementado ✅ em 2026-12-27 (back-end: Tarefa 163, API 14.0.0; front-end: Tarefa 68) · **Depende de:** Partes 9 a 11 do Plano 1 (feitas) · **Motivo:** todos os outros módulos dependem da Gestão Acadêmica.
 
 **Já existe:** só o excedente exige a Gestão Acadêmica em curso (`ErrSemGestaoEmCurso`). A contratação (`CriarContratacao`) e a atribuição manual (`PrepararAtribuicao`) não conferem.
 
@@ -699,7 +715,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 2. "Contratada" é um **período pago** (pela plataforma ou manual), em curso e não cancelado, **ou** a linha da Gestão Acadêmica no mesmo pedido conjunto (Parte 40). Pedido por pagar não conta.
 3. A **demonstração não conta** (não tem limite contratado, ver Parte 41). A demonstração de Finanças, que nasce junto com a da Gestão Acadêmica, não muda.
 4. A regra vale também para o `fpp` na atribuição manual, e é conferida de novo dentro da trava do pedido.
-5. Se a Gestão Acadêmica acabar ou for cancelada **entre o pedido e o pagamento**, o pagamento confirmado ativa o módulo na mesma (o dinheiro entrou) e o caso é registado para o `fpp` (sugestão).
+5. Se a Gestão Acadêmica acabar ou for cancelada **entre o pedido e o pagamento**, o pagamento confirmado ativa o módulo na mesma (o dinheiro entrou) e o caso é registado para o `fpp`.
 6. Front-end: sem Gestão Acadêmica, os outros módulos mostram "Contrate primeiro a Gestão Acadêmica", com a ação desabilitada.
 
 **Depois de a Gestão Acadêmica terminar** (decidido): os módulos já pagos **continuam a funcionar, limitados aos estudantes já cadastrados**. Finanças, por exemplo, continua a cobrar e a receber; não entram estudantes novos, porque o cadastro é da Gestão Acadêmica, que fica em consulta. **Contratar ou renovar** continua a exigir a Gestão Acadêmica.
@@ -707,16 +723,18 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 **Demonstração** (decidido em 2026-12-24): **nunca conta** como Gestão Acadêmica contratada. Para contratar qualquer módulo, a Gestão Acadêmica é paga antes ou no mesmo pedido (Parte 40).
 
 **Entregas**
-- [ ] Teste: com a Gestão Acadêmica terminada, cobranças e pagamentos de Finanças e os Serviços pagos funcionam, e o cadastro de estudante é recusado
-- [ ] Regra única no back-end (contratação, renovação, atribuição manual) e testes, incluindo demonstração, cancelamento e concorrência
-- [ ] Aviso e ação desabilitada em `/assinatura` e em `/configuracoes/pagamentos-manuais`
-- [ ] `Documentação da API.md`
+- [x] ✅ Teste: com a Gestão Acadêmica terminada, cobranças e pagamentos de Finanças e os Serviços pagos funcionam, e o cadastro de estudante é recusado
+- [x] ✅ Regra única no back-end (contratação, renovação, atribuição manual) e testes, incluindo demonstração, cancelamento e concorrência
+- [x] ✅ Aviso e ação desabilitada em `/assinatura` e em `/configuracoes/pagamentos-manuais`
+- [x] ✅ `Documentação da API.md`
+
+**Como ficou (2026-12-27):** a regra está na cotação única de contratação e é conferida de novo dentro da trava do pedido e na confirmação da atribuição manual. «No mesmo pedido conjunto» passa a valer com a Parte 40, ainda por fazer. O pedido ativado sem Gestão em curso fica com `sem_gestao_academica` no resultado, que a tela de pagamentos manuais mostra ao `fpp`.
 
 ---
 
-### Parte 41 — Limite de estudantes definido só pela Gestão Acadêmica   *(urgente; criada em 2026-12-24)*
+### Parte 41 — Limite de estudantes definido só pela Gestão Acadêmica ✅   *(urgente; criada em 2026-12-24)*
 
-**Estado:** Pendente · **Depende de:** Parte 39.
+**Estado:** Implementado ✅ em 2026-12-27 (back-end: Tarefa 163, API 14.0.0; front-end: Tarefa 68) · **Depende de:** Parte 39.
 
 **Caso que motivou** (ambiente de testes, academia `LSU20261`, atribuições manuais):
 
@@ -741,27 +759,32 @@ Para chegar a 7.000 estudantes com Finanças: Finanças com os 3.000 atuais (540
 1. O limite só se informa **ao contratar ou expandir a Gestão Acadêmica**. Finanças e Serviços não têm campo de limite; a API **recusa** `limite` para eles (não ignora em silêncio).
 2. Cada complementar custa: preço unitário × limite da Gestão Acadêmica × meses do **seu** plano. Os planos e períodos continuam independentes.
 3. **Invariante:** nenhum período complementar fica a cobrir menos estudantes do que o limite da Gestão Acadêmica em vigor na mesma data.
-4. **Expansão (excedente):** como hoje, numa só cobrança com uma linha por módulo, preço congelado e meses que faltam. Cada complementar paga só o que falta cobrir: `máx(0, novo limite − cobertura atual)`.
+4. **Expansão (excedente):** numa só cobrança com uma linha por módulo, preço congelado e meses que faltam. **Gestão Acadêmica** (decidido em 2026-12-27): os 30.000 Kz mensais cobrem até 1.000 estudantes, por isso só se cobra o que passar de 1.000: `máx(0, novo limite − máx(limite atual, 1.000))`. De 600 para 800 não paga nada; de 600 para 1.200 paga 200 estudantes; de 1.500 para 1.700 paga 200. **Finanças, Facturação e Serviços** pagam cada estudante a mais que ainda não esteja coberto: `máx(0, novo limite − cobertura atual)`. Se o total for **0 Kz** (só Gestão Acadêmica, sem passar de 1.000), o limite sobe **sem pedido de pagamento**, com auditoria.
 5. **Renovação, ou nova contratação depois de terminada, com limite maior:** cobra a diferença aos complementares que ainda estejam pagos quando o novo limite passar a valer, contando os meses **a partir do início do novo período** (a renovação começa no fim do atual).
 6. **Renovação com limite menor:** sem devolução nem crédito; o complementar conserva o que pagou até ao fim.
-7. **Renovação de um complementar:** usa o limite da Gestão Acadêmica que valer no início do novo período. Se a Gestão Acadêmica ainda não estiver paga para essa data, usa o último limite contratado e a regra 5 cobra depois a diferença (a confirmar).
-8. O `fixo até 1.000` continua a ser só da Gestão Acadêmica; os complementares pagam preço unitário × limite, e o excedente continua ao preço unitário (regra atual do Plano 1, sem mudança).
+7. **Renovação de um complementar:** usa o limite da Gestão Acadêmica que valer no início do novo período. Se a Gestão Acadêmica ainda não estiver paga para essa data, usa o último limite contratado e a regra 5 cobra depois a diferença.
+8. O `fixo até 1.000` continua a ser só da Gestão Acadêmica; os complementares pagam preço unitário × limite. No excedente, a Gestão Acadêmica só cobra acima de 1.000 (regra 4). **Isto substitui a regra do Plano 1** de cobrar o excedente ao preço unitário mesmo abaixo de 1.000 (Plano 1 atualizado em 2026-12-27).
 9. **Dados existentes:** os eventos não são reescritos nem há devolução automática. Os períodos com limite diferente ficam como histórico, e a regra 4 corrige a cobertura na expansão seguinte.
 
 Substitui, para os complementares, a frase da regra 15 do Plano 1 "o número que a academia define ao contratar".
 
 **Entregas**
-- [ ] Cotação dos complementares pelo limite da Gestão Acadêmica e recusa de `limite`
-- [ ] Diferença de cobertura no excedente e nas novas contratações, num só pedido e pagamento (teste: falha a meio não deixa módulo descoberto)
-- [ ] Testes: o caso da tabela; expansão de 4.000; renovação maior, menor e enfileirada; dados antigos com limite diferente
-- [ ] Telas sem o campo nos complementares (contratação e atribuição manual), mostrando o limite herdado
-- [ ] `Documentação da API.md`, `CLAUDE.md` e ordem de deploy (front e back juntos)
+- [x] ✅ Cotação dos complementares pelo limite da Gestão Acadêmica e recusa de `limite`
+- [x] ✅ Diferença de cobertura no excedente e nas novas contratações, num só pedido e pagamento (teste: falha a meio não deixa módulo descoberto)
+- [x] ✅ Testes: o caso da tabela; expansão de 4.000; renovação maior, menor e enfileirada; dados antigos com limite diferente
+- [x] ✅ Telas sem o campo nos complementares (contratação e atribuição manual), mostrando o limite herdado
+- [x] ✅ `Documentação da API.md`, `CLAUDE.md` e ordem de deploy (front e back juntos)
+
+**Como ficou (2026-12-27)**
+- A diferença de cobertura vai no mesmo pedido (`diferencas` e `total_a_pagar`) e aplica-se **antes** da Gestão Acadêmica: uma falha a meio nunca deixa um módulo a cobrir menos.
+- Não coexistem um pedido por pagar de um complementar e um pedido que eleve o limite acima do que ele cobre (o segundo recebe `pedido_pendente`).
+- O aumento de 0 Kz exige o `limite_atual` mostrado na tela: repetir o envio não soma duas vezes.
 
 ---
 
-### Parte 47 — Facturação também cobrada por número de estudantes (10 Kz)   *(urgente; criada em 2026-12-26)*
+### Parte 47 — Facturação também cobrada por número de estudantes (10 Kz) ✅   *(urgente; criada em 2026-12-26)*
 
-**Estado:** Pendente · **Depende de:** Partes 39 e 41.
+**Estado:** Implementado ✅ em 2026-12-27 (back-end: Tarefa 163, API 14.0.0; front-end: Tarefa 68) · **Depende de:** Partes 39 e 41.
 
 **Já existe (conferido em 2026-12-26, `internal/modulos/catalogo.go`):** a Facturação tem **preço fixo por plano** (mensal 5.000 Kz, trimestral 10.000, semestral 19.000, anual 35.000), sem limite de estudantes e fora do excedente.
 
@@ -783,10 +806,12 @@ Substitui, para os complementares, a frase da regra 15 do Plano 1 "o número que
 | 3.000 estudantes, anual | 35.000 Kz | 360.000 Kz |
 
 **Entregas**
-- [ ] Catálogo com os quatro prazos do Ulemo, chave `facturacao.por_estudante` (migration) e cotação, com teste dos quatro prazos
-- [ ] Excedente e diferença de cobertura com a Facturação, com testes, incluindo período antigo de preço fixo
-- [ ] Telas de assinatura, atribuição manual e preços do `fpp`
-- [ ] `Documentação da API.md`, `CLAUDE.md`, Plano 1 (Partes 9 e 10) e ordem de deploy
+- [x] ✅ Catálogo com os quatro prazos do Ulemo, chave `facturacao.por_estudante` (semeada no arranque do servidor, como os outros preços; sem migration) e cotação, com teste dos quatro prazos
+- [x] ✅ Excedente e diferença de cobertura com a Facturação, com testes, incluindo período antigo de preço fixo
+- [x] ✅ Telas de assinatura, atribuição manual e preços do `fpp`
+- [x] ✅ `Documentação da API.md`, `CLAUDE.md`, Plano 1 (Partes 9 e 10) e ordem de deploy
+
+**Como ficou (2026-12-27):** período antigo de preço fixo não entra no excedente nem na cobertura; pedido antigo por pagar ativa como foi feito. Sem migration.
 
 ---
 
@@ -1786,7 +1811,7 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 16. **Efeitos do bloqueio (33):** enquanto durar, o estudante vinculado não consegue apagar a própria conta, o desvinculado não consegue voltar e a academia não liberta vaga por desvinculação. Aceita? (Adotado: sim.)
 17. **Provedores (36):** há um passo a passo de adesão do **PayPay**? E o "0,004" da Intelize corresponde a 0,4%? (O texto fica como está; é só para saber.)
 18. **Credenciais de teste** da AppyPay e do PayPay (34).
-19. **Renovação de um complementar sem Gestão Acadêmica paga para essa data (41):** vale o último limite contratado?
+19. **Renovação de um complementar sem Gestão Acadêmica paga para essa data (41):** respondido em 2026-12-27: vale o último limite contratado.
 20. **Contratação conjunta (40):** quais são os tetos de valor dos seus métodos de pagamento?
 21. **Guias (45):** os passos por módulo da tabela estão certos?
 
@@ -1845,7 +1870,7 @@ Preencher a cada entrega.
 | 2026-12-17 | 27, 28, 29 (novas; pedidas em 2026-12-14 como 11, 12 e 13) | 150 | 53 | Sincronização com o `main`. Tarefa 150 (back-end, API 7.4.0, migration 159): cadastro independente de academia volta a aceitar a senha de quem pede (guardada só como hash), disciplina obrigatória no professor, aprovações simultâneas dão 409. Tarefa 53 (front-end): subtelas no lugar de modais, botão Voltar único, assinatura em subtelas, /modulos, barra lateral por módulos, professor por disciplina, solicitações de cadastro. Criadas as Partes **27** (documento do NIF), **28** (regras de cobrança) e **29** (pendências da Tarefa 53), renumeradas por colisão com as Partes 11 a 26 |
 | 2026-12-17 | 17 (parcial) | — | 53 | O front-end desabilitou os botões de anular e cancelar cobrança, com aviso de revisão; o Estado da Parte 17 passa a Parcial até a definição das regras (Parte 28). Back-end sem mudança |
 | 2026-12-18 | 14 e 29 (parciais); 30 (nova) | 151 | 54 | Back-end (API 7.5.0, sem migration): estado do módulo ganha `situacao` (ativo, consulta, oculto); a consulta de módulo **nunca usado** passa a ser recusada (exceto o guia de configuração inicial); contrato das permissões do secretário gerado do catálogo. Front-end: manifesto único de páginas (barra, guard, módulo e rota inicial derivados dele), `Assistente` e o provedor em duas etapas, Vitest com 60 testes, itens de tela da Parte 29. Validado: `tsc`, ESLint sem avisos novos, build, testes do front; no back-end, PostgreSQL real e a suíte do `cmd/server` (ver a Tarefa 151). Não validado: navegador (visual, escuro, celular) e front com back-end real. **Criada a Parte 30** (urgente): demonstração gratuita só para quem não tem plano pago em curso |
-| 2026-12-19 | 30 (implementada); 15 (botão registrado) | 152 | 55 | Back-end (API 7.6.0, sem migration): demonstração só para quem não paga (409 `demonstracao_indisponivel_com_plano_pago`, `disponivel`, `plano_pago_em_curso`, `motivo_indisponivel`; o `Ativar` toma a mesma trava); reenvio de credenciais de secretário, professor e encarregado (Plano 1, Parte 28, em parte). Front-end: ver o documento da Tarefa 55. Nasce a Parte 31 (pedido em 2026-12-19) |
+| 2026-12-19 | 30 (implementada ✅); 15 (botão registrado) | 152 | 55 | Back-end (API 7.6.0, sem migration): demonstração só para quem não paga (409 `demonstracao_indisponivel_com_plano_pago`, `disponivel`, `plano_pago_em_curso`, `motivo_indisponivel`; o `Ativar` toma a mesma trava); reenvio de credenciais de secretário, professor e encarregado (Plano 1, Parte 28, em parte). Front-end: ver o documento da Tarefa 55. Nasce a Parte 31 (pedido em 2026-12-19) |
 | 2026-12-22 | 14 e 29 (implementadas ✅); 33 (parcial) | 155 | 58, 59 | Back-end (API 8.2.0, sem migration): `prefixo` opcional nos campos de credencial do catálogo de provedores. Front-end: barra agrupada por contexto; provedor de pagamento em 5 etapas (rotação em 2) com teste de que nenhum segredo vai para a URL nem para o armazenamento; diálogos nativos (`alert`, `confirm`, `prompt`) trocados pelos do sistema, com **correção do erro em que cancelar aprovava um pedido** (primeira entrega da Parte 33, com teste permanente); testes das páginas de assinatura; revisão visual e teste contra o servidor real. Decisões pendentes na Parte 14 (agrupamento e inventário) |
 | 2026-12-20 | 32 (nova); 2 (implementada ✅) | 153 | 56 | Pedido de 2026-12-19: **criada a Parte 32** (mostrar o recálculo da avaliação final nas telas, Fase 1, depois da Parte 3). Ajuste na Parte 2: o lançamento por planilha (notas e faltas) **não foi removido**: passou da academia para o professor (`/professor/lancar-notas` e `/professor/lancar-faltas`, com `GET /professor/sumarios`). Só plano nesta linha para a Parte 32; a Parte 2 está implementada (API 8.0.0) |
 | 2026-12-22 | 11 (dividida); 33 a 38 (novas) | — | — | Só plano. Criada a Fase 0 (Partes 33 e 34). Achados por leitura do código em `12ebc53` e `52ade5b`: o "Cancelar" que aprova continua no `main`; a referência do PayPay deve perder-se na primeira consulta (não reproduzido); a AppyPay mostra JSON cru; a seção 19 da API está desatualizada |
@@ -1858,4 +1883,4 @@ Preencher a cada entrega.
 | 2026-12-25 | 9 e 27 (implementadas ✅); 15 e 31 (parciais) | 159 | 64 | Decisões sobre a Fase 3 (API 11.0.0, migration 166): só o encarregado altera o documento; sem academias em produção, saem a fila de conflitos e o inventário de alvarás. Correção das marcações das quatro Partes |
 | 2026-12-26 | 15 e 31 (implementadas ✅) | 162 | 67 | API 13.0.0, sem migration. A API e as telas deixam de mostrar causas internas (ambiente, provedor, armazenamento, erro do SMS para quem não é administrador); confirmações de secretários e professores em subtela; tema escuro corrigido; encarregado achado por documento no cadastro |
 | 2026-12-27 | 46 a 53 (novas); 41 (ajustada) | — | — | Só plano (decisões de 2026-12-26). Permissões legíveis, Facturação a 10 Kz por estudante por mês nos prazos do Ulemo, mensagens de erro por pacote, link de ativação, academia sem login com secretário administrador, um login com vários perfis, verificação de contatos e login por e-mail ou telefone. Juntado ao plano da Tarefa 162; base conferida por leitura: `ca4f119` e `af80586` |
-| | | | | |
+| 2026-12-27 | 46, 39, 41 e 47 (implementadas ✅); 3 (marcada como implementada ✅) | 163 | 68 | API 14.0.0, sem migration. Gestão Acadêmica obrigatória e única dona do limite, diferença de cobertura no mesmo pedido, excedente da Gestão só acima de 1.000, Facturação a 10 Kz por estudante, nomes das permissões no perfil. Deploy: back-end e front-end juntos. |

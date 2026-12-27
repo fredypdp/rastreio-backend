@@ -205,13 +205,19 @@ func TestModulosContratacaoPelaAPIDoPedidoAoPagamento(t *testing.T) {
 	if code != http.StatusBadRequest {
 		t.Fatalf("excedente 0: %d %v", code, resp)
 	}
-	code, resp = statusDe(t, fx, http.MethodPost, "/academia/modulos/excedente", fx.token, map[string]any{"quantidade": 100, "metodo": "REF"})
+	// Até 1.000 estudantes a Gestão não cobra: o limite sobe na hora, sem pedido
+	// (limite_atual obrigatório).
+	code, resp = statusDe(t, fx, http.MethodPost, "/academia/modulos/excedente", fx.token, map[string]any{"quantidade": 100, "limite_atual": 500, "metodo": "REF"})
+	if code != http.StatusOK || resp["sem_pagamento"] != true {
+		t.Fatalf("aumento sem cobrança: %d %v", code, resp)
+	}
+	code, resp = statusDe(t, fx, http.MethodPost, "/academia/modulos/excedente", fx.token, map[string]any{"quantidade": 600, "metodo": "REF"})
 	ex := dadosDe(resp)
-	if code != http.StatusCreated || ex["tipo"] != modulos.PedidoExcedente || ex["quantidade"] != float64(100) {
+	if code != http.StatusCreated || ex["tipo"] != modulos.PedidoExcedente || ex["quantidade"] != float64(600) {
 		t.Fatalf("excedente: %d %v", code, resp)
 	}
 	est, _ := modulos.ParaCliente(fx.client).Estado(context.Background(), fx.academia.CodigoAcademia, modulos.GestaoAcademica)
-	if est.Limite != 500 {
+	if est.Limite != 600 {
 		t.Fatalf("o limite subiu antes do pagamento: %+v", est)
 	}
 	prov.definir("Success")
@@ -219,7 +225,7 @@ func TestModulosContratacaoPelaAPIDoPedidoAoPagamento(t *testing.T) {
 		t.Fatalf("pagar excedente: %d %v", code, resp)
 	}
 	modulos.ParaCliente(fx.client).InvalidarTudo()
-	if est, _ = modulos.ParaCliente(fx.client).Estado(context.Background(), fx.academia.CodigoAcademia, modulos.GestaoAcademica); est.Limite != 600 {
-		t.Fatalf("limite depois do excedente pago = %d, queria 600", est.Limite)
+	if est, _ = modulos.ParaCliente(fx.client).Estado(context.Background(), fx.academia.CodigoAcademia, modulos.GestaoAcademica); est.Limite != 1200 {
+		t.Fatalf("limite depois do excedente pago = %d, queria 1200", est.Limite)
 	}
 }
