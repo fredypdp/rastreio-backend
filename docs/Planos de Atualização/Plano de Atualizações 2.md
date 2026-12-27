@@ -1,8 +1,10 @@
 # Plano de Atualizações 2
 
-Atualizado em 2026-12-24. Este plano e o `Plano de Atualizações 1.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
+Atualizado em 2026-12-27. Este plano e o `Plano de Atualizações 1.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
 
 Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano de cursos técnicos, antiga 16) já tem itens implementados (Tarefas 116, 117 e 134).
+
+**Atualização de 2026-12-26 (só plano):** entraram as **Partes 46 a 53**: nomes legíveis em «Minhas permissões» (Fase 0); Facturação cobrada por número de estudantes e mensagens de erro por pacote (Fase 2); link de ativação no lugar da senha por e-mail, academia sem conta própria com secretário administrador, verificação de contatos do secretário e do professor um só login com vários perfis e login por e-mail ou telefone (Fase 3). A Parte 41 passa a incluir a Facturação. Decidido no mesmo dia: a academia deixa de ter login, e a Facturação passa a 10 Kz por estudante por mês e mantém os prazos do Ulemo (mensal, trimestral, semestral e anual). Juntado ao que as Tarefas 162 e 67 publicaram. Base: back-end `main` @ `ca4f119` e front-end `main` @ `af80586`, por leitura do código; **nada foi executado**.
 
 **Atualização de 2026-12-26 (Tarefas 162 e 67, API 13.0.0):** Partes **15** e **31** **implementadas ✅**; corrigidos na página de secretários o motivo interno exposto no reenvio, as confirmações em pop-up e o texto ilegível no tema escuro. Na Fase 3 faltam as Partes **44** e **45**.
 
@@ -41,6 +43,7 @@ Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano
   - **Regra 24 — Toda rota de escrita declara as chaves de cache que invalida** (Parte 11).
   - **Regra 25 — Datas só pelo componente único baseado no DatePicker da KendoReact** (Parte 42).
   - **Regra 26 — Seletores só pelo `SearchableSelect`**, pesquisável ou não (Parte 43).
+  - **Regra 27 — Texto de erro da API só vem do `mensagens_de_erro.json` do pacote** (Parte 52).
 - Tarefas, enumeração, documentos de tarefa, ordem de deploy e atualização deste arquivo seguem o mesmo método do Plano 1 ("Como acompanhar o andamento").
 - **(sugestão)** = regra acrescentada por mim para fechar lacuna; pode ser cortada. **(a confirmar)** = decisão pendente.
 
@@ -55,6 +58,7 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 |---|---|---|---|---|---|
 | **0 — Correções imediatas** | 33 | Situação acadêmica: corrigir o «Cancelar» que aprova, bloquear as ações e dar nomes completos *(urgente)* | — | **Implementado ✅** (front-end Tarefas 59 e 60) | 59 · 60 (front) |
 | | 34 | Pagamento por referência: entidade e referência sempre devolvidas, guardadas e mostradas; documentação de finanças *(urgente)* | Parte 8 do Plano 1 (feita) | **Parcial** (falta o pagamento de ponta a ponta no ambiente de teste) | 156 (back) · 60 (front) |
+| | 46 | «Minhas permissões» com nomes legíveis, sem códigos internos *(urgente)* | — | Pendente | |
 | **1 — Notas e avaliação final do superior (antes da primeira instituição)** | 2 | Notas e faltas só por professores + recálculo da avaliação final *(antiga 13)* | Parte 4 do Plano 1 | **Implementado ✅** (back-end Tarefa 153; front-end Tarefa 56) | |
 | | 3 | Avaliação final do ensino superior fixa no código *(antiga 14)* | Parte 2 do Plano 1; Parte 2 | **Parcial** (falta o mecanismo da primeira instituição) | 157 (back) · 61 (front) |
 | | 35 | Limite de faltas sem teto e passo opcional no Guia de Configuração | Tarefa 117 (feita) | **Implementado ✅** | 157 (back) · 61 (front) |
@@ -67,12 +71,19 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 29 | Pendências da Tarefa 53 (front-end): revisão visual, modais que sobraram, ajustes de tela e testes automatizados | Tarefa 53 (feita) | Parcial (2026-12-18) | |
 | | 39 | Nenhum módulo sem a Gestão Acadêmica *(urgente)* | Partes 9 a 11 do Plano 1 (feitas) | Pendente | |
 | | 41 | Limite de estudantes só pela Gestão Acadêmica *(urgente)* | 39 | Pendente | |
+| | 47 | Facturação também cobrada por número de estudantes, 10 Kz *(urgente)* | 39, 41 | Pendente | |
 | | 42 | Datas: só o DatePicker da KendoReact | — | Pendente | |
 | | 43 | Seletores: só o `SearchableSelect` | — | Pendente | |
+| | 52 | Mensagens de erro em `mensagens_de_erro.json` por pacote do back-end *(melhoria; por etapas)* | — | Pendente | |
 | **3 — Contas e cadastros** | 9 | Documento de identificação alternativo: passaporte *(antiga 20)*; **a correção do encarregado vai primeiro** | Partes 4 e 5 e 2B-5 do Plano 1 (feitas) | **Implementado ✅** | 158 · 159 (back) · 63 · 64 (front) |
 | | 15 | Página "Encarregados" | 9 (correção), 13 | **Implementado ✅** | 158 · 159 · 162 (back) · 63 · 64 · 67 (front) |
 | | 31 | Credenciais do secretário por e-mail também no cadastro *(canal padrão dos usuários administrativos)* | Tarefa 152 (feita); relacionada com a 24 | **Implementado ✅** | 158 · 159 · 162 (back) · 63 · 64 · 67 (front) |
 | | 27 | Remoção total do suporte a upload e armazenamento de documento do NIF (o NIF fica só como código no campo) | Tarefas 149, 150 e 53 (feitas) | **Implementado ✅** | 158 · 159 (back) · 63 (front) |
+| | 48 | Link de ativação no lugar da senha temporária por e-mail | 31 (feita) | Pendente | |
+| | 49 | Academia sem conta própria: secretário administrador *(antes da primeira instituição)* | 13 (feita), 48 | Pendente | |
+| | 50 | Secretário e professor verificam e-mail e telefone | — | Pendente | |
+| | 53 | Um só login por pessoa, com vários perfis | 49, 50 | Pendente | |
+| | 51 | Login com e-mail e telefone verificados, além do código | 50, 53 | Pendente | |
 | | 44 | Verificação do e-mail no cadastro independente | Tarefas 150 e 53 (feitas); 43 | Pendente | |
 | | 45 | Um guia de configuração inicial por módulo | 14, 44 | Pendente | |
 | **4 — Finanças e facturação** | 36 | Página de provedores: ordem Intelize, AppyPay, PayPay; passo a passo em cartões; adesão à Intelize | — | Pendente | |
@@ -101,10 +112,10 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 
 ## Ordem de execução e por quê
 
-0. **Fase 0 — antes de tudo.** A **Parte 33** corrige um defeito que **aprova** pedidos quando a pessoa cancela. A **Parte 34** repõe o pagamento por referência, que sem a entidade e a referência não funciona. A 33 é pequena e só de front-end: vai primeiro.
+0. **Fase 0 — antes de tudo.** A **Parte 33** corrige um defeito que **aprova** pedidos quando a pessoa cancela. A **Parte 34** repõe o pagamento por referência, que sem a entidade e a referência não funciona. A 33 é pequena e só de front-end: vai primeiro. A **Parte 46** é pequena e tira códigos internos da tela do secretário: entra já.
 1. **Fase 1 — antes da primeira instituição começar.** A primeira instituição real (ensino superior) entra em janeiro de 2027. As **Partes 2 e 3** mexem em notas, faltas e avaliação final; feitas **antes** do uso real só há dados de demonstração e teste, e depois toda mudança precisa migrar dados reais (regra 23). A **Parte 2** primeiro e a **Parte 3** junto dela (a limpeza da configuração de avaliação final por academia é a mesma tarefa, e a 3 espera a 2). No Plano 1, a Parte 24 depende da **Parte 2 deste plano**. A **Parte 35** é pequena e entra depois da 3: a instituição define o limite de faltas quando prepara o ano letivo.
-2. **Fase 2.** O cache (11) vem **primeiro** por ser urgente para o início de uso e porque toda tela nova que nasce depois já deve usar a camada de cache. A terminologia (12) vem cedo para as telas novas já saírem com os termos certos; ambas mexem muito no front-end, então **uma tarefa por vez** nele. A regra de vínculo (13, back-end) e o manifesto de páginas (14, front-end) podem andar em paralelo; a Parte 15 precisa da 13. **A Parte 30 (urgente) abre a fase, antes até do cache:** é uma regra de negócio do back-end, pequena, que impede a demonstração gratuita em academia que já paga. As **Partes 39 e 41** (dinheiro) são urgentes e entram logo, antes da primeira instituição; a **43** e a **42** vêm antes das telas novas, uma de cada vez no front-end. A Parte 11 anda por etapas: a **11-1** (canal único no front-end) pode começar já e não muda comportamento.
-3. **Fase 3.** A **correção urgente da Parte 9** (BI do encarregado passa para a conta dele) abre a fase e é pré-requisito do NIF do pagador (Parte 20) e da página de Encarregados (15). Depois, a 15 e o resto da Parte 9 (passaporte). A **44** (e-mail no cadastro) e a **45** (guia por módulo), nesta ordem, fecham a entrada de uma academia nova. A **Parte 31** (credenciais do secretário por e-mail no cadastro) é pequena e independente: pode entrar a qualquer momento da fase; se a **Parte 24** for feita antes, ela entrega a escolha de canal e a 31 só a usa.
+2. **Fase 2.** O cache (11) vem **primeiro** por ser urgente para o início de uso e porque toda tela nova que nasce depois já deve usar a camada de cache. A terminologia (12) vem cedo para as telas novas já saírem com os termos certos; ambas mexem muito no front-end, então **uma tarefa por vez** nele. A regra de vínculo (13, back-end) e o manifesto de páginas (14, front-end) podem andar em paralelo; a Parte 15 precisa da 13. **A Parte 30 (urgente) abre a fase, antes até do cache:** é uma regra de negócio do back-end, pequena, que impede a demonstração gratuita em academia que já paga. As **Partes 39 e 41** (dinheiro) são urgentes e entram logo, antes da primeira instituição; a **43** e a **42** vêm antes das telas novas, uma de cada vez no front-end. A Parte 11 anda por etapas: a **11-1** (canal único no front-end) pode começar já e não muda comportamento. A **Parte 47** (preço da Facturação) vem logo depois da 39 e da 41, para a primeira instituição já contratar pelo preço novo. A **Parte 52** fica no fim da fase: é organização do código, sem efeito para quem usa; a sua primeira etapa (52-1) convém entrar cedo, para as Partes seguintes já nascerem com o padrão.
+3. **Fase 3.** A **correção urgente da Parte 9** e o passaporte estão feitos. Seguem, por importância: **48** (tirar a senha do e-mail; é pequena e a 49 usa-a), **49** (secretário administrador: muda a estrutura das contas, por isso deve entrar **antes de a primeira instituição ser cadastrada**, regra 23), **50** (verificar contatos), **53** (um login com vários perfis, também estrutura de contas) e **51** (entrar por e-mail ou telefone, que assim já nasce sobre o login único). As Partes **15**, **27** e **31** também estão feitas; por fim vêm a **44** e a **45**, nesta ordem, já no formato da 49.
 4. **Fase 4.** A **Parte 40** (contratação conjunta) convém entrar antes da 19, porque a factura ganha uma linha por módulo. A **Parte 36** abre a fase: a adesão à Intelize demora em média de 1 a 3 meses, por isso o passo a passo deve chegar cedo às instituições; a **37** (integração) corre enquanto elas esperam as credenciais. Depois, primeiro o que reduz conflito e erro (10, 16, 17, 18); depois a facturação em ordem de dependência: **19 (sequência FT→RC) → 20 (NIF) → 21 (isenção e catálogo)**; as **multas (22)** por último, porque precisam da reserva de dívida (16), do catálogo de cobranças (21) e de um executor de tarefas agendadas.
 5. **Fase 5.** A Parte 23 (eliminar serviço) pode andar em qualquer momento depois da Fase 2. As Partes 24 e 25 pertencem às notificações do Plano 1: a **24 espera a Parte 21 do Plano 1** (ou se junta a ela); a **25 não espera** e usa o envio de e-mail existente.
 6. **Fase 6.** **5 e 8** (já liberadas), **4**, **6** e, por último, a **7**, que espera a Parte 2 (Fase 1).
@@ -112,7 +123,7 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 
 **Atenção, ordem a confirmar:** em 2026-12-12 as **Partes 2 e 3** já estavam decididas como a próxima tarefa, e a **Parte 1** e a **Parte 10** como as primeiras do plano. Agora as **Partes 2 e 3 abrem o plano** (a primeira instituição real entra em janeiro de 2027), o cache e as fundações vêm logo a seguir por serem urgentes para o início de uso, e a Comunidade foi para o fim porque está bloqueada pelo preço. Se você prefere outra ordem, é só trocar as fases; as dependências acima não mudam.
 
-**Numeração:** as Partes 2 a 9 foram as Partes 13 a 20 do Plano 1 (13→2, 14→3, 15→4, 16→5, 17→6, 18→7, 19→8, 20→9). A Parte 10 foi criada em 2026-12-06; as Partes 11 a 26 foram criadas em 2026-12-15; as Partes 27, 28 e 29 foram pedidas em 2026-12-14 (Tarefa 150, que as chamou de 11, 12 e 13) e renumeradas em 2026-12-17; a Parte 30 foi criada em 2026-12-18, a Parte 31 em 2026-12-19 (Tarefa 152) e a **Parte 32 em 2026-12-20**; as Partes 33 a 38 foram criadas em 2026-12-22 e as **Partes 39 a 45** em 2026-12-24. Tarefas e commits anteriores a 2026-12-05 citam os números antigos.
+**Numeração:** as Partes 2 a 9 foram as Partes 13 a 20 do Plano 1 (13→2, 14→3, 15→4, 16→5, 17→6, 18→7, 19→8, 20→9). A Parte 10 foi criada em 2026-12-06; as Partes 11 a 26 foram criadas em 2026-12-15; as Partes 27, 28 e 29 foram pedidas em 2026-12-14 (Tarefa 150, que as chamou de 11, 12 e 13) e renumeradas em 2026-12-17; a Parte 30 foi criada em 2026-12-18, a Parte 31 em 2026-12-19 (Tarefa 152) e a **Parte 32 em 2026-12-20**; as Partes 33 a 38 foram criadas em 2026-12-22, as **Partes 39 a 45** em 2026-12-24 e as **Partes 46 a 53** em 2026-12-26. Tarefas e commits anteriores a 2026-12-05 citam os números antigos.
 
 ---
 
@@ -140,6 +151,13 @@ Cada Parte, quando for implementada, atualiza na **mesma entrega** o que está a
 | 27 (documento do NIF) | `Documentação da API.md` (rotas e campos de documento da academia), `CLAUDE.md` dos dois repositórios e a linha "Cadastro de academia" da tabela de regras |
 | 28 (regras de cobrança) | Plano 1, Parte 11 (anular, cancelar, reativar) e Parte 12 (recibo e factura já emitidos) |
 | 26 (ajuda) | Modelo de tarefa dos dois repositórios (atualizar o guia) |
+| 46 (permissões) | `Documentação da API.md` (`GET /meu-perfil`); `CLAUDE.md` do front-end (nunca mostrar chave interna) |
+| 47 (preço da Facturação) | **Plano 1, Parte 9** (preço da Facturação e regra 15) e Parte 10 (excedente); `CLAUDE.md` e `Documentação da API.md` |
+| 48 (link de ativação) | `CLAUDE.md` dos dois repositórios (senha temporária e canal de e-mail); `Documentação da API.md`; Plano 1, Parte 5 |
+| 49 (secretário administrador) | Plano 1, Partes 4 e 5 (contas, papéis, credenciais); `CLAUDE.md` dos dois repositórios (papéis, seções 4, 5.1 a 5.3); `Documentação da API.md` (MAJOR); Partes 44, 45 e 51 deste plano |
+| 53 (vários perfis) | Plano 1, Partes 4 e 5; `CLAUDE.md` dos dois repositórios (contas, sessão, rotas que emitem token, regra 21); `Documentação da API.md` (MAJOR); Parte 11 (cache por perfil) |
+| 50 e 51 (contatos e login) | `CLAUDE.md` (login e unicidade de contato); `Documentação da API.md`; Plano 1, Partes 5 e 22 |
+| 52 (mensagens de erro) | `CLAUDE.md` do back-end (regra 27 e mapa do repositório); modelo de tarefa do back-end |
 
 **Edição do Plano 1 feita junto desta atualização:** só duas marcas mínimas, para ninguém seguir uma regra superada: o rótulo antigo no cabeçalho da tabela de renumeração, e uma nota no início da Parte 12 apontando para as Partes 19 a 21 deste plano.
 
@@ -191,6 +209,20 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 | "O período/plano dos outros pode ser diferente" | Períodos independentes, limite único e cobrança da diferença quando o limite sobe | 41 |
 | Validade do cache igual à da sessão | Adotada: é o `exp` do token, com limpeza pelo próprio front-end | 11 |
 | "As guias serão divididas em secções" | Uma secção por módulo ativo e não configurado | 45 |
+
+---
+
+## Interpretações adotadas em 2026-12-26
+
+| Item do pedido | Leitura adotada | Parte |
+|---|---|---|
+| «Conteúdo sensível» em «Minhas permissões» | Nenhuma chave interna aparece na tela; o servidor entrega o nome legível | 46 |
+| Facturação «também cobrará por número de estudantes» | **Decidido:** deixa de ter preço fixo por plano; cobra 10 Kz por estudante (× limite × meses, como Finanças e Serviços) | 47 |
+| «URL codificada» com as credenciais | Link com chave aleatória de uso único, **sem credenciais dentro**: codificar não esconde. A senha deixa de ir no e-mail | 48 |
+| «Talvez remover a conta de academia» | **Decidido:** a instituição continua a existir, sem login próprio | 49 |
+| Professor que também é encarregado | **Decidido:** um só login com vários perfis, sem somar permissões | 53 |
+| Login «desde que verificados» | E-mail e telefone só depois de verificados; o código continua a valer | 51 |
+| «Para cada pacote» | Cada pacote que tenha mensagens para o usuário; pacote sem nenhuma não ganha arquivo vazio | 52 |
 
 ---
 
@@ -270,6 +302,24 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 - O bloco vive em `payload.referencia` da cobrança; a projeção preserva-o e deriva-o de eventos antigos. A migration `162` recupera as cobranças já criadas a partir do ledger. O documento da Tarefa 156 tem a consulta que lista, na produção, as que não der para recuperar.
 - AppyPay: o bloco é lido em `responseStatus.reference` (criação), `reference` (webhook) e `payment` (consulta). Confirmado por documentação pública, **não em teste real**.
 - Dois defeitos do caminho assíncrono da AppyPay foram corrigidos junto: o aviso de referência gerada consumia a chave do aviso de pagamento, e a cobrança sem id do provedor não era encontrada pelo webhook.
+
+---
+
+### Parte 46 — «Minhas permissões» com nomes legíveis   *(urgente; criada em 2026-12-26)*
+
+**Estado:** Pendente · **Depende de:** nada.
+
+**Já existe (conferido em 2026-12-26):** `ContaPessoaCard.tsx` escreve na tela cada item de `profile.permissoes`, que são chaves internas (`estudantes.ver`, `financeiro.gerir`). `GET /meu-perfil` devolve só as chaves. O catálogo com nomes (`GET /academia/permissoes`) é **reservado à academia** (`permissoes/rotas.go`), por isso o secretário não o pode consultar.
+
+**Regras**
+1. `GET /meu-perfil` do secretário devolve também, para cada permissão **que ele tem**, o nome, a descrição e o grupo do catálogo, já com os termos do nível da academia (Disciplina ou Cadeira). O campo `permissoes` continua, porque o menu depende dele.
+2. O perfil mostra os **nomes**, agrupados por grupo. **Nunca** a chave.
+3. Permissão sem nome no catálogo não é mostrada (sugestão); a chave não serve de texto reserva. O mesmo vale para a dica da lista de secretários, que hoje cai na chave quando não acha o nome.
+4. Conferir no perfil os outros valores mostrados em bruto (estado e tipo da conta) e dar-lhes nome legível.
+
+**Entregas**
+- [ ] Nomes das permissões em `GET /meu-perfil` e `Documentação da API.md`
+- [ ] Perfil e lista de secretários sem chaves, com teste que reprova chave em texto visível
 
 ---
 
@@ -683,7 +733,7 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 
 Para chegar a 7.000 estudantes com Finanças: Finanças com os 3.000 atuais (540.000 Kz) e depois **excedente de 4.000**, que cobra a Gestão Acadêmica (1.440.000 Kz) e Finanças (720.000 Kz). Total das Finanças e da expansão: 2.700.000 Kz. Se Serviços estiver em curso com 1 mês por cumprir, o excedente inclui mais 60.000 Kz.
 
-**Quando há valor extra:** só quando o limite da Gestão Acadêmica **sobe** (excedente, ou contratação com limite maior) e há Finanças ou Serviços pagos que passariam a cobrir menos estudantes. Limite igual ou menor, ou mudança de plano com o mesmo limite, não cobra nada a mais; a Facturação nunca.
+**Quando há valor extra:** só quando o limite da Gestão Acadêmica **sobe** (excedente, ou contratação com limite maior) e há Finanças ou Serviços pagos que passariam a cobrir menos estudantes. Limite igual ou menor, ou mudança de plano com o mesmo limite, não cobra nada a mais. Com a **Parte 47**, a Facturação passa a ser complementar: tudo o que esta Parte diz de Finanças e Serviços vale também para ela.
 
 **Pagamento unificado** (decidido): a Gestão Acadêmica e todas as diferenças vão **num só pedido e num só pagamento**, tudo ou nada, nunca módulo a módulo. A tela mostra uma linha por módulo e o total antes de confirmar. Vale também na atribuição manual, e **não depende da Parte 40**. Exemplo: todos com 3.000, mais 1.000 estudantes, com 12 meses (Gestão Acadêmica e Finanças) e 1 mês (Serviços) por cumprir: 360.000 + 180.000 + 15.000 = **555.000 Kz** numa cobrança.
 
@@ -706,6 +756,37 @@ Substitui, para os complementares, a frase da regra 15 do Plano 1 "o número que
 - [ ] Testes: o caso da tabela; expansão de 4.000; renovação maior, menor e enfileirada; dados antigos com limite diferente
 - [ ] Telas sem o campo nos complementares (contratação e atribuição manual), mostrando o limite herdado
 - [ ] `Documentação da API.md`, `CLAUDE.md` e ordem de deploy (front e back juntos)
+
+---
+
+### Parte 47 — Facturação também cobrada por número de estudantes (10 Kz)   *(urgente; criada em 2026-12-26)*
+
+**Estado:** Pendente · **Depende de:** Partes 39 e 41.
+
+**Já existe (conferido em 2026-12-26, `internal/modulos/catalogo.go`):** a Facturação tem **preço fixo por plano** (mensal 5.000 Kz, trimestral 10.000, semestral 19.000, anual 35.000), sem limite de estudantes e fora do excedente.
+
+**Regras** (preço fixo removido: **decidido em 2026-12-26**)
+1. Preço = **10 Kz × limite de estudantes × meses do plano** (10 Kz por estudante por mês), como Finanças e Serviços. Substitui o preço fixo.
+
+   **Os prazos são os do Ulemo** (decidido em 2026-12-26), porque o serviço é de um provedor terceirizado: **mensal, trimestral, semestral e anual** (pacotes 1 a 4 da `Ulemo IBA API - Documentação.md`, secção 3.2). Não seguem os planos dos outros módulos. A documentação do Ulemo não diz quantos dias dura cada pacote; o Spuri conta 30 dias por mês (anual = 360 dias). Confirmar com o Ulemo.
+2. O limite é o da Gestão Acadêmica (Parte 41); a API recusa `limite` para a Facturação.
+3. A Facturação entra no excedente e na diferença de cobertura (Parte 41, regras 4 e 5).
+4. O preço por estudante é editável só pelo `fpp`, com versões, auditoria e aviso. As quatro chaves de preço fixo deixam de ser usadas.
+5. Períodos já contratados não mudam nem são cobrados de novo: um período de preço fixo não tem limite e vale até ao fim; o preço novo aplica-se na renovação.
+6. Pedidos ainda por pagar mantêm o valor que congelaram.
+
+| Exemplo | Hoje | Com esta Parte |
+|---|---|---|
+| 300 estudantes, mensal | 5.000 Kz | 3.000 Kz |
+| 300 estudantes, anual | 35.000 Kz | 36.000 Kz |
+| 3.000 estudantes, mensal | 5.000 Kz | 30.000 Kz |
+| 3.000 estudantes, anual | 35.000 Kz | 360.000 Kz |
+
+**Entregas**
+- [ ] Catálogo com os quatro prazos do Ulemo, chave `facturacao.por_estudante` (migration) e cotação, com teste dos quatro prazos
+- [ ] Excedente e diferença de cobertura com a Facturação, com testes, incluindo período antigo de preço fixo
+- [ ] Telas de assinatura, atribuição manual e preços do `fpp`
+- [ ] `Documentação da API.md`, `CLAUDE.md`, Plano 1 (Partes 9 e 10) e ordem de deploy
 
 ---
 
@@ -756,9 +837,45 @@ Substitui, para os complementares, a frase da regra 15 do Plano 1 "o número que
 
 ---
 
+### Parte 52 — Mensagens de erro em `mensagens_de_erro.json` por pacote   *(criada em 2026-12-26)*
+
+**Estado:** Pendente · **Depende de:** nada · **Regra 27.** Só back-end.
+
+**Já existe (conferido em 2026-12-26):** os textos estão escritos no próprio código, em `internal/handlers` e `internal/middleware` (mais de 1.800 chamadas a `RespondWith…Error`) e nos erros do domínio e dos serviços. `internal/utils/errors.go` centraliza a resposta e aplica o glossário Disciplina/Cadeira, mas não os textos. A Tarefa 162 criou a regra «Nada interno para o cliente» (`CLAUDE.md`) e frases neutras em `apoio` (`servico_indisponivel.go`), que entram nos JSON.
+
+**Regras**
+1. Cada pacote de `internal/` (subpacotes incluídos) que tenha mensagens para o usuário tem o seu `mensagens_de_erro.json`.
+2. Cada mensagem tem chave única, texto, ocasião em que se usa, código HTTP, código estável para o front-end e os parâmetros aceites:
+```json
+{
+  "turma.codigo_duplicado": {
+    "mensagem": "Já existe uma turma com o código {codigo}.",
+    "ocasiao": "Criar ou editar turma com um código já usado na academia",
+    "http": 409,
+    "codigo": "turma_codigo_duplicado",
+    "parametros": ["codigo"]
+  }
+}
+```
+3. **Reutilizar, nunca copiar:** as mensagens comuns (erro interno, indisponibilidade, não encontrado, sem permissão) vivem uma só vez em `internal/utils`.
+4. Os arquivos entram no binário (`go:embed`) e são validados em teste: chave ou código repetido, campo em falta ou parâmetro que não bate reprova.
+5. O glossário (Disciplina/Cadeira) continua a ser aplicado, e o teste-guarda dos termos passa a ler os JSON.
+6. **Segurança:** o JSON só tem texto público. Detalhe técnico fica no log (regra «Nada interno para o cliente»). Login e recuperação continuam com uma única mensagem genérica.
+7. A migração **não muda** nenhuma resposta (texto, código HTTP e código estável), provado por testes. Códigos que o front-end já usa são mantidos.
+8. Um teste-guarda reprova mensagem nova escrita no código num pacote já migrado.
+
+**Entregas** (uma tarefa por etapa)
+- [ ] 52-1: leitura e validação dos JSON, mensagens comuns e teste-guarda
+- [ ] 52-2: autenticação e contas
+- [ ] 52-3: finanças, módulos e facturação
+- [ ] 52-4: gestão acadêmica
+- [ ] 52-5: restantes pacotes (domínio, banco, serviços) e `CLAUDE.md`
+
+---
+
 # Fase 3 — Contas e cadastros
 
-*A correção urgente do encarregado abre a fase; a página de Encarregados depende da regra de vínculo da Fase 2.*
+*Depois da Parte 9 (feita), vêm a segurança das credenciais e a estrutura das contas (48 a 51), antes da primeira instituição; a seguir, a 44 e a 45.*
 
 
 ### Parte 9 — Documento de identificação alternativo: passaporte ✅   *(antiga Parte 20 do Plano 1)*
@@ -877,9 +994,131 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 
 ---
 
+### Parte 48 — Link de ativação no lugar da senha temporária por e-mail   *(criada em 2026-12-26)*
+
+**Estado:** Pendente · **Depende de:** nada que bloqueie; usa a mesma regra de canal da Parte 31 (implementada).
+
+**Já existe (conferido em 2026-12-26):** o e-mail de credenciais leva o código e a **senha temporária em texto** (`enviarCredenciaisPorEmail`, `SendAdminWelcomeEmail`): cadastro de academia pelo administrador, secretário, professor na demonstração, administrador e reenvios. A recuperação de senha já usa link de uso único (1 hora). Desde a Tarefa 162, a falha de envio chega ao cliente só como `falha_envio`, sem a causa interna: o envio do link segue a mesma regra.
+
+**Porque não codificar as credenciais no link:** codificação reverte-se, e quem tem o link teria a senha; o link ainda fica no histórico do navegador, em registos e em ferramentas de e-mail. O link leva por isso **só uma chave aleatória**, que o servidor liga à conta.
+
+**Regras**
+1. O e-mail leva o nome, o código da conta (quando houver) e o link `…/ativar-conta#<chave>`. **Nenhuma senha**, nem codificada.
+2. Chave aleatória forte, guardada só como hash, de **uso único** (mesmo com pedidos simultâneos), válida por 72 horas (a confirmar). Reenviar invalida a anterior; desativar a conta ou trocar a senha também.
+3. Abrir o link **não gasta** a chave (leitores de e-mail abrem links sozinhos); só definir a senha a gasta.
+4. A chave vai depois do `#`, para não entrar nos registos do servidor. Chave inválida, usada ou expirada dá a mesma resposta genérica.
+5. A página só define a senha; **não emite token**. A pessoa entra depois pelo login, e o 2FA continua a valer.
+6. Definir a senha por este link marca o e-mail como **verificado**, porque prova acesso à caixa (sugestão; ajuda a Parte 51).
+7. Até ativar, a conta tem uma senha aleatória que ninguém recebe.
+8. Conferir se o Brevo reescreve os links para contar cliques e desligar isso neste e-mail.
+9. O envio por **SMS não muda** nesta Parte.
+
+**Entregas**
+- [ ] Chave de ativação (migration), rota de ativação com limite de tentativas e invalidações
+- [ ] E-mails de cadastro e de reenvio sem senha, com teste que reprova senha no corpo
+- [ ] Página `/ativar-conta` no front-end
+- [ ] Testes (expirada, repetida, concorrente, reenvio), `Documentação da API.md`, `CLAUDE.md` e ordem de deploy
+
+---
+
+### Parte 49 — Academia sem conta própria: secretário administrador   *(criada em 2026-12-26)*
+
+**Estado:** Pendente · **Depende de:** Partes 13 (feita) e 48 · **Decidido em 2026-12-26** · **Motivo:** a conta da academia não diz **quem** a está a usar.
+
+**Já existe (conferido em 2026-12-26):** a academia é uma conta (login por código ou e-mail, senha, 2FA, recuperação). Só ela altera os próprios dados, nível e NIF, gere secretários e passaporte, contrata módulos (`permissoes/rotas.go`) e guarda credenciais de provedor e de facturação. O secretário já age em nome da academia com o ator registado (`identidade_efetiva.go`).
+
+**Regras**
+1. A academia passa a ser uma **entidade**: código, dados, estado, e-mail e telefone institucionais. Sem senha, login nem 2FA.
+2. O secretário ganha o cargo extra **administrador**, com **tudo o que a academia tem hoje**, incluindo o que hoje é reservado. Como ela, não lança notas nem faltas.
+3. O **último passo do cadastro** é criar o secretário administrador. No cadastro independente, quem pede define a senha (guardada só como hash até à decisão); no cadastro pelo administrador da plataforma, ele recebe o link da Parte 48. Academia e secretário nascem **na mesma transação**.
+4. Cada academia ativa tem **pelo menos um** secretário administrador ativo: não se desativa, elimina nem retira o cargo ao último, mesmo com pedidos simultâneos. Pode haver mais (recomendar dois).
+5. Só outro secretário administrador ou o `fpp` dá ou tira o cargo. Secretário comum não edita um administrador nem reenvia as credenciais dele.
+6. Se a academia perder o acesso, o `fpp` reenvia o link ou cria outro administrador, com motivo auditado.
+7. Todo registro guarda a **pessoa** e a academia (regra 22). O histórico antigo não é reescrito.
+8. Academia desativada continua a cortar o acesso de todos os secretários.
+9. Avisos de segurança vão à pessoa; os de negócio continuam no e-mail institucional (a confirmar).
+10. **Migração sem perder dados (regra 23), em duas entregas:** (a) criar o cargo e o `fpp` cadastrar o primeiro administrador de cada academia existente; (b) só depois de todas as ativas terem um, remover o login, as credenciais e as sessões da conta da academia. A migration **não inventa** pessoas. Solicitação pendente só é aprovada com os dados do administrador.
+
+**Entregas**
+- [ ] Cargo, permissões completas, proteção do último administrador e testes
+- [ ] Cadastro (independente e pelo administrador) com o passo do secretário
+- [ ] Cadastro dos administradores das academias existentes
+- [ ] Remoção do login da academia (MAJOR; back e front juntos)
+- [ ] `Documentação da API.md`, `CLAUDE.md`, Plano 1 (Partes 4 e 5) e ajuste das Partes 44 e 45
+
+---
+
+### Parte 50 — Secretário e professor verificam e-mail e telefone   *(criada em 2026-12-26)*
+
+**Estado:** Pendente · **Depende de:** nada.
+
+**Já existe (conferido em 2026-12-26):** o back-end aceita os dois pedidos nas contas de secretário e professor (`/email/verificar-email/solicitar` e `/me/telefone/verificacao/…`). No front-end, `ContaPessoaCard` tem o cartão do telefone, mas **não tem estado nem botão de verificação do e-mail**: depois da troca a tela pede para verificar, sem oferecer como.
+
+**Regras**
+1. O perfil mostra, para cada contato, **verificado** ou **por verificar**, com a ação de verificar: link no e-mail e código por SMS no telefone, como os fluxos atuais.
+2. Mudar o contato anula a verificação (como hoje).
+3. Se a verificação não estiver disponível, a tela diz porquê; hoje o cartão do telefone desaparece em silêncio.
+4. Vale também para o encarregado, que usa o mesmo cartão (sugestão).
+
+**Entregas**
+- [ ] Estado e botão de verificação do e-mail no perfil · [ ] Verificação do telefone conferida de ponta a ponta nas duas contas · [ ] Testes
+
+---
+
+### Parte 53 — Um só login por pessoa, com vários perfis   *(criada em 2026-12-26)*
+
+**Estado:** Pendente · **Depende de:** Partes 49 e 50 · **Decidido em 2026-12-26.**
+
+**Já existe (conferido em 2026-12-26):** secretário, professor e encarregado são contas separadas, cada uma com senha e código. A conta de professor é de **uma só** academia. O e-mail não se repete entre elas (`uq_contas_pessoa_email`), por isso a mesma pessoa precisa hoje de e-mails diferentes. A academia pode alterar o e-mail e o telefone dos seus professores e secretários e reenviar-lhes credenciais. Ao encarregado só reenvia se **todos** os educandos forem dela (`pode_reenviar_credenciais`, Tarefa 162): a regra 7 estende esta ideia a todos os perfis.
+
+**Regras**
+1. **Pessoa** é o login: uma senha, um 2FA, um e-mail e um telefone.
+2. **Perfis** da pessoa: secretário (no máximo um, decisão de 2026-12-15), professor (um por academia) e encarregado (no máximo um). Cada perfil tem a sua academia, permissões, estado e código.
+3. Depois de entrar, quem tem mais de um perfil **escolhe** um e pode trocar sem digitar a senha. A troca só dá um perfil da própria pessoa e não prolonga a sessão (é a única rota, além do login, que emite token). Todos os códigos existentes continuam a entrar.
+4. As permissões **nunca se somam**: cada pedido age por um só perfil. O cache (Parte 11) é separado por perfil.
+5. A auditoria grava pessoa, perfil e academia (regra 22).
+6. Desativar ou eliminar um perfil não toca nos outros. Sem perfil ativo, não há login.
+7. Quem tem perfil **fora** de uma academia não tem contatos alterados nem senha redefinida por ela; recupera o acesso sozinho. Se perder a senha e os contatos, o `fpp` recupera, com motivo auditado. A academia continua a gerir o perfil dela (turmas, disciplinas, ativar e desativar). (**aprovado em 2026-12-26**)
+8. **Ligar perfis nunca é automático.** A pessoa, já autenticada, aceita e prova o contato por código. O número coincidir não basta, porque pode ter mudado de dono. (**aprovado em 2026-12-26**)
+9. O cadastro feito pela academia (incluindo o do estudante, que cria o encarregado) **não fica bloqueado** por o contato já existir: o perfil fica pendente, sem dar acesso, até a pessoa aceitar ou recusar. A resposta à academia não revela os outros perfis, e o convite não mostra dados de estudantes antes de ser aceito.
+10. **Contas existentes (regra 23):** cada uma vira uma pessoa; a migration não junta ninguém. A própria pessoa junta duas contas, provando a segunda com a senha dela e o código.
+11. Estudante e administrador da plataforma ficam fora desta Parte.
+
+**Entregas**
+- [ ] Identidade separada do perfil (migration que preserva contas, senhas e códigos)
+- [ ] Escolha e troca de perfil, no back-end e no front-end
+- [ ] Convite, aceitação, recusa e junção de contas existentes
+- [ ] Testes: professor em duas academias; professor e encarregado; academia sem poder sobre quem tem perfil fora; isolamento (regra 21)
+- [ ] `Documentação da API.md`, `CLAUDE.md`, Plano 1 (Partes 4 e 5) e ordem de deploy
+
+---
+
+### Parte 51 — Login com e-mail e telefone verificados, além do código   *(criada em 2026-12-26)*
+
+**Estado:** Pendente · **Depende de:** Partes 50 e 53.
+
+**Já existe (conferido em 2026-12-26, `auth_handlers.go`):** academia, estudante, secretário, professor e encarregado entram pelo código ou pelo e-mail verificado; o administrador pelo e-mail, sem exigir verificação; **ninguém entra pelo telefone**.
+
+**Regras**
+1. Toda conta entra pelo código (se tiver), pelo e-mail verificado ou pelo telefone verificado.
+2. Um contato verificado pertence a **uma só pessoa** ou conta, de qualquer tipo (**decidido em 2026-12-26**); os perfis de uma pessoa partilham os contatos dela (Parte 53). A segunda verificação do mesmo telefone é recusada, e só se diz isso depois de o código provar a posse. Repetidos que já existam não entram por esse contato até serem resolvidos; a migration não escolhe.
+3. O estudante do nível escolar **não** entra com o telefone do encarregado (regra 9).
+4. O administrador continua a entrar pelo e-mail mesmo por verificar, para não ficar trancado fora (a confirmar); o telefone só depois de verificado.
+5. O telefone é aceite com ou sem `+244`.
+6. O limite de tentativas conta **por conta**: hoje conta pelo texto digitado, e três identificadores dariam o triplo das tentativas.
+7. A resposta de falha continua genérica e o 2FA não muda.
+
+**Entregas**
+- [ ] Resolução única do identificador e unicidade dos contatos verificados (migration)
+- [ ] Limite por conta · [ ] Texto da tela de login · [ ] Testes (repetidos, estudante escolar, 2FA, limites) e `Documentação da API.md`
+
+---
+
 ### Parte 44 — Verificação do e-mail dentro do cadastro independente da academia   *(criada em 2026-12-24)*
 
 **Estado:** Pendente · **Depende de:** cadastro por solicitação (Tarefas 150 e 53, feitas) e Parte 43.
+
+**Com a Parte 49:** o e-mail confirmado no cadastro passa a incluir o do secretário administrador, que é quem entra no sistema.
 
 **Já existe:** `POST /academia/cadastro` grava a solicitação sem provar o e-mail; a academia aprovada nasce com o e-mail por verificar e faz isso depois, pelo Guia.
 
@@ -901,6 +1140,8 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 ### Parte 45 — Um guia de configuração inicial por módulo   *(criada em 2026-12-24)*
 
 **Estado:** Pendente · **Depende de:** Partes 14 e 44.
+
+**Com a Parte 49:** onde esta Parte diz «conta da academia», passa a ser o secretário administrador.
 
 **Já existe:** um guia geral na página inicial (`GuiaConfiguracoesSection` e `GET /academia/configuracao-status`): e-mail, ano letivo, limite de faltas (opcional), cursos, matérias, turmas, estudantes e estudantes nas turmas. **Substitui a decisão da Tarefa 52** de um guia generalista.
 
@@ -1616,4 +1857,5 @@ Preencher a cada entrega.
 | 2026-12-24 | 9 (implementada ✅); 15, 27 e 31 (parciais) | 158 | 63 | API 10.0.0 (breaking), migrations 164 e 165. Documento do encarregado na conta dele, passaporte (6 a 9 letras ou números), página de Encarregados, fim do alvará e e-mail do secretário obrigatório. As Partes **44** e **45**, que entraram na Fase 3 depois do pedido, **não** foram feitas. Em aberto: os PDFs de alvará (nenhum apagado) e os conflitos de documento da migração |
 | 2026-12-25 | 9 e 27 (implementadas ✅); 15 e 31 (parciais) | 159 | 64 | Decisões sobre a Fase 3 (API 11.0.0, migration 166): só o encarregado altera o documento; sem academias em produção, saem a fila de conflitos e o inventário de alvarás. Correção das marcações das quatro Partes |
 | 2026-12-26 | 15 e 31 (implementadas ✅) | 162 | 67 | API 13.0.0, sem migration. A API e as telas deixam de mostrar causas internas (ambiente, provedor, armazenamento, erro do SMS para quem não é administrador); confirmações de secretários e professores em subtela; tema escuro corrigido; encarregado achado por documento no cadastro |
+| 2026-12-27 | 46 a 53 (novas); 41 (ajustada) | — | — | Só plano (decisões de 2026-12-26). Permissões legíveis, Facturação a 10 Kz por estudante por mês nos prazos do Ulemo, mensagens de erro por pacote, link de ativação, academia sem login com secretário administrador, um login com vários perfis, verificação de contatos e login por e-mail ou telefone. Juntado ao plano da Tarefa 162; base conferida por leitura: `ca4f119` e `af80586` |
 | | | | | |
