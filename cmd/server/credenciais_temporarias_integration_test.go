@@ -311,8 +311,9 @@ func TestCredenciaisTemporarias04ForaDeProducaoNaoEnviaNemRegistaMensagem(t *tes
 		t.Fatalf("cadastro: %d %s", rec.Code, rec.Body.String())
 	}
 	cred, _ := dataMap(decodeMap(t, rec.Body.Bytes()))["credenciais"].(map[string]any)
-	if cred["enviada"] != false || cred["motivo"] != "ambiente_nao_producao" {
-		t.Fatalf("esperava motivo ambiente_nao_producao, recebi %v", cred)
+	// O ambiente é detalhe interno: o cliente só sabe que o envio falhou.
+	if cred["enviada"] != false || cred["motivo"] != "falha_envio" || strings.Contains(rec.Body.String(), "producao") {
+		t.Fatalf("esperava só falha_envio, recebi %v", cred)
 	}
 	if sms.total() != 0 {
 		t.Fatal("fora de produção nenhum SMS pode ser enviado")

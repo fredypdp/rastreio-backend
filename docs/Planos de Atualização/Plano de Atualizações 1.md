@@ -352,6 +352,8 @@ Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 →
 
 ### Parte 4 — Usuários e permissões ✅
 
+> **Acréscimo do Plano 2, Parte 15 (Tarefas 158 a 162):** há a página **Encarregados** (Estudantes → Encarregados) e a permissão `encarregados.ver`, que inclui `estudantes.ver`. O reenvio a partir dela continua a exigir `estudantes.credenciais`.
+
 **Estado:** Implementado (Tarefas 130 e 40) · **Depende de:** 2, 3
 
 **Já existia (antes da Tarefa 130):** só três tipos de login: **admin** (`gerente`/`adm`/`fpp`), **academia** e **estudante**. O **encarregado** era apenas o telefone e o BI dentro do cadastro do estudante (sem nome, sem login). Não existiam professor nem secretário. **Agora:** os três tipos existem (`secretario`, `professor`, `encarregado`); o BI do encarregado segue nos documentos de matrícula do estudante e o telefone passou a ser da conta do encarregado.
@@ -416,6 +418,8 @@ _Nota (2026-11-21): a última linha mudou porque os planos agora são fixos no c
 # Fase 2 — Credenciais
 
 ### Parte 5 — Credenciais temporárias: ajustes do cadastro e do reset ✅
+
+> **Correção do Plano 2, Parte 31 (Tarefa 158):** o e-mail do **secretário** é obrigatório e as credenciais vão por e-mail no cadastro e no reenvio (`apoio.CredenciaisPorEmail`). SMS só no reenvio a contas antigas sem e-mail. Professor e encarregado mantêm a regra desta Parte.
 
 **Estado:** Implementado (Tarefas 131 e 41) · **Depende de:** 4
 

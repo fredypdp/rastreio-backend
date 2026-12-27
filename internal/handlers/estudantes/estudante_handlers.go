@@ -308,7 +308,7 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 	if provider == nil {
 		p, err := storage.NewStorageProvider()
 		if err != nil {
-			utils.RespondWithError(c, http.StatusServiceUnavailable, err.Error(), err)
+			apoio.ResponderArquivosIndisponiveis(c, err)
 			return
 		}
 		provider = p
@@ -1594,7 +1594,7 @@ func CompletarDocumentosEstudantePendente(c *gin.Context) {
 		var err error
 		provider, err = storage.NewStorageProvider()
 		if err != nil {
-			utils.RespondWithError(c, http.StatusServiceUnavailable, err.Error(), err)
+			apoio.ResponderArquivosIndisponiveis(c, err)
 			return
 		}
 	}

@@ -565,7 +565,7 @@ func DeletarAcademia(c *gin.Context) {
 	if provider == nil {
 		p, err := storage.NewStorageProvider()
 		if err != nil {
-			utils.RespondWithError(c, http.StatusServiceUnavailable, err.Error(), err)
+			apoio.ResponderArquivosIndisponiveis(c, err)
 			return
 		}
 		provider = p

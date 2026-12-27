@@ -2,6 +2,7 @@ package monitoring
 
 import (
 	"context"
+	"log"
 	"strconv"
 	"sync"
 	"time"
@@ -76,12 +77,12 @@ func (hc *HealthChecker) checkDatabase() {
 	latency := time.Since(start)
 
 	if err != nil {
+		log.Printf("[health] ligação ao banco falhou: %v", err) // a causa não vai na resposta
 		hc.health.Components["database"] = ComponentHealth{
 			Status:    StatusUnhealthy,
 			Message:   "Database connection failed",
 			Timestamp: time.Now(),
 			Details: map[string]string{
-				"error":   err.Error(),
 				"latency": latency.String(),
 			},
 		}

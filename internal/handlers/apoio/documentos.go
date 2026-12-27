@@ -36,7 +36,7 @@ func StreamDocumento(c *gin.Context, campo string, doc aggregates.DocumentoMatri
 		var err error
 		provider, err = storage.NewStorageProvider()
 		if err != nil {
-			utils.RespondWithError(c, http.StatusServiceUnavailable, err.Error(), err)
+			ResponderArquivosIndisponiveis(c, err)
 			return
 		}
 	}
@@ -46,7 +46,7 @@ func StreamDocumento(c *gin.Context, campo string, doc aggregates.DocumentoMatri
 			utils.RespondWithNotFoundError(c, "documento")
 			return
 		}
-		utils.RespondWithError(c, http.StatusServiceUnavailable, "falha ao ler documento no storage", err)
+		ResponderArquivosIndisponiveis(c, err)
 		return
 	}
 	defer r.Close()

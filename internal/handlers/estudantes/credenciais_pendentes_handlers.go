@@ -31,7 +31,7 @@ import (
 // telefone certo (regra única de contato: no nível escolar, o do encarregado).
 
 // motivoContaAindaNaoDisponivel: a conta ainda não está na projeção (tentar de novo depois).
-const motivoContaAindaNaoDisponivel = "conta_ainda_nao_disponivel"
+const motivoContaAindaNaoDisponivel = apoio.MotivoContaAindaNaoDisponivel
 
 type academiaDaPendencia struct {
 	ID     uuid.UUID

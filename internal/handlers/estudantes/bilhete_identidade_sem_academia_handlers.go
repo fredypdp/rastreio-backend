@@ -105,7 +105,7 @@ func AtualizarDocumentoSemAcademiaHandler(campo string) gin.HandlerFunc {
 			}
 			provider, err := apoio.StorageDaRequisicao(c)
 			if err != nil {
-				utils.RespondWithError(c, http.StatusServiceUnavailable, err.Error(), err)
+				apoio.ResponderArquivosIndisponiveis(c, err)
 				return
 			}
 			tipoArquivo := aggregates.CampoArquivoBIEstudante

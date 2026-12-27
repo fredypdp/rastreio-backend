@@ -182,6 +182,12 @@ func EnviarMensagemComunicacao(c *gin.Context) {
 	msg, err := apoio.EnviarSMSComunicacao(c.Request.Context(), c, apoio.AtorComunicacao{ID: userID, Tipo: userType, CodigoAcademia: codigoAcademia}, req.Destinatario, req.Conteudo, audit)
 	if err != nil {
 		var entrada apoio.ErroEntradaComunicacao
+		// A configuração do provedor é assunto da administração: os outros perfis
+		// não recebem esse detalhe.
+		if errors.Is(err, apoio.ErrProvedorPadraoNaoConfigurado) && userType != "admin" {
+			utils.RespondWithError(c, http.StatusServiceUnavailable, "o envio de SMS está indisponível neste momento", err)
+			return
+		}
 		if errors.Is(err, apoio.ErrProvedorPadraoNaoConfigurado) || errors.As(err, &entrada) {
 			utils.RespondWithValidationError(c, err)
 			return
@@ -197,11 +203,11 @@ func EnviarMensagemComunicacao(c *gin.Context) {
 		"status":              msg.Status,
 		"provedor_utilizado":  msg.ProvedorUtilizado,
 		"mensagem_externa_id": msg.MensagemExternaID,
-		"detalhes_tentativas": msg.DetalhesTentativas,
+		"detalhes_tentativas": tentativasVisiveis(userType, msg.DetalhesTentativas),
 		"created_at":          msg.CreatedAt,
 	}
 	if status == notificacoes.StatusFalhou {
-		utils.RespondWithErrorData(c, http.StatusBadGateway, "não foi possível enviar a mensagem em nenhum dos provedores configurados", fmt.Errorf("todas as tentativas de envio falharam"), resposta)
+		utils.RespondWithErrorData(c, http.StatusBadGateway, "não foi possível enviar a mensagem; tente novamente mais tarde", fmt.Errorf("todas as tentativas de envio falharam"), resposta)
 		return
 	}
 	c.JSON(http.StatusCreated, resposta)
@@ -235,7 +241,28 @@ func ListarMensagensComunicacao(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
+	if userType != "admin" {
+		for i := range lista {
+			for j := range lista[i].DetalhesTentativas {
+				lista[i].DetalhesTentativas[j].ErroCodigo, lista[i].DetalhesTentativas[j].ErroMensagem = "", ""
+			}
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{"mensagens": lista, "total": total, "limit": filtro.Limit, "offset": filtro.Offset})
+}
+
+// tentativasVisiveis: o texto e o código de erro do provedor são detalhe técnico
+// e só o administrador os recebe.
+func tentativasVisiveis(userType string, tentativas []notificacoes.Tentativa) []notificacoes.Tentativa {
+	if userType == "admin" {
+		return tentativas
+	}
+	saida := make([]notificacoes.Tentativa, len(tentativas))
+	for i, x := range tentativas {
+		x.ErroCodigo, x.ErroMensagem = "", ""
+		saida[i] = x
+	}
+	return saida
 }
 
 // ── 2.1 Provedor padrão (FPP admin) ─────────────────────────────────────

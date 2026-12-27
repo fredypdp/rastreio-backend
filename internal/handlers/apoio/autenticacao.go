@@ -93,7 +93,9 @@ const (
 	MotivoFalhaEnvio             = "falha_envio"
 	motivoEmFila                 = "em_fila"
 	motivoTelefoneInvalido       = "telefone_invalido"
-	MotivoCanalEmailIndisponivel = "canal_indisponivel"
+	// MotivoContaAindaNaoDisponivel: a conta do destinatário ainda não está pronta.
+	MotivoContaAindaNaoDisponivel = "conta_ainda_nao_disponivel"
+	MotivoCanalEmailIndisponivel  = "canal_indisponivel"
 )
 
 // resultadoCredenciais é o objeto "credenciais" devolvido nas respostas de criação.
@@ -101,6 +103,28 @@ type ResultadoCredenciais struct {
 	Canal   string `json:"canal"` // "sms" | "email"
 	Enviada bool   `json:"enviada"`
 	Motivo  string `json:"motivo,omitempty"`
+}
+
+// MarshalJSON é a fronteira com o cliente: ele só conhece motivos de negócio ("em_fila",
+// "telefone_invalido", "demonstracao_credenciais_pendentes") e "falha_envio".
+// Ambiente, provedor ou configuração em falta são detalhes internos e ficam apenas
+// no log do servidor. Um motivo novo sai como falha_envio até ser listado aqui.
+func (r ResultadoCredenciais) MarshalJSON() ([]byte, error) {
+	type publico ResultadoCredenciais
+	p := publico(r)
+	switch p.Motivo {
+	case "", motivoEmFila, motivoTelefoneInvalido, MotivoContaAindaNaoDisponivel, MotivoDemonstracaoCredenciaisPendentes, MotivoFalhaEnvio:
+	default:
+		p.Motivo = MotivoFalhaEnvio
+	}
+	return json.Marshal(p)
+}
+
+// naoEnviada regista o motivo interno (nunca destinatário nem senha) e devolve o
+// resultado.
+func naoEnviada(canal, motivo string) ResultadoCredenciais {
+	log.Printf("[credenciais] envio por %s não feito: %s", canal, motivo)
+	return ResultadoCredenciais{Canal: canal, Motivo: motivo}
 }
 
 // enviarCredenciaisSMS envia as credenciais pelo SMS padronizado. Só envia com
@@ -112,7 +136,7 @@ func EnviarCredenciaisSMS(ctx context.Context, c *gin.Context, ator AtorComunica
 
 	if !strings.EqualFold(strings.TrimSpace(os.Getenv("ENV")), "production") {
 		services.LogCredenciaisDev(identificador, senha)
-		return ResultadoCredenciais{Canal: "sms", Motivo: MotivoAmbienteNaoProducao}
+		return naoEnviada("sms", MotivoAmbienteNaoProducao)
 	}
 	texto := services.MensagemCredenciaisSMS(nomeCurto, identificador, senha)
 	if reenvio {
@@ -122,7 +146,7 @@ func EnviarCredenciaisSMS(ctx context.Context, c *gin.Context, ator AtorComunica
 	msg, err := EnviarSMSProtegido(ctx, c, ator, telefone, texto, historico, audit)
 	switch {
 	case errors.Is(err, ErrProvedorPadraoNaoConfigurado):
-		return ResultadoCredenciais{Canal: "sms", Motivo: motivoProvedorNaoConfigurado}
+		return naoEnviada("sms", motivoProvedorNaoConfigurado)
 	case err != nil || msg == nil || msg.Status != notificacoes.StatusEnviada:
 		// Sem telefone/senha no log: só a categoria da falha.
 		log.Printf("[credenciais] SMS de credenciais não enviado (ator %s): falha de envio", ator.Tipo)
@@ -144,12 +168,12 @@ var EnviarEmailCredenciais = func(c *gin.Context, email, nome, identificador, se
 func EnviarCredenciaisEmail(c *gin.Context, email, nomeCurto, identificador, senha string) ResultadoCredenciais {
 	if !strings.EqualFold(strings.TrimSpace(os.Getenv("ENV")), "production") {
 		services.LogCredenciaisDev(identificador, senha)
-		return ResultadoCredenciais{Canal: "email", Motivo: MotivoAmbienteNaoProducao}
+		return naoEnviada("email", MotivoAmbienteNaoProducao)
 	}
 	err := EnviarEmailCredenciais(c, email, nomeCurto, identificador, senha)
 	switch {
 	case errors.Is(err, services.ErrEmailNaoConfigurado):
-		return ResultadoCredenciais{Canal: "email", Motivo: MotivoCanalEmailIndisponivel}
+		return naoEnviada("email", MotivoCanalEmailIndisponivel)
 	case err != nil:
 		log.Printf("[credenciais] e-mail de credenciais não enviado: falha de envio")
 		return ResultadoCredenciais{Canal: "email", Motivo: MotivoFalhaEnvio}
@@ -171,12 +195,12 @@ var EnviarEmailCredenciaisReenviadas = func(c *gin.Context, email, nome, identif
 func EnviarCredenciaisReenviadasEmail(c *gin.Context, email, nomeCurto, identificador, senha string) ResultadoCredenciais {
 	if !strings.EqualFold(strings.TrimSpace(os.Getenv("ENV")), "production") {
 		services.LogCredenciaisDev(identificador, senha)
-		return ResultadoCredenciais{Canal: "email", Motivo: MotivoAmbienteNaoProducao}
+		return naoEnviada("email", MotivoAmbienteNaoProducao)
 	}
 	err := EnviarEmailCredenciaisReenviadas(c, email, nomeCurto, identificador, senha)
 	switch {
 	case errors.Is(err, services.ErrEmailNaoConfigurado):
-		return ResultadoCredenciais{Canal: "email", Motivo: MotivoCanalEmailIndisponivel}
+		return naoEnviada("email", MotivoCanalEmailIndisponivel)
 	case err != nil:
 		log.Printf("[credenciais] e-mail de credenciais reenviadas não enviado: falha de envio")
 		return ResultadoCredenciais{Canal: "email", Motivo: MotivoFalhaEnvio}

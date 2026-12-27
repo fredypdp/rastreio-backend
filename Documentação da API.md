@@ -1,8 +1,8 @@
 ---
-modificado: 25-12-2026 12:00
+modificado: 26-12-2026 12:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 12.0.0
+Versão atual: 13.0.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **13.0.0** | 162 | Nada de detalhe interno para o cliente, **breaking**: `credenciais.motivo` só tem `falha_envio`, `em_fila`, `telefone_invalido`, `conta_ainda_nao_disponivel` e `demonstracao_credenciais_pendentes`; falhas de armazenamento respondem uma frase neutra; o erro do provedor de SMS só vai para o administrador. Encarregados: `turma`, `ano`, `nome_academia`, `deve_alterar_senha` e `pode_reenviar_credenciais`. Sem migration. |
 | **12.0.0** | 161 | **Notificações de segurança e conta** (Parte 22 do Plano 1), **breaking**: `PUT /me/email` e `PUT /me/telefone` passam a responder **`202`** (a troca não vale ainda) quando o contacto atual está **verificado**, e exigem `POST /me/contato/confirmar`. Novas: verificação de telefone (`/me/telefone/verificacao...`), recuperação de senha por SMS (`/telefone/recuperar-senha/...`) e avisos por e-mail/SMS (seção 35). Corrigido: o 2FA de secretário, professor e encarregado falhava. Migration `168`. |
 | **11.1.0** | 160 | **Núcleo de notificações** (Parte 21 do Plano 1): fila com idempotência, histórico, SMS por evento configurável pela academia (`/academia/notificacoes/configuracao`, seção 25.6), tarefas agendadas e resumos, limites (`429`) nas rotas públicas e no login. Remetentes e mensagens passam a CRUD. **Corrigido (segurança):** o histórico de SMS guardava a senha temporária; agora guarda só "conteúdo protegido" e a migration `167` apaga o que estava na tabela. |
 | **11.0.0** | 159 | Decisões sobre a Fase 3, **breaking**: **só o próprio encarregado altera o documento dele**. Removida `PUT /academia/encarregados/:codigo/documento`. Sem academias em produção, saem os conflitos de migração: o filtro `documento=conflito`, `sem_encarregado` e `documentos_a_resolver`. Migration `166`. |
@@ -9828,6 +9829,8 @@ Um professor por turma + matéria. A troca retira o vínculo do professor antigo
 | `GET /encarregado/documento-identificacao` e `PUT` | o próprio encarregado | `PUT`: multipart `tipo` (`bi`\|`passaporte`), `numero`, `documento`. **É a única forma de alterar o documento** |
 
 `GET /academia/encarregados/buscar` passa a aceitar `bilhete_identidade` e `passaporte` e a devolver `documento: { tipo, completo }`, sem o número. `PUT /academia/estudante/:codigo/encarregado` aceita JSON (encarregado que já tem documento) ou multipart (`encarregado_*` e o PDF).
+
+`educandos[]` traz `turma` e `ano` nos vínculos atuais e, na visão do administrador, `nome_academia`. Lista e detalhe trazem `deve_alterar_senha` e `pode_reenviar_credenciais` (a mesma regra da rota de reenvio, incluindo a permissão do secretário).
 
 ### 34.4 Migração (`164`)
 

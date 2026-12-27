@@ -124,7 +124,7 @@ func trocarDocumento(c *gin.Context, conta *projections.ContaDTO, codigosQueDeci
 	enc := agg.(*aggregates.Encarregado)
 	provider, err := apoio.StorageDaRequisicao(c)
 	if err != nil {
-		utils.RespondWithError(c, http.StatusServiceUnavailable, err.Error(), err)
+		apoio.ResponderArquivosIndisponiveis(c, err)
 		return false
 	}
 	doc, err := apoio.ArmazenarDocumentoEncarregado(provider, conta.Codigo, tipo, pdf)

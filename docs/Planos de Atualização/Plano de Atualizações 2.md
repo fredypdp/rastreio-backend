@@ -4,6 +4,8 @@ Atualizado em 2026-12-24. Este plano e o `Plano de Atualizações 1.md` são **p
 
 Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano de cursos técnicos, antiga 16) já tem itens implementados (Tarefas 116, 117 e 134).
 
+**Atualização de 2026-12-26 (Tarefas 162 e 67, API 13.0.0):** Partes **15** e **31** **implementadas ✅**; corrigidos na página de secretários o motivo interno exposto no reenvio, as confirmações em pop-up e o texto ilegível no tema escuro. Na Fase 3 faltam as Partes **44** e **45**.
+
 **Atualização de 2026-12-24 (Tarefa 158 no back-end, API 10.0.0, migrations 164 e 165; Tarefa 63 no front-end):** as Partes **9** e **27** estão **implementadas ✅**; **15** e **31** estão **parciais**. Base: back-end `main` @ `95140bd` e front-end `main` @ `62e4c16`. Na Fase 3 faltam ainda as Partes **44** e **45**.
 
 **Atualização de 2026-12-24 (só plano):** entraram as **Partes 39, 41, 42 e 43** (Fase 2: Gestão Acadêmica obrigatória, limite de estudantes só nela com pagamento unificado, DatePicker e seletor únicos), **44 e 45** (Fase 3: verificação do e-mail no cadastro e um guia por módulo) e **40** (Fase 4: contratação conjunta). A **Parte 11** perde a opção "só na memória da aba" e o cache passa a valer até ao fim da sessão de login. Base: back-end `main` @ `9546dfa` e front-end `main` @ `a48fb4a`.
@@ -68,8 +70,8 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 42 | Datas: só o DatePicker da KendoReact | — | Pendente | |
 | | 43 | Seletores: só o `SearchableSelect` | — | Pendente | |
 | **3 — Contas e cadastros** | 9 | Documento de identificação alternativo: passaporte *(antiga 20)*; **a correção do encarregado vai primeiro** | Partes 4 e 5 e 2B-5 do Plano 1 (feitas) | **Implementado ✅** | 158 · 159 (back) · 63 · 64 (front) |
-| | 15 | Página "Encarregados" | 9 (correção), 13 | **Parcial** (faltam itens das duas visões e um teste) | 158 · 159 (back) · 63 · 64 (front) |
-| | 31 | Credenciais do secretário por e-mail também no cadastro *(canal padrão dos usuários administrativos)* | Tarefa 152 (feita); relacionada com a 24 | **Parcial** (faltam documentação e um teste) | 158 (back) · 63 (front) |
+| | 15 | Página "Encarregados" | 9 (correção), 13 | **Implementado ✅** | 158 · 159 · 162 (back) · 63 · 64 · 67 (front) |
+| | 31 | Credenciais do secretário por e-mail também no cadastro *(canal padrão dos usuários administrativos)* | Tarefa 152 (feita); relacionada com a 24 | **Implementado ✅** | 158 · 159 · 162 (back) · 63 · 64 · 67 (front) |
 | | 27 | Remoção total do suporte a upload e armazenamento de documento do NIF (o NIF fica só como código no campo) | Tarefas 149, 150 e 53 (feitas) | **Implementado ✅** | 158 · 159 (back) · 63 (front) |
 | | 44 | Verificação do e-mail no cadastro independente | Tarefas 150 e 53 (feitas); 43 | Pendente | |
 | | 45 | Um guia de configuração inicial por módulo | 14, 44 | Pendente | |
@@ -788,7 +790,7 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 **Entregas**
 - [x] ✅ **Urgente:** documentos do encarregado (BI e arquivo) na conta do encarregado; saem dos documentos do estudante; busca do encarregado por BI; sem repetição entre educandos; testes com encarregado de dois educandos (segundo cadastro reaproveita, divergência recusada); front-end e documentação da API **Feito (Tarefas 158 e 63).** Conta do encarregado, migration 164 e testes de reaproveitamento e divergência.
 - [x] ✅ Número e documento em PDF do passaporte para estudante e encarregado (migration, agregado, eventos, projeção) **Feito (Tarefas 158 e 63).** Passaporte de 6 a 9 letras ou números.
-- [x] ✅ Achar o encarregado já existente pelo BI e pelo passaporte (correção da Parte 5 do Plano 1) **Feito (Tarefas 158 e 63).** O servidor reconhece pelo documento ao salvar; a busca na tela de cadastro continua só por telefone.
+- [x] ✅ Achar o encarregado já existente pelo BI e pelo passaporte (correção da Parte 5 do Plano 1) **Feito (Tarefas 158 e 63).** O servidor reconhece pelo documento ao salvar; a tela de cadastro também procura pelo documento (Tarefa 67).
 - [x] ✅ `documentos_matricula` aceitando BI ou passaporte **Feito (Tarefas 158 e 63).**
 - [x] ✅ Configuração "aceitar passaporte" por academia (padrão ativada), com auditoria **Feito (Tarefas 158 e 63).** Auditada.
 - [x] ✅ Cadastro individual e em lote, edição e consulta **Feito (Tarefas 158 e 63).** A planilha ganhou as colunas O e P.
@@ -798,9 +800,9 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 ---
 
 
-### Parte 15 — Página "Encarregados"
+### Parte 15 ✅ — Página "Encarregados"
 
-**Estado:** Parcial (2026-12-25, back-end Tarefas 158 e 159; front-end Tarefas 63 e 64; faltam turma e ano no detalhe, agrupamento e filtro por academia, regras do botão de reenvio, teste com duas academias e Plano 1, Parte 4) · **Depende de:** Parte 13 (regra 21) e da correção urgente da Parte 9 (os documentos do encarregado passam para a conta dele) · **Módulo:** Gestão Acadêmica (a consulta continua com o módulo inativo, Plano 1, Parte 9)
+**Estado:** Implementado ✅ em 2026-12-26 (back-end: Tarefas 158, 159 e 162, API 13.0.0; front-end: Tarefas 63, 64 e 67)
 
 **Já existe:** a área do **próprio** encarregado (`/encarregado`, "Meus educandos"), as rotas `GET /academia/encarregados/buscar` e `PUT /academia/estudante/:codigo/encarregado` e a relação encarregado↔educando em `projection_encarregado_educandos`. **Não existe nenhuma listagem de encarregados** nem para a academia nem para os administradores.
 
@@ -814,11 +816,11 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 - **Fora de escopo:** criar encarregado (isso continua no cadastro do estudante) e editar a conta dele.
 
 **Entregas**
-- [ ] Rotas `GET /academia/encarregados` e `/academia/encarregados/:codigo`; `GET /dominis/encarregados` e `/dominis/encarregados/:codigo`, com o módulo declarado e a regra 21 provada por teste **Em parte (Tarefa 158):** rotas, módulo e regra 21 feitos; o detalhe da academia ainda não traz turma nem ano.
+- [x] ✅ Rotas `GET /academia/encarregados` e `/academia/encarregados/:codigo`; `GET /dominis/encarregados` e `/dominis/encarregados/:codigo`, com o módulo declarado e a regra 21 provada por teste **Feito (Tarefas 158 e 162):** turma e ano do educando em vínculo atual; nome da instituição na visão do administrador.
 - [x] ✅ Permissão nova no catálogo do secretário e entrada no manifesto de páginas (Parte 14) **Feito (Tarefas 158 e 63).** `encarregados.ver`.
-- [ ] Front-end: lista e detalhe nas duas visões, no grupo Estudantes, **com o botão "Reenviar credenciais"** descrito acima (rota pronta desde a Tarefa 152) **Em parte (Tarefa 63):** lista, detalhe e reenvio no detalhe. Faltam turma e ano, agrupamento e filtro por academia (a API já filtra), o botão na lista e mostrar o botão só a quem pode usá-lo.
-- [ ] Testes: encarregado com educandos em duas academias (cada uma vê só os seus); período anterior **Em parte:** período anterior e isolamento entre academias testados; falta um encarregado com educandos em duas academias.
-- [x] ✅ `Documentação da API.md` (versão MINOR) atualizada **Feito (seção 34; API 10.0.0 e 11.0.0).** Falta o Plano 1, Parte 4.
+- [x] ✅ Front-end: lista e detalhe nas duas visões, no grupo Estudantes, **com o botão "Reenviar credenciais"** descrito acima (rota pronta desde a Tarefa 152) **Feito (Tarefas 63 e 67):** turma e ano, agrupamento e filtro por instituição, reenvio na lista e no perfil só a quem o servidor permite (`pode_reenviar_credenciais`). Visto num navegador.
+- [x] ✅ Testes: encarregado com educandos em duas academias (cada uma vê só os seus); período anterior **Feito (Tarefa 162):** `TestParte15EncarregadoComEducandosEmDuasAcademias`.
+- [x] ✅ `Documentação da API.md` (versão MINOR) atualizada **Feito (Tarefas 158 a 162):** API e Plano 1, Parte 4.
 
 ---
 
@@ -850,9 +852,9 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 ---
 
 
-### Parte 31 — Credenciais do secretário por e-mail também no cadastro   *(criada em 2026-12-19, pela Tarefa 152)*
+### Parte 31 ✅ — Credenciais do secretário por e-mail também no cadastro   *(criada em 2026-12-19, pela Tarefa 152)*
 
-**Estado:** Parcial (2026-12-24, back-end Tarefa 158; front-end Tarefa 63; faltam o teste na demonstração, o Plano 1, Parte 5, e a regra 24 do front-end) · **Depende de:** Tarefa 152 (reenvio das credenciais do secretário por e-mail, feita) e Tarefa 149 (envio de credenciais por e-mail na demonstração, feita). **Pedido em 2026-12-19.** Tem a mesma ideia da Parte 24 (e-mail como canal); quem vier depois reaproveita a escolha de canal da outra.
+**Estado:** Implementado ✅ em 2026-12-26 (back-end: Tarefas 158, 159 e 162, API 13.0.0; front-end: Tarefas 63, 64 e 67)
 
 **Origem do pedido:** para reduzir o custo do SMS, o canal padrão dos **usuários administrativos** (todos os que não são encarregado, estudante nem professor) é o **e-mail**. A academia e o admin já recebem por e-mail. O **reenvio** das credenciais do secretário passou a usar e-mail na Tarefa 152; falta o **cadastro**, que ainda envia por SMS (e por e-mail só na demonstração gratuita). Hoje, um secretário criado com o SMS falhando só passa a receber por e-mail quando alguém usa o reenvio.
 
@@ -869,9 +871,9 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 
 **Entregas**
 - [x] ✅ Back-end: regra única de canal para cadastro e reenvio do secretário; cadastro por e-mail quando há e-mail **Feito (Tarefa 158):** `apoio.CredenciaisPorEmail`.
-- [ ] Testes: cadastro com e-mail (vai por e-mail e nenhum SMS sai), sem e-mail (SMS), na demonstração (e-mail obrigatório), falha do e-mail sem desfazer a conta, e o reenvio seguindo a mesma regra; ajuste do `ReenvioContas02` **Em parte:** cadastro por e-mail, recusa sem e-mail, falha do envio e reenvio testados; falta o teste na demonstração.
-- [ ] Front-end: a dica no campo de e-mail do secretário e o texto de resultado pelo canal verdadeiro **Em parte (Tarefa 63):** e-mail obrigatório, com outra dica no campo; o texto de resultado por canal não foi conferido.
-- [ ] `Documentação da API.md` (canal no cadastro do secretário, `POST /academia/secretarios`); `CLAUDE.md`; Plano 1, Parte 5 (regra de canal das credenciais) **Em parte:** API e `CLAUDE.md` do back-end feitos; faltam o Plano 1, Parte 5, e a regra 24 do front-end.
+- [x] ✅ Testes: cadastro com e-mail (vai por e-mail e nenhum SMS sai), sem e-mail (SMS), na demonstração (e-mail obrigatório), falha do e-mail sem desfazer a conta, e o reenvio seguindo a mesma regra; ajuste do `ReenvioContas02` **Feito (Tarefas 158 e 162):** inclui a demonstração (`TestParte31SecretarioNaDemonstracao`).
+- [x] ✅ Front-end: a dica no campo de e-mail do secretário e o texto de resultado pelo canal verdadeiro **Feito (Tarefas 63 e 67).** O texto de resultado diz o canal e nunca a causa interna da falha.
+- [x] ✅ `Documentação da API.md` (canal no cadastro do secretário, `POST /academia/secretarios`); `CLAUDE.md`; Plano 1, Parte 5 (regra de canal das credenciais) **Feito (Tarefas 158 e 162):** API, Plano 1, Parte 5, e regra 24 do front-end.
 
 ---
 
@@ -1613,4 +1615,5 @@ Preencher a cada entrega.
 | 2026-12-24 | 39 a 45 (novas); 11 (ajustada) | — | — | Só plano. Fases 2, 3 e 4: Gestão Acadêmica obrigatória, contratação conjunta, limite único de estudantes, DatePicker e seletor únicos, verificação do e-mail no cadastro, guia por módulo. Preços da tabela da Parte 41 conferidos executando `calculo.go` e `catalogo.go` |
 | 2026-12-24 | 9 (implementada ✅); 15, 27 e 31 (parciais) | 158 | 63 | API 10.0.0 (breaking), migrations 164 e 165. Documento do encarregado na conta dele, passaporte (6 a 9 letras ou números), página de Encarregados, fim do alvará e e-mail do secretário obrigatório. As Partes **44** e **45**, que entraram na Fase 3 depois do pedido, **não** foram feitas. Em aberto: os PDFs de alvará (nenhum apagado) e os conflitos de documento da migração |
 | 2026-12-25 | 9 e 27 (implementadas ✅); 15 e 31 (parciais) | 159 | 64 | Decisões sobre a Fase 3 (API 11.0.0, migration 166): só o encarregado altera o documento; sem academias em produção, saem a fila de conflitos e o inventário de alvarás. Correção das marcações das quatro Partes |
+| 2026-12-26 | 15 e 31 (implementadas ✅) | 162 | 67 | API 13.0.0, sem migration. A API e as telas deixam de mostrar causas internas (ambiente, provedor, armazenamento, erro do SMS para quem não é administrador); confirmações de secretários e professores em subtela; tema escuro corrigido; encarregado achado por documento no cadastro |
 | | | | | |
