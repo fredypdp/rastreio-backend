@@ -14,12 +14,15 @@ import (
 	"time"
 
 	"github.com/jmoiron/sqlx"
+
+	"spuri/internal/cotasms"
+	"spuri/internal/db"
 )
 
 // Executor corre uma tarefa dentro da transação que a reivindicou.
 type Executor func(ctx context.Context, tx *sqlx.Tx, chave string, parametros json.RawMessage) error
 
-var executores = map[string]Executor{TipoTarefaResumo: executarResumo}
+var executores = map[string]Executor{TipoTarefaResumo: executarResumo, cotasms.TipoTarefaAviso: executarAvisoCota}
 
 // RegistrarExecutor liga um tipo de tarefa ao seu trabalho (chamar no arranque).
 func RegistrarExecutor(tipo string, e Executor) { executores[tipo] = e }
@@ -76,6 +79,9 @@ func (s *Servico) executarUma(ctx context.Context) (string, error) {
 		return "", err
 	}
 	exec, ok := executores[tipo]
+	if tipo == db.TipoTarefaFacto {
+		exec, ok = s.executarFacto, true
+	}
 	if !ok {
 		return chave, fmt.Errorf("tipo de tarefa sem executor: %s", tipo)
 	}

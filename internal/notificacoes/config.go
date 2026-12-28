@@ -33,14 +33,13 @@ const (
 	MotivoSemCota = "sem_cota_sms"
 )
 
-// CotaSMS consome a cota de SMS da academia na transação do envio. A Parte 23
-// liga a implementação; sem ela (nil) não há cota e não sai SMS Academia.
+// CotaSMS consome a cota de SMS da academia na transação do envio (Parte 23).
 type CotaSMS interface {
-	Consumir(ctx context.Context, tx *sqlx.Tx, codigoAcademia string, segmentos int) (bool, error)
+	Consumir(ctx context.Context, tx *sqlx.Tx, codigoAcademia string, segmentos int, ref string) (bool, error)
 }
 
-// Cota é a cota em uso.
-var Cota CotaSMS
+// Cota é a cota em uso (os testes trocam-na).
+var Cota CotaSMS = cotaPadrao{}
 
 // ConfigEvento é a configuração de um evento numa academia.
 type ConfigEvento struct {
@@ -171,6 +170,12 @@ func despacharSMSAcademia(ctx context.Context, tx *sqlx.Tx, m Mensagem) error {
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "sms-academia|"+m.CodigoAcademia); err != nil {
 		return err
 	}
+	// Repetir a mesma ocorrência não consome a cota outra vez.
+	chave := Chave(m.Evento, m.Canal, m.Destinatario, m.Ocorrencia)
+	var repetida bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM projection_mensagens_comunicacao WHERE chave_idempotencia = $1)`, chave).Scan(&repetida); err != nil || repetida {
+		return err
+	}
 	teto, porDestino := TetoDiarioPadrao, LimitePorDestinatarioPadrao
 	var limites []struct {
 		Teto    int `db:"teto_diario"`
@@ -205,7 +210,7 @@ func despacharSMSAcademia(ctx context.Context, tx *sqlx.Tx, m Mensagem) error {
 	case Cota == nil:
 		return recusar(MotivoSemCota)
 	}
-	ok, err := Cota.Consumir(ctx, tx, m.CodigoAcademia, Segmentos(m.Texto))
+	ok, err := Cota.Consumir(ctx, tx, m.CodigoAcademia, Segmentos(m.Texto), chave)
 	if err != nil {
 		return err
 	}
@@ -215,8 +220,8 @@ func despacharSMSAcademia(ctx context.Context, tx *sqlx.Tx, m Mensagem) error {
 	return enfileirar(ctx, tx, m)
 }
 
-// EventoAcademico é um facto académico ou financeiro de um estudante (usado
-// pelas Partes 24 e 25).
+// EventoAcademico é um facto académico ou financeiro de um estudante (Partes 24
+// e 25).
 type EventoAcademico struct {
 	Evento         Evento
 	AcademiaID     uuid.UUID
@@ -225,42 +230,61 @@ type EventoAcademico struct {
 	Assunto        string
 	TextoEmail     string
 	TextoSMS       string // vazio = sem SMS
-	LinhaResumo    string // usada nos resumos (notas e faltas)
+	LinhaResumo    string // vai para o resumo em vez de um e-mail próprio
 	Ocorrencia     string // id estável do facto (ex.: id do evento)
 }
 
 // NotificarAcademico envia o e-mail (ao contacto da regra única, só se
 // verificado) e, se a academia ligou o evento, o SMS Academia.
 func (s *Servico) NotificarAcademico(ctx context.Context, ev EventoAcademico) error {
-	configuravel, ok := eventoConfiguravel(ev.Evento)
-	if !ok {
+	tx, err := s.dbx().BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := s.notificarEstudante(ctx, tx, ev); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.Acordar()
+	return nil
+}
+
+func (s *Servico) notificarEstudante(ctx context.Context, tx *sqlx.Tx, ev EventoAcademico) error {
+	if ev.Evento < EvNotasRegistradas {
 		return fmt.Errorf("notificacoes: evento académico desconhecido %d", ev.Evento)
 	}
 	if ev.Ocorrencia == "" {
 		return errors.New("notificacoes: o evento académico exige a ocorrência")
 	}
-	contato, err := services.ResolverContatoDoEstudante(s.dbx(), ev.EstudanteID)
+	contato, err := services.ResolverContatoDoEstudante(tx, ev.EstudanteID)
+	if services.SemContato(err) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
 	// O recibo do pagamento (evento 30) é enviado pela Facturação (Parte 12).
 	if ev.Evento != EvPagamentoConfirmado && contato.Email != nil && contato.EmailVerificado {
-		if configuravel.PermiteResumo && ev.LinhaResumo != "" {
-			err = s.AdicionarAoResumo(ctx, ItemResumo{Evento: ev.Evento, Canal: CanalEmail, Destinatario: *contato.Email,
-				Nome: contato.Nome, Linha: ev.LinhaResumo, Ocorrencia: ev.Ocorrencia})
+		if ev.LinhaResumo != "" {
+			err = adicionarAoResumo(ctx, tx, ItemResumo{Evento: ev.Evento, Canal: CanalEmail, Destinatario: *contato.Email,
+				Nome: contato.Nome, Linha: ev.LinhaResumo, CodigoAcademia: ev.CodigoAcademia, Ocorrencia: ev.Ocorrencia}, time.Now())
 		} else {
-			err = s.Enfileirar(ctx, Mensagem{Evento: ev.Evento, Canal: CanalEmail, Destinatario: *contato.Email,
-				Nome: contato.Nome, Assunto: ev.Assunto, Texto: ev.TextoEmail, Ocorrencia: ev.Ocorrencia})
+			err = enfileirar(ctx, tx, Mensagem{Evento: ev.Evento, Canal: CanalEmail, Destinatario: *contato.Email,
+				Nome: contato.Nome, Assunto: ev.Assunto, Texto: ev.TextoEmail, CodigoAcademia: ev.CodigoAcademia, Ocorrencia: ev.Ocorrencia})
 		}
 		if err != nil {
 			return err
 		}
 	}
-	if ev.TextoSMS == "" {
+	// Só os eventos configuráveis têm SMS Academia; notas e faltas nunca.
+	if _, ok := eventoConfiguravel(ev.Evento); !ok || ev.TextoSMS == "" {
 		return nil
 	}
 	escolar := contato.Origem == services.OrigemContatoEncarregado
-	cfg, err := LerConfig(ctx, s.dbx(), ev.AcademiaID, escolar)
+	cfg, err := LerConfig(ctx, tx, ev.AcademiaID, escolar)
 	if err != nil {
 		return err
 	}
@@ -273,39 +297,26 @@ func (s *Servico) NotificarAcademico(ctx context.Context, ev EventoAcademico) er
 	if !c.Ativo {
 		return nil
 	}
-	ativo, err := modulos.ParaCliente(s.client).ModuloAtivo(ctx, ev.CodigoAcademia, modulos.Comunicacao)
-	if err != nil || !ativo {
+	// Quem já comprou e ficou sem cota segue até ao despacho, para o histórico
+	// registar "não enviada"; quem nunca teve o módulo não gera nada.
+	estado, err := modulos.ParaCliente(s.client).Estado(ctx, ev.CodigoAcademia, modulos.Comunicacao)
+	if err != nil || (!estado.Ativo && estado.Situacao != modulos.SituacaoConsulta) {
 		return err
 	}
 	telefone := contato.Telefone
 	if escolar && c.Destinatario == DestinatarioEstudante {
 		// O telefone do estudante é opcional no escolar; sem ele fica o do encarregado.
 		var proprio string
-		if err := s.dbx().GetContext(ctx, &proprio, `SELECT COALESCE((SELECT telefone FROM estudante_cadastro WHERE estudante_id = $1), '')`, ev.EstudanteID); err != nil {
+		if err := tx.GetContext(ctx, &proprio, `SELECT COALESCE((SELECT telefone FROM estudante_cadastro WHERE estudante_id = $1), '')`, ev.EstudanteID); err != nil {
 			return err
 		}
 		if n, err := utils.NormalizarTelefoneNacional(proprio); err == nil {
 			telefone = n
 		}
 	}
-	tx, err := s.dbx().BeginTxx(ctx, nil)
-	if err != nil {
-		return err
+	if telefone == "" {
+		return nil
 	}
-	defer func() { _ = tx.Rollback() }()
-	if c.Modo == ModoResumo && ev.LinhaResumo != "" {
-		err = adicionarAoResumo(ctx, tx, ItemResumo{Evento: ev.Evento, Canal: CanalSMS, Destinatario: telefone, Nome: contato.Nome,
-			Linha: ev.LinhaResumo, CodigoAcademia: ev.CodigoAcademia, Pagador: PagadorAcademia, Ocorrencia: ev.Ocorrencia}, time.Now())
-	} else {
-		err = despacharSMSAcademia(ctx, tx, Mensagem{Evento: ev.Evento, Canal: CanalSMS, Destinatario: telefone, Nome: contato.Nome,
-			Assunto: ev.Assunto, Texto: ev.TextoSMS, CodigoAcademia: ev.CodigoAcademia, Ocorrencia: ev.Ocorrencia})
-	}
-	if err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return err
-	}
-	s.Acordar()
-	return nil
+	return despacharSMSAcademia(ctx, tx, Mensagem{Evento: ev.Evento, Canal: CanalSMS, Destinatario: telefone, Nome: contato.Nome,
+		Assunto: ev.Assunto, Texto: ev.TextoSMS, CodigoAcademia: ev.CodigoAcademia, Ocorrencia: ev.Ocorrencia})
 }

@@ -232,7 +232,10 @@ func initProjections() error {
 
 	registrarProjecoes(projManager, dbClient)
 
-	db.SetLedgerWriteHook(projManager.Wake)
+	db.SetLedgerWriteHook(func() {
+		projManager.Wake()
+		notificacoes.Para(dbClient).Acordar()
+	})
 
 	go projManager.StartProcessing()
 	return nil
@@ -742,6 +745,8 @@ func setupRouter() *gin.Engine {
 		academia.GET("/modulos/excedente/cotacao", assinaturas.CotarExcedente)
 		academia.POST("/modulos/demonstracao", assinaturas.AtivarDemonstracao)
 		// Parte 10 — contratação paga e excedente (RESERVADO à academia): isento do bloqueio.
+		// Parte 23: saldo e extrato (isento do bloqueio: é daqui que se compra).
+		academia.GET("/comunicacao/cota", assinaturas.CotaSMSDaAcademia)
 		academia.GET("/modulos/pagamento", assinaturas.MetodosPagamentoModulos)
 		academia.POST("/modulos/contratacoes", assinaturas.ContratarModulo)
 		academia.POST("/modulos/excedente", assinaturas.ComprarExcedente)
@@ -959,6 +964,10 @@ func setupRouter() *gin.Engine {
 		adminSistema.GET("/modulos/pagamentos-manuais/pedidos", middleware.RequireFPP(), assinaturas.ListarPedidosPagamentoManual)
 		adminSistema.POST("/modulos/pagamentos-manuais/solicitacoes", middleware.RequireFPP(), assinaturas.SolicitarPagamentoManual)
 		adminSistema.POST("/modulos/pagamentos-manuais/solicitacoes/:id/confirmar", middleware.RequireFPP(), assinaturas.ConfirmarPagamentoManual)
+		// Parte 23: a cota de SMS do próprio Spuri.
+		adminSistema.GET("/comunicacao/cota-spuri", middleware.RequireFPP(), assinaturas.CotaSMSDoSpuri)
+		adminSistema.POST("/comunicacao/cota-spuri/solicitacoes", middleware.RequireFPP(), assinaturas.SolicitarPacoteDoSpuri)
+		adminSistema.POST("/comunicacao/cota-spuri/solicitacoes/:id/confirmar", middleware.RequireFPP(), assinaturas.ConfirmarPacoteDoSpuri)
 		adminSistema.GET("/academias/:codigo/modulos", middleware.RequireFPP(), assinaturas.AssinaturaDaAcademiaAdmin)
 		adminSistema.GET("/sistema/anos-letivos/configuracoes", middleware.RequireFPP(), administradores.ListarConfiguracoesAnosLetivos)
 		adminSistema.PUT("/sistema/anos-letivos/configuracoes/:type", middleware.RequireFPP(), administradores.AtualizarConfiguracaoAnoLetivo)

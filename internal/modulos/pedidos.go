@@ -312,6 +312,9 @@ func descricaoDoPedidoContratacao(c Cotacao) string {
 	if c.Limite > 0 {
 		d += fmt.Sprintf(" (%d estudantes)", c.Limite)
 	}
+	if c.SMS > 0 {
+		d += fmt.Sprintf(" (%d SMS)", c.SMS)
+	}
 	return d
 }
 
@@ -679,6 +682,8 @@ type ResultadoAplicacao struct {
 	// Contratação.
 	PeriodoID   string `json:"periodo_id,omitempty"`
 	PeriodoNovo *bool  `json:"periodo_novo,omitempty"`
+	// Pacote de SMS (Parte 23): mensagens somadas à cota.
+	SMSCreditados int `json:"sms_creditados,omitempty"`
 	// Excedente: módulos em que o limite subiu e módulos sem período pago em
 	// curso (o dinheiro entrou e não havia onde somar: o FPP resolve).
 	LinhasAplicadas  []string `json:"linhas_aplicadas,omitempty"`
@@ -787,6 +792,13 @@ func (s *Servico) efeitoDoPedido(ctx context.Context, p Pedido, cobrancaID uuid.
 				t := p.InicioManual.Time
 				entrada.Inicio = &t
 			}
+		}
+		// Parte 23: o pacote de SMS soma à cota; não há período.
+		if p.Modulo.String == Comunicacao {
+			if err := s.creditarPacote(ctx, p, cot, chave, autorDoPagamento(est), tipoAutorDoPagamento(est), ip); err != nil {
+				return ResultadoAplicacao{}, err
+			}
+			return ResultadoAplicacao{Tipo: p.Tipo, SMSCreditados: cot.SMS}, nil
 		}
 		// Parte 41: primeiro as diferenças dos períodos que já existem, depois a
 		// ativação. Assim uma falha a meio nunca deixa um módulo descoberto.

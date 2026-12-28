@@ -182,6 +182,10 @@ func EnviarMensagemComunicacao(c *gin.Context) {
 	msg, err := apoio.EnviarSMSComunicacao(c.Request.Context(), c, apoio.AtorComunicacao{ID: userID, Tipo: userType, CodigoAcademia: codigoAcademia}, req.Destinatario, req.Conteudo, audit)
 	if err != nil {
 		var entrada apoio.ErroEntradaComunicacao
+		if errors.Is(err, notificacoes.ErrSemCotaSMS) {
+			utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "cota_sms_insuficiente"})
+			return
+		}
 		// A configuração do provedor é assunto da administração: os outros perfis
 		// não recebem esse detalhe.
 		if errors.Is(err, apoio.ErrProvedorPadraoNaoConfigurado) && userType != "admin" {

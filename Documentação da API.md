@@ -2,7 +2,7 @@
 modificado: 27-12-2026 12:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 14.0.0
+Versão atual: 15.0.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **15.0.0** | 164 | **Pacotes de SMS e notificações académicas, financeiras e de serviços** (Partes 23, 24 e 25 do Plano 1), **breaking**. (1) O módulo `comunicacao` passa a contratar-se por pacote e fica ativo enquanto houver SMS (§29.12). (2) O SMS escrito por um **administrador** passa a consumir a cota **do Spuri**; sem cota dá `409 cota_sms_insuficiente` (§25.4). (3) Os eventos 21, 22, 23 e 24 deixam de ser configuráveis: **notas e faltas nunca saem por SMS** e `PUT /academia/notificacoes/configuracao` recusa-os (§25.6). (4) Novos e-mails automáticos (§36). Rotas novas: `GET /academia/comunicacao/cota`, `/admin/comunicacao/cota-spuri` (+ solicitações). |
 | **14.0.0** | 163 | **A Gestão Acadêmica é a base dos módulos** (Partes 39, 41, 46 e 47 do Plano 2), **breaking**. (1) Nenhum outro módulo se contrata, cota, renova ou atribui sem período **pago** de Gestão Acadêmica em curso: `409 gestao_academica_obrigatoria`. (2) `limite` só na Gestão Acadêmica: enviá-lo nos outros módulos dá `400`. (3) A **Facturação** passa a custar 10 Kz por estudante e mês (chave `facturacao.por_estudante`; as quatro chaves de preço fixo saem). (4) Excedente: na Gestão só se cobra o que passa de 1.000; os outros módulos pagam o que ainda não cobrem; aumento de 0 Kz sobe na hora, sem pedido (`limite_atual` obrigatório). (5) A diferença de cobertura vai no mesmo pedido (`diferencas`, `total_a_pagar`). (6) `GET /meu-perfil` do secretário ganha `permissoes_detalhes`. Sem migration. |
 | **13.0.0** | 162 | Nada de detalhe interno para o cliente, **breaking**: `credenciais.motivo` só tem `falha_envio`, `em_fila`, `telefone_invalido`, `conta_ainda_nao_disponivel` e `demonstracao_credenciais_pendentes`; falhas de armazenamento respondem uma frase neutra; o erro do provedor de SMS só vai para o administrador. Encarregados: `turma`, `ano`, `nome_academia`, `deve_alterar_senha` e `pode_reenviar_credenciais`. Sem migration. |
 | **12.0.0** | 161 | **Notificações de segurança e conta** (Parte 22 do Plano 1), **breaking**: `PUT /me/email` e `PUT /me/telefone` passam a responder **`202`** (a troca não vale ainda) quando o contacto atual está **verificado**, e exigem `POST /me/contato/confirmar`. Novas: verificação de telefone (`/me/telefone/verificacao...`), recuperação de senha por SMS (`/telefone/recuperar-senha/...`) e avisos por e-mail/SMS (seção 35). Corrigido: o 2FA de secretário, professor e encarregado falhava. Migration `168`. |
@@ -9239,7 +9240,7 @@ Existe no máximo um remetente por provedor. Cadastrar novamente para um provedo
 ### 25.4 Enviar mensagem
 `POST /comunicacao/mensagens` (administrador ou academia autenticada). Rota única — envia para **um** destinatário por chamada. **Request body:** `destinatario` (número móvel angolano; aceita com ou sem prefixo `+244`/`0`), `conteudo` (texto da SMS, até 1000 caracteres).
 
-O sistema tenta primeiro o provedor padrão; se esse provedor não tiver remetente configurado, ou a tentativa de envio falhar, tenta automaticamente o outro provedor. A mensagem é sempre registada em tabela (`enviada` ou `falhou`), com auditoria, com o detalhe de cada tentativa (`provedor`, `sucesso`, `mensagem_externa_id` ou `erro_mensagem`) em `detalhes_tentativas`. Responde `201` quando pelo menos um provedor teve sucesso; `502` quando ambos falharam (o corpo da resposta de erro ainda inclui o registo completo da mensagem e das tentativas).
+O sistema tenta primeiro o provedor padrão; se esse provedor não tiver remetente configurado, ou a tentativa de envio falhar, tenta automaticamente o outro provedor. A mensagem é sempre registada em tabela (`enviada` ou `falhou`), com auditoria, com o detalhe de cada tentativa (`provedor`, `sucesso`, `mensagem_externa_id` ou `erro_mensagem`) em `detalhes_tentativas`. **Cota de SMS (§29.12):** cada segmento enviado consome 1. A mensagem da academia consome a cota dela e a do administrador a cota do Spuri; a reserva é feita antes do envio e devolvida se a mensagem não sair. Sem saldo para todos os segmentos: `409` com `code: "cota_sms_insuficiente"`, sem enviar nada. Responde `201` quando pelo menos um provedor teve sucesso; `502` quando ambos falharam (o corpo da resposta de erro ainda inclui o registo completo da mensagem e das tentativas).
 
 ### 25.5 Listar mensagens
 `GET /comunicacao/mensagens` (administrador ou academia autenticada). Aceita paginação (`?limit=&offset=`, limite padrão e máximo iguais aos demais endpoints de listagem do sistema). Uma academia só vê as mensagens do código dela; um administrador vê todas, com filtro opcional `?codigo_academia=`. Filtro opcional `?canal=sms|email`. Desde a 11.1.0 a lista é o **histórico de todas as notificações** e cada item traz também `canal`, `evento` (número do Anexo A do Plano 1), `assunto`, `pagador` (`spuri` ou `academia`), `segmentos`, `custo` (`null` enquanto não houver preço por SMS) e `status` (`pendente`, `enviando`, `enviada`, `falhou`, `nao_enviada`; o motivo vai em `detalhes_tentativas[].erro_codigo`: `sem_cota_sms`, `teto_diario`, `limite_por_destinatario`, `canal_indisponivel`, `ambiente_nao_producao`, `envio_interrompido_nao_repetido`). Mensagens do sistema guardam só o assunto em `conteudo`; **senhas e códigos nunca são guardados**. Os avisos de segurança de utilizadores não têm `codigo_academia` (a academia não os vê).
@@ -9247,19 +9248,19 @@ O sistema tenta primeiro o provedor padrão; se esse provedor não tiver remeten
 **Protecção:** `/comunicacao/mensagens` (enviar e listar) exige autenticação de administrador (qualquer role) ou academia. `/comunicacao/remetentes` exige autenticação de administrador — cadastrar exige especificamente role FPP. `/admin/comunicacao/provedor-padrao` exige role FPP tanto para consultar quanto para definir.
 
 ### 25.6 SMS por evento da academia
-`GET` e `PUT /academia/notificacoes/configuracao`. **Só a conta da academia** (o secretário recebe `403`) e **só com o módulo Comunicação ativo** (hoje o módulo fica `oculto` até a cota de SMS, Parte 23: as rotas respondem `403 modulo_inativo`).
+`GET` e `PUT /academia/notificacoes/configuracao`. **Só a conta da academia** (o secretário recebe `403`) e **só com o módulo Comunicação ativo**, isto é, com SMS disponíveis (sem cota as rotas de ação respondem `403 modulo_inativo`; quem nunca comprou também não consulta).
 
 **Response 200** (igual no PUT):
 ```json
 {
-  "eventos": [{"evento": 21, "nome": "Notas registradas", "permite_resumo": true, "ativo": false, "destinatario": "encarregado", "modo": "imediato"}],
+  "eventos": [{"evento": 25, "nome": "Avaliação final ou recálculo", "permite_resumo": false, "ativo": false, "destinatario": "encarregado", "modo": "imediato"}],
   "teto_diario": 500,
   "limite_por_destinatario": 3,
   "destinatarios_permitidos": ["encarregado", "estudante"],
   "cota_disponivel": false
 }
 ```
-**PUT:** `eventos[]` (`evento`, `ativo`, `destinatario`, `modo`), `teto_diario` (1 a 100000), `limite_por_destinatario` (1 a 20). Eventos configuráveis: 21, 22, 23, 24, 25, 27, 30, 31, 32 e 39, todos **desligados** de início. `modo: "resumo"` só em 21 e 23; no ensino superior `destinatario` é sempre `estudante`. A alteração é auditada. Sem cota não sai SMS Academia (o e-mail continua). Os factos académicos que disparam estes avisos são das Partes 24 e 25.
+**PUT:** `eventos[]` (`evento`, `ativo`, `destinatario`, `modo`), `teto_diario` (1 a 100000), `limite_por_destinatario` (1 a 20). Eventos configuráveis: **25, 27, 30, 31, 32 e 39**, todos **desligados** de início. Notas, faltas e limite de faltas (21 a 24) saem **só por e-mail** e não se configuram. `modo` é sempre `"imediato"` (`permite_resumo` vem `false`); no ensino superior `destinatario` é sempre `estudante`. `cota_disponivel` é `true` quando a academia tem SMS. A alteração é auditada. Sem cota não sai SMS Academia (o e-mail continua) e a mensagem fica no histórico como `nao_enviada`.
 
 ---
 
@@ -9442,6 +9443,26 @@ Dado um estudante, o telefone e o e-mail certos são: **nível escolar → os do
 
 O **estudante** desvincula-se do encarregado, e só **depois de concluir o nível escolar**. **Proteção**: estudante. **Response 200:** `{ "message": "encarregado desvinculado com sucesso" }`. **Erros:** `404` (sem encarregado), `409` (nível escolar ainda não concluído). Depois disso o encarregado perde até a leitura (`EDUCANDO_NAO_VINCULADO`). A exclusão da conta do estudante também encerra o vínculo.
 
+
+### 29.12 Pacotes e cota de SMS (Parte 23 do Plano 1)
+
+A cota é o número de SMS (segmentos) que ainda se podem enviar. Há uma por academia e uma **do Spuri**. Não tem prazo. O módulo `comunicacao` fica `ativo` com saldo, em `consulta` quando a cota acaba e `oculto` para quem nunca comprou; o estado traz `sms_restantes` depois da primeira compra.
+
+**Comprar** (academia): `POST /academia/modulos/contratacoes` com `{"modulo":"comunicacao","plano":"basico|start|pro|pro_max|ultra","metodo":...}`. `limite` não se envia (`400`); exige Gestão Acadêmica paga (`409 gestao_academica_obrigatoria`). `GET /academia/modulos/cotacao?modulo=comunicacao&plano=…` devolve `sms`, `preco_unitario` e `total`. A cota só entra quando o pagamento é confirmado, **uma vez por cobrança**; o resultado traz `sms_creditados`. Marcar a cobrança como paga e atribuir um pacote pago por fora usam as rotas da §29.11 (`modulo: "comunicacao"`, `plano`: o pacote, sem `data_inicio`).
+
+`GET /academia/comunicacao/cota?limit=&offset=` (só a conta da academia; isento do bloqueio por módulo): `{"data":{"cota":{"saldo","total_do_ciclo","comprou"},"extrato":[{"id","tipo","quantidade","saldo_apos","pacote","valor","motivo","criado_em"}],"total","pacotes":[{"id","nome","quantidade","preco_por_sms","total"}]}}`. `tipo`: `credito`, `consumo`, `devolucao` (o SMS não saiu) e `excedente`.
+
+**Cota do Spuri** (só FPP):
+
+| Rota | O que faz |
+| --- | --- |
+| `GET /admin/comunicacao/cota-spuri` | Mesma resposta da cota da academia |
+| `POST /admin/comunicacao/cota-spuri/solicitacoes` | `{"pacote","motivo","referencia_externa"?}`: envia o código de 6 dígitos ao e-mail verificado do FPP. Nada muda |
+| `POST /admin/comunicacao/cota-spuri/solicitacoes/:id/confirmar` | `{"codigo"}`: credita uma só vez (`ja_confirmada` na repetição) e audita |
+
+Os SMS do Spuri consomem a cota dele. **Os de segurança e credenciais nunca são bloqueados**: sem saldo saem na mesma e ficam como `excedente`. O SMS escrito por um administrador é recusado sem saldo.
+
+**Aviso de cota (evento 14, só e-mail):** quando o saldo chega a 10% ou menos do total creditado desde a última vez que zerou, e quando zera; uma vez por cruzamento. Vai à academia (ou aos FPP, na cota do Spuri).
 ---
 
 ## 29. Módulos e assinatura (Partes 9 e 10)
@@ -9455,7 +9476,7 @@ A academia contrata **módulos**. Cada módulo tem o seu prazo. A **Gestão Acad
 | `gestao_academica` | Valor mensal **fixo** (30.000 Kz) até 1.000 estudantes; acima disso, **30 Kz × limite** | mensal, semestral, anual, `demonstracao` |
 | `financas` | **15 Kz × limite** por mês | mensal, semestral, anual, `demonstracao` |
 | `facturacao` | **10 Kz × limite** por mês (os prazos são os pacotes do Ulemo) | mensal, trimestral, semestral, anual |
-| `comunicacao` | Pacotes de SMS (Básico 1.000 · Start 10.000 · Pro 30.000 · Pro Max 50.000 · Ultra 500.000 SMS), preço por SMS (8,80 · 8,80 · 7,98 · 7,98 · 7,80 Kz) | pacotes; ativo enquanto houver cota (Parte 23, ainda não implementada: hoje fica inativo) |
+| `comunicacao` | Pacotes de SMS (Básico 1.000 · Start 10.000 · Pro 30.000 · Pro Max 50.000 · Ultra 500.000 SMS), preço por SMS (8,80 · 8,80 · 7,98 · 7,98 · 7,80 Kz) | pacotes (§29.12); ativo enquanto houver cota |
 | `servicos` | **15 Kz × limite** por mês | mensal, semestral, anual |
 
 - Prazos: um mês comercial tem **30 dias** (mensal 30, trimestral 90, semestral 180, anual 360). A demonstração dura **15 dias corridos**.
@@ -9890,3 +9911,30 @@ Em estudantes do nível escolar os eventos 3, 4 e 6 vão ao contacto do **encarr
 - Login: 10 falhas em 15 minutos por conta e origem (100 por conta, de qualquer origem).
 - Recuperação por e-mail: no máximo 3 links por conta por hora (a resposta não muda).
 - Códigos por SMS e por e-mail: 60 s entre envios e 5 não usados por hora.
+
+---
+
+## 36. Notificações académicas, financeiras e de serviços (Plano 1, Partes 24 e 25)
+
+Sem rotas novas: os avisos saem sozinhos. A tarefa de cada aviso é gravada na mesma transação do facto e executada em segundo plano; repetir o facto não duplica a mensagem. E-mail só para contacto **verificado**; no nível escolar o destinatário é o encarregado. O histórico está em `GET /comunicacao/mensagens`.
+
+| Evento | Quando | E-mail | SMS da academia |
+| --- | --- | --- | --- |
+| 21, 22, 23 notas e faltas (lançadas, corrigidas, removidas) | **um só resumo, sexta às 18h de Luanda, só se houve registos na semana** | estudante | **nunca** |
+| 24 limite de faltas | ao atingir e ao ultrapassar (um de cada por disciplina, período e ano) | estudante | nunca |
+| 25 avaliação final ou recálculo | na hora | estudante | configurável |
+| 26 ano letivo finalizado | na hora | academia | não |
+| 27 interrupção, desvinculação, reintegração ou recusa | na hora | estudante | configurável |
+| 28 pedido de situação ou de dados / de NIF | na hora | academia / administradores | não |
+| 29 decisão sobre dados / NIF | na hora | estudante / academia | não |
+| 30 pagamento confirmado | o e-mail é o recibo da Facturação (§30) | — | configurável |
+| 31 pagamento manual registado | na hora | pagador | configurável |
+| 32 cobrança falhou, expirou ou foi cancelada | na hora (não na troca de provedor) | pagador | configurável |
+| 33 referência (REF) criada | quando a referência existe | pagador | não |
+| 35 mensalidade anulada ou reativada | junta os meses da mesma ação | estudante | não |
+| 36 pagamento depois do cancelamento | na hora | academia e administradores | não |
+| 37 credenciais ou segredo do webhook alterados | na hora | academia | não |
+| 38 pedido de serviço | resumo às 18h | academia | não |
+| 39 e 40 decisão do pedido e adesão ao serviço | na hora | estudante | 39 configurável |
+
+O e-mail com o **recibo e a factura** juntos entra com a Parte 19 do Plano de Atualizações 2.

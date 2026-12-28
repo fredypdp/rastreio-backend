@@ -28,11 +28,20 @@ const (
 	EvFaltas              Evento = 23
 	EvLimiteFaltas        Evento = 24
 	EvAvaliacaoFinal      Evento = 25
+	EvAnoLetivoFinalizado Evento = 26
 	EvDecisaoStatus       Evento = 27
+	EvSolicitacaoCriada   Evento = 28
+	EvSolicitacaoDecidida Evento = 29
 	EvPagamentoConfirmado Evento = 30
 	EvPagamentoManual     Evento = 31
 	EvCobrancaFalhou      Evento = 32
+	EvReferenciaCriada    Evento = 33
+	EvObrigacaoAlterada   Evento = 35
+	EvConflitoPagamento   Evento = 36
+	EvCredenciaisMudaram  Evento = 37
+	EvServicoSolicitado   Evento = 38
 	EvDecisaoServico      Evento = 39
+	EvServicoVinculado    Evento = 40
 )
 
 // smsSpuri é a LISTA FECHADA dos eventos cujo SMS é pago pelo Spuri (Parte 22).
@@ -55,12 +64,9 @@ type EventoConfiguravel struct {
 }
 
 // EventosConfiguraveis segue o Anexo A (coluna "SMS Academia: Config."). Todos
-// NASCEM DESLIGADOS.
+// NASCEM DESLIGADOS. Notas e faltas (21 a 24) não estão aqui: saem só por
+// e-mail, nunca por SMS.
 var EventosConfiguraveis = []EventoConfiguravel{
-	{EvNotasRegistradas, "Notas registradas", true},
-	{EvNotaCorrigida, "Nota corrigida", false},
-	{EvFaltas, "Faltas registradas ou corrigidas", true},
-	{EvLimiteFaltas, "Limite de faltas próximo ou ultrapassado", false},
 	{EvAvaliacaoFinal, "Avaliação final", false},
 	{EvDecisaoStatus, "Decisão de interrupção, desvinculação ou revinculação", false},
 	{EvPagamentoConfirmado, "Pagamento confirmado", false},

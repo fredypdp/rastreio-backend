@@ -70,6 +70,8 @@ type EstadoModulo struct {
 	LimiteContratado  int        `json:"limite_contratado"`
 	RecursosExcluidos []string   `json:"recursos_excluidos"`
 	PeriodoID         *uuid.UUID `json:"periodo_id,omitempty"`
+	// SMSRestantes é a cota (só Comunicação, depois da primeira compra).
+	SMSRestantes *int64 `json:"sms_restantes,omitempty"`
 }
 
 // Servico reúne as operações de módulos e assinaturas.
@@ -208,6 +210,14 @@ func (s *Servico) Estados(ctx context.Context, codigo string) ([]EstadoModulo, e
 	agora := s.agora()
 	out := make([]EstadoModulo, 0, len(Catalogo))
 	for _, m := range Catalogo {
+		if m.ID == Comunicacao {
+			e, err := s.estadoComunicacao(ctx, codigo)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, e)
+			continue
+		}
 		out = append(out, estadoDe(m.ID, ps, agora))
 	}
 	return out, nil
@@ -237,10 +247,9 @@ func (s *Servico) Estado(ctx context.Context, codigo, modulo string) (EstadoModu
 	}
 	s.mu.Unlock()
 	if modulo == Comunicacao {
-		// Comunicação não tem prazo: fica ativo enquanto houver cota de SMS
-		// (Parte 23). Sem a cota implementada, não há período e o módulo
-		// permanece inativo.
-		return EstadoModulo{Modulo: modulo, Situacao: SituacaoOculto, RecursosExcluidos: []string{}}, nil
+		// Não tem prazo: ativo enquanto houver cota de SMS (Parte 23). Sem
+		// cache, porque cada SMS a muda.
+		return s.estadoComunicacao(ctx, codigo)
 	}
 	// Traz TAMBÉM os períodos cancelados: estadoDe ignora-os no cálculo do prazo, mas eles provam
 	// que o módulo já foi usado (situação "consulta" em vez de "oculto").

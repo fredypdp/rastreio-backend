@@ -352,13 +352,15 @@ func TestParte21ConfiguracaoExigeModuloEValida(t *testing.T) {
 		{"teto_diario": 0, "limite_por_destinatario": 1, "eventos": []any{}},
 		{"teto_diario": 10, "limite_por_destinatario": 1, "eventos": []any{map[string]any{"evento": 6, "destinatario": "encarregado", "modo": "imediato"}}},
 		{"teto_diario": 10, "limite_por_destinatario": 1, "eventos": []any{map[string]any{"evento": 25, "destinatario": "encarregado", "modo": "resumo"}}},
+		// Parte 24: notas e faltas nunca saem por SMS, por isso não se ligam.
+		{"teto_diario": 10, "limite_por_destinatario": 1, "eventos": []any{map[string]any{"evento": 21, "destinatario": "encarregado", "modo": "imediato"}}},
 	} {
 		if r, _ := chamarJSON(fx, http.MethodPut, rota, fx.token, mau); r.Code != http.StatusUnprocessableEntity && r.Code != http.StatusBadRequest {
 			t.Fatalf("devia recusar %v: %d %s", mau, r.Code, r.Body.String())
 		}
 	}
 	r, _ = chamarJSON(fx, http.MethodPut, rota, fx.token, map[string]any{"teto_diario": 50, "limite_por_destinatario": 2,
-		"eventos": []any{map[string]any{"evento": 21, "ativo": true, "destinatario": "encarregado", "modo": "resumo"}}})
+		"eventos": []any{map[string]any{"evento": 25, "ativo": true, "destinatario": "encarregado", "modo": "imediato"}}})
 	if r.Code != http.StatusOK {
 		t.Fatalf("gravar: %d %s", r.Code, r.Body.String())
 	}
@@ -369,7 +371,7 @@ func TestParte21ConfiguracaoExigeModuloEValida(t *testing.T) {
 
 type cotaDeTeste struct{ restam int }
 
-func (c *cotaDeTeste) Consumir(_ context.Context, _ *sqlx.Tx, _ string, n int) (bool, error) {
+func (c *cotaDeTeste) Consumir(_ context.Context, _ *sqlx.Tx, _ string, n int, _ string) (bool, error) {
 	if c.restam < n {
 		return false, nil
 	}
@@ -393,31 +395,32 @@ func TestParte21SMSDaAcademiaRespeitaCotaELimites(t *testing.T) {
 	s := notificacoes.Para(fx.client)
 	enviar := func(ocorrencia string) {
 		t.Helper()
-		if err := s.NotificarAcademico(context.Background(), notificacoes.EventoAcademico{Evento: notificacoes.EvNotaCorrigida,
+		if err := s.NotificarAcademico(context.Background(), notificacoes.EventoAcademico{Evento: notificacoes.EvAvaliacaoFinal,
 			AcademiaID: fx.academia.ID, CodigoAcademia: fx.academia.CodigoAcademia, EstudanteID: id,
-			Assunto: "Nota corrigida", TextoEmail: "e", TextoSMS: "Spuri: uma nota foi corrigida.", Ocorrencia: ocorrencia}); err != nil {
+			Assunto: "Avaliação final", TextoEmail: "e", TextoSMS: "Spuri: resultado de avaliacao final.", Ocorrencia: ocorrencia}); err != nil {
 			t.Fatal(err)
 		}
 		processarFila(t, fx)
 	}
 	motivo := func(m string) int {
 		return contar(t, fx, `SELECT COUNT(*) FROM projection_mensagens_comunicacao
-			WHERE destinatario = $1 AND evento = 22 AND status = 'nao_enviada' AND detalhes_tentativas->0->>'erro_codigo' = $2`, tel, m)
+			WHERE destinatario = $1 AND evento = 25 AND status = 'nao_enviada' AND detalhes_tentativas->0->>'erro_codigo' = $2`, tel, m)
 	}
 	enviar("desligado")
 	if len(sms.para(tel)) != antesDeLigar {
 		t.Fatal("evento desligado não envia")
 	}
 	if r, _ := chamarJSON(fx, http.MethodPut, "/academia/notificacoes/configuracao", fx.token, map[string]any{"teto_diario": 50, "limite_por_destinatario": 1,
-		"eventos": []any{map[string]any{"evento": 22, "ativo": true, "destinatario": "encarregado", "modo": "imediato"}}}); r.Code != http.StatusOK {
+		"eventos": []any{map[string]any{"evento": 25, "ativo": true, "destinatario": "encarregado", "modo": "imediato"}}}); r.Code != http.StatusOK {
 		t.Fatalf("ligar: %d %s", r.Code, r.Body.String())
 	}
 	enviar("sem-cota")
 	if len(sms.para(tel)) != antesDeLigar || motivo(notificacoes.MotivoSemCota) != 1 {
 		t.Fatal("sem cota não sai SMS Academia")
 	}
+	anterior := notificacoes.Cota
 	notificacoes.Cota = &cotaDeTeste{restam: 10}
-	t.Cleanup(func() { notificacoes.Cota = nil })
+	t.Cleanup(func() { notificacoes.Cota = anterior })
 	enviar("primeiro")
 	enviar("primeiro") // a mesma ocorrência não repete
 	enviar("segundo")  // limite de 1 por destinatário por dia

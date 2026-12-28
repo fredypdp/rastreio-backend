@@ -1387,6 +1387,7 @@ O campo usa o componente de datas da **Parte 42**.
 - [ ] Índices únicos por cobrança e tipo; migration que preserva os documentos já emitidos
 - [ ] Cliente simulado (`ulemosim`) cobrindo FT e RC em sequência, com falha e dúvida na FT
 - [ ] Detalhe do pagamento, e-mail e cópia no Mega com os dois documentos
+- [ ] O e-mail com o recibo e a factura fecha também a Parte 25 do Plano 1 (evento 30)
 - [ ] Plano 1 (Parte 12 e as perguntas 1 e 2) e `CLAUDE.md` atualizados; a primeira emissão real é acompanhada
 - [ ] `Documentação da API.md` atualizada
 
@@ -1560,7 +1561,7 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 - **O e-mail tem custo para o Spuri** (Brevo) e **limite no plano contratado**: teto diário por academia e limite por destinatário, como no SMS (sugestão).
 - **Texto por canal:** o SMS continua com 160 caracteres; o e-mail tem assunto e corpo próprios por evento, e o comunicado manual por e-mail aceita texto maior.
 - **Histórico único** (Parte 21 do Plano 1): a tabela já ganha a coluna do canal; a academia vê só o seu.
-- **Módulo Comunicação (a confirmar):** o Plano 1 diz que o módulo está ativo "com cota de SMS". Isso **impediria uma instituição que só quer e-mail**. Proposta: o módulo ativo pela assinatura; **SMS exige cota, e-mail não**. Isso altera a definição da Parte 23 do Plano 1.
+- **Módulo Comunicação (a confirmar):** o Plano 1 diz que o módulo está ativo "com cota de SMS". Isso **impediria uma instituição que só quer e-mail**. Proposta: o módulo ativo pela assinatura; **SMS exige cota, e-mail não**. Isso altera a definição da Parte 23 do Plano 1. A Parte 23 já está implementada com o módulo ativo por cota (Tarefa 164): mudar isto é trabalho desta Parte. Os eventos 21 a 24 (notas e faltas) **nunca** saem por SMS.
 
 **Entregas**
 - [ ] Canal por evento na configuração de notificações da academia (tabela da Parte 21 do Plano 1)

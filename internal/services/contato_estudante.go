@@ -71,10 +71,22 @@ func EstudanteEEscolar(p PerfilNivelEstudante) bool {
 	return utils.TemNivelEscolar(p.AnoFundamental, p.AnoMedio, p.StatusFundamental, p.StatusMedio)
 }
 
+// erroDeContato marca um contato gravado que não serve, sem mudar a mensagem.
+type erroDeContato struct{ error }
+
+func (e erroDeContato) Unwrap() error { return e.error }
+
+// SemContato diz se o erro significa apenas "não há a quem enviar" (e não uma
+// falha técnica): quem notifica não envia nada e não repete.
+func SemContato(err error) bool {
+	var invalido erroDeContato
+	return errors.Is(err, ErrSemContatoDoEncarregado) || errors.Is(err, ErrEstudanteSemNivel) || errors.As(err, &invalido)
+}
+
 func normalizarContato(c ContatoPessoa, quem string) (ContatoEstudante, error) {
 	tel, err := utils.NormalizarTelefoneNacional(c.Telefone)
 	if err != nil {
-		return ContatoEstudante{}, fmt.Errorf("telefone %s inválido: %w", quem, err)
+		return ContatoEstudante{}, erroDeContato{fmt.Errorf("telefone %s inválido: %w", quem, err)}
 	}
 	return ContatoEstudante{Nome: c.Nome, Telefone: tel, Email: c.Email, EmailVerificado: c.EmailVerificado}, nil
 }

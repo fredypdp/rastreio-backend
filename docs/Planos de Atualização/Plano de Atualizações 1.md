@@ -95,10 +95,10 @@ Este documento é a fonte do que falta fazer. **Sempre que uma atualização ou 
 | **Fase 6 — Gestão acadêmica** (movida para o `Plano de Atualizações 2.md`: Partes 2 a 9 de lá; as Partes 13 a 20 não existem mais aqui) | | | | |
 | **Fase 7 — Comunicação e notificações** | | | | |
 | 21 | Núcleo de notificações (e-mail e SMS) ✅ | 3, 5 | Implementado ✅ | 160 (back) · 65 (front) |
-| 22 | Notificações de segurança e conta | 21, 2B-4 (a 2B-2 já está feita) | Parcial (falta login suspeito) | 161 (back) · 66 (front) |
-| 23 | Pacotes de SMS: cota de envio da academia | 8, 9, 10, 11, 21 | Pendente | |
-| 24 | Notificações acadêmicas | 4, Parte 2 do Plano 2 (antiga 13), 21, 23 | Pendente | |
-| 25 | Notificações financeiras e de serviços | 7, 8, 21, 23 | Pendente | |
+| 22 ✅ | Notificações de segurança e conta | 21, 2B-4 (a 2B-2 já está feita) | Implementada ✅ (login suspeito descartado) | 161 (back) · 66 (front) |
+| 23 | Pacotes de SMS: cota de envio da academia | 8, 9, 10, 11, 21 | Implementada ✅ | 164 (back) · 69 (front) |
+| 24 | Notificações acadêmicas | 4, Parte 2 do Plano 2 (antiga 13), 21, 23 | Implementada ✅ (regras novas de 2026-12-28) | 164 (back) · 69 (front) |
+| 25 | Notificações financeiras e de serviços | 7, 8, 21, 23 | Parcial (falta o e-mail de recibo e factura: Parte 19 do Plano 2) | 164 (back) |
 | 26 | SMS manual da academia (individual, coletivo, citação) | 9, 21, 23 | Parcial | |
 | 27 | SMS agendado e automático (academia e Spuri) | 26 | Pendente | |
 | **Fase 8 — Credenciais complementares** | | | | |
@@ -945,7 +945,7 @@ O catálogo completo de eventos está no **Anexo A**.
 
 ### Parte 22 — Notificações de segurança e conta
 
-**Estado:** Parcial (falta só o login suspeito, adiado) · **Depende de:** 21, 2B (2B-2 e 2B-4, já feitas)
+**Estado:** Implementada ✅ (Tarefa 161 no back-end; 66 no front-end). O login suspeito foi **descartado** (2026-12-28) e não conta como pendência · **Depende de:** 21, 2B (2B-2 e 2B-4, já feitas)
 
 Eventos **1 a 14** do Anexo A. Rodam por e-mail; o SMS é pago pelo Spuri **só** nesta lista fechada:
 
@@ -963,7 +963,7 @@ Eventos **1 a 14** do Anexo A. Rodam por e-mail; o SMS é pago pelo Spuri **só*
 
 **Gatilhos novos (†) a criar**
 - **Verificação de telefone** (evento 5): o campo `telefone_verificado` existe, mas nada o marca como verdadeiro. Sem isso qualquer SMS vai a número não confirmado.
-- **Login suspeito** (evento 9): novo dispositivo ou N falhas seguidas. Não notificar todo login.
+- ~~**Login suspeito** (evento 9)~~: **descartado** em 2026-12-28.
 - **Recuperação de senha por SMS** (evento 1): o link/código já existe por e-mail; falta o canal SMS com telefone verificado. **Nunca enviar a senha por SMS.**
 - **Troca de e-mail/telefone** (eventos 7 e 8): o sistema envia um **código de confirmação ao contato antigo** e a troca só vale depois de o código ser informado (padrão de grandes empresas; código de uso único, validade curta e número limitado de tentativas, valores sugeridos como os da Parte 11). Depois da troca, o contato antigo também é avisado.
 - O evento 14 (cota de SMS baixa ou esgotada) fica na Parte 23.
@@ -973,81 +973,82 @@ Eventos **1 a 14** do Anexo A. Rodam por e-mail; o SMS é pago pelo Spuri **só*
 - [x] ✅ Verificação de telefone (código de 6 dígitos) e marcação de `telefone_verificado` (Tarefa 161; telas na 66 do front-end)
 - [x] ✅ Recuperação de senha com canal SMS (telefone verificado) (Tarefa 161 / 66)
 - [x] ✅ Avisos de troca de e-mail e de telefone ao contato antigo, com código de confirmação quando ele está verificado (Tarefa 161 / 66)
-- [ ] Login suspeito — **adiado** (2026-12-25): o sistema não tem mecanismo para detectar dispositivo novo ou padrão suspeito
-- [ ] SMS do código de 2FA (opcional, só se for criado) — não criado
+- ~~Login suspeito~~ — **descartado** (2026-12-28): não será implementado
+- SMS do código de 2FA: opcional e não criado; não é pendência desta Parte
 - [x] ✅ Testes e Documentação da API (12.0.0)
 
 ---
 
-### Parte 23 — Pacotes de SMS: cota de envio da academia
+### Parte 23 — Pacotes de SMS: cota de envio da academia e do Spuri
 
-**Estado:** Pendente · **Depende de:** 8, 9, 10, 11, 21
+**Estado:** Implementada ✅ (Tarefa 164 no back-end; 69 no front-end) · **Depende de:** 8, 9, 10, 11, 21
 
-**Complementa as Partes 26 (SMS manual) e 27 (SMS agendado e automático).** Não cria envio novo: os pacotes dizem apenas **quantas mensagens a academia pode enviar**, conforme o pacote que pagou. Substitui a antiga Parte 19 ("Créditos de SMS da academia").
-
-**Já existe:** nada.
+**Complementa as Partes 26 (SMS manual) e 27 (SMS agendado e automático).** Os pacotes dizem apenas **quantas mensagens se podem enviar**. Substitui a antiga Parte 19 ("Créditos de SMS da academia").
 
 **Regras**
-- **Pacotes** no catálogo do código (Parte 9): SMS Básico (1.000), SMS Start (10.000), SMS Pro (30.000), SMS Pro Max (50.000) e SMS Ultra (500.000). Preço do pacote = quantidade × preço por SMS (Parte 9).
-- A academia tem uma **cota de SMS**: quantas mensagens ainda pode enviar. **Pagar um pacote soma a quantidade do pacote à cota**, depois de o pagamento ser confirmado pelo provedor (Parte 10) ou marcado como pago manualmente (Parte 11), de forma idempotente.
-- **Cada SMS enviado pela academia consome 1 da cota**: SMS manual (Parte 26), agendado e automático (Parte 27) e o SMS Academia das notificações (Parte 21). SMS que falha no envio não consome (sugestão). Dois envios simultâneos não gastam a mesma cota (decremento atômico). A cota é uma tabela (CRUD, Parte 2B, regra 17), nunca event sourcing: seria um evento por SMS.
-- **Cota esgotada:** nenhuma mensagem é enviada pela academia e o módulo Comunicação fica **desativado** (a consulta do histórico continua, Parte 9). Ao pagar um novo pacote, a cota é atualizada e o módulo volta a ficar ativo.
-- Mensagem agendada ou automática que chega sem cota não é enviada e fica "não enviada" (Parte 27).
-- **Evento 14, cota baixa ou esgotada:** só e-mail, um aviso ao cruzar o limite (para não gastar SMS avisando que acabou o SMS). **Cota baixa = restam 10% do que foi pago** (10% da quantidade do pacote pago; com várias compras, 10% do total creditado desde a última vez que a cota zerou, sugestão).
-- SMS do Spuri (lista fechada) **não** consome a cota da academia.
-- **Dinheiro:** os preços dos pacotes são os do **Intelize**. A academia paga ao Spuri o preço do pacote; o Spuri paga ao Intelize depois, fora do sistema.
+- **Pacotes** no catálogo do código (Parte 9): SMS Básico (1.000), SMS Start (10.000), SMS Pro (30.000), SMS Pro Max (50.000) e SMS Ultra (500.000). Preço = quantidade × preço por SMS.
+- **Vale para as academias e para o Spuri** (2026-12-28). Cada um tem a sua cota. A academia paga pelo provedor (Parte 10) ou por pagamento manual (Parte 11); o Spuri paga o fornecedor fora do sistema e o **FPP regista** o pacote, com motivo e código por e-mail.
+- **Cada SMS consome 1 por segmento** (mensagem longa conta mais de 1). A reserva é atómica; o SMS que não sai devolve a cota. A cota é uma tabela (regra 17), com extrato.
+- **Cota esgotada:** a academia não envia e o módulo Comunicação fica desativado (a consulta continua). Pagar um pacote reativa.
+- **Spuri sem cota:** o SMS escrito por um administrador é recusado; os de **segurança e credenciais saem na mesma** e ficam registados como excedente (escolha da implementação: bloqueá-los trancaria utilizadores fora da conta).
+- **Comprar exige Gestão Acadêmica paga** (Parte 39 do Plano 2).
+- **Evento 14:** só e-mail, ao chegar a 10% do total creditado desde a última vez que zerou, e ao zerar.
+- **Dinheiro:** os preços são os do **Intelize**. A academia paga ao Spuri; o Spuri paga ao Intelize fora do sistema.
 
 **Entregas**
-- [ ] Cota de SMS por academia, com decremento atômico a cada envio
-- [ ] Compra de pacote (provedor ou pagamento manual) somando à cota, de forma idempotente
-- [ ] Módulo Comunicação desativa ao zerar a cota e reativa ao pagar novo pacote
-- [ ] Evento 14 por e-mail
-- [ ] Front-end: ver a cota, comprar pacote e extrato de uso
-- [ ] Documentação da API atualizada
+- [x] ✅ Cota por academia e do Spuri, com decremento atômico (Tarefa 164)
+- [x] ✅ Compra de pacote (provedor, pagamento manual e atribuição manual) somando à cota uma só vez (Tarefa 164)
+- [x] ✅ Módulo Comunicação desativa ao zerar e reativa com novo pacote (Tarefa 164)
+- [x] ✅ Evento 14 por e-mail (Tarefa 164)
+- [x] ✅ Front-end: ver a cota, comprar pacote, extrato e cota do Spuri (Tarefa 69 do front-end)
+- [x] ✅ Documentação da API (15.0.0)
 
 ---
 
 ### Parte 24 — Notificações acadêmicas
 
-**Estado:** Pendente · **Depende de:** 4, 11, 17, 19
+**Estado:** Implementada ✅ (Tarefa 164) · **Depende de:** 4, Parte 2 do Plano 2, 21
 
 Eventos **21 a 29** do Anexo A. Destinatário de estudante do nível escolar é **o encarregado**.
 
-**Regras**
-- **E-mail:** notas em resumo diário; faltas em resumo semanal; correção de nota, avaliação final e os demais por evento. O lançamento em lote (assíncrono) agrupa **por estudante**.
-- **SMS Academia (opcional, desligado por padrão):** notas e faltas em resumo; o SMS diário de faltas é a opção mais cara de todas.
-- **Evento 24, limite de faltas** (†): hoje o limite só é conferido na avaliação final. Precisa de verificação **ao lançar a falta**; no máximo **1 SMS por matéria e período**.
-- Eventos 26, 28 e 29 (ano letivo finalizado, solicitações e decisões) são só por e-mail.
-- Como só professores lançam notas e faltas (Parte 2 do Plano 2, antiga 13), o gatilho nasce nas rotas do professor.
+**Regras** (as de notas e faltas mudaram em 2026-12-28)
+- **Notas e faltas vão no mesmo resumo, semanal** (sexta, 18h de Luanda), **só quando houve lançamentos na semana**. Correções e remoções entram no mesmo resumo.
+- **Notas e faltas só por e-mail, nunca por SMS** (inclui o limite de faltas, evento 24).
+- **Limite de faltas (24):** e-mail ao atingir e ao ultrapassar, um de cada por disciplina, período e ano.
+- Avaliação final (25) e decisões de situação (27): e-mail na hora e SMS Academia opcional.
+- Eventos 26, 28 e 29 (ano letivo finalizado, solicitações e decisões): só e-mail.
+- O aviso é gravado na mesma transação do facto (vale para rotas, lotes e recálculo).
 
 **Entregas**
-- [ ] Resumos diário (notas) e semanal (faltas) por e-mail
-- [ ] Avisos por evento (21 a 29) por e-mail
-- [ ] SMS Academia configurável para 21 a 25 e 27, com resumo
-- [ ] Gatilho do limite de faltas ao lançar a falta (1 SMS por matéria e período)
-- [ ] Testes e Documentação da API
+- [x] ✅ Resumo semanal único de notas e faltas por e-mail (Tarefa 164)
+- [x] ✅ Avisos por evento (24 a 29) por e-mail (Tarefa 164)
+- [x] ✅ SMS Academia configurável para 25 e 27; retirado de 21 a 24 (Tarefa 164)
+- [x] ✅ Limite de faltas ao lançar a falta (Tarefa 164)
+- [x] ✅ Testes e Documentação da API (15.0.0)
 
 ---
 
 ### Parte 25 — Notificações financeiras e de serviços
 
-**Estado:** Pendente · **Depende de:** 7, 8, 17, 19
+**Estado:** Parcial (Tarefa 164; falta o e-mail de recibo e factura, que sai com a Parte 19 do Plano 2) · **Depende de:** 7, 8, 21, 23
 
 Eventos **30 a 40** do Anexo A.
 
 **Regras**
-- **Gancho único:** `aplicarEfeitosPagamento` (idempotente; usado pelo webhook, pela consulta manual, pela reconciliação e pelo pagamento manual da Parte 11). O evento 30 (pagamento confirmado) é o mais pesado: um por estudante por mês. O **e-mail do recibo** é enviado pela Facturação (Parte 12), para não duplicar; aqui fica o resto do evento 30 e o SMS Academia.
-- Cobrança com referência REF (evento 33): só e-mail e só para REF; no GPO o provedor já envia push.
-- Evento 36 (pagamento recebido depois do cancelamento local, `CobrancaConflitoPosCancelamento`): raro e urgente, avisa academia e administradores.
-- **Evento 34 (lembrete de mensalidade em aberto): retirado do plano.** Não existe data de vencimento no modelo e, por decisão sua, o evento não deve existir.
-- Serviços (38 a 40): solicitação criada vai em resumo para a academia; o recibo vem do pagamento confirmado (evento 30). O fluxo de adesão da Parte 7 permanece.
+- O aviso é gravado na mesma transação do facto financeiro e não se repete.
+- **Recibo e factura por e-mail: só quando a Parte 19 do Plano 2 (FT + RC) for implementada** (2026-12-28). Até lá o e-mail do evento 30 continua a ser o recibo que a Facturação já envia (Parte 12); aqui fica só o SMS Academia opcional.
+- Referência REF (33): só e-mail e só REF.
+- Cobrança substituída por troca de provedor ou que falhou na própria emissão não avisa.
+- Evento 36 (pagamento depois do cancelamento): academia e administradores.
+- **Evento 34: retirado do plano.**
+- Serviços (38 a 40): pedido criado vai em resumo diário para a academia.
 
 **Entregas**
-- [ ] Notificações 30 a 33 e 35 a 37 no gancho de pagamento
-- [ ] Notificações de serviços (38 a 40)
-- [ ] SMS Academia configurável para 30 a 32 e 39
-- [ ] Lembrete 34 (depende da regra de vencimento)
-- [ ] Testes e Documentação da API
+- [x] ✅ Notificações 31 a 33 e 35 a 37; SMS Academia do 30 (Tarefa 164)
+- [x] ✅ Notificações de serviços (38 a 40) (Tarefa 164)
+- [x] ✅ SMS Academia configurável para 30 a 32 e 39 (Tarefa 164)
+- [ ] E-mail com recibo e factura (depende da Parte 19 do Plano 2)
+- [x] ✅ Testes e Documentação da API (15.0.0)
 
 ---
 
@@ -1187,16 +1188,16 @@ Fonte: `notificacoes_eventos_spuri.md` (base `4759474`, ancestral do `main` atua
 | 6 | Senha alterada (usuário, academia, admin) | Usuário | Sim | Fallback | — | 22 |
 | 7 | E-mail alterado | Endereço antigo e telefone | Sim | Sim | — | 22 |
 | 8 | Telefone alterado | Número antigo e e-mail | Sim | Sim (número antigo) | — | 22 |
-| 9 | Login suspeito † | Usuário | Sim | — | — | 22 |
+| 9 | ~~Login suspeito~~ (descartado em 2026-12-28) | — | — | — | — | 22 |
 | 10 | Verificação de e-mail e boas-vindas de admin | Usuário | Sim (existem) | — | — | 22 |
 | 11 | Admin criado, role alterada, desativado ou deletado | Admin | Sim | — | — | 22 |
 | 12 | Academia ativada | Academia | Sim | Sim | — | 22 |
 | 13 | Academia desativada (com motivo) | Academia | Sim | Sim | — | 22 |
 | 14 | Saldo de SMS baixo ou esgotado † | Academia | Sim | — | — | 23 |
-| 21 | Notas registradas | Estudante/encarregado | Sim (resumo diário) | — | Config. (resumo) | 24 |
-| 22 | Nota corrigida | Estudante/encarregado | Sim | — | Config. | 24 |
-| 23 | Faltas registradas ou corrigidas | Estudante/encarregado | Sim (resumo semanal) | — | Config. (resumo) | 24 |
-| 24 | Limite de faltas próximo ou ultrapassado † | Estudante/encarregado | Sim | — | Config. ✱ | 24 |
+| 21 | Notas registradas | Estudante/encarregado | Sim (resumo semanal com as faltas) | — | **Nunca** | 24 |
+| 22 | Nota corrigida ou removida | Estudante/encarregado | Sim (no resumo semanal) | — | **Nunca** | 24 |
+| 23 | Faltas registradas, corrigidas ou removidas | Estudante/encarregado | Sim (no resumo semanal com as notas) | — | **Nunca** | 24 |
+| 24 | Limite de faltas atingido ou ultrapassado † | Estudante/encarregado | Sim | — | **Nunca** | 24 |
 | 25 | Avaliação final (escolar e superior) | Estudante/encarregado | Sim | — | Config. ✱ | 24 |
 | 26 | Ano letivo da academia finalizado | Academia | Sim | — | — | 24 |
 | 27 | Decisão de interrupção, desvinculação ou revinculação | Estudante | Sim | — | Config. | 24 |
@@ -1452,3 +1453,4 @@ Preencher a cada entrega (ver "Como acompanhar o andamento").
 | 2026-12-17 | — | 148 a 150 | 52 e 53 | Sincronização com o `main`: tarefas do Plano 2, sem Parte deste plano fechada. API em 7.4.0. Ver o `Plano de Atualizações 2.md` |
 | 2026-12-19 | Parte 28 (reenvio de credenciais de secretário, professor e encarregado; tela do encarregado fica na Parte 15 do Plano 2) | 152 (back) · 55 (front) | ver o texto do commit da Tarefa 152 | API 7.6.0 (MINOR, só rotas novas). Secretário por e-mail quando tem e-mail; academia do educando lida do ledger. Na mesma tarefa, Parte 30 do Plano 2. Sem migration |
 | 2026-12-25 | Parte 21 (núcleo de notificações: fila idempotente, histórico, SMS por academia, tarefas agendadas, limites; remetentes e mensagens em CRUD; correção da senha temporária gravada no histórico) e Parte 22 sem o login suspeito (avisos de segurança, verificação de telefone, recuperação por SMS, troca de contacto confirmada no antigo) | 160 e 161 (back) · 65 e 66 (front) | ver o texto do commit | API 12.0.0; migrations 167 e 168. **Decisões a confirmar:** o código no contacto antigo só é exigido quando ele está verificado; estudante do nível escolar não verifica o próprio telefone; administrador não recupera por SMS; SMS do 2FA não foi criado |
+| 2026-12-28 | Partes 23, 24 e 25 (pacotes de SMS para academias e Spuri; resumo semanal único de notas e faltas, sem SMS; avisos financeiros e de serviços) e Parte 22 marcada como implementada (login suspeito descartado) | 164 (back) · 69 (front) | ver o texto do commit da Tarefa 164 | API 15.0.0; migration 169. Recibo e factura por e-mail ficam para a Parte 19 do Plano 2. **Decisões a confirmar:** SMS de segurança do Spuri sai mesmo sem cota; o limite de faltas também deixou de ter SMS; consumo por segmento |

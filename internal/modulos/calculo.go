@@ -51,6 +51,8 @@ type Cotacao struct {
 	// Total é o deste plano; TotalAPagar soma as diferenças.
 	Diferencas  []LinhaExcedente `json:"diferencas,omitempty"`
 	TotalAPagar float64          `json:"total_a_pagar"`
+	// SMS é a quantidade do pacote (só no módulo Comunicação).
+	SMS int `json:"sms,omitempty"`
 }
 
 // ValorMensal é o valor de um mês do módulo para o limite N.

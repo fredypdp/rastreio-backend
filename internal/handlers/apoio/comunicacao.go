@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
+	"spuri/internal/cotasms"
 	"spuri/internal/db"
 	"spuri/internal/notificacoes"
 	"spuri/internal/utils"
@@ -78,13 +80,49 @@ func enviarSMS(ctx context.Context, c *gin.Context, ator AtorComunicacao, destin
 	}
 
 	client := GetDbClient(c)
+	msgID := uuid.New()
+	// Parte 23: a mensagem escrita por alguém reserva a cota ANTES de sair (a
+	// academia a sua, o administrador a do Spuri). As credenciais (historico)
+	// nunca são bloqueadas: consomem a do Spuri depois de sair.
+	dono, reservada := ator.CodigoAcademia, historico == ""
+	if pagador == notificacoes.PagadorSpuri {
+		dono = cotasms.DonoSpuri
+	}
+	segmentos := notificacoes.Segmentos(conteudo)
+	if reservada {
+		if err := comCota(ctx, client, func(tx *sqlx.Tx) error {
+			ok, err := cotasms.Consumir(ctx, tx, dono, segmentos, msgID.String())
+			if err == nil && !ok {
+				return notificacoes.ErrSemCotaSMS
+			}
+			return err
+		}); err != nil {
+			return nil, err
+		}
+	}
 	res, err := notificacoes.EnviarSMS(ctx, client, destinatario, conteudo)
+	if err != nil || !res.Enviada() {
+		if reservada {
+			if e := comCota(context.WithoutCancel(ctx), client, func(tx *sqlx.Tx) error {
+				return cotasms.Devolver(ctx, tx, dono, msgID.String())
+			}); e != nil {
+				log.Printf("[comunicacao] cota não devolvida (mensagem %s): %v", msgID, e)
+			}
+		}
+	} else if !reservada {
+		if e := comCota(context.WithoutCancel(ctx), client, func(tx *sqlx.Tx) error {
+			return cotasms.ConsumirSemBloqueio(ctx, tx, cotasms.DonoSpuri, segmentos, msgID.String())
+		}); e != nil {
+			log.Printf("[comunicacao] cota do Spuri não acertada (mensagem %s): %v", msgID, e)
+		}
+	}
+	notificacoes.Para(client).Acordar()
 	if err != nil {
 		return nil, err
 	}
 
 	msg := &MensagemEnviada{
-		ID: uuid.New(), Destinatario: destinatario, Status: notificacoes.StatusFalhou,
+		ID: msgID, Destinatario: destinatario, Status: notificacoes.StatusFalhou,
 		ProvedorUtilizado: res.ProvedorUtilizado, MensagemExternaID: res.ExternalID,
 		DetalhesTentativas: res.Detalhes, CreatedAt: time.Now(),
 	}
@@ -127,6 +165,18 @@ func enviarSMS(ctx context.Context, c *gin.Context, ator AtorComunicacao, destin
 		return nil, err
 	}
 	return msg, nil
+}
+
+func comCota(ctx context.Context, client *db.Client, fn func(tx *sqlx.Tx) error) error {
+	tx, err := client.DB().BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // SubstituirEnvioSMSParaTeste troca o envio efetivo ao provedor de SMS. Somente

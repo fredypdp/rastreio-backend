@@ -1,12 +1,13 @@
 package notificacoes
 
-// Resumos diário (notas) e semanal (faltas): os lançamentos juntam-se e sai uma
-// única mensagem por destinatário (o plano Free do Brevo tem 300 e-mails/dia).
+// Resumos por e-mail: os factos juntam-se e sai uma única mensagem por
+// destinatário (o plano Free do Brevo tem 300 e-mails/dia). Notas e faltas vão
+// no MESMO resumo semanal, que só existe quando houve lançamentos na semana.
 
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -37,15 +38,28 @@ type paramsResumo struct {
 	Canal  string `json:"canal"`
 }
 
-// JanelaResumo devolve quando sai o resumo: notas às 18h do dia; faltas à
-// sexta-feira às 18h (hora de Luanda).
+// grupoResumo junta notas (21 e 22) e faltas (23) num só resumo.
+func grupoResumo(e Evento) Evento {
+	if e == EvNotaCorrigida || e == EvFaltas {
+		return EvNotasRegistradas
+	}
+	return e
+}
+
+// JanelaResumo devolve quando sai o resumo, na hora de Luanda: notas e faltas à
+// sexta-feira às 18h; as mensalidades anuladas ou reativadas poucos minutos
+// depois (uma ação mexe em vários meses); o resto às 18h do dia.
 func JanelaResumo(e Evento, agora time.Time) time.Time {
 	a := agora.In(fusoLuanda)
+	e = grupoResumo(e)
+	if e == EvObrigacaoAlterada {
+		return a.Truncate(2 * time.Minute).Add(2 * time.Minute)
+	}
 	t := time.Date(a.Year(), a.Month(), a.Day(), 18, 0, 0, 0, fusoLuanda)
 	if !t.After(a) {
 		t = t.AddDate(0, 0, 1)
 	}
-	if e == EvFaltas {
+	if e == EvNotasRegistradas {
 		for t.Weekday() != time.Friday {
 			t = t.AddDate(0, 0, 1)
 		}
@@ -54,9 +68,10 @@ func JanelaResumo(e Evento, agora time.Time) time.Time {
 }
 
 func adicionarAoResumo(ctx context.Context, tx *sqlx.Tx, it ItemResumo, agora time.Time) error {
-	quando := JanelaResumo(it.Evento, agora)
-	chave := "resumo:" + Chave(it.Evento, it.Canal, it.Destinatario, it.CodigoAcademia+"|"+quando.Format(time.RFC3339))
-	if err := Agendar(ctx, tx, chave, TipoTarefaResumo, paramsResumo{it.Evento, it.Canal}, quando); err != nil {
+	grupo := grupoResumo(it.Evento)
+	quando := JanelaResumo(grupo, agora)
+	chave := "resumo:" + Chave(grupo, it.Canal, it.Destinatario, it.CodigoAcademia+"|"+quando.Format(time.RFC3339))
+	if err := Agendar(ctx, tx, chave, TipoTarefaResumo, paramsResumo{grupo, it.Canal}, quando); err != nil {
 		return err
 	}
 	cifrada, err := services.EncryptComunicacaoSegredo(it.Linha)
@@ -120,26 +135,28 @@ func executarResumo(ctx context.Context, tx *sqlx.Tx, chave string, raw json.Raw
 		linhas = append(linhas, "- "+l)
 	}
 	ultimo := itens[len(itens)-1]
-	nomeResumo := "notas"
-	if p.Evento == EvFaltas {
-		nomeResumo = "faltas"
+	assunto, intro := "Resumo de registos - Spuri", ""
+	switch p.Evento {
+	case EvNotasRegistradas:
+		assunto, intro = "Resumo semanal de notas e faltas - Spuri", "Registos desta semana:\n"
+		// Cada linha começa pelo nome do estudante: junta-os sem mudar a ordem
+		// dos registos de cada um.
+		estudante := func(l string) string { nome, _, _ := strings.Cut(l, " · "); return nome }
+		sort.SliceStable(linhas, func(i, j int) bool { return estudante(linhas[i]) < estudante(linhas[j]) })
+	case EvObrigacaoAlterada:
+		assunto = "Mensalidades anuladas ou reativadas - Spuri"
+	case EvServicoSolicitado:
+		assunto, intro = "Novas solicitações de serviço - Spuri", "Solicitações por decidir:\n"
 	}
 	m := Mensagem{
 		Evento: p.Evento, Canal: p.Canal, Destinatario: ultimo.Destinatario, Nome: ultimo.Nome,
-		Assunto: "Resumo de " + nomeResumo + " - Spuri", Pagador: ultimo.Pagador, Ocorrencia: chave,
-		Texto: strings.Join(linhas, "\n"),
+		Assunto: assunto, Pagador: ultimo.Pagador, Ocorrencia: chave,
+		Texto: intro + strings.Join(linhas, "\n"),
 	}
 	if ultimo.Codigo != nil {
 		m.CodigoAcademia = *ultimo.Codigo
 	}
-	if p.Canal == CanalSMS {
-		m.Texto = fmt.Sprintf("Spuri: %d novos registos de %s de %s. Consulte o sistema.", len(itens), nomeResumo, ultimo.Nome)
-	}
-	despachar := func() error { return enfileirar(ctx, tx, m) }
-	if p.Canal == CanalSMS && m.Pagador == PagadorAcademia {
-		despachar = func() error { return despacharSMSAcademia(ctx, tx, m) }
-	}
-	if err := despachar(); err != nil {
+	if err := enfileirar(ctx, tx, m); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx, `DELETE FROM notificacoes_resumo_itens WHERE tarefa_chave = $1`, chave)

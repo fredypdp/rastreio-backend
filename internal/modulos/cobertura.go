@@ -142,6 +142,9 @@ func (s *Servico) CotarContratacao(ctx context.Context, codigo, moduloID, planoI
 	if !ok {
 		return Cotacao{}, ErrModuloDesconhecido
 	}
+	if moduloID == Comunicacao {
+		return s.cotarPacoteSMS(ctx, codigo, planoID, limite)
+	}
 	pl, ok := mod.BuscarPlano(planoID)
 	if !ok {
 		return Cotacao{}, ErrPlanoDesconhecido

@@ -3,6 +3,7 @@ package academias
 import (
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/middleware"
+	"spuri/internal/notificacoes"
 	"spuri/internal/utils"
 )
 
@@ -109,6 +111,7 @@ func CriarSolicitacaoStatusAcademicoHandler(tipo string) gin.HandlerFunc {
 			return
 		}
 		guardConsumed = true
+		avisarSolicitacaoStatus(c, id)
 		c.JSON(http.StatusCreated, gin.H{"message": "solicitação criada com sucesso", "codigo_solicitacao": id, "status": "pendente"})
 	}
 }
@@ -232,6 +235,7 @@ func decidirSolicitacaoStatus(c *gin.Context, tipo string, aprovar bool) {
 			return
 		}
 		_ = db.NewUniqueOperationGuard(apoio.GetDbClient(c)).WithContext(c.Request.Context()).ReleaseKey("solicitacao_status_academico:pendente", db.CanonicalGuardKey(codigoEst, codigoAcademia, tipo))
+		avisarSolicitacaoStatus(c, req.SolicitacaoID)
 		c.JSON(http.StatusOK, gin.H{"message": "solicitação reprovada"})
 		return
 	}
@@ -290,5 +294,13 @@ func anotarSolicitacaoNoUltimoEvento(estudante *aggregates.Estudante, solicitaca
 		ev.SolicitacaoID = solicitacaoID
 	case *aggregates.EstudanteReintegradoEvent:
 		ev.SolicitacaoID = solicitacaoID
+	}
+}
+
+// avisarSolicitacaoStatus envia os avisos 27 e 28 (Parte 24). Uma falha no aviso
+// não desfaz a solicitação.
+func avisarSolicitacaoStatus(c *gin.Context, codigoSolicitacao string) {
+	if err := notificacoes.Para(apoio.GetDbClient(c)).NotificarSolicitacaoStatus(c.Request.Context(), codigoSolicitacao); err != nil {
+		log.Printf("[notificacoes] aviso da solicitação %s: %v", codigoSolicitacao, err)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
+	"spuri/internal/cotasms"
 	"spuri/internal/db"
 	"spuri/internal/handlers/apoio"
 	"spuri/internal/middleware"
@@ -33,8 +34,13 @@ func academiaDaConfiguracao(c *gin.Context) (id uuid.UUID, codigo string, escola
 	return userID, a.CodigoAcademia, a.Nivel == "escola", true
 }
 
-func responderConfiguracao(c *gin.Context, id uuid.UUID, escolar bool) {
+func responderConfiguracao(c *gin.Context, id uuid.UUID, codigo string, escolar bool) {
 	cfg, err := notificacoes.LerConfig(c.Request.Context(), apoio.GetDbClient(c).DB(), id, escolar)
+	if err != nil {
+		utils.RespondWithInternalError(c, err)
+		return
+	}
+	cota, err := cotasms.Saldo(c.Request.Context(), apoio.GetDbClient(c).DB(), codigo)
 	if err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
@@ -42,17 +48,17 @@ func responderConfiguracao(c *gin.Context, id uuid.UUID, escolar bool) {
 	c.JSON(http.StatusOK, gin.H{
 		"eventos": cfg.Eventos, "teto_diario": cfg.TetoDiario, "limite_por_destinatario": cfg.LimitePorDestinatario,
 		"destinatarios_permitidos": notificacoes.DestinatariosPermitidos(escolar),
-		"cota_disponivel":          notificacoes.Cota != nil,
+		"cota_disponivel":          cota.Saldo > 0,
 	})
 }
 
 // ObterConfiguracaoNotificacoes — GET /academia/notificacoes/configuracao
 func ObterConfiguracaoNotificacoes(c *gin.Context) {
-	id, _, escolar, ok := academiaDaConfiguracao(c)
+	id, codigo, escolar, ok := academiaDaConfiguracao(c)
 	if !ok {
 		return
 	}
-	responderConfiguracao(c, id, escolar)
+	responderConfiguracao(c, id, codigo, escolar)
 }
 
 // AtualizarConfiguracaoNotificacoes — PUT /academia/notificacoes/configuracao
@@ -98,7 +104,7 @@ func AtualizarConfiguracaoNotificacoes(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	responderConfiguracao(c, id, escolar)
+	responderConfiguracao(c, id, codigo, escolar)
 }
 
 func resumoConfig(cfg notificacoes.ConfigAcademia) map[string]any {

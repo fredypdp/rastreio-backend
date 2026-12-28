@@ -302,15 +302,28 @@ func (s *Servico) concluir(ctx context.Context, id uuid.UUID, r resultado) {
 		detalhes = []Tentativa{}
 	}
 	b, _ := json.Marshal(detalhes)
-	if _, err := s.dbx().ExecContext(context.WithoutCancel(ctx), `
+	var (
+		canal, pagador string
+		codigo, chave  sql.NullString
+		segmentos      int
+	)
+	if err := s.dbx().QueryRowContext(context.WithoutCancel(ctx), `
 		UPDATE projection_mensagens_comunicacao
 		   SET status = $2::varchar, detalhes_tentativas = $3::jsonb, provedor_tentado_1 = $4, provedor_tentado_2 = $5,
 		       provedor_utilizado = $6, mensagem_externa_id = $7, conteudo_cifrado = NULL,
 		       enviado_em = CASE WHEN $2::varchar = 'enviada' THEN now() END, updated_at = now()
-		 WHERE id = $1`,
+		 WHERE id = $1
+		 RETURNING canal, COALESCE(pagador, 'spuri'), codigo_academia, COALESCE(segmentos, 0), chave_idempotencia`,
 		id, r.status, string(b), nuloSeVazio(r.sms.ProvedorPadrao), nuloSeVazio(r.sms.ProvedorTentado2),
-		nuloSeVazio(r.sms.ProvedorUtilizado), nuloSeVazio(r.sms.ExternalID)); err != nil {
+		nuloSeVazio(r.sms.ProvedorUtilizado), nuloSeVazio(r.sms.ExternalID)).Scan(&canal, &pagador, &codigo, &segmentos, &chave); err != nil {
 		log.Printf("[notificacoes] não foi possível concluir %s: %v", id, err)
+		return
+	}
+	if canal != CanalSMS {
+		return
+	}
+	if err := s.acertarCota(context.WithoutCancel(ctx), pagador, codigo.String, chave.String, segmentos, r.status == StatusEnviada); err != nil {
+		log.Printf("[notificacoes] cota de SMS não acertada em %s: %v", id, err)
 	}
 }
 

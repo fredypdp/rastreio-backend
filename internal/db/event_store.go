@@ -125,7 +125,7 @@ func (es *EventStore) AppendTx(ctx context.Context, tx *sqlx.Tx, event *Event) e
 		event.PreviousHash = &prevHash.String
 	}
 
-	return nil
+	return agendarFactoTx(ctx, tx, event)
 }
 
 func (es *EventStore) LoadEventStream(ctx context.Context, aggregateID uuid.UUID) ([]Event, error) {
