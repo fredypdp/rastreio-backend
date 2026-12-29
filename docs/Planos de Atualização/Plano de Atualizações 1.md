@@ -1217,6 +1217,7 @@ Fonte: `notificacoes_eventos_spuri.md` (base `4759474`, ancestral do `main` atua
 | 41 | Comunicado escrito pela academia (já existe) | Escolhido pela academia | — | — | Sim (debita créditos) | 26 |
 | 42 | Preço de módulo alterado, com o nome de quem alterou † (novo) | Demais administradores FPP | Sim | — | — | 9 |
 | 43 | Preço de módulo atualizado, sem dizer quem alterou † (novo) | Academias com o módulo contratado | Sim | — | — | 9 |
+| 44 | Academia pagou ou comprou algo do Spuri (novo) | Administradores | Sim | — | — | Plano 2, Parte 25 |
 
 Itens 15–20: removidos por você do arquivo de origem; fora do plano.
 

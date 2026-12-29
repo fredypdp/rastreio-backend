@@ -207,6 +207,8 @@ Formato: **regra** · quem pode · estados e transições · invariantes · **pr
 | Limites | Rotas públicas por origem; login 10 falhas/15 min; recuperação 3 links/h por conta | `Parte21LimitesNasRotasPublicas` |
 | Cota de SMS (Parte 23) | `internal/cotasms`, CRUD com extrato; academia **e Spuri**; consumo atómico por segmento; o que não sai devolve; SMS de segurança e credenciais do Spuri **nunca** é bloqueado (fica `excedente`); pacote exige Gestão Acadêmica | `Parte23…` |
 | Avisos académicos e financeiros (Partes 24 e 25) | `notificacoes/factos.go`; **notas e faltas nunca por SMS**; um resumo semanal só quando há registos; contacto em falta = não envia (sem repetir a tarefa); recibo e factura por e-mail ficam para a Parte 19 do Plano 2 | `Parte24…`, `Parte25…` |
+| Compra da academia (Plano 2, Parte 25, evento 44) | `notificacoes/compras.go`: sai do **facto do ledger** que confirma o pagamento (nunca da criação da cobrança; cobre o pagamento manual, que não passa por `aplicarEfeitosPagamento`); só e-mail, a **todos** os administradores ativos com e-mail verificado; chave = cobrança + destinatário; sem motivo, referência ou telefone; divergente não conta | `Parte25AdministradoresSaoAvisadosDaCompraPaga`, `Parte25PagamentoManualDizQuemRegistou` |
+| Contactos das contas-pessoa (Plano 2, Parte 50) | Secretário, professor e encarregado verificam o **próprio** e-mail (link) e telefone (SMS): as rotas são de conta (`rotaDeContaPropria`); trocar o contacto anula a verificação | `Parte50ContasPessoaVerificamEmailETelefone` |
 
 ### 5.10 Administração, auditoria e sistema (API §16, §17, §18, §20)
 

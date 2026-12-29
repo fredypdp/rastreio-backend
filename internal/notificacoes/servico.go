@@ -70,12 +70,20 @@ type Mensagem struct {
 	CodigoAcademia string // só quando a mensagem é visível à academia
 	Pagador        string // vazio = spuri
 	Ocorrencia     string // identifica o facto; vazio = gerada agora
+	BotaoRotulo    string // só e-mail: botão para uma página do painel
+	BotaoURL       string
 }
 
 type corpo struct {
 	Nome    string `json:"n"`
 	Assunto string `json:"a"`
 	Texto   string `json:"t"`
+	Botao   string `json:"br,omitempty"`
+	URL     string `json:"bu,omitempty"`
+}
+
+func corpoDe(m Mensagem) corpo {
+	return corpo{m.Nome, m.Assunto, m.Texto, m.BotaoRotulo, m.BotaoURL}
 }
 
 // Servico é o núcleo; um por cliente de banco.
@@ -192,7 +200,7 @@ func nuloSeVazio(s string) any {
 }
 
 func cifrar(m Mensagem) (string, error) {
-	b, err := json.Marshal(corpo{m.Nome, m.Assunto, m.Texto})
+	b, err := json.Marshal(corpoDe(m))
 	if err != nil {
 		return "", err
 	}
@@ -233,7 +241,7 @@ func (s *Servico) EnviarAgora(ctx context.Context, m Mensagem) error {
 	if err != nil || !novo {
 		return err
 	}
-	res := s.entregar(ctx, m.Canal, m.Destinatario, corpo{m.Nome, m.Assunto, m.Texto})
+	res := s.entregar(ctx, m.Canal, m.Destinatario, corpoDe(m))
 	s.concluir(ctx, id, res)
 	if res.status != StatusEnviada {
 		return fmt.Errorf("notificacoes: envio não realizado (%s)", res.motivo)
@@ -265,7 +273,7 @@ type resultado struct {
 // entregar faz o envio real por um canal.
 func (s *Servico) entregar(ctx context.Context, canal, destinatario string, c corpo) resultado {
 	if canal == CanalEmail {
-		err := services.EnviarEmailNotificacao(destinatario, c.Nome, c.Assunto, c.Texto)
+		err := services.EnviarEmailNotificacaoComBotao(destinatario, c.Nome, c.Assunto, c.Texto, c.Botao, c.URL)
 		switch {
 		case err == nil:
 			return resultado{status: StatusEnviada}

@@ -1,8 +1,10 @@
 # Plano de Atualizações 2
 
-Atualizado em 2026-12-27. Este plano e o `Plano de Atualizações 1.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
+Atualizado em 2026-12-29. Este plano e o `Plano de Atualizações 1.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
 
 Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano de cursos técnicos, antiga 16) já tem itens implementados (Tarefas 116, 117 e 134).
+
+**Atualização de 2026-12-29 (Tarefa 166 no back-end, API 15.1.0, sem migration; Tarefa 71 no front-end):** as Partes **50**, **36** e **25** estão **implementadas ✅**. Base: back-end `main` @ `8fbd599` e front-end `main` @ `7b4d18c`.
 
 **Atualização de 2026-12-27 (Tarefa 163 no back-end, API 14.0.0, sem migration; Tarefa 68 no front-end):** as Partes **46**, **39**, **41** e **47** estão **implementadas ✅** e a **Parte 3** passa a **implementada ✅** (a base está criada; o mecanismo de cada instituição é tarefa própria). Na Gestão Acadêmica o excedente passa a cobrar só acima de 1.000. Base: back-end e front-end `main` clonados do GitHub em 2026-12-27.
 
@@ -83,12 +85,12 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 27 | Remoção total do suporte a upload e armazenamento de documento do NIF (o NIF fica só como código no campo) | Tarefas 149, 150 e 53 (feitas) | **Implementado ✅** | 158 · 159 (back) · 63 (front) |
 | | 48 | Link de ativação no lugar da senha temporária por e-mail | 31 (feita) | Pendente | |
 | | 49 | Academia sem conta própria: secretário administrador *(antes da primeira instituição)* | 13 (feita), 48 | Pendente | |
-| | 50 | Secretário e professor verificam e-mail e telefone | — | Pendente | |
+| | 50 | Secretário e professor verificam e-mail e telefone | — | **Implementado ✅** (2026-12-29) | 166 (back) · 71 (front) |
 | | 53 | Um só login por pessoa, com vários perfis | 49, 50 | Pendente | |
 | | 51 | Login com e-mail e telefone verificados, além do código | 50, 53 | Pendente | |
 | | 44 | Verificação do e-mail no cadastro independente | Tarefas 150 e 53 (feitas); 43 | Pendente | |
 | | 45 | Um guia de configuração inicial por módulo | 14, 44 | Pendente | |
-| **4 — Finanças e facturação** | 36 | Página de provedores: ordem Intelize, AppyPay, PayPay; passo a passo em cartões; adesão à Intelize | — | Pendente | |
+| **4 — Finanças e facturação** | 36 | Página de provedores: ordem Intelize, AppyPay, PayPay; passo a passo em cartões; adesão à Intelize | — | **Implementado ✅** (2026-12-29) | 71 (front) |
 | | 37 | Integração com a Intelize como provedor | Partes 34 e 36; respostas e credenciais da Intelize | Pendente | |
 | | 10 | Complemento da Parte 11 do Plano 1: bloquear a data de início na atribuição manual (só front-end) | Parte 11 do Plano 1 (feita) | Pendente | |
 | | 16 | Uma referência de pagamento por cobrança e provedor | Parte 8 do Plano 1 (feita); Parte 34 | Pendente | |
@@ -102,7 +104,7 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 40 | Contratação conjunta de módulos | 39, 41, 43 | Pendente | |
 | **5 — Serviços e notificações** | 23 | Serviços: eliminar um serviço | Parte 7 do Plano 1 (feita) | Pendente | |
 | | 24 | E-mail como canal de tudo o que o SMS faz | Parte 21 do Plano 1 | Pendente | |
-| | 25 | Notificação aos administradores das compras das academias | — | Pendente | |
+| | 25 | Notificação aos administradores das compras das academias | — | **Implementado ✅** (2026-12-29) | 166 (back) |
 | **6 — Gestão acadêmica** *(antigas Partes 13 a 20 do Plano 1; a 2 e a 3 estão na Fase 1)* | 5 | Grupos do 4º ano de cursos técnicos *(antiga 16)* | Parte 4 e 2B (2B-1 feita) do Plano 1 | Parcial | |
 | | 8 | Sumários sequenciais *(antiga 19)* | Parte 4 e 2B (2B-1 feita) do Plano 1 | Pendente | |
 | | 4 | Horários das turmas *(antiga 15)* | Parte 4 do Plano 1 | Pendente | |
@@ -1073,9 +1075,9 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 
 ---
 
-### Parte 50 — Secretário e professor verificam e-mail e telefone   *(criada em 2026-12-26)*
+### Parte 50 — Secretário e professor verificam e-mail e telefone   *(criada em 2026-12-26)* ✅
 
-**Estado:** Pendente · **Depende de:** nada.
+**Estado:** Implementado ✅ em 2026-12-29 (back-end: Tarefa 166, só teste, API 15.1.0; front-end: Tarefa 71) · **Depende de:** nada.
 
 **Já existe (conferido em 2026-12-26):** o back-end aceita os dois pedidos nas contas de secretário e professor (`/email/verificar-email/solicitar` e `/me/telefone/verificacao/…`). No front-end, `ContaPessoaCard` tem o cartão do telefone, mas **não tem estado nem botão de verificação do e-mail**: depois da troca a tela pede para verificar, sem oferecer como.
 
@@ -1083,10 +1085,10 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 1. O perfil mostra, para cada contato, **verificado** ou **por verificar**, com a ação de verificar: link no e-mail e código por SMS no telefone, como os fluxos atuais.
 2. Mudar o contato anula a verificação (como hoje).
 3. Se a verificação não estiver disponível, a tela diz porquê; hoje o cartão do telefone desaparece em silêncio.
-4. Vale também para o encarregado, que usa o mesmo cartão (sugestão).
+4. Vale também para o encarregado, que usa o mesmo cartão (adotado em 2026-12-29).
 
 **Entregas**
-- [ ] Estado e botão de verificação do e-mail no perfil · [ ] Verificação do telefone conferida de ponta a ponta nas duas contas · [ ] Testes
+- [x] Estado e botão de verificação do e-mail no perfil (Tarefa 71) · [x] Verificação do telefone conferida de ponta a ponta nas duas contas e no encarregado (Tarefa 166) · [x] Testes (Tarefas 166 e 71)
 
 ---
 
@@ -1195,9 +1197,9 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 
 *Primeiro o que reduz conflitos de pagamento; depois a facturação (FT e RC, NIF, isenção); as multas por último.*
 
-### Parte 36 — Página de provedores: ordem, passo a passo e adesão à Intelize   *(criada em 2026-12-22)*
+### Parte 36 — Página de provedores: ordem, passo a passo e adesão à Intelize   *(criada em 2026-12-22)* ✅
 
-**Estado:** Pendente · **Depende de:** nada · **Relacionada:** Parte 14 (processos em etapas)
+**Estado:** Implementado ✅ em 2026-12-29 (front-end: Tarefa 71) · **Depende de:** nada · **Relacionada:** Parte 14 (processos em etapas)
 
 **Atenção ao implementar (2026-12-22):** a Parte 14 (Tarefa 58) já refez o formulário do provedor em **etapas** (provedor, **o que preparar**, credenciais, webhook, revisão e ativação). Os cartões desta Parte entram na etapa **"O que preparar"** (hoje o componente `InstrucoesDeAdesao`) e na etapa "Provedor" (a ordem Intelize, AppyPay, PayPay), **sobre o `ProvedorPagamentoPainel.tsx` das Tarefas 58 e 62**, não sobre o do `main` @ `52ade5b` que a leitura abaixo descreve. **A página do provedor já não tem o card da nota de adesão nem o manual** (Tarefa 62): as instruções vivem só nessa etapa, e o manual do provedor está em `/financas/configuracoes`. Não recriar esses dois elementos.
 
@@ -1235,9 +1237,9 @@ As credenciais são sempre enviadas pela Emis, o nosso trabalho é apenas pegar 
 ```
 
 **Entregas**
-- [ ] Ordem dos provedores
-- [ ] Passo a passo em cartões (Intelize, AppyPay, PayPay)
-- [ ] Teste que compara o texto mostrado da Intelize com o desta Parte, caractere a caractere
+- [x] Ordem dos provedores (Tarefa 71)
+- [x] Passo a passo em cartões (Intelize, AppyPay, PayPay) (Tarefa 71)
+- [x] Teste que compara o texto mostrado da Intelize com o desta Parte, caractere a caractere (Tarefa 71)
 
 ---
 
@@ -1573,21 +1575,21 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 ---
 
 
-### Parte 25 — Notificação aos administradores das compras das academias
+### Parte 25 — Notificação aos administradores das compras das academias ✅
 
-**Estado:** Pendente · **Depende de:** nada que bloqueie (usa o envio de e-mail existente até o núcleo da Parte 21 do Plano 1 existir, como a Facturação já faz)
+**Estado:** Implementado ✅ em 2026-12-29 (back-end: Tarefa 166, API 15.1.0, sem migration) · **Depende de:** nada (usa o núcleo de notificações da Parte 21 do Plano 1)
 
 **Regras**
 - **Novo evento 44** (continua o Anexo A do Plano 1, que recebe a linha quando for implementado): **"Academia pagou ou comprou algo do Spuri"**. Para: os **administradores**, por **e-mail**.
-- **Gatilho:** o **pagamento confirmado** de uma cobrança do contexto Spuri (módulo, excedente, pacote de SMS), no gancho único de efeitos de pagamento (`aplicarEfeitosPagamento`), **não** a criação da cobrança. Cobre também o **pagamento manual** (aí o e-mail diz quem o registrou).
+- **Gatilho:** o **pagamento confirmado** de uma cobrança do contexto Spuri (módulo, excedente, pacote de SMS), gravado na caixa de saída pelo **facto do ledger** que o confirma, **não** a criação da cobrança. (Ajustado em 2026-12-29: o texto anterior citava o gancho `aplicarEfeitosPagamento`, por onde o pagamento manual do FPP não passa.) Cobre também o **pagamento manual** (aí o e-mail diz quem o registrou).
 - **Conteúdo:** academia (nome e código), o que foi comprado (módulo e plano, limite, excedente, pacote), valor, método, data e o número da cobrança, com o botão para a página no painel. **Nunca** vai segredo nem dado de pagamento.
-- **Destinatários:** os administradores ativos com **e-mail verificado**; a função que já escolhe os administradores a avisar (`GetAdminsParaNotificar`) é reaproveitada. "Administradores FPP" foi entendido como **todos os administradores ativos** (**a confirmar** se só o papel `fpp`).
+- **Destinatários:** **todos os administradores ativos** com **e-mail verificado**, incluindo o papel `gerente` (confirmado em 2026-12-29). A função `GetAdminsParaNotificar` não serve aqui porque só escolhe `adm` e `fpp`.
 - **Idempotência** (regra 8): uma notificação por cobrança e destinatário, mesmo que o webhook chegue duas vezes.
 
 **Entregas**
-- [ ] Evento 44 no gancho de pagamento, com o modelo do e-mail e a idempotência
-- [ ] Teste: webhook duplicado envia uma vez; pagamento manual identifica quem registrou
-- [ ] Linha do evento 44 no Anexo A do Plano 1 e `Documentação da API.md` se houver rota
+- [x] Evento 44 no gancho de pagamento, com o modelo do e-mail e a idempotência (Tarefa 166)
+- [x] Teste: webhook duplicado envia uma vez; pagamento manual identifica quem registrou (Tarefa 166)
+- [x] Linha do evento 44 no Anexo A do Plano 1 e `Documentação da API.md` se houver rota (Tarefa 166)
 
 ---
 
@@ -1885,3 +1887,4 @@ Preencher a cada entrega.
 | 2026-12-26 | 15 e 31 (implementadas ✅) | 162 | 67 | API 13.0.0, sem migration. A API e as telas deixam de mostrar causas internas (ambiente, provedor, armazenamento, erro do SMS para quem não é administrador); confirmações de secretários e professores em subtela; tema escuro corrigido; encarregado achado por documento no cadastro |
 | 2026-12-27 | 46 a 53 (novas); 41 (ajustada) | — | — | Só plano (decisões de 2026-12-26). Permissões legíveis, Facturação a 10 Kz por estudante por mês nos prazos do Ulemo, mensagens de erro por pacote, link de ativação, academia sem login com secretário administrador, um login com vários perfis, verificação de contatos e login por e-mail ou telefone. Juntado ao plano da Tarefa 162; base conferida por leitura: `ca4f119` e `af80586` |
 | 2026-12-27 | 46, 39, 41 e 47 (implementadas ✅); 3 (marcada como implementada ✅) | 163 | 68 | API 14.0.0, sem migration. Gestão Acadêmica obrigatória e única dona do limite, diferença de cobertura no mesmo pedido, excedente da Gestão só acima de 1.000, Facturação a 10 Kz por estudante, nomes das permissões no perfil. Deploy: back-end e front-end juntos. |
+| 2026-12-29 | 50, 36 e 25 (implementadas ✅) | 166 | 71 | API 15.1.0, sem migration. Secretário, professor e encarregado verificam e-mail e telefone no perfil; página de provedores com a ordem Intelize, AppyPay, PayPay e passo a passo em cartões; aviso de compra aos administradores (evento 44). Deploy: back-end e front-end em qualquer ordem. |

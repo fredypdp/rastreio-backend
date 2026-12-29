@@ -527,6 +527,10 @@ func (f *facto) cobranca() error {
 	manual, _ := f.dados["pagamento_externo"].(bool)
 	switch estado {
 	case "success":
+		// Plano 2, Parte 25: cobrança do Spuri paga → aviso aos administradores.
+		if err := f.compraDaAcademia(); err != nil {
+			return err
+		}
 		if manual || f.tipo == "CobrancaPagamentoExternoRegistrado" {
 			return f.pagador(EvPagamentoManual, "Pagamento registado - Spuri",
 				fmt.Sprintf("foi registado um pagamento feito fora do sistema: %s, %s.", descricao, kz(valor)),

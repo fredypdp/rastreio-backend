@@ -1,8 +1,8 @@
 ---
-modificado: 27-12-2026 12:00
+modificado: 29-12-2026 12:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 15.0.0
+Versão atual: 15.1.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **15.1.0** | 166 | **Aviso de compra aos administradores** (Parte 25 do Plano 2, evento 44): quando uma cobrança do Spuri é paga (módulo, excedente ou pacote de SMS, pelo provedor ou marcada à mão), todos os administradores ativos com e-mail verificado recebem um e-mail (§36). Sem rotas nem campos novos, sem migration. |
 | **15.0.0** | 164 | **Pacotes de SMS e notificações académicas, financeiras e de serviços** (Partes 23, 24 e 25 do Plano 1), **breaking**. (1) O módulo `comunicacao` passa a contratar-se por pacote e fica ativo enquanto houver SMS (§29.12). (2) O SMS escrito por um **administrador** passa a consumir a cota **do Spuri**; sem cota dá `409 cota_sms_insuficiente` (§25.4). (3) Os eventos 21, 22, 23 e 24 deixam de ser configuráveis: **notas e faltas nunca saem por SMS** e `PUT /academia/notificacoes/configuracao` recusa-os (§25.6). (4) Novos e-mails automáticos (§36). Rotas novas: `GET /academia/comunicacao/cota`, `/admin/comunicacao/cota-spuri` (+ solicitações). |
 | **14.0.0** | 163 | **A Gestão Acadêmica é a base dos módulos** (Partes 39, 41, 46 e 47 do Plano 2), **breaking**. (1) Nenhum outro módulo se contrata, cota, renova ou atribui sem período **pago** de Gestão Acadêmica em curso: `409 gestao_academica_obrigatoria`. (2) `limite` só na Gestão Acadêmica: enviá-lo nos outros módulos dá `400`. (3) A **Facturação** passa a custar 10 Kz por estudante e mês (chave `facturacao.por_estudante`; as quatro chaves de preço fixo saem). (4) Excedente: na Gestão só se cobra o que passa de 1.000; os outros módulos pagam o que ainda não cobrem; aumento de 0 Kz sobe na hora, sem pedido (`limite_atual` obrigatório). (5) A diferença de cobertura vai no mesmo pedido (`diferencas`, `total_a_pagar`). (6) `GET /meu-perfil` do secretário ganha `permissoes_detalhes`. Sem migration. |
 | **13.0.0** | 162 | Nada de detalhe interno para o cliente, **breaking**: `credenciais.motivo` só tem `falha_envio`, `em_fila`, `telefone_invalido`, `conta_ainda_nao_disponivel` e `demonstracao_credenciais_pendentes`; falhas de armazenamento respondem uma frase neutra; o erro do provedor de SMS só vai para o administrador. Encarregados: `turma`, `ano`, `nome_academia`, `deve_alterar_senha` e `pode_reenviar_credenciais`. Sem migration. |
@@ -1357,7 +1358,7 @@ Atualiza o telefone do usuário autenticado (estudante, academia ou admin), iden
 
 ### POST /email/verificar-email/:token
 
-Verifica o email usando o token recebido no email. Funciona para admin, academia e estudante.
+Verifica o email usando o token recebido no email. Funciona para admin, academia, estudante, secretário, professor e encarregado.
 
 **Proteção**: pública
 
@@ -1386,7 +1387,7 @@ Verifica o email usando o token recebido no email. Funciona para admin, academia
 
 Envia email de verificação para o usuário autenticado (backend envia o email diretamente).
 
-**Proteção**: autenticado (qualquer tipo) — exige `Authorization: Bearer <jwt>`; sem token a resposta é `401`.
+**Proteção**: autenticado (qualquer tipo) — exige `Authorization: Bearer <jwt>`; sem token a resposta é `401`. Vale para a **conta real** de quem está autenticado: o secretário, o professor e o encarregado verificam o **próprio** e-mail, nunca o da academia ou o do educando (o encarregado não precisa de `X-Educando`).
 
 
 **Request:** sem payload
@@ -9938,3 +9939,7 @@ Sem rotas novas: os avisos saem sozinhos. A tarefa de cada aviso é gravada na m
 | 39 e 40 decisão do pedido e adesão ao serviço | na hora | estudante | 39 configurável |
 
 O e-mail com o **recibo e a factura** juntos entra com a Parte 19 do Plano de Atualizações 2.
+
+### 36.1 Aviso de compra aos administradores (evento 44, Plano 2, Parte 25)
+
+Sai quando uma **cobrança do Spuri** fica paga (nunca na criação): contratação de módulo, excedente ou pacote de SMS, pelo webhook, pela consulta, pela reconciliação ou marcada à mão pelo FPP. Vai **só por e-mail** a **todos os administradores ativos com e-mail verificado**, **uma vez por cobrança e destinatário**. Traz o nome e o código da academia, o que foi comprado, o valor, o método, a data, o número da cobrança (`merchant_transaction_id`), quem registou (só no pagamento manual) e um botão para o painel (`{FRONTEND_URL}/modulos/pagamentos-manuais` para o FPP, `{FRONTEND_URL}/modulos` para os demais). Não vai referência, telefone, motivo nem outro dado de pagamento. Pagamento com valor divergente não conta como pago. Fica no histórico (`GET /comunicacao/mensagens`, `evento` 44), sem `codigo_academia`.
