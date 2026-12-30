@@ -2,7 +2,7 @@
 modificado: 29-12-2026 12:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 15.1.0
+Versão atual: 16.0.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **16.0.0** | 167 | **Saldo de SMS e cobertura do excedente** (Parte 23 do Plano 1 e Parte 41 do Plano 2), **breaking**. (1) Todo SMS pago pelo Spuri exige saldo no provedor; não há envio sem saldo (§29.12). (2) Rotas retiradas: `POST /admin/comunicacao/cota-spuri/solicitacoes` e `…/:id/confirmar`. `GET /admin/comunicacao/cota-spuri` passa a devolver o saldo no provedor. (3) Uma mensagem consome 1 SMS; o campo `segmentos` sai do histórico. (4) Só a GoSMS: `ZIETT` como provedor padrão dá `400` e o teste da Ziett responde `503 ziett_sem_saldo`. (5) O excedente vale também para as renovações já pagas e os acréscimos podem ter data (`acrescimos`, `vale_desde`, `vale_ate`, `periodo_inicio`, `periodo_fim`). (6) Novo, sem quebrar: SMS manual da academia com filtros e citação (`/academia/comunicacao/sms/…`, §29.13). |
 | **15.1.0** | 166 | **Aviso de compra aos administradores** (Parte 25 do Plano 2, evento 44): quando uma cobrança do Spuri é paga (módulo, excedente ou pacote de SMS, pelo provedor ou marcada à mão), todos os administradores ativos com e-mail verificado recebem um e-mail (§36). Sem rotas nem campos novos, sem migration. |
 | **15.0.0** | 164 | **Pacotes de SMS e notificações académicas, financeiras e de serviços** (Partes 23, 24 e 25 do Plano 1), **breaking**. (1) O módulo `comunicacao` passa a contratar-se por pacote e fica ativo enquanto houver SMS (§29.12). (2) O SMS escrito por um **administrador** passa a consumir a cota **do Spuri**; sem cota dá `409 cota_sms_insuficiente` (§25.4). (3) Os eventos 21, 22, 23 e 24 deixam de ser configuráveis: **notas e faltas nunca saem por SMS** e `PUT /academia/notificacoes/configuracao` recusa-os (§25.6). (4) Novos e-mails automáticos (§36). Rotas novas: `GET /academia/comunicacao/cota`, `/admin/comunicacao/cota-spuri` (+ solicitações). |
 | **14.0.0** | 163 | **A Gestão Acadêmica é a base dos módulos** (Partes 39, 41, 46 e 47 do Plano 2), **breaking**. (1) Nenhum outro módulo se contrata, cota, renova ou atribui sem período **pago** de Gestão Acadêmica em curso: `409 gestao_academica_obrigatoria`. (2) `limite` só na Gestão Acadêmica: enviá-lo nos outros módulos dá `400`. (3) A **Facturação** passa a custar 10 Kz por estudante e mês (chave `facturacao.por_estudante`; as quatro chaves de preço fixo saem). (4) Excedente: na Gestão só se cobra o que passa de 1.000; os outros módulos pagam o que ainda não cobrem; aumento de 0 Kz sobe na hora, sem pedido (`limite_atual` obrigatório). (5) A diferença de cobertura vai no mesmo pedido (`diferencas`, `total_a_pagar`). (6) `GET /meu-perfil` do secretário ganha `permissoes_detalhes`. Sem migration. |
@@ -8845,6 +8846,8 @@ Quando a configuração do Mega ou da quota estiver incompleta ou inválida, a r
 
 ## 21. Integrações Externas / Ziett (Teste)
 
+> **Desativada desde a 16.0.0:** a rota responde `503` com `code: "ziett_sem_saldo"` enquanto a Ziett não tiver consulta de saldo. O contrato abaixo fica para quando for reativada.
+
 Esta seção documenta a rota isolada para validar conectividade com a API externa da Ziett por envio de SMS. A rota não grava eventos, não alimenta projeções, não usa `spuri_ledger` e não participa de fluxos de matrícula, estudante, academia ou financeiro.
 
 ### 21.1 `POST /integracoes/ziett/mensagens/teste`
@@ -9225,7 +9228,7 @@ O arquivo é armazenado em `{baseDir}/documento_extra/{id}/{documento_id}.{pdf|j
 
 ## 25. Comunicação
 
-Módulo de envio de SMS institucional via GoSMS ou Ziett. O remetente (Sender ID do GoSMS, ou remitter_id do Ziett) e o respetivo token de API são configurados uma única vez por provedor, diretamente no Spuri — nenhuma chamada é feita à API do provedor para "criar" o remetente; o Spuri apenas grava o que já existe e está aprovado do lado do provedor. Remetente é sempre global (não pertence a nenhuma academia).
+Módulo de envio de SMS institucional via GoSMS. O remetente (Sender ID) e o token de API são configurados no Spuri — nenhuma chamada é feita à API do provedor para "criar" o remetente; o Spuri apenas grava o que já existe e está aprovado do lado do provedor. Remetente é sempre global (não pertence a nenhuma academia). A Ziett não tem rota de saldo, por isso não é usada no envio.
 
 ### 25.1 Cadastrar remetente
 `POST /comunicacao/remetentes` (admin FPP). Rota única para GOSMS ou ZIETT. **Request body:** `provedor` (`GOSMS` ou `ZIETT`), `identificador` (nome do Sender ID de 1 a 11 caracteres alfanuméricos maiúsculos para GOSMS; UUID do remitter_id para ZIETT), `token_api` (texto plano — é cifrado antes de ser gravado e nunca é devolvido em nenhuma resposta).
@@ -9236,12 +9239,12 @@ Existe no máximo um remetente por provedor. Cadastrar novamente para um provedo
 `GET /comunicacao/remetentes` (qualquer administrador). Devolve os remetentes configurados (no máximo dois — um por provedor), sem o token de API.
 
 ### 25.3 Provedor padrão
-`GET /admin/comunicacao/provedor-padrao` e `PUT /admin/comunicacao/provedor-padrao` (admin FPP). Configuração única e global (não existe por academia). **Request body do PUT:** `provedor_padrao` (`GOSMS` ou `ZIETT`). Enquanto nenhum admin FPP tiver definido o provedor padrão, `POST /comunicacao/mensagens` responde `400` e não tenta enviar nada.
+`GET /admin/comunicacao/provedor-padrao` e `PUT /admin/comunicacao/provedor-padrao` (admin FPP). Configuração única e global. **A GoSMS é o padrão** em instalações novas ou sem padrão definido. O `PUT` aceita só `GOSMS`; `ZIETT` responde `400` (sem consulta de saldo).
 
 ### 25.4 Enviar mensagem
 `POST /comunicacao/mensagens` (administrador ou academia autenticada). Rota única — envia para **um** destinatário por chamada. **Request body:** `destinatario` (número móvel angolano; aceita com ou sem prefixo `+244`/`0`), `conteudo` (texto da SMS, até 1000 caracteres).
 
-O sistema tenta primeiro o provedor padrão; se esse provedor não tiver remetente configurado, ou a tentativa de envio falhar, tenta automaticamente o outro provedor. A mensagem é sempre registada em tabela (`enviada` ou `falhou`), com auditoria, com o detalhe de cada tentativa (`provedor`, `sucesso`, `mensagem_externa_id` ou `erro_mensagem`) em `detalhes_tentativas`. **Cota de SMS (§29.12):** cada segmento enviado consome 1. A mensagem da academia consome a cota dela e a do administrador a cota do Spuri; a reserva é feita antes do envio e devolvida se a mensagem não sair. Sem saldo para todos os segmentos: `409` com `code: "cota_sms_insuficiente"`, sem enviar nada. Responde `201` quando pelo menos um provedor teve sucesso; `502` quando ambos falharam (o corpo da resposta de erro ainda inclui o registo completo da mensagem e das tentativas).
+O envio vai pela GoSMS, sem provedor alternativo. A mensagem enviada ou falhada no provedor é registada em tabela, com auditoria e o detalhe em `detalhes_tentativas`. **Saldo (§29.12):** cada mensagem consome **1 SMS**, seja qual for o tamanho. A da academia consome a cota dela (devolvida se não sair) e exige saldo no provedor; a do administrador exige saldo disponível do Spuri. Sem cota da academia: `409 cota_sms_insuficiente`. Sem saldo: administrador `409 saldo_sms_insuficiente`; academia `503` sem detalhes. Responde `201` quando o envio tem sucesso e `502` quando falha.
 
 ### 25.5 Listar mensagens
 `GET /comunicacao/mensagens` (administrador ou academia autenticada). Aceita paginação (`?limit=&offset=`, limite padrão e máximo iguais aos demais endpoints de listagem do sistema). Uma academia só vê as mensagens do código dela; um administrador vê todas, com filtro opcional `?codigo_academia=`. Filtro opcional `?canal=sms|email`. Desde a 11.1.0 a lista é o **histórico de todas as notificações** e cada item traz também `canal`, `evento` (número do Anexo A do Plano 1), `assunto`, `pagador` (`spuri` ou `academia`), `segmentos`, `custo` (`null` enquanto não houver preço por SMS) e `status` (`pendente`, `enviando`, `enviada`, `falhou`, `nao_enviada`; o motivo vai em `detalhes_tentativas[].erro_codigo`: `sem_cota_sms`, `teto_diario`, `limite_por_destinatario`, `canal_indisponivel`, `ambiente_nao_producao`, `envio_interrompido_nao_repetido`). Mensagens do sistema guardam só o assunto em `conteudo`; **senhas e códigos nunca são guardados**. Os avisos de segurança de utilizadores não têm `codigo_academia` (a academia não os vê).
@@ -9447,23 +9450,52 @@ O **estudante** desvincula-se do encarregado, e só **depois de concluir o níve
 
 ### 29.12 Pacotes e cota de SMS (Parte 23 do Plano 1)
 
-A cota é o número de SMS (segmentos) que ainda se podem enviar. Há uma por academia e uma **do Spuri**. Não tem prazo. O módulo `comunicacao` fica `ativo` com saldo, em `consulta` quando a cota acaba e `oculto` para quem nunca comprou; o estado traz `sms_restantes` depois da primeira compra.
+A unidade é o **SMS**: 1 por mensagem e por destinatário. A **cota** é o que cada academia comprou e ainda não usou; não tem prazo. O módulo `comunicacao` fica `ativo` com saldo, em `consulta` quando a cota acaba e `oculto` para quem nunca comprou; o estado traz `sms_restantes` depois da primeira compra.
 
 **Comprar** (academia): `POST /academia/modulos/contratacoes` com `{"modulo":"comunicacao","plano":"basico|start|pro|pro_max|ultra","metodo":...}`. `limite` não se envia (`400`); exige Gestão Acadêmica paga (`409 gestao_academica_obrigatoria`). `GET /academia/modulos/cotacao?modulo=comunicacao&plano=…` devolve `sms`, `preco_unitario` e `total`. A cota só entra quando o pagamento é confirmado, **uma vez por cobrança**; o resultado traz `sms_creditados`. Marcar a cobrança como paga e atribuir um pacote pago por fora usam as rotas da §29.11 (`modulo: "comunicacao"`, `plano`: o pacote, sem `data_inicio`).
 
-`GET /academia/comunicacao/cota?limit=&offset=` (só a conta da academia; isento do bloqueio por módulo): `{"data":{"cota":{"saldo","total_do_ciclo","comprou"},"extrato":[{"id","tipo","quantidade","saldo_apos","pacote","valor","motivo","criado_em"}],"total","pacotes":[{"id","nome","quantidade","preco_por_sms","total"}]}}`. `tipo`: `credito`, `consumo`, `devolucao` (o SMS não saiu) e `excedente`.
+`GET /academia/comunicacao/cota?limit=&offset=` (só a conta da academia; isento do bloqueio por módulo): `{"data":{"cota":{"saldo","total_do_ciclo","comprou"},"extrato":[{"id","tipo","quantidade","saldo_apos","pacote","valor","motivo","criado_em"}],"total","pacotes":[{"id","nome","quantidade","preco_por_sms","total"}]}}`. `tipo`: `credito`, `consumo`, `devolucao` (o SMS não saiu) e `excedente` (só em movimentos antigos).
 
-**Cota do Spuri** (só FPP):
+**Saldo do Spuri** — `GET /admin/comunicacao/cota-spuri?limit=&offset=` (só FPP). A conta no provedor é uma só e é consultada na hora (`GET /v1/credits` e `/v1/recharges` da GoSMS):
 
-| Rota | O que faz |
-| --- | --- |
-| `GET /admin/comunicacao/cota-spuri` | Mesma resposta da cota da academia |
-| `POST /admin/comunicacao/cota-spuri/solicitacoes` | `{"pacote","motivo","referencia_externa"?}`: envia o código de 6 dígitos ao e-mail verificado do FPP. Nada muda |
-| `POST /admin/comunicacao/cota-spuri/solicitacoes/:id/confirmar` | `{"codigo"}`: credita uma só vez (`ja_confirmada` na repetição) e audita |
+```json
+{ "data": { "tem_leitura": true, "saldo_provedor": 1000, "reservado_academias": 300, "disponivel_spuri": 700,
+  "postpaid": false, "lido_em": "2026-12-29T10:00:00Z", "consulta_falhou": false,
+  "carregamentos": [], "extrato": [], "total": 0 } }
+```
 
-Os SMS do Spuri consomem a cota dele. **Os de segurança e credenciais nunca são bloqueados**: sem saldo saem na mesma e ficam como `excedente`. O SMS escrito por um administrador é recusado sem saldo.
+`disponivel_spuri` = saldo no provedor − o que as academias têm por usar (pode ser negativo). `carregamentos` é o histórico como o provedor o devolve (forma não garantida). `extrato` são os movimentos antigos da cota do Spuri.
 
-**Aviso de cota (evento 14, só e-mail):** quando o saldo chega a 10% ou menos do total creditado desde a última vez que zerou, e quando zera; uma vez por cruzamento. Vai à academia (ou aos FPP, na cota do Spuri).
+**Todo SMS pago pelo Spuri exige saldo** (segurança, verificação, recuperação, 2FA, credenciais, avisos e mensagens de administradores). Dois envios simultâneos não gastam o mesmo saldo. Se a consulta falhar, vale a última leitura menos os envios feitos depois dela; sem leitura, ou com a conta `postpaid`, nada é enviado. Credenciais de estudante ou encarregado não entregues ficam em `GET /academia/credenciais-pendentes`. A recuperação pública por SMS responde `503`, igual para qualquer identificador, quando não há saldo.
+
+**Avisos por e-mail (evento 14):** à academia quando a cota chega a 10% ou menos do total creditado desde a última vez que zerou, e quando zera. Aos FPP quando o disponível do Spuri chega a 10% do que havia depois do último carregamento, quando zera, quando as academias têm mais por usar do que o saldo no provedor e quando a conta vem `postpaid`.
+
+
+### 29.13 SMS manual da academia (Plano 1, Parte 26)
+
+`POST /academia/comunicacao/sms/previa` e `POST /academia/comunicacao/sms/envios`. Academia, ou secretário com a permissão de enviar comunicação; módulo `comunicacao` ativo.
+
+```json
+{
+  "texto": "Bom dia [usuario.nome], reunião amanhã.",
+  "usuarios": [{ "tipo": "estudante", "id": "…" }],
+  "filtros": { "tipos": ["encarregado"], "nivel": "medio", "curso_id": "…", "ano": "…", "turma_id": "…", "disciplina_id": "…",
+    "financeiro": "em_atraso", "servico_id": "…", "genero": "feminino", "situacao": "ativo", "busca": "ana" },
+  "citado": { "tipo": "professor", "id": "…" },
+  "envio_id": "uuid",
+  "confirmacao": "…"
+}
+```
+
+- `usuarios` (pessoas escolhidas) ignora os filtros. Tipos: `estudante`, `encarregado`, `professor`, `secretario`. Todos têm de ser da academia.
+- Os filtros combinam-se com E. Os de estudante aplicam-se ao encarregado pelos educandos; um filtro que não se aplica a um tipo exclui esse tipo. `em_atraso` = mensalidade por pagar de um mês anterior.
+- Contacto: estudante do nível escolar → telefone do encarregado. O mesmo telefone com o mesmo texto final recebe uma vez.
+- A única citação é `[usuario.nome]` (primeiro nome) do destinatário ou de `citado`. Máximo de 160 caracteres depois da troca; o texto sai sem acentos.
+
+**Prévia** (não envia nada): `total_usuarios`, `total_sms`, `total_ignorados`, `usuarios`, `destinatarios` (`nome`, `telefone`, `texto`), `ignorados` (`motivo`), `cota_disponivel`, `limite_diario` (`teto`, `usados`, `restante`), `confirmacao`, `pode_enviar`, `motivo`. As listas trazem até 200 linhas; os totais contam todos.
+
+**Envio:** exige `envio_id` (repetir não envia nem desconta outra vez) e a `confirmacao` da prévia. Responde `{ "data": { "envio_id", "enfileirados", "ignorados", "repetido" } }`. Tudo ou nada: `409 previa_desatualizada`, `409 cota_sms_insuficiente`, `409 limite_diario_sms`; `400` para texto, filtro ou usuário inválido. As mensagens aparecem em `GET /comunicacao/mensagens`; a que falhar (por exemplo, sem saldo no provedor) devolve a cota.
+
 ---
 
 ## 29. Módulos e assinatura (Partes 9 e 10)
@@ -9485,7 +9517,7 @@ A academia contrata **módulos**. Cada módulo tem o seu prazo. A **Gestão Acad
 - Os valores acima são os **iniciais**: ficam na tabela `modulos_precos` e o FPP os altera (29.7). O período contratado **congela** os preços da contratação.
 - **Gestão Acadêmica obrigatória:** contratar, cotar, renovar ou atribuir `financas`, `facturacao` ou `servicos` exige um período **pago** (plataforma ou manual) de `gestao_academica` em curso e não cancelado; senão `409` com `code: "gestao_academica_obrigatoria"`. A **demonstração não conta**, nem um pedido por pagar. Se a Gestão acabar depois, os módulos já pagos continuam a funcionar (não entram estudantes novos). Se acabar **entre o pedido e o pagamento**, o pagamento ativa na mesma e o `resultado` traz `sem_gestao_academica: true`.
 - **Limite:** só se informa na Gestão Acadêmica. Os complementares (`financas`, `facturacao`, `servicos`) herdam o limite da Gestão que valer **no início** do período novo (sem Gestão paga para essa data, o último contratado) e custam `preço unitário × limite × meses do seu plano`. Enviar `limite` para eles dá `400`.
-- **Cobertura:** nenhum período complementar fica a cobrir menos estudantes do que o limite da Gestão na mesma data. Quando o limite sobe (excedente, contratação ou renovação maior), cada período complementar pago paga `máx(0, novo limite − cobertura atual) × preço congelado × meses que faltam` a partir de quando o limite maior passa a valer, **no mesmo pedido**. Renovar com limite menor não devolve nada.
+- **Cobertura:** nenhum período complementar fica a cobrir menos estudantes do que o limite da Gestão na mesma data. Quando o limite sobe (excedente, contratação ou renovação maior), cada período complementar paga só o que não cobre, **intervalo a intervalo**: `falta × preço congelado × (meses que faltam desde o início do intervalo − meses que faltam desde o fim dele)`, **no mesmo pedido**. O excedente vale para a Gestão paga em curso **e para as renovações já pagas** (cada período fica com o maior entre o limite dele e o novo; a Gestão cobra `máx(0, novo − máx(limite do período, 1.000))` por período). Um acréscimo pago por uma renovação futura só cobre a partir dela. Renovar com limite menor não devolve nada.
 - **Excedente:** na Gestão Acadêmica cobra-se `máx(0, novo limite − máx(limite atual, 1.000))`; meses que faltam = `dias restantes ÷ 30` arredondado para cima. Períodos terminados, a demonstração e períodos antigos de Facturação de preço fixo (sem limite) não pagam. Total de 0 Kz: o limite sobe sem pedido.
 
 ### 29.2 Estado de um módulo
@@ -9500,7 +9532,8 @@ interface EstadoModulo {
   origem?: 'plataforma' | 'manual' | 'demonstracao';
   inicio?: string; fim?: string;  // do período em curso (ISO 8601)
   fim_contratado?: string;        // fim do último período já comprado (renovação antecipada)
-  limite: number;                 // contratado + excedentes pagos; na demonstração, 500 (teto fixo)
+  limite: number;                 // contratado + excedentes pagos que valem hoje (ou no início, se ainda não começou); na demonstração, 500 (teto fixo)
+  acrescimos?: { quantidade: number; vale_desde?: string; vale_ate?: string }[]; // cobertura com data (complementares)
   limite_contratado: number;
   situacao: 'ativo' | 'consulta' | 'oculto'; // ativo = período vigente; consulta = já teve período (qualquer origem, inclusive cancelado); oculto = nunca teve
   recursos_excluidos: string[];   // ex.: ['envio_credenciais_estudantes'] na demonstração
@@ -9560,7 +9593,7 @@ Qualquer usuário autenticado (academia, secretário, professor, estudante, enca
 | --- | --- |
 | `GET /academia/modulos` | Tela "Minha assinatura / Módulos": `gestao_academica_contratada` (há Gestão paga em curso), `limite` (`vigente`, `anterior`, `estudantes_ativos`, `vagas_restantes`), `demonstracao` (`disponivel`, `usada`, `em_curso`, `plano_pago_em_curso`, `motivo_indisponivel`: `"ja_usada"` \| `"plano_pago_em_curso"` \| `""`; `disponivel` é `false` se já foi usada **ou** se há plano/módulo pago em curso), `estados`, `periodos` (histórico, com `limite`, `limite_contratado`, preços congelados, `valor`, `origem`, `cobranca_id`, `cancelado_em`) e `modulos` (catálogo com `planos`, `pacotes` e `precos` ao preço vigente) |
 | `GET /academia/modulos/cotacao?modulo=&plano=&limite=` | Preço de um plano ao preço **vigente** (`data`: `valor_mensal`, `total`, `meses`, `dias`, `limite`, `preco_fixo`, `preco_unitario`, `diferencas[]` e `total_a_pagar`), mais `estudantes_ativos` e `limite_anterior`. `limite` só com `modulo=gestao_academica`; nos complementares vem o herdado. `400` se o limite for menor que os estudantes ativos, enviado num complementar, ou o plano for a demonstração; `409 gestao_academica_obrigatoria` |
-| `GET /academia/modulos/excedente/cotacao?quantidade=` | Excedente com os preços **congelados**: `data` com `quantidade`, `limite_atual`, `limite_novo`, `linhas[]` (`modulo`, `plano`, `preco_unitario`, `quantidade` somada ao limite, `quantidade_cobrada`, `meses_restantes`, `valor`, `periodo_id`), `total` e `requer_pagamento`. `409` com `code: "sem_gestao_em_curso"` sem Gestão paga em curso |
+| `GET /academia/modulos/excedente/cotacao?quantidade=` | Excedente com os preços **congelados**: `data` com `quantidade`, `limite_atual`, `limite_novo`, `linhas[]` (`modulo`, `plano`, `preco_unitario`, `quantidade` somada ao limite, `quantidade_cobrada`, `meses_restantes`, `valor`, `periodo_id`, `periodo_inicio`, `periodo_fim` e, quando a linha não cobre o período inteiro, `vale_desde`/`vale_ate`), **uma linha por módulo e período (ou intervalo)**, `total` e `requer_pagamento`. `409` com `code: "sem_gestao_em_curso"` sem Gestão paga em curso |
 | `POST /academia/modulos/demonstracao` | Ativa **uma única vez** por academia aprovada os 15 dias gratuitos de Gestão Acadêmica e Finanças. `201`; `409` com `code: "demonstracao_ja_usada"` ou `"demonstracao_indisponivel_com_plano_pago"` (a demonstração é só para quem ainda não paga: período **pago** — plataforma ou manual — não cancelado e vigente em qualquer módulo bloqueia; plano vencido ou cancelado não); `403` se a academia não está aprovada |
 
 ### 29.7 Credenciais na demonstração
@@ -9611,7 +9644,7 @@ A academia **paga o Spuri**. A cobrança nasce no contexto `spuri`, no **provedo
 - O módulo **só ativa com o pagamento confirmado** (webhook, consulta ou reconciliação, o mesmo gancho dos outros pagamentos). A resposta de `POST` nunca ativa nada. O preço do pedido é o da criação: se o FPP muda o preço depois, o pedido paga o que foi cotado.
 - **Uma cobrança aberta por academia e módulo** (e uma para o excedente). O mesmo pedido enquanto a cobrança está aberta devolve o existente; um pedido **diferente** (plano, limite, método ou quantidade) recebe `409` com `code: "pedido_pendente"` e `data` com o pedido aberto, para a tela oferecer pagar ou cancelar. Se a cobrança aberta já expirou, falhou ou foi cancelada, o pedido é encerrado e o novo nasce.
 - **Renovação**: pagar com período pago em curso **soma** o prazo ao fim atual e o limite novo vale para o período novo. A demonstração do módulo é substituída pelo período pago. A ativação é idempotente pelo id da cobrança: repetir o webhook, a consulta ou a reconciliação não soma o prazo duas vezes.
-- **Pedidos que se atravessam:** não coexistem um pedido por pagar de um módulo complementar e um que eleve o limite acima do que ele cobre (excedente ou Gestão maior): o segundo recebe `409 pedido_pendente` com o primeiro.
+- **Pedidos que se atravessam:** não coexistem um pedido por pagar de um módulo complementar e um que eleve o limite acima do que ele cobre (excedente ou Gestão maior): o segundo recebe `409 pedido_pendente` com o primeiro. Uma renovação da Gestão por pagar e um excedente também não coexistem, em nenhum dos sentidos.
 - **Diferenças de cobertura:** aplicam-se antes da Gestão Acadêmica, de modo que uma falha a meio nunca deixa um módulo a cobrir menos; a repetição conclui sem somar duas vezes. O `resultado` lista `linhas_aplicadas` e `linhas_sem_periodo`.
 - **Excedente**: o limite só sobe **depois do pagamento completo** (salvo aumento de 0 Kz) e só nos períodos da cotação. Um módulo cujo período acabou entre o pedido e o pagamento não recebe o limite e fica em `resultado.linhas_sem_periodo` (o dinheiro entrou; o FPP trata). Sem Gestão Acadêmica paga em curso o pedido falha com `409` e `code: "sem_gestao_em_curso"`.
 - **Pagamento depois de a cobrança expirar** ativa mesmo assim (a consulta promove a cobrança para paga). **Pagamento depois de a academia cancelar** o pedido não ativa nada: o núcleo financeiro regista o conflito para o FPP.
@@ -9889,7 +9922,7 @@ Mudar o telefone volta a `telefone_verificado: false`.
 
 ### 35.3 Recuperação de senha por SMS (pública)
 Só para contas com o **próprio telefone verificado** (estudante do superior, academia, secretário, professor, encarregado). **Administradores não** (só e-mail).
-- `POST /telefone/recuperar-senha/solicitar` `{"identificador","tipo"?}` → sempre `200` com a mesma mensagem, exista a conta ou não (`503` se o ambiente não envia SMS).
+- `POST /telefone/recuperar-senha/solicitar` `{"identificador","tipo"?}` → sempre `200` com a mesma mensagem, exista a conta ou não (`503`, igual para todos, se o ambiente não envia SMS ou não há saldo).
 - `POST /telefone/recuperar-senha/confirmar` `{"identificador","tipo"?,"codigo","nova_senha"}` → `200`. Toda recusa é `400 "código inválido ou expirado. Peça um novo código"`. A troca encerra as sessões como na recuperação por e-mail e o 2FA continua a ser pedido no login.
 
 A senha nunca vai por SMS.

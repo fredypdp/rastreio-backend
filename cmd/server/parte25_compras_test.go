@@ -128,8 +128,13 @@ func TestParte25AdministradoresSaoAvisadosDaCompraPaga(t *testing.T) {
 	if err := json.Unmarshal(payload, &repetido); err != nil {
 		t.Fatal(err)
 	}
-	facto := aggregates.NewFinanceiro()
-	facto.Registrar("CobrancaConsultada", repetido)
+	// No MESMO agregado, como faz uma nova consulta: um agregado novo com o
+	// mesmo merchant_transaction_id impediria a reconstrução da projeção.
+	facto, err := fx.repository.Load(uuid.MustParse(cobranca), "Financeiro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	facto.(*aggregates.Financeiro).Registrar("CobrancaConsultada", repetido)
 	if err := fx.repository.SaveWithAudit(facto, db.AuditContext{UserID: fx.academia.ID.String(), UserType: "academia", IP: "127.0.0.1"}); err != nil {
 		t.Fatal(err)
 	}

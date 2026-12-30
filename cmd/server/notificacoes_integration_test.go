@@ -371,11 +371,11 @@ func TestParte21ConfiguracaoExigeModuloEValida(t *testing.T) {
 
 type cotaDeTeste struct{ restam int }
 
-func (c *cotaDeTeste) Consumir(_ context.Context, _ *sqlx.Tx, _ string, n int, _ string) (bool, error) {
-	if c.restam < n {
+func (c *cotaDeTeste) Consumir(_ context.Context, _ *sqlx.Tx, _ string, _ string) (bool, error) {
+	if c.restam < 1 {
 		return false, nil
 	}
-	c.restam -= n
+	c.restam--
 	return true, nil
 }
 

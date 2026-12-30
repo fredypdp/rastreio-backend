@@ -102,6 +102,7 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 22 | Multas dos estudantes: regra fixa no código por academia | 16, 21; executor de tarefas agendadas | Pendente | |
 | | 28 | Revisão das regras de anulação, cancelamento e afins de cobrança pela academia e pelo secretário *(decisão que a Parte 17 aguarda)* | Tarefa 53 (feita); decisão do dono do produto | Pendente | |
 | | 40 | Contratação conjunta de módulos | 39, 41, 43 | Pendente | |
+| | 54 | Contratação manual por solicitação | 40 | Pendente | |
 | **5 — Serviços e notificações** | 23 | Serviços: eliminar um serviço | Parte 7 do Plano 1 (feita) | Pendente | |
 | | 24 | E-mail como canal de tudo o que o SMS faz | Parte 21 do Plano 1 | Pendente | |
 | | 25 | Notificação aos administradores das compras das academias | — | **Implementado ✅** (2026-12-29) | 166 (back) |
@@ -120,7 +121,7 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 1. **Fase 1 — antes da primeira instituição começar.** A primeira instituição real (ensino superior) entra em janeiro de 2027. As **Partes 2 e 3** mexem em notas, faltas e avaliação final; feitas **antes** do uso real só há dados de demonstração e teste, e depois toda mudança precisa migrar dados reais (regra 23). A **Parte 2** primeiro e a **Parte 3** junto dela (a limpeza da configuração de avaliação final por academia é a mesma tarefa, e a 3 espera a 2). No Plano 1, a Parte 24 depende da **Parte 2 deste plano**. A **Parte 35** é pequena e entra depois da 3: a instituição define o limite de faltas quando prepara o ano letivo.
 2. **Fase 2.** O cache (11) vem **primeiro** por ser urgente para o início de uso e porque toda tela nova que nasce depois já deve usar a camada de cache. A terminologia (12) vem cedo para as telas novas já saírem com os termos certos; ambas mexem muito no front-end, então **uma tarefa por vez** nele. A regra de vínculo (13, back-end) e o manifesto de páginas (14, front-end) podem andar em paralelo; a Parte 15 precisa da 13. **A Parte 30 (urgente) abre a fase, antes até do cache:** é uma regra de negócio do back-end, pequena, que impede a demonstração gratuita em academia que já paga. As **Partes 39 e 41** (dinheiro) são urgentes e entram logo, antes da primeira instituição; a **43** e a **42** vêm antes das telas novas, uma de cada vez no front-end. A Parte 11 anda por etapas: a **11-1** (canal único no front-end) pode começar já e não muda comportamento. A **Parte 47** (preço da Facturação) vem logo depois da 39 e da 41, para a primeira instituição já contratar pelo preço novo. A **Parte 52** fica no fim da fase: é organização do código, sem efeito para quem usa; a sua primeira etapa (52-1) convém entrar cedo, para as Partes seguintes já nascerem com o padrão.
 3. **Fase 3.** A **correção urgente da Parte 9** e o passaporte estão feitos. Seguem, por importância: **48** (tirar a senha do e-mail; é pequena e a 49 usa-a), **49** (secretário administrador: muda a estrutura das contas, por isso deve entrar **antes de a primeira instituição ser cadastrada**, regra 23), **50** (verificar contatos), **53** (um login com vários perfis, também estrutura de contas) e **51** (entrar por e-mail ou telefone, que assim já nasce sobre o login único). As Partes **15**, **27** e **31** também estão feitas; por fim vêm a **44** e a **45**, nesta ordem, já no formato da 49.
-4. **Fase 4.** A **Parte 40** (contratação conjunta) convém entrar antes da 19, porque a factura ganha uma linha por módulo. A **Parte 36** abre a fase: a adesão à Intelize demora em média de 1 a 3 meses, por isso o passo a passo deve chegar cedo às instituições; a **37** (integração) corre enquanto elas esperam as credenciais. Depois, primeiro o que reduz conflito e erro (10, 16, 17, 18); depois a facturação em ordem de dependência: **19 (sequência FT→RC) → 20 (NIF) → 21 (isenção e catálogo)**; as **multas (22)** por último, porque precisam da reserva de dívida (16), do catálogo de cobranças (21) e de um executor de tarefas agendadas.
+4. **Fase 4.** A **Parte 40** (contratação conjunta) convém entrar antes da 19, porque a factura ganha uma linha por módulo; a **54** (contratação manual por solicitação) vem logo depois da 40, de que depende. A **Parte 36** abre a fase: a adesão à Intelize demora em média de 1 a 3 meses, por isso o passo a passo deve chegar cedo às instituições; a **37** (integração) corre enquanto elas esperam as credenciais. Depois, primeiro o que reduz conflito e erro (10, 16, 17, 18); depois a facturação em ordem de dependência: **19 (sequência FT→RC) → 20 (NIF) → 21 (isenção e catálogo)**; as **multas (22)** por último, porque precisam da reserva de dívida (16), do catálogo de cobranças (21) e de um executor de tarefas agendadas.
 5. **Fase 5.** A Parte 23 (eliminar serviço) pode andar em qualquer momento depois da Fase 2. As Partes 24 e 25 pertencem às notificações do Plano 1: a **24 espera a Parte 21 do Plano 1** (ou se junta a ela); a **25 não espera** e usa o envio de e-mail existente.
 6. **Fase 6.** **5 e 8** (já liberadas), **4**, **6** e, por último, a **7**, que espera a Parte 2 (Fase 1).
 7. **Fase 7.** A Comunidade (1) está **bloqueada** pela definição do preço e do plano do módulo; sem plano contratável ela não pode ser entregue. O guia de Ajuda (26) pode sair numa primeira versão antes, e é atualizado por todas as outras.
@@ -160,6 +161,7 @@ Cada Parte, quando for implementada, atualiza na **mesma entrega** o que está a
 | 48 (link de ativação) | `CLAUDE.md` dos dois repositórios (senha temporária e canal de e-mail); `Documentação da API.md`; Plano 1, Parte 5 |
 | 49 (secretário administrador) | Plano 1, Partes 4 e 5 (contas, papéis, credenciais); `CLAUDE.md` dos dois repositórios (papéis, seções 4, 5.1 a 5.3); `Documentação da API.md` (MAJOR); Partes 44, 45 e 51 deste plano |
 | 53 (vários perfis) | Plano 1, Partes 4 e 5; `CLAUDE.md` dos dois repositórios (contas, sessão, rotas que emitem token, regra 21); `Documentação da API.md` (MAJOR); Parte 11 (cache por perfil) |
+| 54 (contratação manual) | Plano 1, Partes 9 e 11 (pagamento e atribuição manual); Parte 41 (limite); `CLAUDE.md` dos dois repositórios; `Documentação da API.md` |
 | 50 e 51 (contatos e login) | `CLAUDE.md` (login e unicidade de contato); `Documentação da API.md`; Plano 1, Partes 5 e 22 |
 | 52 (mensagens de erro) | `CLAUDE.md` do back-end (regra 27 e mapa do repositório); modelo de tarefa do back-end |
 
@@ -236,8 +238,8 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 |---|---|---|
 | Excedente abaixo de 1.000 | **Decidido:** a Gestão Acadêmica só cobra o que passar de 1.000; total 0 Kz sobe sem pedido | 41 |
 | Pedidos por pagar que se atravessam | O segundo é recusado (`pedido_pendente`) para nenhum módulo ficar a cobrir menos | 41 |
-| Excedente e renovação da Gestão já paga para depois | O excedente sobe só o período em curso; a renovação conserva o limite dela **(a confirmar)** | 41 |
-| Cobertura subida por uma renovação futura | A diferença soma ao período do complementar inteiro, não só a partir da data da renovação; uma expansão antes dessa data não volta a cobrar esses estudantes **(a confirmar)** | 41 |
+| Excedente e renovação da Gestão já paga para depois | **Decidido em 2026-12-28:** o excedente vale também para as renovações já pagas; cada uma fica com o maior entre o limite dela e o novo, e paga na mesma cobrança | 41 |
+| Cobertura subida por uma renovação futura | **Decidido em 2026-12-28:** a diferença só cobre a partir da data da renovação; uma expansão antes dessa data cobra o intervalo ainda não pago, sem cobrar duas vezes | 41 |
 | Chave `facturacao.por_estudante` | Semeada no arranque, como os outros preços, sem migration | 47 |
 
 ---
@@ -767,6 +769,16 @@ Para chegar a 7.000 estudantes com Finanças: Finanças com os 3.000 atuais (540
 7. **Renovação de um complementar:** usa o limite da Gestão Acadêmica que valer no início do novo período. Se a Gestão Acadêmica ainda não estiver paga para essa data, usa o último limite contratado e a regra 5 cobra depois a diferença.
 8. O `fixo até 1.000` continua a ser só da Gestão Acadêmica; os complementares pagam preço unitário × limite. No excedente, a Gestão Acadêmica só cobra acima de 1.000 (regra 4). **Isto substitui a regra do Plano 1** de cobrar o excedente ao preço unitário mesmo abaixo de 1.000 (Plano 1 atualizado em 2026-12-27).
 9. **Dados existentes:** os eventos não são reescritos nem há devolução automática. Os períodos com limite diferente ficam como histórico, e a regra 4 corrige a cobertura na expansão seguinte.
+
+**Correções (decididas em 2026-12-28)** — nada que a academia deva pagar fica por cobrar, e nenhum estudante que ela pagou para cobrir fica sem cobertura.
+
+10. **O excedente vale também para as renovações já pagas.** Cada período de Gestão Acadêmica pago para depois fica com o maior entre o limite dele e o novo limite (mesmo que tenha sido comprado com limite menor). Na Gestão cobra-se, **por período**: `máx(0, novo limite − máx(limite desse período, 1.000)) × preço congelado dele × meses dele`. Os complementares ficam cobertos em todos esses períodos, na mesma cobrança, com uma linha por módulo e período, visível antes de pagar. Exemplo: 1.500 agora e 1.500 já pago para o mês seguinte, +200 = 6.000 Kz + 6.000 Kz na Gestão, e 1.700 nos dois períodos.
+11. **Renovação por pagar e excedente não coexistem.** Com um pedido de renovação da Gestão por pagar, o excedente é recusado (`pedido_pendente`), e o inverso.
+12. **A cobertura dos complementares tem data de início.** Uma diferença paga por uma renovação futura só cobre a partir da data dessa renovação; guarda-se desde quando (e até quando) cada acréscimo vale. Uma expansão antes dessa data cobra o intervalo ainda não pago, sem cobrar duas vezes o que já foi pago. Meses do intervalo = meses restantes desde o início dele − meses restantes desde o fim dele. Exemplo: 1.000 estudantes e Finanças anual; Gestão renovada com 1.500 para daqui a 3 meses (Finanças paga 67.500 Kz); expandir já para 1.500 cobra mais 22.500 Kz em Finanças.
+13. Registos anteriores, sem data, continuam a valer no período inteiro. As regras 10 a 12 valem também na atribuição manual e no pagamento marcado à mão.
+
+- [x] ✅ Excedente sobre as renovações já pagas e exclusão mútua com a renovação por pagar, com os testes dos exemplos
+- [x] ✅ Acréscimos de cobertura com data (migration 170), telas com o intervalo de cada linha e replay testado
 
 Substitui, para os complementares, a frase da regra 15 do Plano 1 "o número que a academia define ao contratar".
 
@@ -1521,6 +1533,35 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 
 ---
 
+### Parte 54 — Contratação manual por solicitação   *(criada em 2026-12-28)*
+
+**Estado:** Pendente · **Depende de:** Parte 40 (contratação conjunta).
+
+**Objetivo:** a academia monta a encomenda e envia uma solicitação; o `fpp` marca-a como paga quando o dinheiro chega por fora da plataforma.
+
+**Regras**
+1. A academia personaliza a encomenda por etapas: **módulos → plano de cada um → limite de estudantes → resumo** (uma linha por módulo e o total) **→ enviar a solicitação**. Enviar **não cobra nem ativa nada**.
+2. Usa a **mesma cotação e as mesmas regras** da contratação conjunta: Gestão Acadêmica obrigatória, limite único e diferenças de cobertura (Parte 41).
+3. Estados: **pendente, paga, recusada, cancelada, expirada**. A academia acompanha e pode cancelar enquanto estiver pendente.
+4. Os preços e o total ficam **congelados no envio, por 30 dias**. Passado o prazo, a solicitação expira.
+5. **Uma só solicitação pendente** por academia.
+6. Enquanto houver uma solicitação pendente, é **recusada qualquer mudança do limite** da academia (excedente, contratação, renovação ou atribuição manual direta), com a indicação de cancelar a solicitação primeiro.
+7. Se a Gestão Acadêmica de que a solicitação depende **terminar antes** de ela ser marcada como paga, a solicitação tem de ser refeita.
+8. O administrador vê as solicitações. Para marcar como paga, passa pela **atribuição manual e pela confirmação do pagamento à mão** que já existem: só o `fpp`, com motivo, forma de pagamento e código por e-mail.
+9. **Um só código e um só registo de pagamento**; ativa todas as linhas ou nenhuma; repetir não ativa nem soma duas vezes.
+10. A atribuição manual direta pelo `fpp`, sem solicitação, continua a existir.
+11. O `fpp` é avisado por e-mail de cada solicitação nova, e a academia do resultado.
+
+**Entregas**
+- [ ] Back-end: migration da solicitação e das linhas (tabela CRUD, com auditoria); cotar e congelar; enviar, listar, cancelar, recusar e expirar; bloqueio das mudanças de limite; marcar como paga pela atribuição manual com ativação atómica; avisos por e-mail
+- [ ] Front-end: etapas da encomenda (Parte 14), acompanhamento e cancelamento pela academia; lista, detalhe, recusa e "marcar como paga" no administrador
+- [ ] Testes: preço congelado e expiração aos 30 dias; segunda solicitação pendente; mudança de limite recusada; Gestão terminada; repetição da confirmação; falha a meio não ativa nada; permissões (só `fpp` marca como paga)
+- [ ] `Documentação da API.md`
+- [ ] Ordem de deploy: back-end antes do front-end
+
+
+---
+
 # Fase 5 — Serviços e notificações
 
 *As Partes 24 e 25 pertencem às notificações do Plano 1; a 24 espera ou se junta à Parte 21 dele.*
@@ -1888,3 +1929,4 @@ Preencher a cada entrega.
 | 2026-12-27 | 46 a 53 (novas); 41 (ajustada) | — | — | Só plano (decisões de 2026-12-26). Permissões legíveis, Facturação a 10 Kz por estudante por mês nos prazos do Ulemo, mensagens de erro por pacote, link de ativação, academia sem login com secretário administrador, um login com vários perfis, verificação de contatos e login por e-mail ou telefone. Juntado ao plano da Tarefa 162; base conferida por leitura: `ca4f119` e `af80586` |
 | 2026-12-27 | 46, 39, 41 e 47 (implementadas ✅); 3 (marcada como implementada ✅) | 163 | 68 | API 14.0.0, sem migration. Gestão Acadêmica obrigatória e única dona do limite, diferença de cobertura no mesmo pedido, excedente da Gestão só acima de 1.000, Facturação a 10 Kz por estudante, nomes das permissões no perfil. Deploy: back-end e front-end juntos. |
 | 2026-12-29 | 50, 36 e 25 (implementadas ✅) | 166 | 71 | API 15.1.0, sem migration. Secretário, professor e encarregado verificam e-mail e telefone no perfil; página de provedores com a ordem Intelize, AppyPay, PayPay e passo a passo em cartões; aviso de compra aos administradores (evento 44). Deploy: back-end e front-end em qualquer ordem. |
+| 2026-12-29 | 54 (nova); 41 (correções) | 167 | 72 | API 16.0.0, migrations 170 e 171. Parte 54 só no plano. Parte 41: excedente nas renovações já pagas e cobertura com data de início. Na mesma entrega, do Plano 1: correções da Parte 23 e Partes 26 e 28. Deploy: back-end antes do front-end. |

@@ -62,8 +62,9 @@ func limitesDe(t *testing.T, s *Servico, codigo, modulo string) []int {
 		t.Fatal(err)
 	}
 	out := []int{}
+	// A cobertura no fim do período: conta os acréscimos com data de início.
 	for _, p := range doModulo(ps, modulo) {
-		out = append(out, p.Limite)
+		out = append(out, p.LimiteEm(p.Fim.Add(-time.Second)))
 	}
 	return out
 }

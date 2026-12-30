@@ -1,6 +1,7 @@
 package autenticacao
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -185,6 +186,10 @@ func ReenviarCredenciaisEstudante(c *gin.Context) {
 
 	log.Printf("[credenciais] reenvio solicitado por %s para estudante %s", userType, codigo)
 	credenciais := apoio.EnviarCredenciaisSMS(c.Request.Context(), c, ator, audit, telefone, nome, codigo, senha, true)
+	if userType == "academia" {
+		apoio.AcompanharEntregaCredenciais(context.WithoutCancel(c.Request.Context()), apoio.GetDbClient(c), audit, ator.ID, ator.CodigoAcademia,
+			apoio.PendenteTipoEstudante, uid, codigo, nome, credenciais)
+	}
 	c.JSON(http.StatusOK, gin.H{"message": "credenciais redefinidas", "credenciais": credenciais})
 }
 

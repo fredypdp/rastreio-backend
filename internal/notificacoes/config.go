@@ -31,11 +31,13 @@ const (
 	limitePorDestinatarioMaximo = 20
 
 	MotivoSemCota = "sem_cota_sms"
+	// MotivoSemSaldo: o Spuri não tem saldo no provedor.
+	MotivoSemSaldo = "sem_saldo_sms"
 )
 
 // CotaSMS consome a cota de SMS da academia na transação do envio (Parte 23).
 type CotaSMS interface {
-	Consumir(ctx context.Context, tx *sqlx.Tx, codigoAcademia string, segmentos int, ref string) (bool, error)
+	Consumir(ctx context.Context, tx *sqlx.Tx, codigoAcademia string, ref string) (bool, error)
 }
 
 // Cota é a cota em uso (os testes trocam-na).
@@ -210,7 +212,7 @@ func despacharSMSAcademia(ctx context.Context, tx *sqlx.Tx, m Mensagem) error {
 	case Cota == nil:
 		return recusar(MotivoSemCota)
 	}
-	ok, err := Cota.Consumir(ctx, tx, m.CodigoAcademia, Segmentos(m.Texto), chave)
+	ok, err := Cota.Consumir(ctx, tx, m.CodigoAcademia, chave)
 	if err != nil {
 		return err
 	}

@@ -3,6 +3,7 @@ package apoio
 import (
 	"context"
 	"database/sql"
+	"log"
 	"strings"
 	"time"
 
@@ -55,13 +56,41 @@ func CredenciaisBloqueadasPelaDemonstracao(ctx context.Context, client *db.Clien
 // RegistrarCredencialPendente grava (ou mantém) a pendência aberta da conta,
 // com auditoria na mesma transação. Idempotente: repetir não duplica.
 func RegistrarCredencialPendente(ctx context.Context, client *db.Client, audit db.AuditContext, academiaID uuid.UUID, codigoAcademia, tipo string, contaID uuid.UUID, codigoConta, nome string) error {
+	return registrarPendente(ctx, client, audit, academiaID, codigoAcademia, tipo, contaID, codigoConta, nome, "demonstracao")
+}
+
+// motivoEntregaFalhou: o SMS com as credenciais não saiu (por exemplo, sem saldo).
+const motivoEntregaFalhou = "envio_falhou"
+
+// AcompanharEntregaCredenciais trata o resultado do SMS de credenciais de um
+// estudante ou encarregado (Parte 23): o que não foi entregue fica pendente para
+// reenvio; o que foi entregue fecha a pendência aberta, para não se gerar outra
+// senha depois. Nunca desfaz a operação: a falha fica no log.
+func AcompanharEntregaCredenciais(ctx context.Context, client *db.Client, audit db.AuditContext, academiaID uuid.UUID, codigoAcademia, tipo string, contaID uuid.UUID, codigoConta, nome string, r ResultadoCredenciais) {
+	if r.Canal != "sms" || strings.TrimSpace(codigoAcademia) == "" {
+		return
+	}
+	var err error
+	switch {
+	case r.Enviada:
+		_, err = client.DB().ExecContext(ctx, `UPDATE credenciais_envio_pendente SET enviado_em = now(), resultado = $3
+			WHERE conta_tipo = $1 AND conta_id = $2 AND enviado_em IS NULL`, tipo, contaID, PendenteResultadoEnviada)
+	case r.Motivo == MotivoFalhaEnvio || r.Motivo == motivoProvedorNaoConfigurado:
+		err = registrarPendente(ctx, client, audit, academiaID, codigoAcademia, tipo, contaID, codigoConta, nome, motivoEntregaFalhou)
+	}
+	if err != nil {
+		log.Printf("[WARN] pendência de credenciais de %s %s não atualizada: %v", tipo, codigoConta, err)
+	}
+}
+
+func registrarPendente(ctx context.Context, client *db.Client, audit db.AuditContext, academiaID uuid.UUID, codigoAcademia, tipo string, contaID uuid.UUID, codigoConta, nome, motivo string) error {
 	return client.ComAuditoria(ctx, audit, func(tx *sqlx.Tx, aud *db.Auditor) error {
 		id := uuid.New()
 		res, err := tx.ExecContext(ctx, `
-			INSERT INTO credenciais_envio_pendente (id, codigo_academia, conta_tipo, conta_id, codigo_conta, nome)
-			VALUES ($1,$2,$3,$4,$5,$6)
+			INSERT INTO credenciais_envio_pendente (id, codigo_academia, conta_tipo, conta_id, codigo_conta, nome, motivo)
+			VALUES ($1,$2,$3,$4,$5,$6,$7)
 			ON CONFLICT (conta_tipo, conta_id) WHERE enviado_em IS NULL DO NOTHING`,
-			id, codigoAcademia, tipo, contaID, codigoConta, nome)
+			id, codigoAcademia, tipo, contaID, codigoConta, nome, motivo)
 		if err != nil {
 			return err
 		}
@@ -72,7 +101,7 @@ func RegistrarCredencialPendente(ctx context.Context, client *db.Client, audit d
 			EntidadeTipo: "CredencialPendente", EntidadeID: id.String(), AcademiaID: academiaID.String(),
 			Acao:   "CredencialPendenteRegistrada",
 			Depois: map[string]any{"conta_tipo": tipo, "codigo_conta": codigoConta},
-			Motivo: "demonstracao",
+			Motivo: motivo,
 		})
 	})
 }

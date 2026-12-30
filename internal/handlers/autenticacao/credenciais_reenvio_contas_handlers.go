@@ -1,6 +1,7 @@
 package autenticacao
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -286,6 +287,10 @@ func reenviarCredenciaisConta(c *gin.Context, tipo string) {
 		credenciais = apoio.EnviarCredenciaisReenviadasEmail(c, email, conta.Nome, conta.Codigo, senha)
 	} else {
 		credenciais = apoio.EnviarCredenciaisSMS(c.Request.Context(), c, ator, audit, telefone, conta.Nome, conta.Codigo, senha, true)
+		if tipo == aggregates.TipoContaEncarregado && ator.Tipo == "academia" {
+			apoio.AcompanharEntregaCredenciais(context.WithoutCancel(c.Request.Context()), apoio.GetDbClient(c), audit, ator.ID, ator.CodigoAcademia,
+				apoio.PendenteTipoEncarregado, conta.ID, conta.Codigo, conta.Nome, credenciais)
+		}
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "credenciais redefinidas", "credenciais": credenciais})
 }

@@ -47,4 +47,4 @@ EXPOSE 8080
 CMD ["./spuri"]
 
 LABEL maintainer="Spuri"
-LABEL version="15.1.0"
+LABEL version="16.0.0"

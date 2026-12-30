@@ -2,6 +2,7 @@ package estudantes
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -576,6 +577,8 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 			credenciaisEncarregado = plano.EnviarCredenciais(c, atorCredenciais, audit)
 		}
 		credenciais = apoio.EnviarCredenciaisSMS(c.Request.Context(), c, atorCredenciais, audit, telefoneDestinoCredenciais, req.Nome, codigoEstudante, senhaTemporaria, false)
+		apoio.AcompanharEntregaCredenciais(context.WithoutCancel(c.Request.Context()), client, audit, academia.ID, academia.CodigoAcademia,
+			apoio.PendenteTipoEstudante, estudante.ID, codigoEstudante, req.Nome, credenciais)
 	}
 
 	data := gin.H{"id": estudante.ID, "codigo_estudante": codigoEstudante, "codigo_academia": academia.CodigoAcademia, "documentos": documentos, "status": estudante.Status, "credenciais": credenciais}

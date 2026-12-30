@@ -1,13 +1,13 @@
-// Package cotasms guarda a cota de SMS (Plano 1, Parte 23): quantas mensagens
-// cada academia, e o próprio Spuri, ainda podem enviar. Só mexe no banco; os
-// avisos de cota baixa ou esgotada ficam como tarefa que o núcleo de
-// notificações executa, na mesma transação do consumo.
+// Package cotasms guarda o saldo de SMS (Plano 1, Parte 23): o que cada
+// academia comprou e ainda não usou e o que resta na conta do Spuri no
+// provedor (saldo.go). A unidade é o SMS: um por mensagem e por destinatário.
+// Só mexe no banco; os avisos ficam como tarefa que o núcleo de notificações
+// executa, na mesma transação.
 package cotasms
 
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"time"
 
@@ -15,7 +15,7 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-// DonoSpuri é a cota do próprio Spuri.
+// DonoSpuri identifica o próprio Spuri.
 const DonoSpuri = "spuri"
 
 // TipoTarefaAviso é a tarefa agendada do aviso de cota (evento 14).
@@ -25,6 +25,7 @@ const (
 	MovCredito   = "credito"
 	MovConsumo   = "consumo"
 	MovDevolucao = "devolucao"
+	// MovExcedente só existe em movimentos antigos (envio sem saldo, retirado).
 	MovExcedente = "excedente"
 )
 
@@ -52,6 +53,11 @@ type Aviso struct {
 	Dono   string `json:"dono"`
 	Saldo  int64  `json:"saldo"`
 	Zerada bool   `json:"zerada"`
+	// Só do Spuri: academias com mais SMS por usar do que o provedor tem, e
+	// conta que passou a pós-paga.
+	Cobertura bool  `json:"cobertura,omitempty"`
+	Academias int64 `json:"academias,omitempty"`
+	Postpaid  bool  `json:"postpaid,omitempty"`
 }
 
 // Saldo lê a cota.
@@ -119,14 +125,7 @@ func gravar(ctx context.Context, tx *sqlx.Tx, dono string, l linha, novo int64, 
 	if !avisar {
 		return nil
 	}
-	params, err := json.Marshal(aviso)
-	if err != nil {
-		return err
-	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO notificacoes_tarefas (chave, tipo, parametros, executar_em)
-		VALUES ($1, $2, $3::jsonb, now()) ON CONFLICT (chave) DO NOTHING`,
-		"cota_sms:"+movimento.String(), TipoTarefaAviso, string(params))
-	return err
+	return agendarAviso(ctx, tx, movimento.String(), aviso)
 }
 
 // Consumir retira n da cota. Devolve false, sem mexer, se o saldo não chega.
@@ -144,36 +143,6 @@ func Consumir(ctx context.Context, tx *sqlx.Tx, dono string, n int, ref string) 
 		return false, err
 	}
 	return true, gravar(ctx, tx, dono, l, novo, id)
-}
-
-// ConsumirSemBloqueio regista um SMS que JÁ saiu e não podia ser recusado
-// (segurança e credenciais do Spuri): retira o que houver e anota o resto como
-// excedente.
-func ConsumirSemBloqueio(ctx context.Context, tx *sqlx.Tx, dono string, n int, ref string) error {
-	if n <= 0 {
-		return nil
-	}
-	l, err := travar(ctx, tx, dono)
-	if err != nil {
-		return err
-	}
-	do := int(min(l.Saldo, int64(n)))
-	novo := l.Saldo - int64(do)
-	var id uuid.UUID
-	if do > 0 {
-		if id, err = movimentar(ctx, tx, dono, MovConsumo, do, novo, ref); err != nil {
-			return err
-		}
-	}
-	if resto := n - do; resto > 0 {
-		if _, err = movimentar(ctx, tx, dono, MovExcedente, resto, novo, ref); err != nil {
-			return err
-		}
-	}
-	if do == 0 {
-		return nil
-	}
-	return gravar(ctx, tx, dono, l, novo, id)
 }
 
 // Devolver repõe a cota de uma mensagem que não saiu (uma vez por mensagem).

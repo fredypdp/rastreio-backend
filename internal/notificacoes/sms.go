@@ -2,11 +2,15 @@ package notificacoes
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
+
+	"spuri/internal/cotasms"
 	"spuri/internal/db"
 	"spuri/internal/projections"
 	"spuri/internal/services"
@@ -40,72 +44,87 @@ func (r ResultadoSMS) Enviada() bool { return r.ProvedorUtilizado != "" }
 
 var envioSMSDeTeste func(ctx context.Context, provedor, destinatario, conteudo string) (string, error)
 
-// SubstituirEnvioSMSParaTeste troca o envio efetivo ao provedor. Só para testes.
+// SubstituirEnvioSMSParaTeste troca o envio efetivo ao provedor. Sem uma
+// consulta de saldo de teste definida, o provedor simulado tem saldo de sobra.
+// Só para testes.
 func SubstituirEnvioSMSParaTeste(fn func(ctx context.Context, provedor, destinatario, conteudo string) (string, error)) (restaurar func()) {
 	anterior := envioSMSDeTeste
 	envioSMSDeTeste = fn
-	return func() { envioSMSDeTeste = anterior }
+	restaurarSaldo := func() {}
+	if fn != nil && consultaSaldoDeTeste == nil {
+		restaurarSaldo = SubstituirSaldoSMSParaTeste(func(context.Context) (SaldoNoProvedor, error) {
+			return SaldoNoProvedor{Disponivel: 1_000_000_000}, nil
+		})
+	}
+	return func() { restaurarSaldo(); envioSMSDeTeste = anterior }
 }
 
-// EnviarSMS é o ÚNICO caminho até aos provedores de SMS. O destinatário chega já
-// no formato nacional (9XXXXXXXX). Não regista nada: quem chama regista.
-func EnviarSMS(ctx context.Context, client *db.Client, destinatario, conteudo string) (ResultadoSMS, error) {
-	var res ResultadoSMS
-	var padrao sql.NullString
-	if err := client.DB().QueryRow(`SELECT provedor_padrao FROM projection_comunicacao_config WHERE id = 1`).Scan(&padrao); err != nil {
+// Pagamento diz quem paga o SMS. CodigoAcademia só conta quando paga a
+// academia (a cota dela já foi descontada por quem chama).
+type Pagamento struct {
+	Pagador, CodigoAcademia string
+}
+
+func (p Pagamento) dono() string {
+	if p.Pagador == PagadorAcademia {
+		return p.CodigoAcademia
+	}
+	return cotasms.DonoSpuri
+}
+
+// EnviarSMS é o ÚNICO caminho até ao provedor de SMS. O destinatário chega já no
+// formato nacional (9XXXXXXXX). Reserva uma unidade do saldo antes de enviar e
+// devolve ErrSemSaldoSMS quando não há. Não regista a mensagem: quem chama
+// regista. Só a GoSMS tem rota de saldo: não há provedor alternativo.
+func EnviarSMS(ctx context.Context, client *db.Client, quem Pagamento, destinatario, conteudo string) (ResultadoSMS, error) {
+	res := ResultadoSMS{ProvedorPadrao: ProvedorGoSMS, Detalhes: []Tentativa{}}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	cred, token, err := credencialGoSMS(client)
+	if err != nil {
+		res.Detalhes = append(res.Detalhes, Tentativa{Provedor: ProvedorGoSMS, ErroMensagem: "falha ao consultar remetente configurado"})
+		return res, nil
+	}
+	if cred == nil {
+		res.Detalhes = append(res.Detalhes, Tentativa{Provedor: ProvedorGoSMS, ErroMensagem: "nenhum remetente configurado para este provedor"})
+		return res, nil
+	}
+	atualizarSaldo(ctx, client, token, quem.dono())
+	var reserva uuid.UUID
+	var ok bool
+	if err := emTransacao(ctx, client, func(tx *sqlx.Tx) (e error) {
+		reserva, ok, e = cotasms.Reservar(ctx, tx, quem.dono())
+		return e
+	}); err != nil {
 		return res, err
 	}
-	if !padrao.Valid || padrao.String == "" {
-		return res, ErrProvedorPadraoNaoConfigurado
+	if !ok {
+		return res, ErrSemSaldoSMS
 	}
-	res.ProvedorPadrao = padrao.String
-	res.Detalhes = []Tentativa{}
-	outro := ProvedorGoSMS
-	if padrao.String == ProvedorGoSMS {
-		outro = ProvedorZiett
+	id, err := enviarNoProvedor(ctx, cred, destinatario, conteudo)
+	// Sem resposta não se sabe se saiu: conta como gasto até à próxima leitura.
+	var rede *services.ComunicacaoGoSMSNetworkError
+	saiu := err == nil || errors.As(err, &rede)
+	semCancelar := context.WithoutCancel(ctx)
+	if e := emTransacao(semCancelar, client, func(tx *sqlx.Tx) error { return cotasms.Encerrar(semCancelar, tx, reserva, saiu) }); e != nil {
+		log.Printf("[sms] reserva de saldo não encerrada: %v", e)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	remetentes := projections.NewRemetenteComunicacaoProjection(client)
-
-	for i, provedor := range []string{padrao.String, outro} {
-		if i == 1 {
-			res.ProvedorTentado2 = provedor
-		}
-		cred, err := remetentes.GetCredenciaisByProvedor(provedor)
-		if err != nil {
-			res.Detalhes = append(res.Detalhes, Tentativa{Provedor: provedor, ErroMensagem: "falha ao consultar remetente configurado"})
-			continue
-		}
-		if cred == nil {
-			res.Detalhes = append(res.Detalhes, Tentativa{Provedor: provedor, ErroMensagem: "nenhum remetente configurado para este provedor"})
-			continue
-		}
-		id, err := enviarNoProvedor(ctx, provedor, cred, destinatario, conteudo)
-		if err != nil {
-			res.Detalhes = append(res.Detalhes, Tentativa{Provedor: provedor, ErroMensagem: err.Error()})
-			continue
-		}
-		res.Detalhes = append(res.Detalhes, Tentativa{Provedor: provedor, Sucesso: true, MensagemExternaID: id})
-		res.ProvedorUtilizado, res.ExternalID = provedor, id
-		break
+	if err != nil {
+		res.Detalhes = append(res.Detalhes, Tentativa{Provedor: ProvedorGoSMS, ErroMensagem: err.Error()})
+		return res, nil
 	}
+	res.Detalhes = append(res.Detalhes, Tentativa{Provedor: ProvedorGoSMS, Sucesso: true, MensagemExternaID: id})
+	res.ProvedorUtilizado, res.ExternalID = ProvedorGoSMS, id
 	return res, nil
 }
 
-func enviarNoProvedor(ctx context.Context, provedor string, cred *projections.RemetenteComunicacaoCredenciais, destinatario, conteudo string) (string, error) {
+func enviarNoProvedor(ctx context.Context, cred *projections.RemetenteComunicacaoCredenciais, destinatario, conteudo string) (string, error) {
 	if envioSMSDeTeste != nil {
-		return envioSMSDeTeste(ctx, provedor, destinatario, conteudo)
+		return envioSMSDeTeste(ctx, ProvedorGoSMS, destinatario, conteudo)
 	}
 	token, err := services.DecryptComunicacaoSegredo(cred.TokenAPICifrado)
 	if err != nil {
-		return "", fmt.Errorf("falha ao decifrar o token do provedor %s: %w", provedor, err)
+		return "", fmt.Errorf("falha ao decifrar o token do provedor: %w", err)
 	}
-	switch provedor {
-	case ProvedorGoSMS:
-		return services.NewComunicacaoGoSMSClient(token).EnviarSMS(ctx, cred.Identificador, destinatario, conteudo)
-	case ProvedorZiett:
-		return services.NewComunicacaoZiettClient(token).EnviarSMS(ctx, cred.Identificador, destinatario, conteudo)
-	}
-	return "", fmt.Errorf("provedor desconhecido: %s", provedor)
+	return services.NewComunicacaoGoSMSClient(token).EnviarSMS(ctx, cred.Identificador, destinatario, conteudo)
 }

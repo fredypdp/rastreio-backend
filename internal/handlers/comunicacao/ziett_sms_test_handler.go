@@ -11,6 +11,10 @@ import (
 	"spuri/internal/utils"
 )
 
+// rotaDeSaldoZiettDisponivel só passa a true quando a Ziett publicar uma rota
+// de saldo e ela for integrada.
+var rotaDeSaldoZiettDisponivel = false
+
 type ziettSMSTestRequest struct {
 	RemitterID string `json:"remitter_id"`
 	TargetE164 string `json:"target_e164"`
@@ -18,6 +22,13 @@ type ziettSMSTestRequest struct {
 }
 
 func EnviarMensagemTesteZiettSMS(c *gin.Context) {
+	// Parte 23: todo SMS exige saldo e a Ziett não tem rota de saldo. A rota
+	// fica desativada enquanto não houver uma.
+	if !rotaDeSaldoZiettDisponivel {
+		utils.RespondWithErrorData(c, http.StatusServiceUnavailable,
+			"o teste de SMS pela Ziett está desativado: a Ziett não tem consulta de saldo", nil, gin.H{"code": "ziett_sem_saldo"})
+		return
+	}
 	var req ziettSMSTestRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.RespondWithError(c, http.StatusBadRequest, "JSON inválido ou payload malformado.", err)

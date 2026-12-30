@@ -21,7 +21,6 @@ import (
 	"spuri/internal/db"
 	"spuri/internal/domain/aggregates"
 	"spuri/internal/finance"
-	"spuri/internal/handlers/assinaturas"
 	"spuri/internal/modulos"
 	"spuri/internal/notificacoes"
 )
@@ -114,19 +113,15 @@ func TestParte23PacotesDeSMS(t *testing.T) {
 	if saldo() != 999 {
 		t.Fatalf("o SMS falhado devolve a cota: %d", saldo())
 	}
-	// Dois segmentos com saldo 1: recusado sem consumir nem enviar.
+	// A unidade é o SMS: uma mensagem longa consome 1, como uma curta.
 	if _, err := fx.client.DB().Exec(`UPDATE sms_cotas SET saldo = 1 WHERE dono = $1`, codigo); err != nil {
 		t.Fatal(err)
 	}
 	antes := len(sms.itens)
-	if code, resp = enviar(strings.Repeat("a", 200)); code != http.StatusConflict || codigoDeErro(resp) != "cota_sms_insuficiente" {
-		t.Fatalf("cota insuficiente: %d %v", code, resp)
+	if code, resp = enviar(strings.Repeat("a", 400)); code != http.StatusCreated && code != http.StatusOK {
+		t.Fatalf("mensagem longa com saldo 1: %d %v", code, resp)
 	}
-	if len(sms.itens) != antes || saldo() != 1 {
-		t.Fatal("nada pode sair nem ser consumido")
-	}
-	enviar("ultima")
-	if saldo() != 0 {
+	if len(sms.itens) != antes+1 || saldo() != 0 {
 		t.Fatalf("saldo = %d", saldo())
 	}
 	if code, resp = enviar("depois"); code != http.StatusForbidden || codigoDeErro(resp) != modulos.CodigoModuloInativo {
@@ -144,62 +139,6 @@ func TestParte23PacotesDeSMS(t *testing.T) {
 	}
 	if esgotada != 1 {
 		t.Fatalf("evento 14: esperava 1 aviso de cota esgotada, veio %d", esgotada)
-	}
-}
-
-func TestParte23CotaDoSpuriComCodigoPorEmail(t *testing.T) {
-	comAssinaturasReais(t)
-	fx := setupTurmaVinculoIntegration(t)
-	cap := &capturaPrecos{}
-	t.Cleanup(assinaturas.SubstituirEnviosParaTestes(cap, cap))
-	criador := criarAdminCriador(t, fx)
-	fppID, _ := criarAdminParaTeste(t, fx, criador, "fpp", "FppDeTeste#123")
-	gerenteID, _ := criarAdminParaTeste(t, fx, criador, "gerente", "GerenteTeste#123")
-	token := tokenDe(t, fppID, "admin")
-	const base = "/admin/comunicacao/cota-spuri"
-
-	for _, outro := range []string{tokenDe(t, gerenteID, "admin"), fx.token} {
-		if code, _ := statusDe(t, fx, http.MethodGet, base, outro, nil); code != http.StatusForbidden {
-			t.Fatalf("só o FPP: %d", code)
-		}
-	}
-	saldo := func() int {
-		return contar(t, fx, `SELECT COALESCE((SELECT saldo FROM sms_cotas WHERE dono = 'spuri'), 0)`)
-	}
-	antes := saldo()
-	if code, _ := statusDe(t, fx, http.MethodPost, base+"/solicitacoes", token, map[string]any{"pacote": "basico", "motivo": " "}); code != http.StatusBadRequest {
-		t.Fatal("o motivo é obrigatório")
-	}
-	code, resp := statusDe(t, fx, http.MethodPost, base+"/solicitacoes", token, map[string]any{"pacote": "basico", "motivo": "compra de dezembro"})
-	if code != http.StatusOK || saldo() != antes {
-		t.Fatalf("pedir não credita: %d %v", code, resp)
-	}
-	sol := dadosDe(resp)["solicitacao_id"].(string)
-	if code, _ = statusDe(t, fx, http.MethodPost, base+"/solicitacoes/"+sol+"/confirmar", token, map[string]any{"codigo": "000000"}); code == http.StatusOK {
-		t.Fatal("código errado não credita")
-	}
-	for range 2 {
-		code, resp = statusDe(t, fx, http.MethodPost, base+"/solicitacoes/"+sol+"/confirmar", token, map[string]any{"codigo": cap.codigos[len(cap.codigos)-1].codigo})
-		if code != http.StatusOK {
-			t.Fatalf("confirmar: %d %v", code, resp)
-		}
-	}
-	if saldo() != antes+1000 {
-		t.Fatalf("credita uma só vez: %d → %d", antes, saldo())
-	}
-	// O SMS de segurança sai mesmo sem cota e fica contado como excedente.
-	sms := prepararSMS(t, fx, true)
-	if _, err := fx.client.DB().Exec(`UPDATE sms_cotas SET saldo = 0 WHERE dono = 'spuri'`); err != nil {
-		t.Fatal(err)
-	}
-	tel := novoTelefone()
-	excedentes := contar(t, fx, `SELECT COUNT(*) FROM sms_cota_movimentos WHERE dono = 'spuri' AND tipo = 'excedente'`)
-	if err := notificacoes.Para(fx.client).EnviarAgora(context.Background(), notificacoes.Mensagem{Evento: notificacoes.EvVerificacaoTelefone,
-		Canal: notificacoes.CanalSMS, Destinatario: tel, Texto: "codigo", Ocorrencia: uuid.NewString()}); err != nil {
-		t.Fatal(err)
-	}
-	if len(sms.para(tel)) != 1 || contar(t, fx, `SELECT COUNT(*) FROM sms_cota_movimentos WHERE dono = 'spuri' AND tipo = 'excedente'`) != excedentes+1 {
-		t.Fatal("o SMS de segurança do Spuri nunca é bloqueado")
 	}
 }
 

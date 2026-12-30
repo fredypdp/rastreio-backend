@@ -133,3 +133,54 @@ func (c *ComunicacaoGoSMSClient) EnviarSMS(ctx context.Context, remetente, desti
 	}
 	return "", parseGoSMSError(resp.StatusCode, respBody)
 }
+
+// GoSMSCreditos é a resposta de GET /v1/credits.
+type GoSMSCreditos struct {
+	Disponivel *int64 `json:"available_sms"`
+	Postpaid   bool   `json:"postpaid"`
+}
+
+func (c *ComunicacaoGoSMSClient) obter(ctx context.Context, rota string, destino any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(c.baseURL, "/")+rota, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Token "+c.token)
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return &ComunicacaoGoSMSNetworkError{Err: err}
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return &ComunicacaoGoSMSNetworkError{Err: err}
+	}
+	if resp.StatusCode != http.StatusOK {
+		return parseGoSMSError(resp.StatusCode, body)
+	}
+	return json.Unmarshal(body, destino)
+}
+
+// Creditos devolve os SMS restantes na conta.
+func (c *ComunicacaoGoSMSClient) Creditos(ctx context.Context) (GoSMSCreditos, error) {
+	var out GoSMSCreditos
+	if err := c.obter(ctx, "/v1/credits", &out); err != nil {
+		return out, err
+	}
+	// Numa conta pós-paga não está confirmado que o campo venha.
+	if out.Disponivel == nil && !out.Postpaid {
+		return out, errors.New("resposta da GoSMS sem available_sms")
+	}
+	return out, nil
+}
+
+// Carregamentos devolve o histórico de GET /v1/recharges sem interpretar os
+// itens (a forma deles ainda não está confirmada).
+func (c *ComunicacaoGoSMSClient) Carregamentos(ctx context.Context) ([]json.RawMessage, error) {
+	out := []json.RawMessage{}
+	err := c.obter(ctx, "/v1/recharges", &out)
+	return out, err
+}
+
+// DefinirBaseURLParaTeste aponta o cliente para um provedor simulado.
+func (c *ComunicacaoGoSMSClient) DefinirBaseURLParaTeste(u string) { c.baseURL = u }

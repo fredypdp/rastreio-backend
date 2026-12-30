@@ -755,6 +755,9 @@ func setupRouter() *gin.Engine {
 		academia.POST("/modulos/pedidos/:id/cancelar", assinaturas.CancelarPedidoModulo)
 
 		// Parte 21: SMS por evento (módulo Comunicação; só a conta da academia).
+		// Parte 26: SMS manual (individual e coletivo).
+		academia.POST("/comunicacao/sms/previa", comunicacao.PreviaCampanhaSMS)
+		academia.POST("/comunicacao/sms/envios", comunicacao.EnviarCampanhaSMS)
 		academia.GET("/notificacoes/configuracao", comunicacao.ObterConfiguracaoNotificacoes)
 		academia.PUT("/notificacoes/configuracao", comunicacao.AtualizarConfiguracaoNotificacoes)
 
@@ -965,9 +968,7 @@ func setupRouter() *gin.Engine {
 		adminSistema.POST("/modulos/pagamentos-manuais/solicitacoes", middleware.RequireFPP(), assinaturas.SolicitarPagamentoManual)
 		adminSistema.POST("/modulos/pagamentos-manuais/solicitacoes/:id/confirmar", middleware.RequireFPP(), assinaturas.ConfirmarPagamentoManual)
 		// Parte 23: a cota de SMS do próprio Spuri.
-		adminSistema.GET("/comunicacao/cota-spuri", middleware.RequireFPP(), assinaturas.CotaSMSDoSpuri)
-		adminSistema.POST("/comunicacao/cota-spuri/solicitacoes", middleware.RequireFPP(), assinaturas.SolicitarPacoteDoSpuri)
-		adminSistema.POST("/comunicacao/cota-spuri/solicitacoes/:id/confirmar", middleware.RequireFPP(), assinaturas.ConfirmarPacoteDoSpuri)
+		adminSistema.GET("/comunicacao/cota-spuri", middleware.RequireFPP(), assinaturas.SaldoSMSDoSpuri)
 		adminSistema.GET("/academias/:codigo/modulos", middleware.RequireFPP(), assinaturas.AssinaturaDaAcademiaAdmin)
 		adminSistema.GET("/sistema/anos-letivos/configuracoes", middleware.RequireFPP(), administradores.ListarConfiguracoesAnosLetivos)
 		adminSistema.PUT("/sistema/anos-letivos/configuracoes/:type", middleware.RequireFPP(), administradores.AtualizarConfiguracaoAnoLetivo)

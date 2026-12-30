@@ -250,7 +250,8 @@ func init() {
 
 	// ── Comunicação ─────────────────────────────────────────────────────────
 	exige(ComunicacaoVer, "GET /comunicacao/mensagens")
-	exige(ComunicacaoEnviar, "POST /comunicacao/mensagens")
+	exige(ComunicacaoEnviar, "POST /comunicacao/mensagens",
+		"POST /academia/comunicacao/sms/previa", "POST /academia/comunicacao/sms/envios")
 
 	// ── Ano letivo ──────────────────────────────────────────────────────────
 	exige(AnoLetivoGerir,

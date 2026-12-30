@@ -99,10 +99,10 @@ Este documento é a fonte do que falta fazer. **Sempre que uma atualização ou 
 | 23 | Pacotes de SMS: cota de envio da academia | 8, 9, 10, 11, 21 | Implementada ✅ | 164 (back) · 69 (front) |
 | 24 | Notificações acadêmicas | 4, Parte 2 do Plano 2 (antiga 13), 21, 23 | Implementada ✅ (regras novas de 2026-12-28) | 164 (back) · 69 (front) |
 | 25 | Notificações financeiras e de serviços | 7, 8, 21, 23 | Parcial (falta o e-mail de recibo e factura: Parte 19 do Plano 2) | 164 (back) |
-| 26 | SMS manual da academia (individual, coletivo, citação) | 9, 21, 23 | Parcial | |
+| 26 ✅ | SMS manual da academia (individual, coletivo, citação) | 9, 21, 23 | Implementada ✅ (2026-12-29) | 167 (back) · 72 (front) |
 | 27 | SMS agendado e automático (academia e Spuri) | 26 | Pendente | |
 | **Fase 8 — Credenciais complementares** | | | | |
-| 28 | Reset de credenciais de encarregado, professor e secretário | 4, 5 (a 2B-2 e a 2B-4 já estão feitas) | Parcial | 152 (back) · 55 (front) |
+| 28 ✅ | Reset de credenciais de encarregado, professor e secretário | 4, 5 (a 2B-2 e a 2B-4 já estão feitas) | Implementada ✅ (tela do encarregado conferida em 2026-12-29) | 152 (back) · 55 (front) |
 | **Fase 9 — Ferramentas de trabalho** | | | | |
 | 29 ✅ | Documentação de trabalho para o Claude (`CLAUDE.md` do back-end e do front-end) e correção do erro da página de assinatura | — (29-1 acompanha a 2B-5) | Implementado ✅ | 145 (back) · 49 (front) |
 
@@ -671,11 +671,11 @@ O módulo **Comunidade** e seus recursos ficam no `Plano de Atualizações 2.md`
 - **Mecanismo de histórico:** cada período da Gestão Acadêmica guarda seu **limite** (o contratado mais os excedentes pagos). Assim o módulo sabe **quantos estudantes poderiam ser cadastrados em um contrato anterior**: o limite do contrato anterior vem como valor sugerido na renovação e fica visível à academia e ao FPP. Um limite novo não pode ser menor que o número de estudantes ativos já cadastrados (sugestão).
 
 **Excedente: cadastrar mais estudantes com contrato em curso** *(regra atual desde 2026-12-27, Partes 39, 41 e 47 do Plano 2)*
-- A academia define o **excedente** (E: quantos estudantes a mais quer cadastrar). Ele aumenta o **limite da Gestão Acadêmica** paga em curso.
-- **Na Gestão Acadêmica só se cobra o que passar de 1.000** (os primeiros 1.000 são o valor fixo mensal): `máx(0, novo limite − máx(limite atual, 1.000)) × preço unitário congelado × meses que faltam`. De 600 para 800 não paga; de 600 para 1.200 paga 200; de 1.500 para 1.700 paga 200.
-- **Finanças, Facturação e Serviços** pagam, ao preço unitário congelado de cada período e pelos meses que faltam dele, **cada estudante que ainda não cobrem**: `máx(0, novo limite − cobertura atual)`. Módulo terminado não paga.
+- A academia define o **excedente** (E: quantos estudantes a mais quer cadastrar). Ele aumenta o **limite da Gestão Acadêmica** paga em curso **e o das renovações já pagas** (cada período fica com o maior entre o limite dele e o novo; decidido em 2026-12-28).
+- **Na Gestão Acadêmica só se cobra o que passar de 1.000** (os primeiros 1.000 são o valor fixo mensal): por período de Gestão, `máx(0, novo limite − máx(limite desse período, 1.000)) × preço unitário congelado dele × meses dele que faltam`. De 600 para 800 não paga; de 600 para 1.200 paga 200; de 1.500 para 1.700 paga 200.
+- **Finanças, Facturação e Serviços** pagam, ao preço unitário congelado de cada período e pelos meses que faltam dele, **cada estudante que ainda não cobrem**: `máx(0, novo limite − cobertura atual)`, intervalo a intervalo (um acréscimo pago por uma renovação futura só cobre a partir da data dela). Módulo terminado não paga.
 - **Meses que faltam** = dias restantes do período ÷ 30, arredondando para cima (mês comercial).
-- Uma **única cobrança**, com uma linha por módulo; o limite só sobe depois de **todo o pagamento** confirmado (pelo provedor ou marcado como pago manualmente, Parte 11). Se o total for **0 Kz**, o limite sobe na hora, sem pedido de pagamento, com registo de quem pediu.
+- Uma **única cobrança**, com uma linha por módulo e período; o limite só sobe depois de **todo o pagamento** confirmado (pelo provedor ou marcado como pago manualmente, Parte 11). Se o total for **0 Kz**, o limite sobe na hora, sem pedido de pagamento, com registo de quem pediu.
 - Com a Gestão Acadêmica paga sem período em curso não há excedente: é preciso contratar um plano novo (Parte 10).
 
 **Exemplos**
@@ -919,20 +919,20 @@ O catálogo completo de eventos está no **Anexo A**.
 **Regras**
 - **Disparo pós-commit com chave de idempotência** (evento + canal + destinatário). **Não** usar Projection: um `rebuild` reenviaria tudo.
 - **Disparar no handler, não só pelo ledger:** algumas decisões não geram evento (ex.: reprovação de solicitação de status acadêmico faz `UPDATE` direto na projeção).
-- **Migration de comunicação:** a tabela só aceita `enviado_por_tipo` `admin`/`academia`, `status` `enviada`/`falhou` e `destinatario` de 20 caracteres. Faltam o tipo `sistema`, o **canal**, o destinatário de e-mail, o **número de segmentos**, o **custo** e estados de fila.
+- **Migration de comunicação:** a tabela só aceita `enviado_por_tipo` `admin`/`academia`, `status` `enviada`/`falhou` e `destinatario` de 20 caracteres. Faltam o tipo `sistema`, o **canal**, o destinatário de e-mail, o **custo** e estados de fila.
 - **Contato:** sempre pela regra única da Parte 5 (escolar → encarregado).
 - **SMS Spuri = lista fechada** em código (Parte 22); todo o resto é **SMS Academia**.
 - **SMS Academia, configurado por academia:** liga/desliga **cada evento** (**nasce desligado**; os marcados ✱ no anexo são só recomendação); destinatário (estudante ou encarregado; no escolar o telefone do encarregado é obrigatório e o do estudante é opcional); modo **imediato ou resumo** (notas e faltas); **teto diário** e **limite por destinatário**; mensagens de até **160 caracteres**.
 - **Módulo:** a configuração de notificações da academia e o **SMS Academia** só funcionam com o módulo **Comunicação** ativo (ativo = com cota de SMS, Parte 23). As notificações do sistema (segurança, credenciais) e os e-mails automáticos pagos pelo Spuri **não** dependem de módulo (interpretação adotada).
-- **Sem cota de SMS**, o sistema usa o e-mail como alternativa e avisa a academia por e-mail (evento 14, Parte 23).
+- **Sem cota de SMS** (ou sem saldo no provedor), o SMS não sai; usa-se o e-mail quando o evento já o permite, e a academia é avisada por e-mail da cota (evento 14, Parte 23).
 - **Resumos** (diário/semanal) exigem um **executor de tarefas agendadas** que nunca roda a mesma tarefa duas vezes (mesmo com mais de uma instância ou reinício). Esse executor é reaproveitado na Parte 27.
 - **Limitadores de requisição:** os "no-op" antigos já foram removidos (Tarefa 123), mas **login e e-mail seguem sem limite** (risco D1 declarado). **Antes de ligar qualquer SMS por rota pública** (recuperação de senha, verificação de telefone, reenvio de 2FA), implementar limitadores reais por rota e por destinatário.
-- **Histórico** de toda notificação: quem/o quê, canal, destinatário, estado, segmentos, custo. A academia vê só as suas. Histórico, agendamentos e regras automáticas ficam em tabelas (CRUD, Parte 2B, regra 17).
+- **Histórico** de toda notificação: quem/o quê, canal, destinatário, estado, custo. A academia vê só as suas. Histórico, agendamentos e regras automáticas ficam em tabelas (CRUD, Parte 2B, regra 17).
 - **Persistência da comunicação (2B):** esta Parte converte `RemetenteComunicacao` e `MensagemComunicacao` para CRUD (regra 17) junto da migration de comunicação, porque ela já reescreve a tabela e os handlers. A tarefa atualiza `politica_eventsourcing.go` (a entrega desses tipos passa a ser a Parte 21) e tira os dois agregados e seus eventos da whitelist.
 
 **Entregas**
-- [x] Envio de SMS com GoSMS/Ziett e fallback; histórico básico (Tarefa 93)
-- [x] ✅ Migration de comunicação (tipo `sistema`, canal, e-mail, segmentos, custo, estados); remetente e mensagens passam a CRUD (2B) (Tarefa 160)
+- [x] Envio de SMS com GoSMS/Ziett e fallback; histórico básico (Tarefa 93). **Desde 2026-12-28 só a GoSMS** (a Ziett não tem rota de saldo; Parte 23)
+- [x] ✅ Migration de comunicação (tipo `sistema`, canal, e-mail, custo, estados); remetente e mensagens passam a CRUD (2B) (Tarefa 160)
 - [x] ✅ Disparo pós-commit com chave de idempotência e fila (Tarefa 160)
 - [x] ✅ Lista fechada de SMS do Spuri em código (Tarefa 160)
 - [x] ✅ Configuração por academia (liga/desliga por evento, destinatário, modo, tetos, 160 caracteres, alternativa por e-mail) (Tarefa 160). A cota que libera o SMS é da Parte 23; sem ela não sai SMS Academia
@@ -947,7 +947,7 @@ O catálogo completo de eventos está no **Anexo A**.
 
 **Estado:** Implementada ✅ (Tarefa 161 no back-end; 66 no front-end). O login suspeito foi **descartado** (2026-12-28) e não conta como pendência · **Depende de:** 21, 2B (2B-2 e 2B-4, já feitas)
 
-Eventos **1 a 14** do Anexo A. Rodam por e-mail; o SMS é pago pelo Spuri **só** nesta lista fechada:
+Eventos **1 a 14** do Anexo A. Rodam por e-mail; o SMS é pago pelo Spuri **só** nesta lista fechada e **exige saldo no provedor** (Parte 23):
 
 | Evento | Quando o SMS sai |
 |---|---|
@@ -987,21 +987,24 @@ Eventos **1 a 14** do Anexo A. Rodam por e-mail; o SMS é pago pelo Spuri **só*
 
 **Regras**
 - **Pacotes** no catálogo do código (Parte 9): SMS Básico (1.000), SMS Start (10.000), SMS Pro (30.000), SMS Pro Max (50.000) e SMS Ultra (500.000). Preço = quantidade × preço por SMS.
-- **Vale para as academias e para o Spuri** (2026-12-28). Cada um tem a sua cota. A academia paga pelo provedor (Parte 10) ou por pagamento manual (Parte 11); o Spuri paga o fornecedor fora do sistema e o **FPP regista** o pacote, com motivo e código por e-mail.
-- **Cada SMS consome 1 por segmento** (mensagem longa conta mais de 1). A reserva é atómica; o SMS que não sai devolve a cota. A cota é uma tabela (regra 17), com extrato.
+- **Só as academias compram pacotes.** Pagam pelo provedor (Parte 10) ou por pagamento manual (Parte 11).
+- **A unidade é o SMS** (decidido em 2026-12-28): 1 por mensagem e por destinatário, seja qual for o tamanho. Não há cálculo de segmentos; `parts` e `total_pdus` do provedor não descontam.
+- **Todo SMS pago pelo Spuri exige saldo** (decidido em 2026-12-28): os sistemáticos (segurança, verificação, recuperação, 2FA, credenciais, avisos) e os escritos por administradores. Sem saldo, não sai; não há envio "sem bloqueio" nem excedente (os movimentos antigos continuam legíveis). Usa-se o e-mail quando o evento já o permite; **credenciais não entregues ficam pendentes para reenvio**; a tela diz que o SMS não foi enviado, sem detalhes internos; nas rotas públicas a resposta não revela se a conta existe. Dois envios simultâneos não gastam o mesmo saldo. A rota de teste da Ziett fica desativada enquanto a Ziett não tiver rota de saldo.
+- **O saldo vem do provedor** (GoSMS: `GET /v1/credits` e `GET /v1/recharges`). A conta é uma só: **disponível do Spuri = `available_sms` − soma do que as academias ainda não usaram**. A academia continua com o que comprou menos o que enviou, e o envio dela também exige saldo no provedor. Se a consulta falhar, vale a última leitura menos os envios feitos depois; sem leitura, não se envia. Se a conta vier com `postpaid: true`, o envio para e o FPP é avisado, até haver decisão. O registo manual de pacotes do Spuri foi retirado.
+- **GoSMS é o provedor padrão.** A Ziett não tem rota de saldo na documentação oficial: não é alternativa automática nem pode ser escolhida.
 - **Cota esgotada:** a academia não envia e o módulo Comunicação fica desativado (a consulta continua). Pagar um pacote reativa.
-- **Spuri sem cota:** o SMS escrito por um administrador é recusado; os de **segurança e credenciais saem na mesma** e ficam registados como excedente (escolha da implementação: bloqueá-los trancaria utilizadores fora da conta).
 - **Comprar exige Gestão Acadêmica paga** (Parte 39 do Plano 2).
-- **Evento 14:** só e-mail, ao chegar a 10% do total creditado desde a última vez que zerou, e ao zerar.
-- **Dinheiro:** os preços são os do **Intelize**. A academia paga ao Spuri; o Spuri paga ao Intelize fora do sistema.
+- **Evento 14:** só e-mail. Academia: ao chegar a 10% do total creditado desde a última vez que zerou, e ao zerar. FPP: quando o disponível do Spuri chega a 10% do que havia depois do último carregamento, quando zera, e quando as academias têm mais SMS por usar do que o saldo no provedor.
+- **Dinheiro:** os preços são os do **Intelize**. A academia paga ao Spuri; o Spuri carrega a conta no provedor fora do sistema.
 
 **Entregas**
-- [x] ✅ Cota por academia e do Spuri, com decremento atômico (Tarefa 164)
+- [x] ✅ Cota por academia, com decremento atômico (Tarefa 164)
 - [x] ✅ Compra de pacote (provedor, pagamento manual e atribuição manual) somando à cota uma só vez (Tarefa 164)
 - [x] ✅ Módulo Comunicação desativa ao zerar e reativa com novo pacote (Tarefa 164)
 - [x] ✅ Evento 14 por e-mail (Tarefa 164)
-- [x] ✅ Front-end: ver a cota, comprar pacote, extrato e cota do Spuri (Tarefa 69 do front-end)
-- [x] ✅ Documentação da API (15.0.0)
+- [x] ✅ Front-end: ver a cota, comprar pacote e extrato (Tarefa 69 do front-end)
+- [x] ✅ Correções de 2026-12-28: saldo obrigatório para todo SMS, saldo lido no provedor, unidade por SMS, GoSMS padrão, credenciais não entregues pendentes, tela do FPP e avisos; testes com provedor simulado (migration 171)
+- [x] ✅ Documentação da API (16.0.0)
 
 ---
 
@@ -1052,11 +1055,9 @@ Eventos **30 a 40** do Anexo A.
 
 ---
 
-### Parte 26 — SMS manual da academia (individual, coletivo e citação)
+### Parte 26 — SMS manual da academia (individual, coletivo e citação) ✅
 
-**Estado:** Parcial · **Depende de:** 9, 17, 19
-
-**Já existe:** envio de um SMS para um número (evento 41 do anexo), sem usuário, filtro, citação, créditos nem módulo.
+**Estado:** Implementado ✅ em 2026-12-29 (Tarefa 167 no back-end, 72 no front-end) · **Depende de:** 9, 17, 19
 
 **Regras**
 - **Quem envia:** academia e secretário (professor não, a confirmar). Exige o módulo Comunicação ativo (com cota de SMS, Parte 23); cada SMS enviado consome a cota.
@@ -1067,14 +1068,23 @@ Eventos **30 a 40** do Anexo A.
 - **Citação de usuário:** o remetente insere no texto uma citação ("Bom dia [usuario.nome]...") e o back-end troca pelo **primeiro nome**, sempre. Duas formas: o **próprio destinatário** (padrão no coletivo) ou **um usuário específico** escolhido na tela. O citado precisa ser vinculado à mesma academia. A troca ocorre **no envio**; se não der para resolver, aquele SMS **não sai** e fica como falha com motivo (nunca sai "[usuario.nome]" cru). O limite de tamanho conta **depois** da troca.
 - **Controle:** **prévia** (destinatários, SMS, texto resolvido) e confirmação explícita; limite diário; fila; histórico completo.
 
+**Adotado em 2026-12-29** (onde o texto dizia "sugestão" ou "a confirmar", e onde não dizia)
+- Professor não envia; academia e secretário com a permissão de enviar comunicação.
+- O grupo do 4º ano é filtrado pelo mesmo seletor de "turma ou grupo".
+- "Em atraso" = tem mensalidade por pagar de um mês anterior ao atual.
+- 160 caracteres, contados depois de trocar o nome; acima disso aquele SMS não sai e é listado.
+- O limite diário é o teto da configuração de notificações da academia, partilhado com os automáticos.
+- Um filtro que não se aplica a um tipo exclui esse tipo (por exemplo, "curso" não devolve secretários).
+- Sem cota ou acima do limite diário, o envio inteiro é recusado (nada sai pela metade).
+
 **Entregas**
 - [x] Envio de um SMS por número (Tarefa 93)
-- [ ] Envio individual por usuário e coletivo por filtros
-- [ ] Regra de contato aplicada e deduplicação
-- [ ] Citação de usuário
-- [ ] Prévia, créditos, módulo e limites
-- [ ] Front-end: envio, filtros, editor com citação, prévia e histórico
-- [ ] Documentação da API atualizada
+- [x] Envio individual por usuário e coletivo por filtros
+- [x] Regra de contato aplicada e deduplicação
+- [x] Citação de usuário
+- [x] Prévia, créditos, módulo e limites
+- [x] Front-end: envio, filtros, editor com citação, prévia e histórico
+- [x] Documentação da API atualizada (16.0.0)
 
 ---
 
@@ -1115,9 +1125,9 @@ Usa o executor de tarefas agendadas da Parte 21. **Nunca envia duas vezes.**
 
 # Fase 8 — Credenciais complementares
 
-### Parte 28 — Reset de credenciais de encarregado, professor e secretário
+### Parte 28 — Reset de credenciais de encarregado, professor e secretário ✅
 
-**Estado:** Parcial (Tarefa 152 no back-end e 55 no front-end: tudo, menos a **tela do encarregado**, que vem na Parte 15 do Plano 2) · **Depende de:** 4, 5, 2B (2B-2 e 2B-4, já feitas) — liberada
+**Estado:** Implementado ✅ (Tarefa 152 no back-end e 55 no front-end; a tela do encarregado, da Parte 15 do Plano 2, conferida em 2026-12-29) · **Depende de:** 4, 5, 2B (2B-2 e 2B-4, já feitas) — liberada
 
 Vem depois da Parte 5 (implementada), que trata só do reset do **estudante**. Esta parte estende o mesmo mecanismo aos outros três perfis.
 
@@ -1142,7 +1152,7 @@ Vem depois da Parte 5 (implementada), que trata só do reset do **estudante**. E
 - [x] Reset/reenvio para encarregado, professor e secretário, reaproveitando o mecanismo do estudante (Tarefa 152)
 - [x] Regras de quem pode resetar cada perfil (inclusive o encarregado de várias academias) (Tarefa 152)
 - [x] Testes por perfil, por papel de quem reseta e por falha de envio (`ReenvioContas01…13`, Tarefa 152)
-- [ ] Front-end: botão de reset nas telas desses perfis (feito em **professores** e **secretários**, Tarefa 55; falta a tela do **encarregado**, Parte 15 do Plano 2)
+- [x] Front-end: botão de reset nas telas desses perfis (professores e secretários, Tarefa 55; encarregado na lista, para credenciais pendentes, e no detalhe, em `/estudantes/encarregados`, Parte 15 do Plano 2)
 - [x] Documentação da API atualizada (7.6.0)
 
 **Resultado (Tarefa 152, 2026-12-19) e desvios do texto acima**

@@ -186,6 +186,15 @@ func EnviarMensagemComunicacao(c *gin.Context) {
 			utils.RespondWithErrorData(c, http.StatusConflict, err.Error(), err, gin.H{"code": "cota_sms_insuficiente"})
 			return
 		}
+		// Sem saldo no provedor: só o administrador sabe porquê.
+		if errors.Is(err, notificacoes.ErrSemSaldoSMS) {
+			if userType == "admin" {
+				utils.RespondWithErrorData(c, http.StatusConflict, "o SMS não foi enviado: o saldo de SMS do Spuri não chega", err, gin.H{"code": "saldo_sms_insuficiente"})
+				return
+			}
+			utils.RespondWithError(c, http.StatusServiceUnavailable, "o SMS não foi enviado: o envio está indisponível neste momento", err)
+			return
+		}
 		// A configuração do provedor é assunto da administração: os outros perfis
 		// não recebem esse detalhe.
 		if errors.Is(err, apoio.ErrProvedorPadraoNaoConfigurado) && userType != "admin" {
@@ -289,8 +298,12 @@ func DefinirProvedorPadraoComunicacao(c *gin.Context) {
 		return
 	}
 	provedor := strings.ToUpper(strings.TrimSpace(req.ProvedorPadrao))
-	if provedor != notificacoes.ProvedorGoSMS && provedor != notificacoes.ProvedorZiett {
-		utils.RespondWithValidationError(c, fmt.Errorf("provedor_padrao deve ser GOSMS ou ZIETT"))
+	if provedor == notificacoes.ProvedorZiett {
+		utils.RespondWithValidationError(c, fmt.Errorf("a Ziett não tem consulta de saldo, por isso não pode ser o provedor padrão"))
+		return
+	}
+	if provedor != notificacoes.ProvedorGoSMS {
+		utils.RespondWithValidationError(c, fmt.Errorf("provedor_padrao deve ser GOSMS"))
 		return
 	}
 	userID, exists := middleware.GetUserID(c)

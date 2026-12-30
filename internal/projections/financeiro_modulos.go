@@ -67,6 +67,8 @@ func (p *FinanceiroProjection) moduloExcedenteAplicado(e db.Event) error {
 		MesesRestantes int     `json:"meses_restantes"`
 		Valor          float64 `json:"valor"`
 		CobrancaID     string  `json:"cobranca_id"`
+		ValeDesde      string  `json:"vale_desde"`
+		ValeAte        string  `json:"vale_ate"`
 	}
 	if err := json.Unmarshal(e.Payload, &in); err != nil {
 		return err
@@ -79,22 +81,38 @@ func (p *FinanceiroProjection) moduloExcedenteAplicado(e db.Event) error {
 	if id, err := uuid.Parse(in.CobrancaID); err == nil {
 		cobranca = id
 	}
+	// Parte 41: intervalo em que o acréscimo vale (vazio = período inteiro).
+	instante := func(v string) (any, error) {
+		if v == "" {
+			return nil, nil
+		}
+		return time.Parse(time.RFC3339Nano, v)
+	}
+	desde, errDesde := instante(in.ValeDesde)
+	ate, errAte := instante(in.ValeAte)
+	if errDesde != nil || errAte != nil {
+		return fmt.Errorf("evento ModuloExcedenteAplicado inválido: intervalo")
+	}
 	tx, err := p.client.BeginTx(context.Background())
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 	if _, err = tx.Exec(`
-		INSERT INTO modulos_excedentes (id, periodo_id, codigo_academia, modulo, quantidade, meses_restantes, valor, cobranca_id, aplicado_em, last_event_id)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING`,
-		e.AggregateID, periodo, in.CodigoAcademia, in.Modulo, in.Quantidade, in.MesesRestantes, in.Valor, cobranca, e.OccurredAt, e.EventID); err != nil {
+		INSERT INTO modulos_excedentes (id, periodo_id, codigo_academia, modulo, quantidade, meses_restantes, valor, cobranca_id, aplicado_em, last_event_id,
+			vale_desde, vale_ate)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
+		e.AggregateID, periodo, in.CodigoAcademia, in.Modulo, in.Quantidade, in.MesesRestantes, in.Valor, cobranca, e.OccurredAt, e.EventID,
+		desde, ate); err != nil {
 		return err
 	}
-	// O limite é RECALCULADO (contratado + soma dos excedentes), nunca somado
-	// às cegas: reaplicar o evento não aumenta o limite duas vezes.
+	// O limite é RECALCULADO (contratado + soma dos excedentes sem intervalo),
+	// nunca somado às cegas: reaplicar o evento não aumenta o limite duas
+	// vezes. Os acréscimos com intervalo somam-se na leitura, pela data.
 	if _, err = tx.Exec(`
 		UPDATE modulos_periodos
-		SET limite = limite_contratado + COALESCE((SELECT SUM(quantidade) FROM modulos_excedentes WHERE periodo_id = $1), 0)
+		SET limite = limite_contratado + COALESCE((SELECT SUM(quantidade) FROM modulos_excedentes
+			WHERE periodo_id = $1 AND vale_desde IS NULL AND vale_ate IS NULL), 0)
 		WHERE id = $1`, periodo); err != nil {
 		return err
 	}

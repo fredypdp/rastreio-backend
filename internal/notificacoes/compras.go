@@ -139,7 +139,7 @@ func (f *facto) oQueFoiComprado() (string, error) {
 		if err := json.Unmarshal(p.Cotacao, &c); err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("Excedente de %d estudante(s): o limite passa de %d para %d", c.Quantidade, c.LimiteAtual, c.LimiteNovo), nil
+		return descreverExcedente(c), nil
 	}
 	var c modulos.Cotacao
 	if err := json.Unmarshal(p.Cotacao, &c); err != nil {
@@ -155,9 +155,37 @@ func (f *facto) oQueFoiComprado() (string, error) {
 		texto += fmt.Sprintf(", limite de %d estudantes", p.Limite.Int64)
 	}
 	for _, d := range c.Diferencas {
-		texto += fmt.Sprintf("; inclui +%d estudante(s) em %s", d.Quantidade, nomeDoModulo(d.Modulo))
+		texto += "; inclui " + descreverDiferenca(d)
 	}
 	return texto, nil
+}
+
+func descreverExcedente(c modulos.CotacaoExcedente) string {
+	texto := fmt.Sprintf("Excedente de %d estudante(s): o limite passa de %d para %d", c.Quantidade, c.LimiteAtual, c.LimiteNovo)
+	gestoes := 0
+	for _, l := range c.Linhas {
+		if l.Modulo == modulos.GestaoAcademica {
+			gestoes++
+		}
+	}
+	// Parte 41: o excedente vale também para as renovações já pagas.
+	if gestoes > 1 {
+		texto += ", também nas renovações já pagas"
+	}
+	return texto
+}
+
+// descreverDiferenca diz a cobertura acrescentada a um módulo e, quando não é o
+// período inteiro, o intervalo: o mesmo módulo pode vir em mais de uma linha.
+func descreverDiferenca(d modulos.LinhaExcedente) string {
+	texto := fmt.Sprintf("+%d estudante(s) em %s", d.Quantidade, nomeDoModulo(d.Modulo))
+	if d.ValeDesde != nil {
+		texto += " a partir de " + d.ValeDesde.In(fusoLuanda).Format("02/01/2006")
+	}
+	if d.ValeAte != nil {
+		texto += " até " + d.ValeAte.In(fusoLuanda).Format("02/01/2006")
+	}
+	return texto
 }
 
 func nomeDoModulo(id string) string {

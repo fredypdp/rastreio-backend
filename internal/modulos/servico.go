@@ -49,6 +49,9 @@ type Periodo struct {
 	Valor            float64    `db:"valor" json:"valor"`
 	CobrancaID       *uuid.UUID `db:"cobranca_id" json:"cobranca_id,omitempty"`
 	CanceladoEm      *time.Time `db:"cancelado_em" json:"cancelado_em,omitempty"`
+	// Acrescimos são os aumentos com data; Limite já os conta na data de hoje
+	// (ou no início do período, se ainda não começou).
+	Acrescimos []Acrescimo `db:"-" json:"acrescimos,omitempty"`
 }
 
 // Vigente: período não cancelado em que agora cai entre início e fim.
@@ -157,6 +160,9 @@ func (s *Servico) PeriodosDaAcademia(ctx context.Context, codigo string) ([]Peri
 	if out == nil {
 		out = []Periodo{}
 	}
+	if err == nil {
+		err = s.aplicarAcrescimos(ctx, codigo, out)
+	}
 	return out, err
 }
 
@@ -255,6 +261,9 @@ func (s *Servico) Estado(ctx context.Context, codigo, modulo string) (EstadoModu
 	// que o módulo já foi usado (situação "consulta" em vez de "oculto").
 	var ps []Periodo
 	if err := s.dbx().SelectContext(ctx, &ps, `SELECT `+colunasPeriodo+` FROM modulos_periodos WHERE codigo_academia = $1 AND modulo = $2`, codigo, modulo); err != nil {
+		return EstadoModulo{}, err
+	}
+	if err := s.aplicarAcrescimos(ctx, codigo, ps); err != nil {
 		return EstadoModulo{}, err
 	}
 	est := estadoDe(modulo, ps, agora)
@@ -762,12 +771,55 @@ func (s *Servico) EmDemonstracao(ctx context.Context, codigo string) (bool, erro
 
 // ─────────────────────────────── excedente ───────────────────────────────────
 
+// acrescimosDaAcademia lê os aumentos com data, por período.
+func (s *Servico) acrescimosDaAcademia(ctx context.Context, codigo string) (map[uuid.UUID][]Acrescimo, error) {
+	var linhas []struct {
+		PeriodoID uuid.UUID `db:"periodo_id"`
+		Acrescimo
+	}
+	if err := s.dbx().SelectContext(ctx, &linhas, `SELECT periodo_id, quantidade, vale_desde, vale_ate FROM modulos_excedentes
+		WHERE codigo_academia = $1 AND (vale_desde IS NOT NULL OR vale_ate IS NOT NULL) ORDER BY periodo_id, vale_desde NULLS FIRST`, codigo); err != nil {
+		return nil, err
+	}
+	out := map[uuid.UUID][]Acrescimo{}
+	for _, l := range linhas {
+		out[l.PeriodoID] = append(out[l.PeriodoID], l.Acrescimo)
+	}
+	return out, nil
+}
+
+// aplicarAcrescimos soma a cada período a cobertura com data que vale agora.
+func (s *Servico) aplicarAcrescimos(ctx context.Context, codigo string, ps []Periodo) error {
+	if len(ps) == 0 {
+		return nil
+	}
+	acrescimos, err := s.acrescimosDaAcademia(ctx, codigo)
+	if err != nil {
+		return err
+	}
+	agora := s.agora()
+	for i := range ps {
+		ps[i].Acrescimos = acrescimos[ps[i].ID]
+		t := maisTarde(agora, ps[i].Inicio)
+		for _, a := range ps[i].Acrescimos {
+			if a.ValeEm(t) {
+				ps[i].Limite += a.Quantidade
+			}
+		}
+	}
+	return nil
+}
+
 // PeriodosPagos devolve os períodos PAGOS ainda não terminados (em curso e os
 // já renovados para depois).
 func (s *Servico) PeriodosPagos(ctx context.Context, codigo string) ([]PeriodoEmCurso, error) {
 	var ps []Periodo
 	if err := s.dbx().SelectContext(ctx, &ps, `SELECT `+colunasPeriodo+` FROM modulos_periodos
 		WHERE codigo_academia = $1 AND cancelado_em IS NULL AND origem <> 'demonstracao' AND fim > $2 ORDER BY modulo, inicio`, codigo, s.agora()); err != nil {
+		return nil, err
+	}
+	acrescimos, err := s.acrescimosDaAcademia(ctx, codigo)
+	if err != nil {
 		return nil, err
 	}
 	out := make([]PeriodoEmCurso, 0, len(ps))
@@ -777,7 +829,7 @@ func (s *Servico) PeriodosPagos(ctx context.Context, codigo string) ([]PeriodoEm
 			u = *p.PrecoUnitario
 		}
 		out = append(out, PeriodoEmCurso{ID: p.ID, Modulo: p.Modulo, Plano: p.Plano, Origem: p.Origem, Inicio: p.Inicio, Fim: p.Fim,
-			Limite: p.Limite, PrecoUnitario: u})
+			Limite: p.Limite, PrecoUnitario: u, Acrescimos: acrescimos[p.ID]})
 	}
 	return out, nil
 }
@@ -798,6 +850,14 @@ func idLinhaExcedente(chave string, l LinhaExcedente) uuid.UUID {
 	alvo := l.Modulo
 	if l.PeriodoID != "" {
 		alvo += "|" + l.PeriodoID
+	}
+	// Um período pode levar mais de um intervalo na mesma cobrança.
+	for _, t := range []*time.Time{l.ValeDesde, l.ValeAte} {
+		if t != nil {
+			alvo += "|" + t.UTC().Format(time.RFC3339Nano)
+		} else if l.ValeDesde != nil || l.ValeAte != nil {
+			alvo += "|-"
+		}
 	}
 	return IDPeriodo("excedente|"+chave, alvo)
 }
@@ -846,6 +906,12 @@ func (s *Servico) AplicarExcedente(ctx context.Context, codigo, chave string, co
 				"quantidade": l.Quantidade, "meses_restantes": l.MesesRestantes, "valor": l.Valor}
 			if cobrancaID != nil {
 				payload["cobranca_id"] = cobrancaID.String()
+			}
+			if l.ValeDesde != nil {
+				payload["vale_desde"] = l.ValeDesde.UTC().Format(time.RFC3339Nano)
+			}
+			if l.ValeAte != nil {
+				payload["vale_ate"] = l.ValeAte.UTC().Format(time.RFC3339Nano)
 			}
 			if e := s.gravar(ctx, id, aggregates.ModuloExcedenteAplicado, payload, autorID, autorTipo, ip); e != nil {
 				return e

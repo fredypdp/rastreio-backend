@@ -81,17 +81,12 @@ func enviarSMS(ctx context.Context, c *gin.Context, ator AtorComunicacao, destin
 
 	client := GetDbClient(c)
 	msgID := uuid.New()
-	// Parte 23: a mensagem escrita por alguém reserva a cota ANTES de sair (a
-	// academia a sua, o administrador a do Spuri). As credenciais (historico)
-	// nunca são bloqueadas: consomem a do Spuri depois de sair.
-	dono, reservada := ator.CodigoAcademia, historico == ""
-	if pagador == notificacoes.PagadorSpuri {
-		dono = cotasms.DonoSpuri
-	}
-	segmentos := notificacoes.Segmentos(conteudo)
+	// Parte 23: a mensagem paga pela academia desconta um SMS da cota dela antes
+	// de sair; todas exigem ainda saldo no provedor (conferido em EnviarSMS).
+	dono, reservada := ator.CodigoAcademia, pagador == notificacoes.PagadorAcademia
 	if reservada {
 		if err := comCota(ctx, client, func(tx *sqlx.Tx) error {
-			ok, err := cotasms.Consumir(ctx, tx, dono, segmentos, msgID.String())
+			ok, err := cotasms.Consumir(ctx, tx, dono, 1, msgID.String())
 			if err == nil && !ok {
 				return notificacoes.ErrSemCotaSMS
 			}
@@ -100,20 +95,13 @@ func enviarSMS(ctx context.Context, c *gin.Context, ator AtorComunicacao, destin
 			return nil, err
 		}
 	}
-	res, err := notificacoes.EnviarSMS(ctx, client, destinatario, conteudo)
-	if err != nil || !res.Enviada() {
-		if reservada {
-			if e := comCota(context.WithoutCancel(ctx), client, func(tx *sqlx.Tx) error {
-				return cotasms.Devolver(ctx, tx, dono, msgID.String())
-			}); e != nil {
-				log.Printf("[comunicacao] cota não devolvida (mensagem %s): %v", msgID, e)
-			}
-		}
-	} else if !reservada {
-		if e := comCota(context.WithoutCancel(ctx), client, func(tx *sqlx.Tx) error {
-			return cotasms.ConsumirSemBloqueio(ctx, tx, cotasms.DonoSpuri, segmentos, msgID.String())
+	res, err := notificacoes.EnviarSMS(ctx, client, notificacoes.Pagamento{Pagador: pagador, CodigoAcademia: ator.CodigoAcademia}, destinatario, conteudo)
+	if reservada && (err != nil || !res.Enviada()) {
+		semCancelar := context.WithoutCancel(ctx)
+		if e := comCota(semCancelar, client, func(tx *sqlx.Tx) error {
+			return cotasms.Devolver(semCancelar, tx, dono, msgID.String())
 		}); e != nil {
-			log.Printf("[comunicacao] cota do Spuri não acertada (mensagem %s): %v", msgID, e)
+			log.Printf("[comunicacao] cota não devolvida (mensagem %s): %v", msgID, e)
 		}
 	}
 	notificacoes.Para(client).Acordar()
@@ -148,12 +136,12 @@ func enviarSMS(ctx context.Context, c *gin.Context, ator AtorComunicacao, destin
 			INSERT INTO projection_mensagens_comunicacao
 			       (id, canal, destinatario, assunto, conteudo, provedor_tentado_1, provedor_tentado_2, provedor_utilizado,
 			        status, mensagem_externa_id, detalhes_tentativas, enviado_por, enviado_por_tipo, codigo_academia,
-			        pagador, segmentos, enviado_em, created_at, updated_at)
-			VALUES ($1,'sms',$2,$3,$4,$5,$6,$7,$8::varchar,$9,$10::jsonb,$11,$12,$13,$14,$15,
-			        CASE WHEN $8::varchar = 'enviada' THEN now() END,$16,$16)`,
+			        pagador, enviado_em, created_at, updated_at)
+			VALUES ($1,'sms',$2,$3,$4,$5,$6,$7,$8::varchar,$9,$10::jsonb,$11,$12,$13,$14,
+			        CASE WHEN $8::varchar = 'enviada' THEN now() END,$15,$15)`,
 			msg.ID, destinatario, nulo(assunto), guardado, nulo(res.ProvedorPadrao), nulo(res.ProvedorTentado2),
 			nulo(res.ProvedorUtilizado), msg.Status, nulo(res.ExternalID), string(detalhes), ator.ID, ator.Tipo,
-			nulo(ator.CodigoAcademia), pagador, notificacoes.Segmentos(conteudo), msg.CreatedAt); err != nil {
+			nulo(ator.CodigoAcademia), pagador, msg.CreatedAt); err != nil {
 			return fmt.Errorf("registar mensagem: %w", err)
 		}
 		return aud.Registrar(ctx, db.EntradaAuditoria{

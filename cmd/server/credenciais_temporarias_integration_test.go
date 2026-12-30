@@ -299,6 +299,11 @@ func TestCredenciaisTemporarias03FalhaDeSMSNaoDesfazACriacao(t *testing.T) {
 	if n := estudanteCount(t, fx, "Estudante Sms Falha"); n != 1 {
 		t.Fatalf("a conta devia existir apesar da falha de SMS; encontrei %d", n)
 	}
+	// Parte 23: o que não foi entregue fica pendente para reenvio (estudante e encarregado).
+	if n := contar(t, fx, `SELECT COUNT(*) FROM credenciais_envio_pendente
+		WHERE codigo_conta = $1 AND motivo = 'envio_falhou' AND enviado_em IS NULL`, codigoEstudante(respFalha)); n != 1 {
+		t.Fatalf("faltou a pendência do estudante: %d", n)
+	}
 }
 
 func TestCredenciaisTemporarias04ForaDeProducaoNaoEnviaNemRegistaMensagem(t *testing.T) {

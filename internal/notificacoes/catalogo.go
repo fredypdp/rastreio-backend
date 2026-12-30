@@ -5,7 +5,6 @@ package notificacoes
 
 import (
 	"strings"
-	"unicode/utf16"
 )
 
 // Evento é o número do evento no Anexo A do Plano 1.
@@ -42,6 +41,7 @@ const (
 	EvServicoSolicitado   Evento = 38
 	EvDecisaoServico      Evento = 39
 	EvServicoVinculado    Evento = 40
+	EvComunicado          Evento = 41 // SMS escrito pela academia (Parte 26)
 )
 
 // smsSpuri é a LISTA FECHADA dos eventos cujo SMS é pago pelo Spuri (Parte 22).
@@ -82,38 +82,6 @@ func eventoConfiguravel(e Evento) (EventoConfiguravel, bool) {
 		}
 	}
 	return EventoConfiguravel{}, false
-}
-
-// gsm7 é o alfabeto básico do SMS (GSM 03.38); extensao conta 2 caracteres.
-const (
-	gsm7     = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"
-	extensao = "^{}\\[~]|€"
-)
-
-// Segmentos calcula em quantos SMS o texto sai (GSM-7: 160/153; UCS-2: 70/67).
-func Segmentos(texto string) int {
-	if texto == "" {
-		return 0
-	}
-	n, unicodeNecessario := 0, false
-	for _, r := range texto {
-		switch {
-		case strings.ContainsRune(gsm7, r):
-			n++
-		case strings.ContainsRune(extensao, r):
-			n += 2
-		default:
-			unicodeNecessario = true
-		}
-	}
-	um, varios := 160, 153
-	if unicodeNecessario {
-		n, um, varios = len(utf16.Encode([]rune(texto))), 70, 67
-	}
-	if n <= um {
-		return 1
-	}
-	return (n + varios - 1) / varios
 }
 
 var semAcento = strings.NewReplacer(

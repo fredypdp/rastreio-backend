@@ -284,7 +284,9 @@ func SolicitarRecuperacaoSenhaSMS(c *gin.Context) {
 		utils.RespondWithValidationError(c, fmt.Errorf("identificador é obrigatório"))
 		return
 	}
-	if !notificacoes.SMSDisponivel() {
+	// O saldo é conferido ANTES de procurar a conta: a resposta é a mesma para
+	// todos e não revela se a conta existe.
+	if !notificacoes.SMSDisponivel() || !notificacoes.HaSaldoDoSpuri(c.Request.Context(), apoio.GetDbClient(c)) {
 		utils.RespondWithServiceUnavailable(c, fmt.Errorf("o envio de SMS está temporariamente indisponível"))
 		return
 	}

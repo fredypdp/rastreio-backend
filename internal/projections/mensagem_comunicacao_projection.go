@@ -36,7 +36,6 @@ type MensagemComunicacaoDTO struct {
 	EnviadoPorTipo     string               `json:"enviado_por_tipo"`
 	CodigoAcademia     string               `json:"codigo_academia,omitempty"`
 	Pagador            string               `json:"pagador"`
-	Segmentos          int                  `json:"segmentos"`
 	Custo              *string              `json:"custo"`
 	CreatedAt          time.Time            `json:"created_at"`
 }
@@ -49,14 +48,14 @@ type tentativaHistorico struct {
 	ErroMensagem      string `json:"erro_mensagem,omitempty"`
 }
 
-const mensagemComunicacaoCols = `id,canal,evento,destinatario,coalesce(assunto,''),conteudo,coalesce(provedor_tentado_1,''),coalesce(provedor_tentado_2,''),coalesce(provedor_utilizado,''),status,coalesce(mensagem_externa_id,''),detalhes_tentativas,enviado_por,enviado_por_tipo,coalesce(codigo_academia,''),pagador,segmentos,custo::text,created_at`
+const mensagemComunicacaoCols = `id,canal,evento,destinatario,coalesce(assunto,''),conteudo,coalesce(provedor_tentado_1,''),coalesce(provedor_tentado_2,''),coalesce(provedor_utilizado,''),status,coalesce(mensagem_externa_id,''),detalhes_tentativas,enviado_por,enviado_por_tipo,coalesce(codigo_academia,''),pagador,custo::text,created_at`
 
 func (p *MensagemComunicacaoProjection) scan(row interface{ Scan(...interface{}) error }) (*MensagemComunicacaoDTO, error) {
 	var d MensagemComunicacaoDTO
 	var detalhesRaw []byte
 	if err := row.Scan(&d.ID, &d.Canal, &d.Evento, &d.Destinatario, &d.Assunto, &d.Conteudo, &d.ProvedorTentado1, &d.ProvedorTentado2,
 		&d.ProvedorUtilizado, &d.Status, &d.MensagemExternaID, &detalhesRaw, &d.EnviadoPor, &d.EnviadoPorTipo, &d.CodigoAcademia,
-		&d.Pagador, &d.Segmentos, &d.Custo, &d.CreatedAt); err != nil {
+		&d.Pagador, &d.Custo, &d.CreatedAt); err != nil {
 		return nil, err
 	}
 	if len(detalhesRaw) > 0 {

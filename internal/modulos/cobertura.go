@@ -50,14 +50,14 @@ func maisTarde(datas ...time.Time) time.Time {
 }
 
 // DiferencasDeCobertura calcula o que falta cobrar a cada período complementar
-// para cobrir as janelas da Gestão Acadêmica que o alcançam. Cada linha usa o
-// preço unitário CONGELADO no período e os meses que faltam a partir do momento
-// em que o limite maior passa a valer. Períodos sem preço por estudante (a
-// Facturação antiga, de preço fixo) e a demonstração não entram. Limite menor ou
-// igual não gera linha: não há devolução.
+// para cobrir as janelas da Gestão Acadêmica que o alcançam. Divide o período em
+// intervalos e, em cada um, cobra só o que a cobertura já paga (contratada mais
+// acréscimos com data) não alcança. Os meses de um intervalo são os meses que
+// faltam desde o início dele menos os que faltam desde o fim dele. Usa o preço
+// unitário CONGELADO no período. Períodos sem preço por estudante (a Facturação
+// antiga, de preço fixo) e a demonstração não entram. Limite menor ou igual não
+// gera linha: não há devolução.
 func DiferencasDeCobertura(gestao, complementares []PeriodoEmCurso, agora time.Time) []LinhaExcedente {
-	janelas := append([]PeriodoEmCurso(nil), gestao...)
-	sort.Slice(janelas, func(i, j int) bool { return janelas[i].Inicio.Before(janelas[j].Inicio) })
 	linhas := []LinhaExcedente{}
 	for _, m := range Catalogo {
 		if !EhComplementar(m.ID) {
@@ -67,33 +67,100 @@ func DiferencasDeCobertura(gestao, complementares []PeriodoEmCurso, agora time.T
 			if q.Modulo != m.ID || q.Origem == OrigemDemonstracao || q.PrecoUnitario <= 0 || q.Limite <= 0 || !q.Fim.After(agora) {
 				continue
 			}
-			l := LinhaExcedente{Modulo: q.Modulo, Plano: q.Plano, PrecoUnitario: q.PrecoUnitario}
-			if q.ID == uuid.Nil {
-				l.PeriodoNovo = true
-			} else {
-				l.PeriodoID = q.ID.String()
-			}
-			coberto := q.Limite
-			for _, g := range janelas {
-				if !g.Fim.After(maisTarde(q.Inicio, agora)) || !g.Inicio.Before(q.Fim) || g.Limite <= coberto {
-					continue
-				}
-				meses := MesesRestantes(maisTarde(g.Inicio, q.Inicio, agora), q.Fim)
-				acrescimo := g.Limite - coberto
-				if l.Quantidade == 0 {
-					l.MesesRestantes = meses
-				}
-				l.Quantidade += acrescimo
-				l.Valor = arredondar(l.Valor + arredondar(q.PrecoUnitario*float64(acrescimo)*float64(meses)))
-				coberto = g.Limite
-			}
-			if l.Quantidade > 0 {
-				l.QuantidadeCobrada = l.Quantidade
-				linhas = append(linhas, l)
-			}
+			linhas = append(linhas, diferencasDoPeriodo(gestao, q, agora)...)
 		}
 	}
 	return linhas
+}
+
+// necessarioEm é o limite que um complementar tem de cobrir em t: o da janela da
+// Gestão que vale em t; depois de todas terminarem, o da última.
+func necessarioEm(gestao []PeriodoEmCurso, t time.Time) int {
+	limite, ultimo, ultimoFim := 0, 0, time.Time{}
+	for _, g := range gestao {
+		if g.Inicio.After(t) {
+			continue
+		}
+		if g.Fim.After(t) {
+			limite = max(limite, g.Limite)
+		} else if g.Fim.After(ultimoFim) {
+			ultimo, ultimoFim = g.Limite, g.Fim
+		}
+	}
+	if limite > 0 {
+		return limite
+	}
+	return ultimo
+}
+
+func diferencasDoPeriodo(gestao []PeriodoEmCurso, q PeriodoEmCurso, agora time.Time) []LinhaExcedente {
+	comeco := maisTarde(q.Inicio, agora)
+	// Instantes em que o necessário ou o já coberto pode mudar.
+	marcas := []time.Time{comeco, q.Fim}
+	marcar := func(t time.Time) {
+		if t.After(comeco) && t.Before(q.Fim) {
+			marcas = append(marcas, t)
+		}
+	}
+	for _, g := range gestao {
+		marcar(g.Inicio)
+		marcar(g.Fim)
+	}
+	for _, a := range q.Acrescimos {
+		if a.Desde != nil {
+			marcar(*a.Desde)
+		}
+		if a.Ate != nil {
+			marcar(*a.Ate)
+		}
+	}
+	sort.Slice(marcas, func(i, j int) bool { return marcas[i].Before(marcas[j]) })
+
+	type trecho struct {
+		desde, ate time.Time
+		falta      int
+	}
+	trechos := []trecho{}
+	for i := 0; i+1 < len(marcas); i++ {
+		desde, ate := marcas[i], marcas[i+1]
+		if !ate.After(desde) {
+			continue
+		}
+		falta := necessarioEm(gestao, desde) - q.LimiteEm(desde)
+		if falta <= 0 {
+			continue
+		}
+		if n := len(trechos); n > 0 && trechos[n-1].falta == falta && trechos[n-1].ate.Equal(desde) {
+			trechos[n-1].ate = ate
+			continue
+		}
+		trechos = append(trechos, trecho{desde, ate, falta})
+	}
+
+	out := make([]LinhaExcedente, 0, len(trechos))
+	for _, t := range trechos {
+		meses := MesesRestantes(t.desde, q.Fim) - MesesRestantes(t.ate, q.Fim)
+		l := LinhaExcedente{Modulo: q.Modulo, Plano: q.Plano, PrecoUnitario: q.PrecoUnitario, Quantidade: t.falta,
+			QuantidadeCobrada: t.falta, MesesRestantes: meses, Valor: arredondar(q.PrecoUnitario * float64(t.falta) * float64(meses))}
+		if q.ID == uuid.Nil {
+			l.PeriodoNovo = true
+		} else {
+			l.PeriodoID = q.ID.String()
+		}
+		inicio, fim := q.Inicio, q.Fim
+		l.PeriodoInicio, l.PeriodoFim = &inicio, &fim
+		// Desde agora (ou desde o início do período) não precisa de data.
+		if t.desde.After(comeco) || q.Inicio.After(agora) && t.desde.After(q.Inicio) {
+			desde := t.desde
+			l.ValeDesde = &desde
+		}
+		if t.ate.Before(q.Fim) {
+			ate := t.ate
+			l.ValeAte = &ate
+		}
+		out = append(out, l)
+	}
+	return out
 }
 
 // limiteDaGestaoEm é o limite da Gestão Acadêmica paga que vale em t; sem
@@ -240,7 +307,7 @@ func limiteDoPedido(p Pedido) (limite int, eleva bool) {
 	limite = c.Limite
 	for _, d := range c.Diferencas {
 		if d.PeriodoNovo {
-			limite += d.Quantidade
+			limite = max(limite, c.Limite+d.Quantidade)
 		}
 	}
 	return limite, p.Modulo.String == GestaoAcademica
@@ -251,6 +318,7 @@ func limiteDoPedido(p Pedido) (limite int, eleva bool) {
 func (s *Servico) pedidosQueSeAtravessam(ctx context.Context, novo Pedido, exceto uuid.UUID) ([]Pedido, error) {
 	limiteNovo, novoEleva := limiteDoPedido(novo)
 	novoComplementar := novo.Tipo == PedidoContratacao && EhComplementar(novo.Modulo.String)
+	novoGestao := novo.Tipo == PedidoContratacao && novo.Modulo.String == GestaoAcademica
 	if !novoEleva && !novoComplementar {
 		return nil, nil
 	}
@@ -264,7 +332,12 @@ func (s *Servico) pedidosQueSeAtravessam(ctx context.Context, novo Pedido, excet
 	for _, a := range abertos {
 		limiteAberto, abertoEleva := limiteDoPedido(a)
 		abertoComplementar := a.Tipo == PedidoContratacao && EhComplementar(a.Modulo.String)
+		abertoGestao := a.Tipo == PedidoContratacao && a.Modulo.String == GestaoAcademica
 		switch {
+		// Parte 41: uma renovação da Gestão por pagar e um excedente não
+		// coexistem (o excedente vale também para as renovações já pagas).
+		case novo.Tipo == PedidoExcedente && abertoGestao, novoGestao && a.Tipo == PedidoExcedente:
+			out = append(out, a)
 		case novoEleva && abertoComplementar && limiteAberto > 0 && limiteAberto < limiteNovo:
 			out = append(out, a)
 		case novoComplementar && abertoEleva && limiteNovo > 0 && limiteAberto > limiteNovo:

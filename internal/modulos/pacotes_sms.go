@@ -7,12 +7,7 @@ package modulos
 
 import (
 	"context"
-	"database/sql"
-	"errors"
-	"strings"
-	"time"
 
-	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
 	"spuri/internal/cotasms"
@@ -72,6 +67,10 @@ func (s *Servico) creditarPacote(ctx context.Context, p Pedido, cot Cotacao, ref
 		if err != nil || !novo {
 			return err
 		}
+		// A academia passa a ter mais SMS por usar: o FPP é avisado se o provedor não chegar.
+		if err := cotasms.AvaliarAlertas(ctx, tx); err != nil {
+			return err
+		}
 		return aud.Registrar(ctx, db.EntradaAuditoria{EntidadeTipo: EntidadeModuloPedido, EntidadeID: p.ID.String(),
 			AcademiaID: p.AcademiaID.String(), Acao: "CotaSMSCreditada", Depois: map[string]any{"pacote": cot.Plano, "quantidade": cot.SMS}})
 	})
@@ -94,84 +93,6 @@ func (s *Servico) estadoComunicacao(ctx context.Context, codigo string) (EstadoM
 		e.SMSRestantes = &c.Saldo
 	}
 	return e, nil
-}
-
-// ──────────────────── pacotes do próprio Spuri (FPP) ────────────────────
-// O Spuri paga ao fornecedor fora do sistema e regista aqui o pacote comprado,
-// com o mesmo cuidado de um pagamento manual: motivo, código por e-mail e
-// auditoria.
-
-// SolicitacaoSpuri é um registo por confirmar.
-type SolicitacaoSpuri struct {
-	ID                uuid.UUID    `db:"id" json:"id"`
-	AdminID           uuid.UUID    `db:"admin_id" json:"-"`
-	DesafioID         uuid.UUID    `db:"desafio_id" json:"-"`
-	Pacote            string       `db:"pacote" json:"pacote"`
-	Quantidade        int          `db:"quantidade" json:"quantidade"`
-	Valor             float64      `db:"valor" json:"valor"`
-	Motivo            string       `db:"motivo" json:"motivo"`
-	ReferenciaExterna string       `db:"referencia_externa" json:"referencia_externa,omitempty"`
-	ExpiraEm          time.Time    `db:"expira_em" json:"-"`
-	ConcluidaEm       sql.NullTime `db:"concluida_em" json:"-"`
-}
-
-var (
-	ErrMotivoDoPacote       = errors.New("o motivo é obrigatório (até 300 caracteres)")
-	ErrSolicitacaoSpuriNula = errors.New("registo de pacote não encontrado ou expirado")
-)
-
-// PrepararPacoteSpuri valida o pedido e congela o preço. Não grava nada.
-func (s *Servico) PrepararPacoteSpuri(ctx context.Context, pacoteID, motivo, referencia string) (*SolicitacaoSpuri, error) {
-	p, ok := BuscarPacoteSMS(strings.TrimSpace(pacoteID))
-	if !ok {
-		return nil, ErrPlanoDesconhecido
-	}
-	motivo, referencia = strings.TrimSpace(motivo), strings.TrimSpace(referencia)
-	if motivo == "" || len([]rune(motivo)) > 300 || len([]rune(referencia)) > 100 {
-		return nil, ErrMotivoDoPacote
-	}
-	_, total, err := s.PrecoDoPacote(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-	return &SolicitacaoSpuri{ID: uuid.New(), Pacote: p.ID, Quantidade: p.Quantidade, Valor: total, Motivo: motivo, ReferenciaExterna: referencia}, nil
-}
-
-// GravarSolicitacaoSpuri guarda o registo à espera do código.
-func (s *Servico) GravarSolicitacaoSpuri(ctx context.Context, sol *SolicitacaoSpuri) error {
-	_, err := s.dbx().ExecContext(ctx, `INSERT INTO sms_cota_solicitacoes
-		(id, admin_id, desafio_id, pacote, quantidade, valor, motivo, referencia_externa, expira_em)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,NULLIF($8,''),$9)`,
-		sol.ID, sol.AdminID, sol.DesafioID, sol.Pacote, sol.Quantidade, sol.Valor, sol.Motivo, sol.ReferenciaExterna, s.agora().Add(30*time.Minute))
-	return err
-}
-
-// SolicitacaoSpuriDoAdmin devolve o registo do próprio administrador.
-func (s *Servico) SolicitacaoSpuriDoAdmin(ctx context.Context, adminID, id uuid.UUID) (*SolicitacaoSpuri, error) {
-	var sol SolicitacaoSpuri
-	err := s.dbx().GetContext(ctx, &sol, `SELECT id, admin_id, desafio_id, pacote, quantidade, valor, motivo,
-		COALESCE(referencia_externa, '') AS referencia_externa, expira_em, concluida_em
-		FROM sms_cota_solicitacoes WHERE id = $1 AND admin_id = $2`, id, adminID)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && !sol.ConcluidaEm.Valid && !sol.ExpiraEm.After(s.agora())) {
-		return nil, ErrSolicitacaoSpuriNula
-	}
-	return &sol, err
-}
-
-// ConfirmarPacoteSpuri credita a cota do Spuri, uma única vez.
-func (s *Servico) ConfirmarPacoteSpuri(ctx context.Context, audit db.AuditContext, sol *SolicitacaoSpuri) error {
-	return s.client.ComAuditoria(ctx, audit, func(tx *sqlx.Tx, aud *db.Auditor) error {
-		novo, err := cotasms.Creditar(ctx, tx, cotasms.Credito{Dono: cotasms.DonoSpuri, Quantidade: sol.Quantidade,
-			Referencia: "spuri|" + sol.ID.String(), Pacote: sol.Pacote, Valor: sol.Valor, Motivo: sol.Motivo, CriadoPor: audit.UserID})
-		if err != nil || !novo {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE sms_cota_solicitacoes SET concluida_em = now() WHERE id = $1`, sol.ID); err != nil {
-			return err
-		}
-		return aud.Registrar(ctx, db.EntradaAuditoria{EntidadeTipo: "CotaSMS", EntidadeID: sol.ID.String(), Acao: "PacoteSMSDoSpuriRegistado",
-			Motivo: sol.Motivo, Depois: map[string]any{"pacote": sol.Pacote, "quantidade": sol.Quantidade, "valor": sol.Valor, "referencia_externa": sol.ReferenciaExterna}})
-	})
 }
 
 // PacoteComPreco é um pacote do catálogo ao preço vigente.

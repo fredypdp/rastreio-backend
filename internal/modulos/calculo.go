@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sort"
 	"time"
 
 	"github.com/google/uuid"
@@ -132,8 +133,34 @@ type PeriodoEmCurso struct {
 	Origem        string
 	Inicio        time.Time
 	Fim           time.Time
-	Limite        int
+	Limite        int     // vale o período inteiro
 	PrecoUnitario float64 // congelado no período (nunca o preço novo)
+	// Acrescimos são os aumentos já pagos que só valem num intervalo.
+	Acrescimos []Acrescimo
+}
+
+// Acrescimo é um aumento de cobertura pago para um intervalo do período: Desde
+// nil = desde o início; Ate nil = até ao fim.
+type Acrescimo struct {
+	Quantidade int        `db:"quantidade" json:"quantidade"`
+	Desde      *time.Time `db:"vale_desde" json:"vale_desde,omitempty"`
+	Ate        *time.Time `db:"vale_ate" json:"vale_ate,omitempty"`
+}
+
+// ValeEm diz se o acréscimo conta no instante t.
+func (a Acrescimo) ValeEm(t time.Time) bool {
+	return (a.Desde == nil || !a.Desde.After(t)) && (a.Ate == nil || a.Ate.After(t))
+}
+
+// LimiteEm é a cobertura do período no instante t.
+func (p PeriodoEmCurso) LimiteEm(t time.Time) int {
+	n := p.Limite
+	for _, a := range p.Acrescimos {
+		if a.ValeEm(t) {
+			n += a.Quantidade
+		}
+	}
+	return n
 }
 
 // LinhaExcedente é a parcela de um período na cobrança única. Quantidade é o que
@@ -149,6 +176,13 @@ type LinhaExcedente struct {
 	Valor             float64 `json:"valor"`
 	PeriodoID         string  `json:"periodo_id,omitempty"`
 	PeriodoNovo       bool    `json:"periodo_novo,omitempty"`
+	// PeriodoInicio e PeriodoFim identificam na tela o período da linha.
+	PeriodoInicio *time.Time `json:"periodo_inicio,omitempty"`
+	PeriodoFim    *time.Time `json:"periodo_fim,omitempty"`
+	// ValeDesde e ValeAte limitam o acréscimo a um intervalo do período
+	// (ausentes = período inteiro).
+	ValeDesde *time.Time `json:"vale_desde,omitempty"`
+	ValeAte   *time.Time `json:"vale_ate,omitempty"`
 }
 
 // CotacaoExcedente é a cobrança única do excedente.
@@ -162,9 +196,11 @@ type CotacaoExcedente struct {
 }
 
 // CotarExcedente aumenta o limite da Gestão Acadêmica paga em curso em
-// quantidade estudantes, com os preços congelados e os meses que faltam:
-//   - Gestão Acadêmica: paga só o que passar de 1.000 (os primeiros 1.000 são o
-//     valor fixo): máx(0, novo − máx(atual, 1.000));
+// quantidade estudantes, com os preços congelados:
+//   - cada período de Gestão já pago (o em curso e as renovações) fica com o
+//     maior entre o limite dele e o novo limite, e paga
+//     máx(0, novo − máx(limite dele, 1.000)) pelos meses dele que faltam;
+//   - os primeiros 1.000 são o valor fixo;
 //   - cada período complementar paga só o que falta cobrir (Parte 41).
 //
 // Sem Gestão Acadêmica paga em curso não há excedente.
@@ -172,30 +208,43 @@ func CotarExcedente(quantidade int, periodos []PeriodoEmCurso, agora time.Time) 
 	if quantidade <= 0 {
 		return CotacaoExcedente{}, ErrQuantidadeInvalida
 	}
-	var gestao *PeriodoEmCurso
-	for i, p := range periodos {
-		if p.Modulo == GestaoAcademica && p.Origem != OrigemDemonstracao && !p.Inicio.After(agora) && p.Fim.After(agora) {
-			gestao = &periodos[i]
+	gestoes := []PeriodoEmCurso{}
+	var atual *PeriodoEmCurso
+	for _, p := range periodos {
+		if p.Modulo == GestaoAcademica && p.Origem != OrigemDemonstracao && p.Fim.After(agora) {
+			gestoes = append(gestoes, p)
+		}
+	}
+	sort.SliceStable(gestoes, func(i, j int) bool { return gestoes[i].Inicio.Before(gestoes[j].Inicio) })
+	for i := range gestoes {
+		if !gestoes[i].Inicio.After(agora) {
+			atual = &gestoes[i]
 			break
 		}
 	}
-	if gestao == nil {
+	if atual == nil {
 		return CotacaoExcedente{}, ErrSemGestaoEmCurso
 	}
-	c := CotacaoExcedente{Quantidade: quantidade, LimiteAtual: gestao.Limite, LimiteNovo: gestao.Limite + quantidade}
-	cobrada := c.LimiteNovo - max(gestao.Limite, LimiteCorteGestao)
-	if cobrada < 0 {
-		cobrada = 0
+	c := CotacaoExcedente{Quantidade: quantidade, LimiteAtual: atual.Limite, LimiteNovo: atual.Limite + quantidade}
+	janelas := make([]PeriodoEmCurso, 0, len(gestoes))
+	for _, g := range gestoes {
+		acrescimo := c.LimiteNovo - g.Limite
+		janela := g
+		if acrescimo > 0 {
+			janela.Limite = c.LimiteNovo
+			cobrada := max(0, c.LimiteNovo-max(g.Limite, LimiteCorteGestao))
+			meses := MesesRestantes(maisTarde(g.Inicio, agora), g.Fim)
+			linha := LinhaExcedente{Modulo: GestaoAcademica, Plano: g.Plano, PrecoUnitario: g.PrecoUnitario, Quantidade: acrescimo,
+				QuantidadeCobrada: cobrada, MesesRestantes: meses, Valor: arredondar(g.PrecoUnitario * float64(cobrada) * float64(meses))}
+			if g.ID != uuid.Nil {
+				inicio, fim := g.Inicio, g.Fim
+				linha.PeriodoID, linha.PeriodoInicio, linha.PeriodoFim = g.ID.String(), &inicio, &fim
+			}
+			c.Linhas = append(c.Linhas, linha)
+		}
+		janelas = append(janelas, janela)
 	}
-	meses := MesesRestantes(agora, gestao.Fim)
-	linha := LinhaExcedente{Modulo: GestaoAcademica, Plano: gestao.Plano, PrecoUnitario: gestao.PrecoUnitario, Quantidade: quantidade,
-		QuantidadeCobrada: cobrada, MesesRestantes: meses, Valor: arredondar(gestao.PrecoUnitario * float64(cobrada) * float64(meses))}
-	if gestao.ID != uuid.Nil {
-		linha.PeriodoID = gestao.ID.String()
-	}
-	janela := *gestao
-	janela.Limite = c.LimiteNovo
-	c.Linhas = append([]LinhaExcedente{linha}, DiferencasDeCobertura([]PeriodoEmCurso{janela}, periodos, agora)...)
+	c.Linhas = append(c.Linhas, DiferencasDeCobertura(janelas, periodos, agora)...)
 	for _, l := range c.Linhas {
 		c.Total = arredondar(c.Total + l.Valor)
 	}

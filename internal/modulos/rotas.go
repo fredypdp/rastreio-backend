@@ -289,6 +289,8 @@ var rotasServicos = []string{
 var rotasComunicacao = []string{
 	"GET /comunicacao/mensagens",
 	"POST /comunicacao/mensagens",
+	"POST /academia/comunicacao/sms/previa",
+	"POST /academia/comunicacao/sms/envios",
 	"GET /academia/notificacoes/configuracao",
 	"PUT /academia/notificacoes/configuracao",
 }
@@ -327,8 +329,6 @@ var rotasIsentas = []string{
 	"POST /academia/modulos/demonstracao",
 	"GET /academia/comunicacao/cota",
 	"GET /admin/comunicacao/cota-spuri",
-	"POST /admin/comunicacao/cota-spuri/solicitacoes",
-	"POST /admin/comunicacao/cota-spuri/solicitacoes/:id/confirmar",
 	"GET /academia/modulos/pagamento",
 	"POST /academia/modulos/contratacoes",
 	"POST /academia/modulos/excedente",

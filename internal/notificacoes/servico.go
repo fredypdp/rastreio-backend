@@ -156,10 +156,6 @@ func inserir(ctx context.Context, ext sqlx.ExtContext, l linha) (uuid.UUID, bool
 	if conteudo == "" {
 		conteudo = "Mensagem do sistema"
 	}
-	segmentos := 0
-	if m.Canal == CanalSMS {
-		segmentos = Segmentos(m.Texto)
-	}
 	detalhes := `[]`
 	if l.motivo != "" {
 		b, _ := json.Marshal([]Tentativa{{ErroCodigo: l.motivo}})
@@ -178,12 +174,12 @@ func inserir(ctx context.Context, ext sqlx.ExtContext, l linha) (uuid.UUID, bool
 	res, err := ext.ExecContext(ctx, `
 		INSERT INTO projection_mensagens_comunicacao
 		       (id, canal, evento, destinatario, assunto, conteudo, conteudo_cifrado, status, detalhes_tentativas,
-		        enviado_por, enviado_por_tipo, codigo_academia, usuario_id, usuario_tipo, pagador, segmentos,
+		        enviado_por, enviado_por_tipo, codigo_academia, usuario_id, usuario_tipo, pagador,
 		        chave_idempotencia, proxima_tentativa_em, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,'sistema',$11,$12,$13,$14,$15,$16,now(),now(),now())
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,'sistema',$11,$12,$13,$14,$15,now(),now(),now())
 		ON CONFLICT (chave_idempotencia) DO NOTHING`,
 		id, m.Canal, int(m.Evento), m.Destinatario, assunto, conteudo, l.cifrado, l.status, detalhes,
-		uuid.Nil, academia, usuarioID, nuloSeVazio(m.UsuarioTipo), m.Pagador, segmentos,
+		uuid.Nil, academia, usuarioID, nuloSeVazio(m.UsuarioTipo), m.Pagador,
 		Chave(m.Evento, m.Canal, m.Destinatario, m.Ocorrencia))
 	if err != nil {
 		return uuid.Nil, false, fmt.Errorf("notificacoes: registar: %w", err)
@@ -241,7 +237,7 @@ func (s *Servico) EnviarAgora(ctx context.Context, m Mensagem) error {
 	if err != nil || !novo {
 		return err
 	}
-	res := s.entregar(ctx, m.Canal, m.Destinatario, corpoDe(m))
+	res := s.entregar(ctx, m.Canal, Pagamento{m.Pagador, m.CodigoAcademia}, m.Destinatario, corpoDe(m))
 	s.concluir(ctx, id, res)
 	if res.status != StatusEnviada {
 		return fmt.Errorf("notificacoes: envio não realizado (%s)", res.motivo)
@@ -271,7 +267,7 @@ type resultado struct {
 }
 
 // entregar faz o envio real por um canal.
-func (s *Servico) entregar(ctx context.Context, canal, destinatario string, c corpo) resultado {
+func (s *Servico) entregar(ctx context.Context, canal string, quem Pagamento, destinatario string, c corpo) resultado {
 	if canal == CanalEmail {
 		err := services.EnviarEmailNotificacaoComBotao(destinatario, c.Nome, c.Assunto, c.Texto, c.Botao, c.URL)
 		switch {
@@ -286,10 +282,14 @@ func (s *Servico) entregar(ctx context.Context, canal, destinatario string, c co
 	if !SMSDisponivel() {
 		return resultado{status: StatusNaoEnviada, motivo: MotivoAmbiente}
 	}
-	res, err := EnviarSMS(ctx, s.client, destinatario, c.Texto)
+	res, err := EnviarSMS(ctx, s.client, quem, destinatario, c.Texto)
 	switch {
-	case errors.Is(err, ErrProvedorPadraoNaoConfigurado):
-		return resultado{status: StatusNaoEnviada, motivo: MotivoCanalIndisponivel}
+	case errors.Is(err, ErrSemSaldoSMS):
+		// A academia não recebe detalhes da conta do Spuri no provedor.
+		if quem.Pagador == PagadorAcademia {
+			return resultado{status: StatusNaoEnviada, motivo: MotivoCanalIndisponivel}
+		}
+		return resultado{status: StatusNaoEnviada, motivo: MotivoSemSaldo}
 	case err != nil || !res.Enviada():
 		return resultado{status: StatusFalhou, motivo: "falha_envio", sms: res}
 	}
@@ -313,7 +313,6 @@ func (s *Servico) concluir(ctx context.Context, id uuid.UUID, r resultado) {
 	var (
 		canal, pagador string
 		codigo, chave  sql.NullString
-		segmentos      int
 	)
 	if err := s.dbx().QueryRowContext(context.WithoutCancel(ctx), `
 		UPDATE projection_mensagens_comunicacao
@@ -321,16 +320,16 @@ func (s *Servico) concluir(ctx context.Context, id uuid.UUID, r resultado) {
 		       provedor_utilizado = $6, mensagem_externa_id = $7, conteudo_cifrado = NULL,
 		       enviado_em = CASE WHEN $2::varchar = 'enviada' THEN now() END, updated_at = now()
 		 WHERE id = $1
-		 RETURNING canal, COALESCE(pagador, 'spuri'), codigo_academia, COALESCE(segmentos, 0), chave_idempotencia`,
+		 RETURNING canal, COALESCE(pagador, 'spuri'), codigo_academia, chave_idempotencia`,
 		id, r.status, string(b), nuloSeVazio(r.sms.ProvedorPadrao), nuloSeVazio(r.sms.ProvedorTentado2),
-		nuloSeVazio(r.sms.ProvedorUtilizado), nuloSeVazio(r.sms.ExternalID)).Scan(&canal, &pagador, &codigo, &segmentos, &chave); err != nil {
+		nuloSeVazio(r.sms.ProvedorUtilizado), nuloSeVazio(r.sms.ExternalID)).Scan(&canal, &pagador, &codigo, &chave); err != nil {
 		log.Printf("[notificacoes] não foi possível concluir %s: %v", id, err)
 		return
 	}
 	if canal != CanalSMS {
 		return
 	}
-	if err := s.acertarCota(context.WithoutCancel(ctx), pagador, codigo.String, chave.String, segmentos, r.status == StatusEnviada); err != nil {
+	if err := s.acertarCota(context.WithoutCancel(ctx), pagador, codigo.String, chave.String, r.status == StatusEnviada); err != nil {
 		log.Printf("[notificacoes] cota de SMS não acertada em %s: %v", id, err)
 	}
 }
@@ -344,13 +343,14 @@ func (s *Servico) ProcessarPendentes(ctx context.Context) (int, error) {
 			canal, destinatario string
 			cifrado             sql.NullString
 			tentativas          int
+			pagador, codigo     string
 		)
 		err := s.dbx().QueryRowContext(ctx, `
 			UPDATE projection_mensagens_comunicacao SET status = 'enviando', tentativas = tentativas + 1, updated_at = now()
 			 WHERE id = (SELECT id FROM projection_mensagens_comunicacao
 			              WHERE status = 'pendente' AND proxima_tentativa_em <= now()
 			              ORDER BY proxima_tentativa_em FOR UPDATE SKIP LOCKED LIMIT 1)
-			RETURNING id, canal, destinatario, conteudo_cifrado, tentativas`).Scan(&id, &canal, &destinatario, &cifrado, &tentativas)
+			RETURNING id, canal, destinatario, conteudo_cifrado, tentativas, COALESCE(pagador, 'spuri'), COALESCE(codigo_academia, '')`).Scan(&id, &canal, &destinatario, &cifrado, &tentativas, &pagador, &codigo)
 		if errors.Is(err, sql.ErrNoRows) {
 			return total, nil
 		}
@@ -367,7 +367,7 @@ func (s *Servico) ProcessarPendentes(ctx context.Context) (int, error) {
 			s.concluir(ctx, id, resultado{status: StatusFalhou, motivo: "conteudo_ilegivel"})
 			continue
 		}
-		r := s.entregar(ctx, canal, destinatario, c)
+		r := s.entregar(ctx, canal, Pagamento{pagador, codigo}, destinatario, c)
 		if r.repetir && tentativas < maxTentativasEmail {
 			espera := time.Duration(tentativas*tentativas) * time.Minute
 			if _, err := s.dbx().ExecContext(ctx, `UPDATE projection_mensagens_comunicacao

@@ -1,6 +1,7 @@
 package apoio
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -484,6 +485,10 @@ func (p *PlanoEncarregado) EnviarCredenciais(c *gin.Context, ator AtorComunicaca
 		return nil
 	}
 	r := EnviarCredenciaisSMS(c.Request.Context(), c, ator, audit, p.prep.SMS, p.prep.Dados.Nome, p.prep.Dados.Codigo, p.prep.Senha, false)
+	if ator.Tipo == "academia" {
+		AcompanharEntregaCredenciais(context.WithoutCancel(c.Request.Context()), GetDbClient(c), audit, ator.ID, ator.CodigoAcademia,
+			PendenteTipoEncarregado, p.ID(), p.Codigo(), p.Nome(), r)
+	}
 	return &r
 }
 
