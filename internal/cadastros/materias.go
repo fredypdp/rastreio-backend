@@ -207,7 +207,7 @@ func exigirCursoDaAcademia(ctx context.Context, tx *sqlx.Tx, cursoID uuid.UUID, 
 		return fmt.Errorf("verificar curso da matéria: %w", err)
 	}
 	if codigo != codigoAcademia {
-		return regra("curso não pertence a esta academia")
+		return regra("curso não pertence a esta instituição")
 	}
 	return nil
 }

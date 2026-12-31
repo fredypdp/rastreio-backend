@@ -17,7 +17,7 @@ import (
 func ResolverAnoLetivoAcademia(anoLetivo *string, codigoAcademia string) (string, error) {
 	if anoLetivo == nil || strings.TrimSpace(*anoLetivo) == "" {
 		return "", fmt.Errorf(
-			"a academia '%s' não possui um ano letivo ativo. "+
+			"a instituição '%s' não possui um ano letivo ativo. "+
 				"Configure via POST /academia/ano-letivo antes de registrar",
 			codigoAcademia,
 		)
@@ -87,7 +87,7 @@ func CarregarEstudanteDaAcademia(c *gin.Context) (*estudanteBusinessContext, boo
 		return nil, false
 	}
 	if estudanteDTO.CodigoAcademia == nil || *estudanteDTO.CodigoAcademia != academia.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "estudante não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "estudante não pertence a esta instituição")
 		return nil, false
 	}
 	estudanteAgg, err := GetRepository(c).Load(estudanteDTO.ID, "Estudante")
@@ -297,7 +297,7 @@ func CarregarAnoLetivoDaAcademia(repo *db.AggregateRepository, academiaID uuid.U
 	}
 	a, ok := agg.(*aggregates.AnoLetivoAcademia)
 	if !ok {
-		return nil, fmt.Errorf("tipo de agregado inesperado para o ano letivo da academia")
+		return nil, fmt.Errorf("tipo de agregado inesperado para o ano letivo da instituição")
 	}
 	if a.AcademiaID == uuid.Nil {
 		a.AcademiaID = academiaID

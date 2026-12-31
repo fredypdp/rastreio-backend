@@ -86,7 +86,7 @@ func parseOptionalCurso(c *gin.Context, raw, tipo, codigoAcademia string) (*uuid
 		return nil, err
 	}
 	if curso == nil || curso.Type != tipo || curso.CodigoAcademia != codigoAcademia || curso.Status != "ativo" {
-		return nil, fmt.Errorf("curso_%s_id inválido para a academia", tipo)
+		return nil, fmt.Errorf("curso_%s_id inválido para a instituição", tipo)
 	}
 	return &id, nil
 }

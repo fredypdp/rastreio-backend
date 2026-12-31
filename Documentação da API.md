@@ -2,7 +2,7 @@
 modificado: 29-12-2026 12:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 16.0.0
+Versão atual: 17.0.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **17.0.0** | 168 | **Segredo de webhook só para o dono do contexto** (Parte 36 do Plano 2), **breaking**. (1) `GET /financeiro/credenciais/:id/webhook-secret` passa a responder `403` ao administrador `fpp` quando a credencial é de uma instituição (§19.12); continua a responder ao `fpp` para o contexto `spuri` e à própria instituição. (2) Os textos devolvidos pela API (erros, avisos, descrições do catálogo de permissões e das configurações), e os e-mails e SMS, passam a dizer **"instituição"** em vez de "academia"; campos, valores, rotas e códigos não mudam. Sem migration |
 | **16.0.0** | 167 | **Saldo de SMS e cobertura do excedente** (Parte 23 do Plano 1 e Parte 41 do Plano 2), **breaking**. (1) Todo SMS pago pelo Spuri exige saldo no provedor; não há envio sem saldo (§29.12). (2) Rotas retiradas: `POST /admin/comunicacao/cota-spuri/solicitacoes` e `…/:id/confirmar`. `GET /admin/comunicacao/cota-spuri` passa a devolver o saldo no provedor. (3) Uma mensagem consome 1 SMS; o campo `segmentos` sai do histórico. (4) Só a GoSMS: `ZIETT` como provedor padrão dá `400` e o teste da Ziett responde `503 ziett_sem_saldo`. (5) O excedente vale também para as renovações já pagas e os acréscimos podem ter data (`acrescimos`, `vale_desde`, `vale_ate`, `periodo_inicio`, `periodo_fim`). (6) Novo, sem quebrar: SMS manual da academia com filtros e citação (`/academia/comunicacao/sms/…`, §29.13). |
 | **15.1.0** | 166 | **Aviso de compra aos administradores** (Parte 25 do Plano 2, evento 44): quando uma cobrança do Spuri é paga (módulo, excedente ou pacote de SMS, pelo provedor ou marcada à mão), todos os administradores ativos com e-mail verificado recebem um e-mail (§36). Sem rotas nem campos novos, sem migration. |
 | **15.0.0** | 164 | **Pacotes de SMS e notificações académicas, financeiras e de serviços** (Partes 23, 24 e 25 do Plano 1), **breaking**. (1) O módulo `comunicacao` passa a contratar-se por pacote e fica ativo enquanto houver SMS (§29.12). (2) O SMS escrito por um **administrador** passa a consumir a cota **do Spuri**; sem cota dá `409 cota_sms_insuficiente` (§25.4). (3) Os eventos 21, 22, 23 e 24 deixam de ser configuráveis: **notas e faltas nunca saem por SMS** e `PUT /academia/notificacoes/configuracao` recusa-os (§25.6). (4) Novos e-mails automáticos (§36). Rotas novas: `GET /academia/comunicacao/cota`, `/admin/comunicacao/cota-spuri` (+ solicitações). |
@@ -7498,7 +7499,7 @@ Além das rotas acima, o servidor executa em segundo plano a **reconciliação a
 | `POST` | `/financeiro/credenciais` | Cria credenciais de um provedor para a própria academia ou, para admin FPP, somente `spuri`. |
 | `PUT` | `/financeiro/credenciais/:id` | Substitui credencial da própria academia ou, para admin FPP, somente do contexto `spuri`. |
 | `GET` | `/financeiro/credenciais` | Lista credenciais mascaradas (de todos os provedores) por contexto autorizado. |
-| `GET` | `/financeiro/credenciais/:id/webhook-secret` | Consulta o segredo de webhook atual (texto plano) de uma credencial. |
+| `GET` | `/financeiro/credenciais/:id/webhook-secret` | Consulta o segredo de webhook atual (texto plano); só o dono do contexto (instituição, ou admin FPP em `spuri`). |
 | `POST` | `/financeiro/credenciais/:id/webhook-secret/rotacionar` | Gera novo segredo da própria academia ou, para admin FPP, somente de `spuri`. |
 | `POST` | `/financeiro/cobrancas` | Cria cobrança GPO ou REF genérica no provedor ativo. |
 | `POST` | `/financeiro/qr-codes` | Gera QR Code (`GPO_QR`) no provedor ativo e devolve `qrCodeArr` em base64 quando enviado pelo provedor. |
@@ -8089,7 +8090,7 @@ Para `MULTIPLE`, os quatro campos adicionais são obrigatórios. Seus valores e 
 
 **Escopo da rota:** consulta do segredo de webhook atual, em texto plano, de uma credencial já cadastrada.
 
-**Proteção:** autenticado + dono do contexto da credencial (a própria academia, ou admin com permissão `fpp`), resolvido a partir do `id` da credencial.
+**Proteção:** autenticado + dono do contexto da credencial, resolvido a partir do `id` da credencial: a própria instituição ou, no contexto `spuri`, o admin com permissão `fpp`. Desde a 17.0.0 o admin **não** lê o segredo de uma instituição (`403`).
 
 **Response 200:**
 
@@ -8106,7 +8107,7 @@ Para `MULTIPLE`, os quatro campos adicionais são obrigatórios. Seus valores e 
 
 **Escopo da rota:** gera um novo segredo de webhook para a credencial, invalidando o anterior imediatamente.
 
-**Proteção:** academia dona da credencial ou admin FPP somente para credencial do contexto `spuri`. Admin FPP pode consultar o segredo de credencial de academia pela seção 19.12, mas não pode rotacioná-lo.
+**Proteção:** academia dona da credencial ou admin FPP somente para credencial do contexto `spuri`. Admin FPP não consulta (seção 19.12) nem rotaciona o segredo de uma instituição.
 
 **Request JSON:** corpo vazio.
 

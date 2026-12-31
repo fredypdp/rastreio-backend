@@ -44,7 +44,7 @@ func ConfigurarMensalidade(c *gin.Context) {
 		return
 	}
 	if !authorizeMensalidadeAcademia(c, &in.CodigoAcademia, true) {
-		utils.RespondWithForbiddenError(c, "sem permissão para configurar mensalidade desta academia")
+		utils.RespondWithForbiddenError(c, "sem permissão para configurar mensalidade desta instituição")
 		return
 	}
 	id, typ, _, ok := apoio.FinanceActor(c)
@@ -63,7 +63,7 @@ func ConfigurarMensalidade(c *gin.Context) {
 func ListarConfiguracoesMensalidade(c *gin.Context) {
 	codigo := c.Query("codigo_academia")
 	if !authorizeMensalidadeAcademia(c, &codigo, false) {
-		utils.RespondWithForbiddenError(c, "sem permissão para consultar mensalidades desta academia")
+		utils.RespondWithForbiddenError(c, "sem permissão para consultar mensalidades desta instituição")
 		return
 	}
 	out, err := apoio.FinanceiroService.ListMensalidadeConfiguracoes(c.Request.Context(), codigo)
@@ -91,7 +91,7 @@ func RemoverConfiguracaoMensalidade(c *gin.Context) {
 		return
 	}
 	if !authorizeMensalidadeAcademia(c, &in.CodigoAcademia, true) {
-		utils.RespondWithForbiddenError(c, "sem permissão para remover configuração de mensalidade desta academia")
+		utils.RespondWithForbiddenError(c, "sem permissão para remover configuração de mensalidade desta instituição")
 		return
 	}
 	id, typ, _, ok := apoio.FinanceActor(c)
@@ -122,7 +122,7 @@ func DefinirMesInicioCobranca(c *gin.Context) {
 		return
 	}
 	if !authorizeMensalidadeAcademia(c, &in.CodigoAcademia, true) {
-		utils.RespondWithForbiddenError(c, "sem permissão para definir o início de cobrança desta academia")
+		utils.RespondWithForbiddenError(c, "sem permissão para definir o início de cobrança desta instituição")
 		return
 	}
 	id, typ, _, ok := apoio.FinanceActor(c)
@@ -144,7 +144,7 @@ func DefinirMesInicioCobranca(c *gin.Context) {
 func ConsultarMesInicioCobranca(c *gin.Context) {
 	codigo := c.Query("codigo_academia")
 	if !authorizeMensalidadeAcademia(c, &codigo, false) {
-		utils.RespondWithForbiddenError(c, "sem permissão para consultar o início de cobrança desta academia")
+		utils.RespondWithForbiddenError(c, "sem permissão para consultar o início de cobrança desta instituição")
 		return
 	}
 	anoLetivo := strings.TrimSpace(c.Query("ano_letivo"))
@@ -175,7 +175,7 @@ func RemoverMesInicioCobranca(c *gin.Context) {
 		return
 	}
 	if !authorizeMensalidadeAcademia(c, &in.CodigoAcademia, true) {
-		utils.RespondWithForbiddenError(c, "sem permissão para remover o início de cobrança desta academia")
+		utils.RespondWithForbiddenError(c, "sem permissão para remover o início de cobrança desta instituição")
 		return
 	}
 	id, typ, _, ok := apoio.FinanceActor(c)
@@ -216,7 +216,7 @@ func ConsultarMensalidadesEstudante(c *gin.Context) {
 		}
 	case "academia":
 		if !academiaPossuiVinculoMensalidade(c, codigo, own) {
-			utils.RespondWithForbiddenError(c, "estudante não pertence a esta academia")
+			utils.RespondWithForbiddenError(c, "estudante não pertence a esta instituição")
 			return
 		}
 		somenteAcademia = &own
@@ -298,16 +298,16 @@ func alterarObrigacoesMensalidadeHandler(c *gin.Context, reativar bool) {
 	}
 	// FPP admins intentionally cannot make either of these business decisions.
 	if typ != "academia" {
-		utils.RespondWithForbiddenError(c, "somente a academia dona pode anular ou reativar mensalidades")
+		utils.RespondWithForbiddenError(c, "somente a instituição dona pode anular ou reativar mensalidades")
 		return
 	}
 	if strings.TrimSpace(in.CodigoAcademia) != "" && in.CodigoAcademia != own {
-		utils.RespondWithForbiddenError(c, "a academia só pode alterar as suas próprias mensalidades")
+		utils.RespondWithForbiddenError(c, "a instituição só pode alterar as suas próprias mensalidades")
 		return
 	}
 	in.CodigoAcademia = own
 	if !academiaPossuiVinculoMensalidade(c, in.CodigoEstudante, own) {
-		utils.RespondWithForbiddenError(c, "estudante não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "estudante não pertence a esta instituição")
 		return
 	}
 	var err error

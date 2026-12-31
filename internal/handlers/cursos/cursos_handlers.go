@@ -87,7 +87,7 @@ func bindCursoPayload(c *gin.Context, req *cursoPayload) error {
 
 func prepararDadosCursoPorTipo(tipoCurso string, req cursoPayload, criacao bool) ([]string, []string, error) {
 	if req.TypeInformado && req.Type != tipoCurso {
-		return nil, nil, fmt.Errorf("type do payload não corresponde ao tipo de curso permitido para a academia")
+		return nil, nil, fmt.Errorf("type do payload não corresponde ao tipo de curso permitido para a instituição")
 	}
 	if tipoCurso == "superior" {
 		if req.ModeloInformado {
@@ -204,7 +204,7 @@ func CriarCurso(c *gin.Context) {
 	}
 
 	if academiaDTO.Status != "ativo" {
-		utils.RespondWithForbiddenError(c, "Academia inativa não pode criar cursos")
+		utils.RespondWithForbiddenError(c, "Instituição inativa não pode criar cursos")
 		return
 	}
 
@@ -352,7 +352,7 @@ func AtualizarDadosCurso(c *gin.Context) {
 	academiaProj := apoio.GetAcademiaProjection(c)
 	academiaDTO, _ := academiaProj.GetByID(userID)
 	if academiaDTO == nil || academiaDTO.CodigoAcademia != cursoDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "curso nao pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "curso nao pertence a esta instituição")
 		return
 	}
 
@@ -485,7 +485,7 @@ func AtivarCurso(c *gin.Context) {
 	academiaProj := apoio.GetAcademiaProjection(c)
 	academiaDTO, _ := academiaProj.GetByID(userID)
 	if academiaDTO == nil || academiaDTO.CodigoAcademia != cursoDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "Curso nao pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "Curso nao pertence a esta instituição")
 		return
 	}
 
@@ -528,7 +528,7 @@ func DesativarCurso(c *gin.Context) {
 	academiaProj := apoio.GetAcademiaProjection(c)
 	academiaDTO, _ := academiaProj.GetByID(userID)
 	if academiaDTO == nil || academiaDTO.CodigoAcademia != cursoDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "Curso nao pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "Curso nao pertence a esta instituição")
 		return
 	}
 
@@ -590,7 +590,7 @@ func DeletarCurso(c *gin.Context) {
 	}
 
 	if cursoDTO.CodigoAcademia != academiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "curso não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "curso não pertence a esta instituição")
 		return
 	}
 
@@ -730,7 +730,7 @@ func AlterarCursoEstudante(c *gin.Context) {
 	}
 
 	if estudanteDTO.CodigoAcademia == nil || *estudanteDTO.CodigoAcademia != academiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "Estudante não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "Estudante não pertence a esta instituição")
 		return
 	}
 
@@ -742,7 +742,7 @@ func AlterarCursoEstudante(c *gin.Context) {
 	}
 
 	if cursoDTO.CodigoAcademia != academiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "Curso não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "Curso não pertence a esta instituição")
 		return
 	}
 
@@ -797,11 +797,11 @@ func resolverTipoCurso(nivelAcademia string, nivelEscolar *string) (string, erro
 	}
 	if nivelAcademia == "escola" {
 		if nivelEscolar == nil || (*nivelEscolar != "medio" && *nivelEscolar != "misto") {
-			return "", fmt.Errorf("apenas academias escolares de nível médio ou misto podem criar cursos")
+			return "", fmt.Errorf("apenas instituições escolares de nível médio ou misto podem criar cursos")
 		}
 		return "medio", nil
 	}
-	return "", fmt.Errorf("nível de academia inválido para criação de curso")
+	return "", fmt.Errorf("nível de instituição inválido para criação de curso")
 }
 
 // ============================================================================
@@ -831,7 +831,7 @@ func GetCurso(c *gin.Context) {
 	if userType == "academia" {
 		academiaDTO, _ := academiaProj.GetByID(userID)
 		if academiaDTO == nil || academiaDTO.CodigoAcademia != cursoDTO.CodigoAcademia {
-			utils.RespondWithForbiddenError(c, "curso não pertence a esta academia")
+			utils.RespondWithForbiddenError(c, "curso não pertence a esta instituição")
 			return
 		}
 	}

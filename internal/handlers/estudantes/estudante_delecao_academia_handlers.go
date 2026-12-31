@@ -42,7 +42,7 @@ func DeletarContaEstudantePorAcademia(c *gin.Context) {
 	}
 
 	if ctx.Estudante.Status != "ativo" && ctx.Estudante.Status != "pendente_documentos" {
-		utils.RespondWithValidationError(c, fmt.Errorf("estudante não está vinculado a esta academia no momento"))
+		utils.RespondWithValidationError(c, fmt.Errorf("estudante não está vinculado a esta instituição no momento"))
 		return
 	}
 
@@ -64,7 +64,7 @@ func DeletarContaEstudantePorAcademia(c *gin.Context) {
 		return
 	}
 	if payloadCriacao.CodigoAcademia != ctx.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "apenas a academia que cadastrou o estudante no Spuri pode deletar a conta dele")
+		utils.RespondWithForbiddenError(c, "apenas a instituição que cadastrou o estudante no Spuri pode deletar a conta dele")
 		return
 	}
 
@@ -78,7 +78,7 @@ func DeletarContaEstudantePorAcademia(c *gin.Context) {
 	}
 
 	// SEC-15 / D10: ao deletar pela academia, cancelar todas as inscrições ativas em serviços extras
-	if err := apoio.CancelarInscricoesServicoExtraAoSair(c, ctx.Estudante.CodigoEstudante, ctx.CodigoAcademia, "Conta deletada pela academia", "academia"); err != nil {
+	if err := apoio.CancelarInscricoesServicoExtraAoSair(c, ctx.Estudante.CodigoEstudante, ctx.CodigoAcademia, "Conta deletada pela instituição", "academia"); err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
 	}

@@ -216,10 +216,10 @@ type ResultadoRecalculo struct {
 func RecalcularAvaliacaoFinalDoEstudante(c *gin.Context, codigoEstudante, codigoAcademia, gatilho string, autor uuid.UUID, autorTipo string) (*ResultadoRecalculo, error) {
 	academia, err := GetAcademiaProjection(c).GetByCodigo(codigoAcademia)
 	if err != nil || academia == nil {
-		return nil, fmt.Errorf("academia %s não encontrada", codigoAcademia)
+		return nil, fmt.Errorf("instituição %s não encontrada", codigoAcademia)
 	}
 	if academia.AnoLetivo == nil || strings.TrimSpace(*academia.AnoLetivo) == "" {
-		return &ResultadoRecalculo{Ignorado: "a academia não tem ano letivo em andamento"}, nil
+		return &ResultadoRecalculo{Ignorado: "a instituição não tem ano letivo em andamento"}, nil
 	}
 	anoLectivo := *academia.AnoLetivo
 	cadeia, err := carregarCadeiaMaisRecente(c, codigoEstudante, codigoAcademia, anoLectivo)

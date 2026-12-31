@@ -55,7 +55,7 @@ func ValidarPosseCursosDisponiveis(c *gin.Context, codigoAcademia string, cursos
 			return fmt.Errorf("curso %s não encontrado", cursoID)
 		}
 		if curso.CodigoAcademia != codigoAcademia {
-			return fmt.Errorf("curso %s não pertence a esta academia", cursoID)
+			return fmt.Errorf("curso %s não pertence a esta instituição", cursoID)
 		}
 		if curso.Status == "deletado" {
 			return fmt.Errorf("curso %s foi removido e não pode ser usado em serviços extras", cursoID)
@@ -327,7 +327,7 @@ func ListarServicosExtrasCatalogoEstudante(c *gin.Context) {
 		return
 	}
 	if est.CodigoAcademia == nil {
-		utils.RespondWithForbiddenError(c, "estudante não está vinculado a uma academia")
+		utils.RespondWithForbiddenError(c, "estudante não está vinculado a uma instituição")
 		return
 	}
 	out, _, err := CatalogoParaPagador(c, *est.CodigoAcademia, est)

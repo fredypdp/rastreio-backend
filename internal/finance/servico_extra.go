@@ -267,7 +267,7 @@ func (s *Service) IniciarPagamentoServicoExtraObrigacao(ctx context.Context, in 
 		return QRCodeResult{}, errors.New("este lançamento já está pago")
 	}
 	if estado == EstadoAnulado {
-		return QRCodeResult{}, errors.New("este lançamento foi anulado pela academia")
+		return QRCodeResult{}, errors.New("este lançamento foi anulado pela instituição")
 	}
 	abertas, err := s.idsAbertosServicoExtraObrigacao(ctx, in.SolicitacaoID, in.TipoLancamento, in.Ano, in.Mes)
 	if err != nil {
@@ -364,7 +364,7 @@ func (s *Service) servicoExtraObrigacaoCancelarCobrancasAbertas(ctx context.Cont
 		if err = rows.Scan(&charge, &academia); err != nil {
 			return err
 		}
-		if _, err = s.CancelCharge(ctx, ContextoAcademia, academia, charge, "obrigação de serviço extra anulada pela academia", actor, actorType, ip); err != nil {
+		if _, err = s.CancelCharge(ctx, ContextoAcademia, academia, charge, "obrigação de serviço extra anulada pela instituição", actor, actorType, ip); err != nil {
 			return err
 		}
 	}

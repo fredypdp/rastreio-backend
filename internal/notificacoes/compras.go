@@ -80,7 +80,7 @@ func (f *facto) compraDaAcademia() error {
 	valor, _ := f.dados["amount"].(float64)
 
 	linhas := []string{
-		fmt.Sprintf("A academia %s (%s) pagou ao Spuri.", a.Nome, codigo),
+		fmt.Sprintf("A instituição %s (%s) pagou ao Spuri.", a.Nome, codigo),
 		"",
 		"Comprado: " + comprado,
 		"Valor: " + kz(valor),
@@ -114,7 +114,7 @@ func (f *facto) compraDaAcademia() error {
 			pagina = "/modulos/pagamentos-manuais"
 		}
 		if err := enfileirar(f.ctx, f.tx, Mensagem{Evento: EvCompraAcademia, Canal: CanalEmail, Destinatario: adm.Email, Nome: adm.Nome,
-			UsuarioID: adm.ID, UsuarioTipo: "admin", Assunto: "Compra de uma academia - Spuri", Texto: strings.Join(linhas, "\n"),
+			UsuarioID: adm.ID, UsuarioTipo: "admin", Assunto: "Compra de uma instituição - Spuri", Texto: strings.Join(linhas, "\n"),
 			BotaoRotulo: "Abrir no painel", BotaoURL: base + pagina,
 			Ocorrencia: "compra|" + f.texto("charge_id")}); err != nil {
 			return err

@@ -58,7 +58,7 @@ func RegistrarPagamentoExternoCobranca(c *gin.Context) {
 		return
 	}
 	if typ != "academia" {
-		utils.RespondWithForbiddenError(c, "somente a academia dona pode marcar um pagamento como feito fora da plataforma")
+		utils.RespondWithForbiddenError(c, "somente a instituição dona pode marcar um pagamento como feito fora da plataforma")
 		return
 	}
 	in.AtorReal = atorRealDaRequisicao(c)
@@ -96,13 +96,13 @@ func RegistrarPagamentoExternoMensalidades(c *gin.Context) {
 		return
 	}
 	if typ != "academia" {
-		utils.RespondWithForbiddenError(c, "somente a academia dona pode marcar um pagamento como feito fora da plataforma")
+		utils.RespondWithForbiddenError(c, "somente a instituição dona pode marcar um pagamento como feito fora da plataforma")
 		return
 	}
 	in.CodigoEstudante = strings.TrimSpace(in.CodigoEstudante)
 	in.AtorReal = atorRealDaRequisicao(c)
 	if !academiaPossuiVinculoMensalidade(c, in.CodigoEstudante, own) {
-		utils.RespondWithForbiddenError(c, "estudante não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "estudante não pertence a esta instituição")
 		return
 	}
 	out, err := apoio.FinanceiroService.RegistrarPagamentoExternoMensalidades(c.Request.Context(), own, in, id.String(), typ, c.ClientIP())

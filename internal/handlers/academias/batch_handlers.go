@@ -24,7 +24,7 @@ import (
 func RegisterAcademiaBatch(c *gin.Context) {
 	var reqs []RegisterAcademiaRequest
 	if err := c.ShouldBindJSON(&reqs); err != nil {
-		utils.RespondWithError(c, http.StatusBadRequest, "body deve ser um array de academias", nil)
+		utils.RespondWithError(c, http.StatusBadRequest, "body deve ser um array de instituições", nil)
 		return
 	}
 	if err := apoio.ValidarTamanhoBatch(len(reqs), 50); err != nil {
@@ -92,7 +92,7 @@ func DesativarAcademiaBatch(c *gin.Context) {
 			continue
 		}
 		if req.Motivo == "" {
-			results = append(results, apoio.BatchErr(i, fmt.Errorf("motivo é obrigatório para desativar a academia %q", req.Codigo)))
+			results = append(results, apoio.BatchErr(i, fmt.Errorf("motivo é obrigatório para desativar a instituição %q", req.Codigo)))
 			continue
 		}
 		rc := apoio.NewFakeContext(c)

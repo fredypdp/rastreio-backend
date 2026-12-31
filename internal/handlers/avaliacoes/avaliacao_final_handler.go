@@ -51,7 +51,7 @@ func ListarAvaliacoes(c *gin.Context) {
 			return
 		}
 		if filtros.CodigoAcademia != nil && *filtros.CodigoAcademia != academiaDTO.CodigoAcademia {
-			utils.RespondWithForbiddenError(c, "academia só pode consultar os próprios dados")
+			utils.RespondWithForbiddenError(c, "instituição só pode consultar os próprios dados")
 			return
 		}
 		filtros.CodigoAcademia = &academiaDTO.CodigoAcademia
@@ -99,7 +99,7 @@ func GetAvaliacoesFinaisEstudante(c *gin.Context) {
 
 	// SEC-12/13 handler defense in depth: bloquear estudante deletado
 	if estudante.Status == "deletado" {
-		utils.RespondWithError(c, http.StatusUnauthorized, "conta indisponível. Entre em contato com a sua academia ou com o suporte.", nil)
+		utils.RespondWithError(c, http.StatusUnauthorized, "conta indisponível. Entre em contato com a sua instituição ou com o suporte.", nil)
 		return
 	}
 
@@ -109,12 +109,12 @@ func GetAvaliacoesFinaisEstudante(c *gin.Context) {
 		academiaProj := apoio.GetAcademiaProjection(c)
 		academiaDTO, _ := academiaProj.GetByID(userID)
 		if academiaDTO == nil {
-			utils.RespondWithForbiddenError(c, "academia não encontrada")
+			utils.RespondWithForbiddenError(c, "instituição não encontrada")
 			return
 		}
 		// SEC-12 handler defense in depth: bloquear se academia inativa
 		if academiaDTO.Status != "ativo" {
-			utils.RespondWithError(c, http.StatusUnauthorized, "academia inativa. Entre em contato com o administrador.", nil)
+			utils.RespondWithError(c, http.StatusUnauthorized, "instituição inativa. Entre em contato com o administrador.", nil)
 			return
 		}
 		// SEC-15: forced filtering via vinculos projection (isola mesmo se codigo_academia mudou ou estudante inativo)
@@ -124,7 +124,7 @@ func GetAvaliacoesFinaisEstudante(c *gin.Context) {
 			return
 		}
 		if temAcesso == apoio.SemAcesso {
-			utils.RespondWithForbiddenError(c, "Estudante não possui vínculo com esta academia")
+			utils.RespondWithForbiddenError(c, "Estudante não possui vínculo com esta instituição")
 			return
 		}
 		academiaDoRecalculo = academiaDTO.CodigoAcademia
@@ -206,7 +206,7 @@ func ListarAprovacoes(c *gin.Context) {
 			return
 		}
 		if filtros.CodigoAcademia != nil && *filtros.CodigoAcademia != academiaDTO.CodigoAcademia {
-			utils.RespondWithForbiddenError(c, "academia só pode consultar os próprios dados")
+			utils.RespondWithForbiddenError(c, "instituição só pode consultar os próprios dados")
 			return
 		}
 		filtros.CodigoAcademia = &academiaDTO.CodigoAcademia
@@ -273,7 +273,7 @@ func ListarReprovacoes(c *gin.Context) {
 			return
 		}
 		if filtros.CodigoAcademia != nil && *filtros.CodigoAcademia != academiaDTO.CodigoAcademia {
-			utils.RespondWithForbiddenError(c, "academia só pode consultar os próprios dados")
+			utils.RespondWithForbiddenError(c, "instituição só pode consultar os próprios dados")
 			return
 		}
 		filtros.CodigoAcademia = &academiaDTO.CodigoAcademia

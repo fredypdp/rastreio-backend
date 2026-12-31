@@ -550,7 +550,7 @@ func NovaAtividade(codigoAcademia, nome, instrutor string, coletiva, gratuito bo
 	taxa TaxaInscricao, metodos []string, disp Disponibilidade, horarios []Horario) (*Atividade, error) {
 	a := &Atividade{ID: uuid.New(), CodigoAcademia: codigoAcademia, Ativo: true, Version: 1}
 	if strings.TrimSpace(codigoAcademia) == "" {
-		return nil, regra("código da academia é obrigatório")
+		return nil, regra("código da instituição é obrigatório")
 	}
 	if err := a.Atualizar(nome, instrutor, coletiva, gratuito, preco, meses, taxa, metodos, disp, horarios); err != nil {
 		return nil, err

@@ -62,7 +62,7 @@ func NovoCurso(nome, tipo, modelo string, anosAcademicos, periodos []string, cod
 		return nil, regra("tipo deve ser 'medio' ou 'superior'")
 	}
 	if codigoAcademia == "" {
-		return nil, regra("código da academia é obrigatório")
+		return nil, regra("código da instituição é obrigatório")
 	}
 	if err := validarModeloCurso(tipo, modelo); err != nil {
 		return nil, err
@@ -364,10 +364,10 @@ func exigirAcademia(ctx context.Context, tx *sqlx.Tx, codigo string) error {
 	var existe bool
 	if err := tx.QueryRowxContext(ctx,
 		`SELECT EXISTS (SELECT 1 FROM projection_academias WHERE codigo_academia = $1)`, codigo).Scan(&existe); err != nil {
-		return fmt.Errorf("verificar academia: %w", err)
+		return fmt.Errorf("verificar instituição: %w", err)
 	}
 	if !existe {
-		return regra("academia %s não encontrada", codigo)
+		return regra("instituição %s não encontrada", codigo)
 	}
 	return nil
 }

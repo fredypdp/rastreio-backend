@@ -268,10 +268,10 @@ func (a *Academia) AtivarComAutor(ativadoPor uuid.UUID) error {
 	// academia deletada de volta para 'ativo', silenciosamente revertendo a
 	// deleção auditada. Ver documento da tarefa para detalhes.
 	if a.Status == "deletado" {
-		return fmt.Errorf("academia foi deletada e não pode ser reativada")
+		return fmt.Errorf("instituição foi deletada e não pode ser reativada")
 	}
 	if a.Status == "ativo" {
-		return fmt.Errorf("academia já está ativa")
+		return fmt.Errorf("instituição já está ativa")
 	}
 
 	event := &AcademiaAtivadaEvent{
@@ -291,10 +291,10 @@ func (a *Academia) Desativar(motivo string, desativadoPor uuid.UUID) error {
 	// Tarefa 73 (correção de bug pré-existente): mesma guarda de estado
 	// terminal aplicada em AtivarComAutor acima.
 	if a.Status == "deletado" {
-		return fmt.Errorf("academia foi deletada e não pode ser desativada")
+		return fmt.Errorf("instituição foi deletada e não pode ser desativada")
 	}
 	if a.Status == "inativo" {
-		return fmt.Errorf("academia já está inativa")
+		return fmt.Errorf("instituição já está inativa")
 	}
 
 	event := &AcademiaDesativadaEvent{
@@ -314,7 +314,7 @@ func (a *Academia) Desativar(motivo string, desativadoPor uuid.UUID) error {
 // liberar as validações de unicidade de NIF/e-mail/código nas próximas criações.
 func (a *Academia) Deletar(motivo string, deletadoPor uuid.UUID) error {
 	if a.Status == "deletado" {
-		return fmt.Errorf("academia já está deletada")
+		return fmt.Errorf("instituição já está deletada")
 	}
 	motivo = strings.TrimSpace(motivo)
 	if motivo == "" {

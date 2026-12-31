@@ -203,7 +203,7 @@ func (s *Service) ConsultarMesInicioCobranca(ctx context.Context, codigoAcademia
 	}
 	codigoAcademia, anoLetivo = strings.TrimSpace(codigoAcademia), strings.TrimSpace(anoLetivo)
 	if codigoAcademia == "" || !anoLetivoValido(anoLetivo) {
-		return 0, errors.New("academia e ano_letivo válido são obrigatórios")
+		return 0, errors.New("instituição e ano_letivo válido são obrigatórios")
 	}
 	var mes int
 	err := s.client.DB().QueryRowContext(ctx, `SELECT mes_inicio FROM financeiro_mensalidade_inicio_cobranca_atual WHERE codigo_academia=$1 AND ano_letivo=$2`, codigoAcademia, anoLetivo).Scan(&mes)
@@ -233,7 +233,7 @@ func (s *Service) RemoveMensalidadeConfiguracao(ctx context.Context, codigoAcade
 	}
 	codigoAcademia, nivel, anoAcademico = strings.TrimSpace(codigoAcademia), strings.TrimSpace(nivel), strings.TrimSpace(anoAcademico)
 	if codigoAcademia == "" || nivel == "" || anoAcademico == "" {
-		return errors.New("academia, nível e ano acadêmico são obrigatórios")
+		return errors.New("instituição, nível e ano acadêmico são obrigatórios")
 	}
 	if _, err := s.resolveConfiguracao(ctx, codigoAcademia, nivel, anoAcademico, cursoID, time.Now().UTC()); err != nil {
 		return fmt.Errorf("%w: nenhuma configuração de mensalidade ativa para este escopo", ErrNotFound)
@@ -253,7 +253,7 @@ func (s *Service) RemoveMesInicioCobranca(ctx context.Context, codigoAcademia, a
 	}
 	codigoAcademia, anoLetivo = strings.TrimSpace(codigoAcademia), strings.TrimSpace(anoLetivo)
 	if codigoAcademia == "" || !anoLetivoValido(anoLetivo) {
-		return errors.New("academia e ano_letivo válido são obrigatórios")
+		return errors.New("instituição e ano_letivo válido são obrigatórios")
 	}
 	var existe bool
 	err := s.client.DB().QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM financeiro_mensalidade_inicio_cobranca_atual WHERE codigo_academia=$1 AND ano_letivo=$2)`, codigoAcademia, anoLetivo).Scan(&existe)
@@ -277,7 +277,7 @@ func (s *Service) ReativarObrigacoesMensalidade(ctx context.Context, in Obrigaca
 func (s *Service) alterarObrigacoesMensalidade(ctx context.Context, in ObrigacaoMensalidadeInput, eventType, actorID, actorType, ip string) error {
 	in.CodigoEstudante, in.CodigoAcademia, in.AnoLetivo = strings.TrimSpace(in.CodigoEstudante), strings.TrimSpace(in.CodigoAcademia), strings.TrimSpace(in.AnoLetivo)
 	if in.CodigoEstudante == "" || in.CodigoAcademia == "" || !anoLetivoValido(in.AnoLetivo) || len(in.Meses) == 0 {
-		return errors.New("estudante, academia, ano_letivo válido e meses são obrigatórios")
+		return errors.New("estudante, instituição, ano_letivo válido e meses são obrigatórios")
 	}
 	seen := map[int]bool{}
 	for _, mes := range in.Meses {
@@ -335,7 +335,7 @@ func (s *Service) IniciarPagamentoMensalidades(ctx context.Context, in Mensalida
 		return MensalidadePagamentoView{}, err
 	}
 	if !contains(metodos, in.MetodoPagamento) {
-		return MensalidadePagamentoView{}, errors.New("método de pagamento não está habilitado para propina nesta academia")
+		return MensalidadePagamentoView{}, errors.New("método de pagamento não está habilitado para propina nesta instituição")
 	}
 	all, err := s.ListMensalidades(ctx, in.CodigoEstudante, &in.CodigoAcademia)
 	if err != nil {
@@ -348,7 +348,7 @@ func (s *Service) IniciarPagamentoMensalidades(ctx context.Context, in Mensalida
 		}
 	}
 	if len(pendentes) == 0 {
-		return MensalidadePagamentoView{}, errors.New("não há mensalidades pendentes nesta academia")
+		return MensalidadePagamentoView{}, errors.New("não há mensalidades pendentes nesta instituição")
 	}
 	selected, total := map[string]bool{}, 0.0
 	var substituidas []CobrancaSubstituida
@@ -516,18 +516,18 @@ func (s *Service) validateConfiguracaoMensalidade(ctx context.Context, in *Mensa
 	var anosRaw []byte
 	err := s.client.DB().QueryRowContext(ctx, `SELECT type,nivel,anos_academicos FROM projection_academias WHERE codigo_academia=$1`, in.CodigoAcademia).Scan(&typ, &nivelAcademia, &anosRaw)
 	if err == sql.ErrNoRows {
-		return fmt.Errorf("%w: academia", ErrNotFound)
+		return fmt.Errorf("%w: instituição", ErrNotFound)
 	}
 	if err != nil {
 		return err
 	}
 	if typ != "private" {
-		return errors.New("mensalidade só pode ser configurada por academia privada")
+		return errors.New("mensalidade só pode ser configurada por instituição privada")
 	}
 	// Both immutable teaching periods currently finish in July. Keep the
 	// financial limit explicit so it cannot silently outgrow a future period.
 	if nivelAcademia != "escola" && nivelAcademia != "superior" {
-		return errors.New("tipo de academia invalido para configuracao de mensalidade")
+		return errors.New("tipo de instituição invalido para configuracao de mensalidade")
 	}
 	if in.MesFimCobranca > 7 {
 		return errors.New("mes_fim_cobranca nao pode exceder o periodo letivo fixo")
@@ -538,7 +538,7 @@ func (s *Service) validateConfiguracaoMensalidade(ctx context.Context, in *Mensa
 		}
 		var anos []string
 		if err := jsonUnmarshal(anosRaw, &anos); err != nil || !contains(anos, in.AnoAcademico) {
-			return errors.New("ano acadêmico do " + utils.RotuloEnsinoFundamentalGenerico + " não é oferecido pela academia")
+			return errors.New("ano acadêmico do " + utils.RotuloEnsinoFundamentalGenerico + " não é oferecido pela instituição")
 		}
 		return s.resolverModoVigenciaMensalidade(ctx, in, nil)
 	}
@@ -560,7 +560,7 @@ func (s *Service) validateConfiguracaoMensalidade(ctx context.Context, in *Mensa
 	}
 	var anos []string
 	if codigoCurso != in.CodigoAcademia || cursoTipo != in.Nivel || jsonUnmarshal(anosRawCurso, &anos) != nil || !contains(anos, in.AnoAcademico) {
-		return errors.New("curso ou ano_academico não é oferecido pela academia")
+		return errors.New("curso ou ano_academico não é oferecido pela instituição")
 	}
 	return s.resolverModoVigenciaMensalidade(ctx, in, &cursoID)
 }
@@ -603,13 +603,13 @@ func (s *Service) validateMesInicioCobranca(ctx context.Context, in *MesInicioCo
 	var typ, nivel string
 	err := s.client.DB().QueryRowContext(ctx, `SELECT type,nivel FROM projection_academias WHERE codigo_academia=$1`, in.CodigoAcademia).Scan(&typ, &nivel)
 	if err == sql.ErrNoRows {
-		return fmt.Errorf("%w: academia", ErrNotFound)
+		return fmt.Errorf("%w: instituição", ErrNotFound)
 	}
 	if err != nil {
 		return err
 	}
 	if typ != "private" {
-		return errors.New("mensalidade só pode ser configurada por academia privada")
+		return errors.New("mensalidade só pode ser configurada por instituição privada")
 	}
 	natural := mesNaturalInicioAnoLetivo(nivel)
 	var menor sql.NullInt64
@@ -959,7 +959,7 @@ func (s *Service) cancelOpenMensalidadeCharges(ctx context.Context, estudante, a
 		if err := rows.Scan(&id); err != nil {
 			return err
 		}
-		if _, err := s.CancelCharge(ctx, ContextoAcademia, academia, id, "obrigação anulada pela academia", actorID, actorType, ip); err != nil {
+		if _, err := s.CancelCharge(ctx, ContextoAcademia, academia, id, "obrigação anulada pela instituição", actorID, actorType, ip); err != nil {
 			return err
 		}
 	}

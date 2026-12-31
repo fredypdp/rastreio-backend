@@ -62,7 +62,7 @@ func responderErroDocumentoExtra(c *gin.Context, err error) {
 	case errors.Is(err, cadastros.ErrNaoEncontrado):
 		utils.RespondWithNotFoundError(c, "documento extra")
 	case errors.Is(err, cadastros.ErrOutraAcademia):
-		utils.RespondWithForbiddenError(c, "documento extra não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "documento extra não pertence a esta instituição")
 	default:
 		utils.RespondWithInternalError(c, err)
 	}

@@ -128,7 +128,7 @@ func (e *Estudante) RegistrarAvaliacaoFinal(
 	progressaoSuperior ...AvaliacaoFinalSuperiorProgressao,
 ) error {
 	if e.CodigoAcademia == nil || *e.CodigoAcademia != codigoAcademia {
-		return fmt.Errorf("estudante não pertence a esta academia")
+		return fmt.Errorf("estudante não pertence a esta instituição")
 	}
 
 	// Guard de duplicata: impede double-submit e garante idempotência no aggregate.

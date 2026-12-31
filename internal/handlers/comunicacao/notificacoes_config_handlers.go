@@ -23,7 +23,7 @@ import (
 func academiaDaConfiguracao(c *gin.Context) (id uuid.UUID, codigo string, escolar, ok bool) {
 	userID, existe := middleware.GetUserID(c)
 	if tipo, _ := middleware.GetUserType(c); !existe || tipo != "academia" {
-		utils.RespondWithForbiddenError(c, "apenas a conta da academia gere as notificações")
+		utils.RespondWithForbiddenError(c, "apenas a conta da instituição gere as notificações")
 		return uuid.Nil, "", false, false
 	}
 	a, err := apoio.GetAcademiaProjection(c).GetByID(userID)

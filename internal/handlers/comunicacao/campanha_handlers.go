@@ -243,7 +243,7 @@ func (r resolvedor) estudantes(f filtrosCampanha) (todos, filtrados []estudanteL
 	if f.DisciplinaID != nil {
 		if err = r.dbx.GetContext(r.ctx, &materia, `SELECT curso_id, COALESCE(anos_academicos, '[]'::jsonb) AS anos FROM projection_materias
 			WHERE id = $1 AND codigo_academia = $2 AND deleted_at IS NULL`, *f.DisciplinaID, r.codigo); err != nil {
-			return nil, nil, invalida("disciplina não encontrada na academia")
+			return nil, nil, invalida("disciplina não encontrada na instituição")
 		}
 		var anos []string
 		if err = json.Unmarshal(materia.Anos, &anos); err != nil {
@@ -391,7 +391,7 @@ func (r resolvedor) pessoas(req campanhaRequest) ([]pessoa, error) {
 		}
 	}
 	if len(escolhidos) > 0 && len(filtrado) != len(escolhidos) {
-		return nil, invalida("há um usuário escolhido que não é desta academia")
+		return nil, invalida("há um usuário escolhido que não é desta instituição")
 	}
 	return filtrado, nil
 }
@@ -415,7 +415,7 @@ func (r resolvedor) resolver(req campanhaRequest) (publico, error) {
 	if req.Citado != nil && strings.Contains(req.Texto, citacaoNome) {
 		achado, err := r.pessoas(campanhaRequest{Usuarios: []usuarioRef{*req.Citado}})
 		if err != nil {
-			return pub, invalida("o usuário citado não é desta academia")
+			return pub, invalida("o usuário citado não é desta instituição")
 		}
 		if len(achado) == 1 {
 			citado = primeiroNome(achado[0].Nome)
@@ -478,7 +478,7 @@ func prepararCampanha(c *gin.Context) (req campanhaRequest, pub publico, codigo 
 		return req, pub, "", uuid.Nil, false
 	}
 	if userType != "academia" {
-		utils.RespondWithForbiddenError(c, "este envio é da academia")
+		utils.RespondWithForbiddenError(c, "este envio é da instituição")
 		return req, pub, "", uuid.Nil, false
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {

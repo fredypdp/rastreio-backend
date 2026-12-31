@@ -76,7 +76,7 @@ func registrarNota(c *gin.Context, lanc *apoio.Lancador) {
 			academiaDTO.Nivel, tipoEsperado, req.Tipo, req.CodigoEstudante, req.Periodo,
 		)
 		utils.RespondWithValidationError(c, fmt.Errorf(
-			"academia do tipo '%s' so pode registrar notas do tipo '%s'",
+			"instituição do tipo '%s' so pode registrar notas do tipo '%s'",
 			academiaDTO.Nivel, tipoEsperado,
 		))
 		return
@@ -90,7 +90,7 @@ func registrarNota(c *gin.Context, lanc *apoio.Lancador) {
 		return
 	}
 	if estudanteDTO.CodigoAcademia == nil || *estudanteDTO.CodigoAcademia != academiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "estudante nao pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "estudante nao pertence a esta instituição")
 		return
 	}
 	if err := apoio.ValidarMatriculaEmAndamento(estudanteDTO); err != nil {
@@ -111,7 +111,7 @@ func registrarNota(c *gin.Context, lanc *apoio.Lancador) {
 	materiasProj := apoio.GetMateriasProjection(c)
 	materiaDTO, _ := materiasProj.GetByID(materiaID)
 	if materiaDTO == nil || materiaDTO.CodigoAcademia != academiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "materia nao pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "materia nao pertence a esta instituição")
 		return
 	}
 	// Plano 2, Parte 2: o professor só lança onde tem vínculo (turma + matéria) com o estudante.
@@ -297,7 +297,7 @@ func CorrigirNota(c *gin.Context) {
 		return
 	}
 	if nota.CodigoAcademia != academia.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "nota não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "nota não pertence a esta instituição")
 		return
 	}
 	estudanteDTO, err := apoio.GetEstudanteProjection(c).GetByCodigo(nota.CodigoEstudante)
@@ -359,7 +359,7 @@ func GetNotasEstudante(c *gin.Context) {
 
 	// SEC-12/13 handler defense in depth: bloquear estudante deletado
 	if estudante.Status == "deletado" {
-		utils.RespondWithError(c, http.StatusUnauthorized, "conta indisponível. Entre em contato com a sua academia ou com o suporte.", nil)
+		utils.RespondWithError(c, http.StatusUnauthorized, "conta indisponível. Entre em contato com a sua instituição ou com o suporte.", nil)
 		return
 	}
 
@@ -382,7 +382,7 @@ func GetNotasEstudante(c *gin.Context) {
 		}
 		// SEC-12 handler defense in depth: bloquear se academia inativa
 		if academiaDTO.Status != "ativo" {
-			utils.RespondWithError(c, http.StatusUnauthorized, "academia inativa. Entre em contato com o administrador.", nil)
+			utils.RespondWithError(c, http.StatusUnauthorized, "instituição inativa. Entre em contato com o administrador.", nil)
 			return
 		}
 		// SEC-15: forced filtering via vinculos projection (isola mesmo se codigo_academia mudou ou estudante inativo)
@@ -392,7 +392,7 @@ func GetNotasEstudante(c *gin.Context) {
 			return
 		}
 		if temAcesso == apoio.SemAcesso {
-			utils.RespondWithForbiddenError(c, "Estudante não possui vínculo com esta academia")
+			utils.RespondWithForbiddenError(c, "Estudante não possui vínculo com esta instituição")
 			return
 		}
 	}
@@ -469,7 +469,7 @@ func ListarCategoriasNota(c *gin.Context) {
 			utils.RespondWithForbiddenError(c, err.Error())
 			return
 		}
-		if strings.Contains(msg, "deve informar") || strings.Contains(msg, "sem academia associada") {
+		if strings.Contains(msg, "deve informar") || strings.Contains(msg, "sem instituição associada") {
 			utils.RespondWithValidationError(c, err)
 			return
 		}
@@ -493,7 +493,7 @@ func ListarCategoriasNota(c *gin.Context) {
 		return
 	}
 	if academiaDTO.Nivel != "superior" {
-		utils.RespondWithValidationError(c, fmt.Errorf("nivel da academia inválido para consulta de categorias de nota"))
+		utils.RespondWithValidationError(c, fmt.Errorf("nivel da instituição inválido para consulta de categorias de nota"))
 		return
 	}
 	categorias := apoio.CategoriasSuperioresDaAcademia(academiaDTO.CodigoAcademia)
@@ -527,7 +527,7 @@ func getAcademiaCategoriasNotaTarget(c *gin.Context) (*projections.AcademiaDTO, 
 			codigoAcademia = *estudanteDTO.CodigoAcademia
 		}
 		if codigoAcademia == "" {
-			return nil, fmt.Errorf("estudante sem academia associada")
+			return nil, fmt.Errorf("estudante sem instituição associada")
 		}
 
 		teveVinculo, err := estudanteTeveVinculoComAcademia(c, userID, estudanteDTO, codigoAcademia)
@@ -535,7 +535,7 @@ func getAcademiaCategoriasNotaTarget(c *gin.Context) (*projections.AcademiaDTO, 
 			return nil, err
 		}
 		if !teveVinculo {
-			return nil, fmt.Errorf("estudante nunca esteve vinculado a esta academia")
+			return nil, fmt.Errorf("estudante nunca esteve vinculado a esta instituição")
 		}
 		return academiaProj.GetByCodigo(codigoAcademia)
 	}
@@ -615,7 +615,7 @@ func RemoverNota(c *gin.Context) {
 		return
 	}
 	if nota.CodigoAcademia != academia.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "nota não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "nota não pertence a esta instituição")
 		return
 	}
 	estudanteDTO, err := apoio.GetEstudanteProjection(c).GetByCodigo(nota.CodigoEstudante)
@@ -671,7 +671,7 @@ func ListarCategoriasNotaDoProfessor(c *gin.Context) {
 		return
 	}
 	if academiaDTO.Nivel != "superior" {
-		utils.RespondWithValidationError(c, fmt.Errorf("nivel da academia inválido para consulta de categorias de nota"))
+		utils.RespondWithValidationError(c, fmt.Errorf("nivel da instituição inválido para consulta de categorias de nota"))
 		return
 	}
 	categorias := apoio.CategoriasSuperioresDaAcademia(academiaDTO.CodigoAcademia)

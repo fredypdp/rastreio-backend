@@ -49,7 +49,7 @@ func VerificarIntegridade(c *gin.Context) {
 			return
 		}
 		if estudante.CodigoAcademia == nil || *estudante.CodigoAcademia != academiaDTO.CodigoAcademia {
-			utils.RespondWithForbiddenError(c, "Estudante não pertence a esta academia")
+			utils.RespondWithForbiddenError(c, "Estudante não pertence a esta instituição")
 			return
 		}
 

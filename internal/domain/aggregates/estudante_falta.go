@@ -117,7 +117,7 @@ func (e *Estudante) RegistrarFalta(
 		sumarioTitulo, _ = sumarioArgs[1].(*string)
 	}
 	if e.CodigoAcademia == nil || *e.CodigoAcademia != codigoAcademia {
-		return fmt.Errorf("estudante não pertence a esta academia")
+		return fmt.Errorf("estudante não pertence a esta instituição")
 	}
 	if err := validarPeriodoComLista(periodo, periodosValidos); err != nil {
 		return err
@@ -128,7 +128,7 @@ func (e *Estudante) RegistrarFalta(
 	chave := chaveFalta(e.CodigoEstudante, codigoAcademia, anoLectivo, periodo, data, materiaDisciplinarID)
 	if e.FaltasRegistradasPorChave != nil && e.FaltasRegistradasPorChave[chave] {
 		return fmt.Errorf(
-			"falta já registrada para data '%s', materia '%s' no periodo '%s' no ano letivo '%s' para academia '%s'",
+			"falta já registrada para data '%s', materia '%s' no periodo '%s' no ano letivo '%s' para instituição '%s'",
 			data.Format("2006-01-02"), materiaDisciplinarID, periodo, anoLectivo, codigoAcademia,
 		)
 	}
@@ -167,7 +167,7 @@ func (e *Estudante) CorrigirFalta(faltaAnteriorID uuid.UUID, codigoAcademia, ano
 		novoSumarioTitulo, _ = sumarioArgs[2].(*string)
 	}
 	if e.CodigoAcademia == nil || *e.CodigoAcademia != codigoAcademia {
-		return fmt.Errorf("estudante não pertence a esta academia")
+		return fmt.Errorf("estudante não pertence a esta instituição")
 	}
 	if faltaAnteriorID == uuid.Nil {
 		return fmt.Errorf("id da falta original inválido")
@@ -202,7 +202,7 @@ func (e *Estudante) CorrigirFalta(faltaAnteriorID uuid.UUID, codigoAcademia, ano
 // RemoverFalta emite FaltaRemovida. O motivo é obrigatório e a falta tem de existir.
 func (e *Estudante) RemoverFalta(faltaID uuid.UUID, codigoAcademia, anoLectivo, periodo string, data time.Time, materiaID uuid.UUID, quantidadeAnterior int, motivo string, removidoPor uuid.UUID) error {
 	if e.CodigoAcademia == nil || *e.CodigoAcademia != codigoAcademia {
-		return fmt.Errorf("estudante não pertence a esta academia")
+		return fmt.Errorf("estudante não pertence a esta instituição")
 	}
 	if faltaID == uuid.Nil {
 		return fmt.Errorf("id da falta inválido")

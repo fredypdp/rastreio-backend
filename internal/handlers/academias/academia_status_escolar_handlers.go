@@ -77,7 +77,7 @@ func CriarSolicitacaoStatusAcademicoHandler(tipo string) gin.HandlerFunc {
 			db.UniqueGuardOptions{UserID: userID.String(), UserType: "estudante", Metadata: map[string]interface{}{"tipo": tipo}},
 		)
 		if errors.Is(err, db.ErrUniqueOperationInProgress) {
-			utils.RespondWithConflictError(c, "já existe solicitação pendente ou em criação para este estudante nesta academia")
+			utils.RespondWithConflictError(c, "já existe solicitação pendente ou em criação para este estudante nesta instituição")
 			return
 		}
 		if err != nil {
@@ -97,7 +97,7 @@ func CriarSolicitacaoStatusAcademicoHandler(tipo string) gin.HandlerFunc {
 			return
 		}
 		if exists {
-			utils.RespondWithConflictError(c, "já existe solicitação pendente para este estudante nesta academia")
+			utils.RespondWithConflictError(c, "já existe solicitação pendente para este estudante nesta instituição")
 			return
 		}
 		id := "SSA" + strings.ReplaceAll(uuid.NewString(), "-", "")[:8]
@@ -213,7 +213,7 @@ func decidirSolicitacaoStatus(c *gin.Context, tipo string, aprovar bool) {
 		return
 	}
 	if codigoAcademia != academia.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "solicitação não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "solicitação não pertence a esta instituição")
 		return
 	}
 	if codigoParam := strings.TrimSpace(c.Param("codigo")); codigoParam != "" && codigoParam != codigoEst {
@@ -264,7 +264,7 @@ func decidirSolicitacaoStatus(c *gin.Context, tipo string, aprovar bool) {
 
 	// SEC-15 / D10: ao desvincular, cancelar todas as inscrições ativas em serviços extras
 	if tipo == "desvinculacao" {
-		if err := apoio.CancelarInscricoesServicoExtraAoSair(c, codigoEst, codigoAcademia, "Desvinculação da academia aprovada", "academia"); err != nil {
+		if err := apoio.CancelarInscricoesServicoExtraAoSair(c, codigoEst, codigoAcademia, "Desvinculação da instituição aprovada", "academia"); err != nil {
 			utils.RespondWithInternalError(c, err)
 			return
 		}

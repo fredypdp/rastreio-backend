@@ -22,7 +22,7 @@ func GetConfiguracaoPassaporte(c *gin.Context) {
 	academiaID, _ := middleware.GetUserID(c)
 	academia, err := apoio.GetAcademiaProjection(c).GetByID(academiaID)
 	if err != nil || academia == nil {
-		utils.RespondWithForbiddenError(c, "academia inválida")
+		utils.RespondWithForbiddenError(c, "instituição inválida")
 		return
 	}
 	aceita, err := apoio.AcademiaAceitaPassaporte(c.Request.Context(), apoio.GetDbClient(c), academia.CodigoAcademia)
@@ -38,7 +38,7 @@ func AtualizarConfiguracaoPassaporte(c *gin.Context) {
 	academiaID, _ := middleware.GetUserID(c)
 	academia, err := apoio.GetAcademiaProjection(c).GetByID(academiaID)
 	if err != nil || academia == nil {
-		utils.RespondWithForbiddenError(c, "academia inválida")
+		utils.RespondWithForbiddenError(c, "instituição inválida")
 		return
 	}
 	var req struct {

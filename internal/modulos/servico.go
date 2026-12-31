@@ -20,11 +20,11 @@ import (
 
 // Erros de regra (o handler os traduz para 4xx).
 var (
-	ErrDemonstracaoJaUsada = errors.New("a demonstração gratuita já foi usada por esta academia")
+	ErrDemonstracaoJaUsada = errors.New("a demonstração gratuita já foi usada por esta instituição")
 	// ErrDemonstracaoComPlanoPago: a demonstração é para quem ainda não paga. Com
 	// plano ou módulo pago em curso ela não é oferecida (Plano 2, Parte 30).
 	ErrDemonstracaoComPlanoPago = errors.New("a demonstração gratuita não está disponível enquanto houver plano ou módulo pago em curso")
-	ErrAcademiaNaoAprovada      = errors.New("a academia ainda não foi aprovada")
+	ErrAcademiaNaoAprovada      = errors.New("a instituição ainda não foi aprovada")
 	ErrModuloSemDemonstracao    = errors.New("este módulo não tem demonstração")
 	ErrLimiteAbaixoDosAtivos    = errors.New("o limite não pode ser menor que o número de estudantes ativos já cadastrados")
 	ErrPeriodoNaoEncontrado     = errors.New("período não encontrado")

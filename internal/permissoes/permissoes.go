@@ -79,7 +79,7 @@ var Catalogo = []Permissao{
 	{EstudantesCadastrar, "Cadastrar e matricular estudantes", "Cadastro individual e em massa, completar documentos e documentos extra.", "Estudantes", []string{EstudantesVer}},
 	{EstudantesSituacao, "Decidir situação acadêmica", "Aprovar ou reprovar pedidos de interrupção, desvinculação e revinculação.", "Estudantes", []string{EstudantesVer}},
 	{EstudantesDados, "Decidir edição de dados do estudante", "Aprovar ou reprovar pedidos de alteração de nome, BI e data de nascimento.", "Estudantes", []string{EstudantesVer}},
-	{EstudantesExcluir, "Excluir conta de estudante", "Eliminar a conta de um estudante cadastrado pela academia.", "Estudantes", []string{EstudantesVer}},
+	{EstudantesExcluir, "Excluir conta de estudante", "Eliminar a conta de um estudante cadastrado pela instituição.", "Estudantes", []string{EstudantesVer}},
 	{EstudantesCredenciais, "Reenviar credenciais do estudante", "Gerar nova senha temporária e reenviar as credenciais por SMS.", "Estudantes", []string{EstudantesVer}},
 
 	{TurmasVer, "Consultar turmas", "Ver turmas e os estudantes de cada uma.", "Turmas", nil},
@@ -107,8 +107,8 @@ var Catalogo = []Permissao{
 	{FinanceiroVer, "Consultar o financeiro", "Ver cobranças, mensalidades, configurações e o provedor em uso.", "Financeiro", nil},
 	{FinanceiroGerir, "Gerir o financeiro", "Criar e cancelar cobranças, configurar mensalidades, anular, reativar e marcar pago fora da plataforma.", "Financeiro", []string{FinanceiroVer}},
 
-	{ComunicacaoVer, "Consultar mensagens", "Ver as mensagens enviadas pela academia.", "Comunicação", nil},
-	{ComunicacaoEnviar, "Enviar mensagens", "Enviar SMS em nome da academia.", "Comunicação", []string{ComunicacaoVer}},
+	{ComunicacaoVer, "Consultar mensagens", "Ver as mensagens enviadas pela instituição.", "Comunicação", nil},
+	{ComunicacaoEnviar, "Enviar mensagens", "Enviar SMS em nome da instituição.", "Comunicação", []string{ComunicacaoVer}},
 
 	{AnoLetivoGerir, "Gerir o ano letivo", "Definir o ano letivo, os anos acadêmicos e finalizar o ano letivo.", "Ano letivo", nil},
 

@@ -1,8 +1,10 @@
 # Plano de Atualizações 2
 
-Atualizado em 2026-12-29. Este plano e o `Plano de Atualizações 1.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
+Atualizado em 2026-12-31. Este plano, o `Plano de Atualizações 1.md` e o `Plano de Atualizações 3.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
 
 Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano de cursos técnicos, antiga 16) já tem itens implementados (Tarefas 116, 117 e 134).
+
+**Atualização de 2026-12-31 (Tarefa 168 no back-end, API 17.0.0, sem migration; Tarefa 73 no front-end):** as Partes **42** e **43** estão **implementadas ✅**; a **Parte 36** foi revista (passos da Intelize iguais aos do texto, "0,4%", requisitos em lista, página do administrador em duas secções). Corrigido o ciclo de pedidos ao perfil que deixava o secretário sem abrir nenhuma página, e as páginas do painel passam a abrir antes de carregar. Nasce o **Plano 3**, cuja Parte 1 (homologação de pagamentos em produção) depende das Partes 37 e 49 deste plano. Base: `main` depois das Tarefas 167 (back-end) e 72 (front-end).
 
 **Atualização de 2026-12-29 (Tarefa 166 no back-end, API 15.1.0, sem migration; Tarefa 71 no front-end):** as Partes **50**, **36** e **25** estão **implementadas ✅**. Base: back-end `main` @ `8fbd599` e front-end `main` @ `7b4d18c`.
 
@@ -45,8 +47,8 @@ Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano
   - **Regra 22 — Todo fato registra a academia e as partes envolvidas** (Parte 13, implementada ✅ na Tarefa 154; no `CLAUDE.md` do back-end).
   - **Regra 23 — A primeira instituição real (ensino superior) entra em janeiro de 2027: nenhuma mudança de estrutura perde dado.** Migrations **preservam e migram** os dados existentes. Antes de a primeira instituição começar só há dados de demonstração e teste, e essa é a janela mais barata para mudar estrutura (por isso as Partes 2 e 3 vão primeiro). "Sem academias, sem migração e sem legado", que várias Partes diziam, **deixou de valer para dados**; continua valendo para **código morto** (não se mantém rota nem campo que ninguém usa mais, depois de migrar).
   - **Regra 24 — Toda rota de escrita declara as chaves de cache que invalida** (Parte 11).
-  - **Regra 25 — Datas só pelo componente único baseado no DatePicker da KendoReact** (Parte 42).
-  - **Regra 26 — Seletores só pelo `SearchableSelect`**, pesquisável ou não (Parte 43).
+  - **Regra 25 — Datas só pelo componente único baseado no DatePicker da KendoReact** (Parte 42, implementada ✅; regra 36 do `CLAUDE.md` do front-end).
+  - **Regra 26 — Seletores só pelo `SearchableSelect`**, pesquisável ou não (Parte 43, implementada ✅; regra 37 do `CLAUDE.md` do front-end).
   - **Regra 27 — Texto de erro da API só vem do `mensagens_de_erro.json` do pacote** (Parte 52).
 - Tarefas, enumeração, documentos de tarefa, ordem de deploy e atualização deste arquivo seguem o mesmo método do Plano 1 ("Como acompanhar o andamento").
 - **(sugestão)** = regra acrescentada por mim para fechar lacuna; pode ser cortada. **(a confirmar)** = decisão pendente.
@@ -76,8 +78,8 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 39 | Nenhum módulo sem a Gestão Acadêmica *(urgente)* | Partes 9 a 11 do Plano 1 (feitas) | **Implementado ✅** (2026-12-27) | 163 (back) · 68 (front) |
 | | 41 | Limite de estudantes só pela Gestão Acadêmica *(urgente)* | 39 | **Implementado ✅** (2026-12-27) | 163 (back) · 68 (front) |
 | | 47 | Facturação também cobrada por número de estudantes, 10 Kz *(urgente)* | 39, 41 | **Implementado ✅** (2026-12-27) | 163 (back) · 68 (front) |
-| | 42 | Datas: só o DatePicker da KendoReact | — | Pendente | |
-| | 43 | Seletores: só o `SearchableSelect` | — | Pendente | |
+| | 42 | Datas: só o DatePicker da KendoReact | — | **Implementado ✅** (2026-12-31) | 73 (front) |
+| | 43 | Seletores: só o `SearchableSelect` | — | **Implementado ✅** (2026-12-31) | 73 (front) |
 | | 52 | Mensagens de erro em `mensagens_de_erro.json` por pacote do back-end *(melhoria; por etapas)* | — | Pendente | |
 | **3 — Contas e cadastros** | 9 | Documento de identificação alternativo: passaporte *(antiga 20)*; **a correção do encarregado vai primeiro** | Partes 4 e 5 e 2B-5 do Plano 1 (feitas) | **Implementado ✅** | 158 · 159 (back) · 63 · 64 (front) |
 | | 15 | Página "Encarregados" | 9 (correção), 13 | **Implementado ✅** | 158 · 159 · 162 (back) · 63 · 64 · 67 (front) |
@@ -90,7 +92,7 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 51 | Login com e-mail e telefone verificados, além do código | 50, 53 | Pendente | |
 | | 44 | Verificação do e-mail no cadastro independente | Tarefas 150 e 53 (feitas); 43 | Pendente | |
 | | 45 | Um guia de configuração inicial por módulo | 14, 44 | Pendente | |
-| **4 — Finanças e facturação** | 36 | Página de provedores: ordem Intelize, AppyPay, PayPay; passo a passo em cartões; adesão à Intelize | — | **Implementado ✅** (2026-12-29) | 71 (front) |
+| **4 — Finanças e facturação** | 36 | Página de provedores: ordem Intelize, AppyPay, PayPay; passo a passo em cartões; adesão à Intelize | — | **Implementado ✅** (2026-12-29; revisto em 2026-12-31) | 71 · 73 (front) |
 | | 37 | Integração com a Intelize como provedor | Partes 34 e 36; respostas e credenciais da Intelize | Pendente | |
 | | 10 | Complemento da Parte 11 do Plano 1: bloquear a data de início na atribuição manual (só front-end) | Parte 11 do Plano 1 (feita) | Pendente | |
 | | 16 | Uma referência de pagamento por cobrança e provedor | Parte 8 do Plano 1 (feita); Parte 34 | Pendente | |
@@ -829,9 +831,9 @@ Substitui, para os complementares, a frase da regra 15 do Plano 1 "o número que
 
 ---
 
-### Parte 42 — Datas: só o DatePicker da KendoReact   *(criada em 2026-12-24)*
+### Parte 42 — Datas: só o DatePicker da KendoReact   *(criada em 2026-12-24)* ✅
 
-**Estado:** Pendente · **Depende de:** nada · **Regra 25.**
+**Estado:** Implementado ✅ em 2026-12-31 (front-end: Tarefa 73) · **Depende de:** nada · **Regra 25.**
 
 **Componente:** [KendoReact DatePicker](https://www.telerik.com/kendo-react-ui/datepicker), pacote `@progress/kendo-react-dateinputs`. Na documentação da Telerik consultada em 2026-12-24 é **gratuito, também em produção, sem chave de licença**. Só se usam recursos gratuitos (o `TimePicker` e o `DateRangePicker` são pagos).
 
@@ -848,17 +850,19 @@ Substitui, para os complementares, a frase da regra 15 do Plano 1 "o número que
 5. **Horas** (`type="time"`) não são datas e ficam como estão (a confirmar).
 
 **Entregas**
-- [ ] Componente único · [ ] Substituições e limpeza das dependências · [ ] Teste-guarda, `CLAUDE.md` e conferência no navegador
+- [x] Componente único · [x] Substituições e limpeza das dependências · [x] Teste-guarda, `CLAUDE.md` e conferência no navegador (claro, escuro e telemóvel)
+
+**Como ficou:** `components/form/DatePicker.tsx` (KendoReact 18.1.0; dados de localização do CLDR em `pt-AO`; só o CSS dos módulos usados, gerado em `components/form/datepicker/kendo.css`). O `ProfileEditCard` do inventário já não existia no código. O `BirthDatePicker` foi removido. Saíram também `@mui/material`, `@emotion/*`, `dayjs` e `@fullcalendar/*`, que só serviam os componentes apagados. Horas (`type="time"`) ficaram como estavam.
 
 ---
 
-### Parte 43 — Seletores: só o `SearchableSelect`   *(criada em 2026-12-24)*
+### Parte 43 — Seletores: só o `SearchableSelect`   *(criada em 2026-12-24)* ✅
 
-**Estado:** Pendente · **Depende de:** nada · **Regra 26.**
+**Estado:** Implementado ✅ em 2026-12-31 (front-end: Tarefa 73) · **Depende de:** nada · **Regra 26.**
 
 **Regra:** o único seletor permitido é `src/components/form/SearchableSelect.tsx`, nas duas versões: **pesquisável** e **não pesquisável** (`isSearchable={false}`). Nunca um seletor nativo nem outra adaptação.
 
-**Referência visual:** os campos `Contexto` e `Academia` de `/financas/configuracoes/provedor`. No código de hoje **os dois são pesquisáveis** (`Select.tsx` não passa `isSearchable`). Com esta Parte, `Contexto` (3 opções fixas) passa a não pesquisável e `Academia` continua pesquisável.
+**Referência visual:** o próprio `SearchableSelect`. (A redação anterior apontava para os campos `Contexto` e `Academia` de `/financas/configuracoes/provedor`, que a revisão da Parte 36 de 2026-12-31 removeu.)
 
 **Inventário**
 - **27 `<select>` nativos:** `LancamentoProfessor` (5), `FacturacaoPainel` (5), `comunicacao` (2), `SistemaConfiguracoesSection` (2), `EncarregadoCadastroFields` (2), `PagamentosManuaisPainel` (2), `PhoneInput` (2), `encarregado`, `professor`, `professores`, `secretarios`, `testes`, `ProfessoresDaTurma` e `financeiroShared` (1 cada).
@@ -872,7 +876,9 @@ Substitui, para os complementares, a frase da regra 15 do Plano 1 "o número que
 5. Teste-guarda: reprova `<select`, `<datalist` e `react-select` fora do componente.
 
 **Entregas**
-- [ ] Busca no servidor dentro do componente · [ ] 27 nativos e adaptações substituídos · [ ] Teste-guarda, `CLAUDE.md` e conferência no navegador (claro, escuro e telemóvel)
+- [x] Busca no servidor dentro do componente · [x] Nativos e adaptações substituídos · [x] Teste-guarda, `CLAUDE.md` e conferência no navegador (claro, escuro e telemóvel)
+
+**Como ficou:** o inventário acima é o de 2026-12-24; o de 2026-12-31 incluía também os ecrãs de SMS (Tarefa 72), de encarregados e o seletor de tipo de documento. A busca no servidor é a propriedade `onSearch` (`BuscarEstudanteSelect` ficou só a configurá-la, sem importar `react-select`). O menu é desenhado fora do fluxo, para não ficar cortado, e o `Escape` que o fecha já não fecha a subtela nem o diálogo.
 
 ---
 
@@ -1211,24 +1217,29 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 
 ### Parte 36 — Página de provedores: ordem, passo a passo e adesão à Intelize   *(criada em 2026-12-22)* ✅
 
-**Estado:** Implementado ✅ em 2026-12-29 (front-end: Tarefa 71) · **Depende de:** nada · **Relacionada:** Parte 14 (processos em etapas)
+**Estado:** Implementado ✅ em 2026-12-29 (front-end: Tarefa 71) e **revisto em 2026-12-31** (back-end: Tarefa 168; front-end: Tarefa 73) · **Depende de:** nada · **Relacionada:** Parte 14 (processos em etapas); Plano 3, Parte 1 (homologação)
 
 **Atenção ao implementar (2026-12-22):** a Parte 14 (Tarefa 58) já refez o formulário do provedor em **etapas** (provedor, **o que preparar**, credenciais, webhook, revisão e ativação). Os cartões desta Parte entram na etapa **"O que preparar"** (hoje o componente `InstrucoesDeAdesao`) e na etapa "Provedor" (a ordem Intelize, AppyPay, PayPay), **sobre o `ProvedorPagamentoPainel.tsx` das Tarefas 58 e 62**, não sobre o do `main` @ `52ade5b` que a leitura abaixo descreve. **A página do provedor já não tem o card da nota de adesão nem o manual** (Tarefa 62): as instruções vivem só nessa etapa, e o manual do provedor está em `/financas/configuracoes`. Não recriar esses dois elementos.
 
 **Já existe (conferido em 2026-12-22, `ProvedorPagamentoPainel.tsx`, antes da Tarefa 58):** o catálogo vem em ordem alfabética (AppyPay, PayPay). A adesão é a "Nota para Adesão ao Serviço", uma lista de texto corrido; só a AppyPay tem orientações próprias.
 
-**Regras**
+**Regras** (como ficaram na revisão de 2026-12-31, que substitui as anteriores)
 - Ordem, em toda lista de provedores: **Intelize, AppyPay, PayPay**, definida num só lugar.
-- O passo a passo passa a **cartões numerados em sequência**, com os requisitos num cartão de conferência. Visual cuidado e sóbrio, o mesmo para os três, bom no celular e no modo escuro.
+- O passo a passo é feito de **cartões numerados em sequência**. Visual cuidado e sóbrio, bom no celular e no modo escuro.
 - **Intelize** aparece como "Integração em preparação": mostra o passo a passo, sem "Configurar credenciais" nem "Definir como ativo", até a Parte 37.
-- **O texto da Intelize não muda em nada.** Os blocos abaixo são copiados como estão, identificados como "Texto da Intelize" (ele diz "nós"). Títulos de cartão são nossos e não substituem nem resumem o texto.
+- **Os cartões da Intelize são os próprios passos do texto**, na ordem e com a numeração dele (1, 2, 3, 4.1, 4.2, 4.3), sem passos, títulos ou numeração inventados. O restante do texto continua presente, fora dos cartões. Os blocos abaixo aparecem **sem legenda nenhuma** ("Texto da Intelize: …" é a identificação **neste plano** e nunca vai para a tela).
+- **Única alteração ao original:** "0,004" é uma percentagem e mostra-se como **"0,4%"** (substitui a regra antiga de o texto não mudar em nada).
+- **Requisitos em lista, sem caixas de marcar**, em todos os provedores.
 - AppyPay mantém as orientações de hoje, em cartões. PayPay mostra os passos gerais até haver texto próprio.
+- **Sem seletor de contexto** (acaba a divisão "Spuri"/"Academia" no cartão "Provedor de pagamento"). O administrador `fpp` vê duas secções: **"Minhas credenciais"** (um cartão por provedor; clicar abre uma subtela com o passo a passo e o botão de configurar) e **"Credenciais das Instituições"** (lista paginada, cada uma com "Ver credenciais", subtela com as credenciais dela em cada provedor). Esta segunda é **só consulta** e nunca mostra segredos; o servidor também já não entrega ao administrador o segredo de webhook de uma instituição (API 17.0.0).
+- Para as instituições a página continua como estava, com os ajustes acima.
+- Nos textos visíveis usa-se sempre **"instituição"** ("academia" é termo técnico), em todo o painel e nas mensagens da API.
 
 **Texto da Intelize: como aderir**
 
 ```text
 1- Para esses dois meios de pagamento, os serviços seriam os pagamentos por sector(Referências) e o GPO(express).
-2-Ambas soluções têm um custo de 0,004 pelo valor transacionado mensalmente.
+2-Ambas soluções têm um custo de 0,4% pelo valor transacionado mensalmente.
 3-Requisitos necessários:
 Alvará comercial
 Certidão comercial
@@ -1251,7 +1262,8 @@ As credenciais são sempre enviadas pela Emis, o nosso trabalho é apenas pegar 
 **Entregas**
 - [x] Ordem dos provedores (Tarefa 71)
 - [x] Passo a passo em cartões (Intelize, AppyPay, PayPay) (Tarefa 71)
-- [x] Teste que compara o texto mostrado da Intelize com o desta Parte, caractere a caractere (Tarefa 71)
+- [x] Teste que compara o texto mostrado da Intelize com o desta Parte, caractere a caractere (Tarefa 71; atualizado na Tarefa 73)
+- [x] Revisão de 2026-12-31: sem legendas, cartões iguais aos passos, "0,4%", requisitos em lista, página do administrador em duas secções, "instituição" em todo o painel (Tarefas 168 e 73)
 
 ---
 
@@ -1930,3 +1942,4 @@ Preencher a cada entrega.
 | 2026-12-27 | 46, 39, 41 e 47 (implementadas ✅); 3 (marcada como implementada ✅) | 163 | 68 | API 14.0.0, sem migration. Gestão Acadêmica obrigatória e única dona do limite, diferença de cobertura no mesmo pedido, excedente da Gestão só acima de 1.000, Facturação a 10 Kz por estudante, nomes das permissões no perfil. Deploy: back-end e front-end juntos. |
 | 2026-12-29 | 50, 36 e 25 (implementadas ✅) | 166 | 71 | API 15.1.0, sem migration. Secretário, professor e encarregado verificam e-mail e telefone no perfil; página de provedores com a ordem Intelize, AppyPay, PayPay e passo a passo em cartões; aviso de compra aos administradores (evento 44). Deploy: back-end e front-end em qualquer ordem. |
 | 2026-12-29 | 54 (nova); 41 (correções) | 167 | 72 | API 16.0.0, migrations 170 e 171. Parte 54 só no plano. Parte 41: excedente nas renovações já pagas e cobertura com data de início. Na mesma entrega, do Plano 1: correções da Parte 23 e Partes 26 e 28. Deploy: back-end antes do front-end. |
+| 2026-12-31 | 42 e 43 (implementadas ✅); 36 (revista) | 168 | 73 | API 17.0.0, sem migration. Corrigido o ciclo de pedidos do secretário; as páginas abrem antes de carregar; "instituição" nos textos; criado o Plano 3. Deploy: back-end e front-end em qualquer ordem. |

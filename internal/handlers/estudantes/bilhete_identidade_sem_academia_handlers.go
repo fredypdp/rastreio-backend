@@ -33,7 +33,7 @@ func AtualizarDocumentoSemAcademiaHandler(campo string) gin.HandlerFunc {
 			return
 		}
 		if est.Status == "ativo" || est.Status == "pendente_documentos" {
-			utils.RespondWithValidationError(c, fmt.Errorf("você está vinculado a uma academia; use POST /estudante/solicitacoes-edicao/%s para solicitar a alteração com aprovação da academia", map[string]string{aggregates.CampoEdicaoBI: "bilhete-identidade", aggregates.CampoEdicaoPassaporte: "passaporte"}[campo]))
+			utils.RespondWithValidationError(c, fmt.Errorf("você está vinculado a uma instituição; use POST /estudante/solicitacoes-edicao/%s para solicitar a alteração com aprovação da instituição", map[string]string{aggregates.CampoEdicaoBI: "bilhete-identidade", aggregates.CampoEdicaoPassaporte: "passaporte"}[campo]))
 			return
 		}
 
@@ -100,7 +100,7 @@ func AtualizarDocumentoSemAcademiaHandler(campo string) gin.HandlerFunc {
 		var antigos []aggregates.DocumentoMatricula
 		if pdf != nil {
 			if est.CodigoAcademia == nil {
-				utils.RespondWithConflictError(c, "estudante sem histórico de academia: não há onde guardar o documento")
+				utils.RespondWithConflictError(c, "estudante sem histórico de instituição: não há onde guardar o documento")
 				return
 			}
 			provider, err := apoio.StorageDaRequisicao(c)

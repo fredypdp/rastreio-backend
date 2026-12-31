@@ -71,7 +71,7 @@ func RegisterAcademia(c *gin.Context) {
 		return
 	}
 	if executorAdmin.Role != "fpp" {
-		utils.RespondWithForbiddenError(c, "apenas admin com role 'fpp' pode cadastrar academias")
+		utils.RespondWithForbiddenError(c, "apenas admin com role 'fpp' pode cadastrar instituições")
 		return
 	}
 
@@ -163,7 +163,7 @@ func RegisterAcademia(c *gin.Context) {
 	// desfaz o cadastro; a conta fica elegível a reenvio.
 	credenciais := apoio.EnviarCredenciaisEmail(c, emailDestino, req.Nome, codigoAcademia, senhaTemporaria)
 	response := gin.H{
-		"message":         "academia registada com sucesso",
+		"message":         "instituição registada com sucesso",
 		"codigo_academia": codigoAcademia,
 		"credenciais":     credenciais,
 		"data": gin.H{
@@ -417,7 +417,7 @@ func AtivarAcademia(c *gin.Context) {
 		"codigo_academia": codigoAcademia,
 	})
 
-	c.JSON(http.StatusOK, gin.H{"message": "academia ativada com sucesso"})
+	c.JSON(http.StatusOK, gin.H{"message": "instituição ativada com sucesso"})
 }
 
 // ============================================================================
@@ -484,7 +484,7 @@ func DesativarAcademia(c *gin.Context) {
 		"motivo":          req.Motivo,
 	})
 
-	c.JSON(http.StatusOK, gin.H{"message": "academia desativada com sucesso"})
+	c.JSON(http.StatusOK, gin.H{"message": "instituição desativada com sucesso"})
 }
 
 func DeletarAcademia(c *gin.Context) {
@@ -498,7 +498,7 @@ func DeletarAcademia(c *gin.Context) {
 		return
 	}
 	if executorAdmin.Role != "fpp" {
-		utils.RespondWithForbiddenError(c, "apenas admin com role 'fpp' pode deletar academias")
+		utils.RespondWithForbiddenError(c, "apenas admin com role 'fpp' pode deletar instituições")
 		return
 	}
 
@@ -533,7 +533,7 @@ func DeletarAcademia(c *gin.Context) {
 		return
 	}
 	if totalVinculados > 0 {
-		utils.RespondWithConflictError(c, fmt.Sprintf("a academia ainda possui %d estudante(s) vinculado(s) — desvincule todos antes de deletar", totalVinculados))
+		utils.RespondWithConflictError(c, fmt.Sprintf("a instituição ainda possui %d estudante(s) vinculado(s) — desvincule todos antes de deletar", totalVinculados))
 		return
 	}
 
@@ -571,12 +571,12 @@ func DeletarAcademia(c *gin.Context) {
 		provider = p
 	}
 	if provider == nil {
-		utils.RespondWithInternalError(c, fmt.Errorf("storage indisponível para deletar documentos da academia"))
+		utils.RespondWithInternalError(c, fmt.Errorf("storage indisponível para deletar documentos da instituição"))
 		return
 	}
 	documentosDir := fmt.Sprintf("%s/Documentação formal", codigoAcademia)
 	if err := provider.Delete(documentosDir); err != nil && !errors.Is(err, storage.ErrNotFound) {
-		utils.RespondWithInternalError(c, fmt.Errorf("falha ao deletar documentos da academia: %w", err))
+		utils.RespondWithInternalError(c, fmt.Errorf("falha ao deletar documentos da instituição: %w", err))
 		return
 	}
 
@@ -586,7 +586,7 @@ func DeletarAcademia(c *gin.Context) {
 		"motivo":          strings.TrimSpace(req.Motivo),
 	})
 
-	c.JSON(http.StatusOK, gin.H{"message": "academia deletada com sucesso"})
+	c.JSON(http.StatusOK, gin.H{"message": "instituição deletada com sucesso"})
 }
 
 // ============================================================================
@@ -860,11 +860,11 @@ func DefinirAnoLetivoAcademia(c *gin.Context) {
 		anoLetivoSolicitado = strings.TrimSpace(anoLetivoGlobal)
 	}
 	if anoLetivoSolicitado != strings.TrimSpace(anoLetivoGlobal) {
-		utils.RespondWithValidationError(c, fmt.Errorf("o ano letivo da academia deve ser igual ao ano letivo global do sistema: %s", anoLetivoGlobal))
+		utils.RespondWithValidationError(c, fmt.Errorf("o ano letivo da instituição deve ser igual ao ano letivo global do sistema: %s", anoLetivoGlobal))
 		return
 	}
 	if academiaDTO.AnoLetivo != nil && strings.TrimSpace(*academiaDTO.AnoLetivo) != "" {
-		utils.RespondWithConflictError(c, "ano letivo da academia já foi definido; finalize o ano letivo atual para avançar automaticamente para o seguinte")
+		utils.RespondWithConflictError(c, "ano letivo da instituição já foi definido; finalize o ano letivo atual para avançar automaticamente para o seguinte")
 		return
 	}
 
@@ -945,7 +945,7 @@ func GetAnoLetivoAcademia(c *gin.Context) {
 
 	if academiaDTO.AnoLetivo == nil {
 		c.JSON(http.StatusNotFound, gin.H{
-			"error": "ano letivo não definido para esta academia. Configure via POST /academia/ano-letivo",
+			"error": "ano letivo não definido para esta instituição. Configure via POST /academia/ano-letivo",
 		})
 		return
 	}
@@ -1066,7 +1066,7 @@ func generateCodigoAcademia(codigoProvincia string, sqlDB *sqlx.DB) (string, err
 		   AND payload->>'CodigoAcademia' LIKE $1`,
 		prefix+"%",
 	).Scan(&count); countErr != nil {
-		return "", fmt.Errorf("erro ao contar códigos de academia no ledger: %w", countErr)
+		return "", fmt.Errorf("erro ao contar códigos de instituição no ledger: %w", countErr)
 	}
 
 	seq := count + 1
@@ -1093,7 +1093,7 @@ func generateCodigoAcademia(codigoProvincia string, sqlDB *sqlx.DB) (string, err
 			SELECT EXISTS (SELECT 1 FROM reserva)`,
 			codigo,
 		).Scan(&reserved); checkErr != nil {
-			return "", fmt.Errorf("erro ao reservar código de academia: %w", checkErr)
+			return "", fmt.Errorf("erro ao reservar código de instituição: %w", checkErr)
 		} else if reserved {
 			log.Printf("[WARN] generateCodigoAcademia: código gerado e reservado pelo fallback Go (ledger): %s", codigo)
 			return codigo, nil
@@ -1102,7 +1102,7 @@ func generateCodigoAcademia(codigoProvincia string, sqlDB *sqlx.DB) (string, err
 		codigo = fmt.Sprintf("%s%d", prefix, seq)
 	}
 
-	return "", fmt.Errorf("não foi possível reservar código único de academia após 100 tentativas")
+	return "", fmt.Errorf("não foi possível reservar código único de instituição após 100 tentativas")
 }
 
 func FinalizarAnoLetivoAcademia(c *gin.Context) {
@@ -1128,12 +1128,12 @@ func FinalizarAnoLetivoAcademia(c *gin.Context) {
 		return
 	}
 	if academiaDTO.AnoLetivo == nil || strings.TrimSpace(*academiaDTO.AnoLetivo) == "" {
-		utils.RespondWithConflictError(c, "ano letivo da academia ainda não foi definido; defina de acordo com o ano letivo global antes de finalizar")
+		utils.RespondWithConflictError(c, "ano letivo da instituição ainda não foi definido; defina de acordo com o ano letivo global antes de finalizar")
 		return
 	}
 	ano := strings.TrimSpace(*academiaDTO.AnoLetivo)
 	if reqAno := strings.TrimSpace(req.AnoLetivo); reqAno != "" && reqAno != ano {
-		utils.RespondWithValidationError(c, fmt.Errorf("ano_letivo informado deve ser o ano letivo ativo da academia: %s", ano))
+		utils.RespondWithValidationError(c, fmt.Errorf("ano_letivo informado deve ser o ano letivo ativo da instituição: %s", ano))
 		return
 	}
 	if _, err := apoio.ParseAnoLetivo(ano); err != nil {
@@ -1152,7 +1152,7 @@ func FinalizarAnoLetivoAcademia(c *gin.Context) {
 			return
 		}
 		if tipoAtual != tipo {
-			utils.RespondWithValidationError(c, fmt.Errorf("type deve corresponder ao tipo de ano letivo ativo da academia: %s", tipoAtual))
+			utils.RespondWithValidationError(c, fmt.Errorf("type deve corresponder ao tipo de ano letivo ativo da instituição: %s", tipoAtual))
 			return
 		}
 	}
@@ -1184,7 +1184,7 @@ func FinalizarAnoLetivoAcademia(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "ano letivo finalizado com sucesso; academia avançada para o ano letivo seguinte", "academia_id": academiaDTO.ID, "type": tipo, "ano_letivo_finalizado": ano, "ano_letivo": seguinte, "finalizado": true, "global_atualizado": globalAtualizado})
+	c.JSON(http.StatusOK, gin.H{"message": "ano letivo finalizado com sucesso; instituição avançada para o ano letivo seguinte", "academia_id": academiaDTO.ID, "type": tipo, "ano_letivo_finalizado": ano, "ano_letivo": seguinte, "finalizado": true, "global_atualizado": globalAtualizado})
 }
 
 func sincronizarAnoLetivoGlobalSeAcademiasAlinhadas(c *gin.Context, tipo string, anoLetivo string, userID uuid.UUID) (bool, error) {
@@ -1321,7 +1321,7 @@ func bindRegisterAcademiaRequest(c *gin.Context) (RegisterAcademiaRequest, bool)
 		}
 		// Plano 2, Parte 27: o cadastro não recebe documento nenhum.
 		if _, err := c.FormFile("alvara"); err == nil {
-			utils.RespondWithValidationError(c, fmt.Errorf("o envio de documento no cadastro de academia foi removido: informe apenas o campo nif"))
+			utils.RespondWithValidationError(c, fmt.Errorf("o envio de documento no cadastro de instituição foi removido: informe apenas o campo nif"))
 			return req, false
 		}
 		return req, true

@@ -90,7 +90,7 @@ func textoDoAviso(a cotasms.Aviso) (assunto, texto string) {
 	case a.Postpaid:
 		return "Conta de SMS passou a pós-paga - Spuri", "A conta no provedor de SMS respondeu como pós-paga. O Spuri parou de enviar SMS até ser decidido como tratar o saldo nesse caso."
 	case a.Cobertura:
-		return "Academias com mais SMS do que o saldo no provedor - Spuri", fmt.Sprintf("As academias têm %d SMS por usar e o provedor só tem %d. Carregue a conta no provedor.", a.Academias, a.Saldo)
+		return "Instituições com mais SMS do que o saldo no provedor - Spuri", fmt.Sprintf("As instituições têm %d SMS por usar e o provedor só tem %d. Carregue a conta no provedor.", a.Academias, a.Saldo)
 	case a.Zerada:
 		return "Saldo de SMS do Spuri esgotado", "O saldo de SMS disponível para o Spuri acabou. Nenhum SMS pago pelo Spuri sai até a conta no provedor ser carregada."
 	}

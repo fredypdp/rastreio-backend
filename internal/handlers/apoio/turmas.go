@@ -12,7 +12,7 @@ import (
 	"spuri/internal/utils"
 )
 
-var ErrTurmaNaoEncontradaParaVinculo = errors.New("turma não encontrada ou não pertence a esta academia")
+var ErrTurmaNaoEncontradaParaVinculo = errors.New("turma não encontrada ou não pertence a esta instituição")
 
 // validarCompatibilidadeEstudanteTurma verifica se o estudante pode ser vinculado
 // à turma com base no nível e curso.
@@ -41,7 +41,7 @@ func ValidarCompatibilidadeEstudanteTurma(
 		}
 		if !nivelValido {
 			return fmt.Errorf(
-				"o nível da turma '%s' não está configurado nos anos acadêmicos desta academia",
+				"o nível da turma '%s' não está configurado nos anos acadêmicos desta instituição",
 				nivel,
 			)
 		}

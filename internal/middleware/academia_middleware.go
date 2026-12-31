@@ -28,7 +28,7 @@ func ValidarStatusAcademia() gin.HandlerFunc {
 		if !ok {
 			log.Printf("❌ [ValidarStatusAcademia] Não foi possível obter userID do contexto")
 			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": "erro ao verificar status da academia",
+				"error": "erro ao verificar status da instituição",
 			})
 			c.Abort()
 			return
@@ -41,7 +41,7 @@ func ValidarStatusAcademia() gin.HandlerFunc {
 		if !exists {
 			log.Printf("❌ [ValidarStatusAcademia] dbClient não encontrado no contexto")
 			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": "erro ao verificar status da academia",
+				"error": "erro ao verificar status da instituição",
 			})
 			c.Abort()
 			return
@@ -61,7 +61,7 @@ func ValidarStatusAcademia() gin.HandlerFunc {
 		if err == sql.ErrNoRows {
 			log.Printf("❌ [ValidarStatusAcademia] Academia não encontrada - ID: %s", userID)
 			c.JSON(http.StatusForbidden, gin.H{
-				"error":   "academia não encontrada",
+				"error":   "instituição não encontrada",
 				"message": "Entre em contato com o suporte",
 			})
 			c.Abort()
@@ -70,7 +70,7 @@ func ValidarStatusAcademia() gin.HandlerFunc {
 		if err != nil {
 			log.Printf("❌ [ValidarStatusAcademia] Erro ao buscar status: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": "erro ao verificar status da academia",
+				"error": "erro ao verificar status da instituição",
 			})
 			c.Abort()
 			return
@@ -81,7 +81,7 @@ func ValidarStatusAcademia() gin.HandlerFunc {
 		if status != "ativo" {
 			log.Printf("⛔ [ValidarStatusAcademia] Academia inativa - bloqueando acesso")
 			c.JSON(http.StatusForbidden, gin.H{
-				"error":   "academia inativa - não pode realizar operações",
+				"error":   "instituição inativa - não pode realizar operações",
 				"status":  status,
 				"message": "Entre em contato com o suporte para reativar sua conta",
 			})

@@ -109,7 +109,7 @@ var definicoes = []Definicao{
 	{
 		Chave: "ZIETT_API_KEY", Grupo: "SMS (Ziett)", Tipo: TipoSegredo, Aplicacao: AplicaImediato,
 		Descricao:  "Chave da API da Ziett usada no teste de envio de SMS do painel.",
-		Observacao: "Os remetentes de comunicação de cada academia guardam as próprias chaves e não passam por aqui.",
+		Observacao: "Os remetentes de comunicação de cada instituição guardam as próprias chaves e não passam por aqui.",
 	},
 	{
 		Chave: "APPYPAY_RESOURCE", Grupo: "Pagamentos (AppyPay)", Tipo: TipoTexto, Aplicacao: AplicaImediato,
@@ -121,7 +121,7 @@ var definicoes = []Definicao{
 		Chave: "PAYPAY_API_URL", Grupo: "Pagamentos (PayPay)", Tipo: TipoTexto, Aplicacao: AplicaImediato,
 		Descricao:  "Endereço da API do PayPay (o que a equipa comercial do PayPay entrega, um por ambiente), usado em todos os pedidos ao PayPay.",
 		Exemplo:    "https://api.paypay.exemplo.ao/gateway",
-		Observacao: "Vale para todas as academias e para o Spuri. Só aceita https. O Partner ID, o Sale Product Code e as chaves RSA de cada conta ficam nas credenciais do provedor.",
+		Observacao: "Vale para todas as instituições e para o Spuri. Só aceita https. O Partner ID, o Sale Product Code e as chaves RSA de cada conta ficam nas credenciais do provedor.",
 		validador:  validarURLHTTPS,
 	},
 	{

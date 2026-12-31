@@ -131,7 +131,7 @@ func retryJobNotFoundMessage(jobID uuid.UUID) string {
 }
 
 func retryJobMustBelongToAcademiaMessage() string {
-	return "confirme se o job pertence à academia autenticada e se foi criado neste ambiente"
+	return "confirme se o job pertence à instituição autenticada e se foi criado neste ambiente"
 }
 
 // StreamJobs abre um canal SSE com notificações em tempo real de jobs do usuário.
@@ -192,7 +192,7 @@ func HideJobFromSSE(c *gin.Context) {
 	userID, _ := middleware.GetUserID(c)
 	userType, _ := middleware.GetUserType(c)
 	if userType != "academia" {
-		utils.RespondWithForbiddenError(c, "apenas academias podem ocultar jobs no SSE")
+		utils.RespondWithForbiddenError(c, "apenas instituições podem ocultar jobs no SSE")
 		return
 	}
 
@@ -234,7 +234,7 @@ func RetryFailedJob(c *gin.Context) {
 	userID, _ := middleware.GetUserID(c)
 	userType, _ := middleware.GetUserType(c)
 	if userType != "academia" {
-		utils.RespondWithForbiddenError(c, "apenas academias podem reenviar itens falhados")
+		utils.RespondWithForbiddenError(c, "apenas instituições podem reenviar itens falhados")
 		return
 	}
 

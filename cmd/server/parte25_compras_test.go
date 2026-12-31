@@ -24,7 +24,7 @@ import (
 	"spuri/internal/modulos"
 )
 
-const assuntoDaCompra = "Compra de uma academia - Spuri"
+const assuntoDaCompra = "Compra de uma instituição - Spuri"
 
 func comprasAvisadas(mail *capturaEmails, destino string) (textos []string) {
 	for _, m := range mail.para(destino) {

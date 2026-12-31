@@ -10,7 +10,7 @@ Como usar: **(1)** antes de mexer em qualquer coisa, leia a seção do módulo t
 
 1. O **código** e os **testes** dizem o que o sistema faz hoje.
 2. A **`Documentação da API.md`** (raiz) diz o contrato das rotas (versão no topo, seção 1.2).
-3. O **plano** (`docs/Planos de Atualização/Plano de Atualizações 1.md` e `…2.md`) diz o que **deve** acontecer e o que ainda falta; as 20 regras transversais vivem nele.
+3. Os **planos** (`docs/Planos de Atualização/Plano de Atualizações 1.md`, `…2.md` e `…3.md`, planos irmãos) dizem o que **deve** acontecer e o que ainda falta; as 20 regras transversais vivem no Plano 1.
 4. Os **documentos de tarefa** (`docs/Tarefas feitas/`) dizem **por que** cada mudança foi feita e como foi validada.
 
 Se o código faz algo que o plano não diz: vai para a seção 6. Se o código contradiz o plano: o plano vence, e a divergência é reportada ao usuário antes de qualquer correção.
@@ -70,6 +70,10 @@ Se o código faz algo que o plano não diz: vai para a seção 6. Se o código c
 
 
 **Termos do sistema (Plano 2, Parte 12).** Todo texto que a API devolve (mensagens de erro, catálogo de permissões, mensagens de sucesso) usa **"Disciplina"** (escola) ou **"Cadeira"** (ensino superior), pelo **nível da academia** da requisição; sem academia (administrador) usa "Disciplina/Cadeira"; plural "Disciplinas"/"Cadeiras". É só exibição: campos, rotas e identificadores (`materia_id`, `/academia/materia`) não mudam. Um ponto único aplica o glossário: `internal/termos` (chamado pelos responders de `internal/utils/errors.go`; mensagem de sucesso nova usa `termos.Para(c, …)`). **"Sistema de gestão"**, nunca "plataforma de gestão". Prova: `Parte12GlossarioPorNivelDaAcademia`, `termos_test.go` e o teste-guarda `internal/termos/guarda_test.go` (reprova "matéria disciplinar" e "plataforma de gestão" em texto do código).
+
+**"Instituição", nunca "academia", no que se lê (Plano 2, Parte 36).** Toda frase que chega a uma pessoa (erros, avisos de sucesso, descrições, e-mails, SMS) diz **"instituição"**. "academia" é o termo técnico: tipo de conta, campos (`codigo_academia`), rotas, agregado do ledger e nomes no código. O guarda é `internal/termos/guarda_instituicao_test.go`; a única frase isenta é a que cita `academia` como valor aceite por um campo.
+
+**Segredo em claro só para o dono do contexto.** O segredo de webhook de uma instituição é lido e rodado só por ela; o do Spuri, só pelo `fpp`. O administrador consulta credenciais de instituições **mascaradas** (`cmd/server/financeiro_segredo_instituicao_integration_test.go`).
 ---
 
 ## 4. Papéis

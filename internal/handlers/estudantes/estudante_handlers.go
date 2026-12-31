@@ -120,7 +120,7 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 		return
 	}
 	if academia == nil {
-		utils.RespondWithError(c, http.StatusNotFound, "academia não encontrada", nil)
+		utils.RespondWithError(c, http.StatusNotFound, "instituição não encontrada", nil)
 		return
 	}
 
@@ -145,7 +145,7 @@ func registerEstudantePorAcademiaComRequestModo(c *gin.Context, req apoio.Cadast
 			return
 		}
 		if turmaDTO == nil {
-			utils.RespondWithNotFoundError(c, "turma não encontrada ou não pertence a esta academia")
+			utils.RespondWithNotFoundError(c, "turma não encontrada ou não pertence a esta instituição")
 			return
 		}
 		if turmaDTO.Status != "ativo" {
@@ -772,7 +772,7 @@ func ListarEstudantes(c *gin.Context) {
 	// código da academia entra sempre DEPOIS deles, com o mesmo contador, para
 	// que nenhum parâmetro fique deslocado.
 	if userType != "academia" && userType != "admin" {
-		utils.RespondWithForbiddenError(c, "Acesso negado. Apenas academias e administradores podem listar estudantes.")
+		utils.RespondWithForbiddenError(c, "Acesso negado. Apenas instituições e administradores podem listar estudantes.")
 		return
 	}
 	vinculoParam := strings.TrimSpace(c.Query("vinculo"))
@@ -795,7 +795,7 @@ func ListarEstudantes(c *gin.Context) {
 	if userType == "academia" {
 		academiaDTO, err := apoio.GetAcademiaProjection(c).GetByID(userID)
 		if err != nil || academiaDTO == nil {
-			utils.RespondWithForbiddenError(c, "academia não encontrada")
+			utils.RespondWithForbiddenError(c, "instituição não encontrada")
 			return
 		}
 		codigosAcademia = []string{academiaDTO.CodigoAcademia}
@@ -1119,7 +1119,7 @@ func GetEventosEstudante(c *gin.Context) {
 		academiaProj := apoio.GetAcademiaProjection(c)
 		academiaDTO, err := academiaProj.GetByID(userID)
 		if err != nil || academiaDTO == nil {
-			utils.RespondWithForbiddenError(c, "academia não encontrada")
+			utils.RespondWithForbiddenError(c, "instituição não encontrada")
 			return
 		}
 		acesso, p, err := apoio.AcessoAcademiaAoEstudante(c, academiaDTO.CodigoAcademia, estudante)
@@ -1128,7 +1128,7 @@ func GetEventosEstudante(c *gin.Context) {
 			return
 		}
 		if acesso == apoio.SemAcesso {
-			utils.RespondWithForbiddenError(c, "Estudante não pertence nem pertenceu a esta academia")
+			utils.RespondWithForbiddenError(c, "Estudante não pertence nem pertenceu a esta instituição")
 			return
 		}
 		// Tanto a academia anterior como a atual só veem os eventos ocorridos
@@ -1198,7 +1198,7 @@ func GetEventoAuditoria(c *gin.Context) {
 		academiaProj := apoio.GetAcademiaProjection(c)
 		academiaDTO, err := academiaProj.GetByID(userID)
 		if err != nil || academiaDTO == nil {
-			utils.RespondWithForbiddenError(c, "academia não encontrada")
+			utils.RespondWithForbiddenError(c, "instituição não encontrada")
 			return
 		}
 		acesso, periodos, err := apoio.AcessoAcademiaAoEstudante(c, academiaDTO.CodigoAcademia, estudante)
@@ -1304,7 +1304,7 @@ func GetEstudantePorCodigo(c *gin.Context) {
 
 	userType, _ := middleware.GetUserType(c)
 	if userType != "academia" && userType != "admin" {
-		utils.RespondWithForbiddenError(c, "Apenas academias e administradores podem consultar estudantes.")
+		utils.RespondWithForbiddenError(c, "Apenas instituições e administradores podem consultar estudantes.")
 		return
 	}
 
@@ -1317,7 +1317,7 @@ func GetEstudantePorCodigo(c *gin.Context) {
 
 	// SEC-13: bloquear estudante deletado
 	if estudante.Status == "deletado" {
-		utils.RespondWithError(c, http.StatusUnauthorized, "conta indisponível. Entre em contato com a sua academia ou com o suporte.", nil)
+		utils.RespondWithError(c, http.StatusUnauthorized, "conta indisponível. Entre em contato com a sua instituição ou com o suporte.", nil)
 		return
 	}
 
@@ -1326,7 +1326,7 @@ func GetEstudantePorCodigo(c *gin.Context) {
 		academiaProj := apoio.GetAcademiaProjection(c)
 		academiaDTO, err := academiaProj.GetByID(userID)
 		if err != nil || academiaDTO == nil {
-			utils.RespondWithForbiddenError(c, "academia não encontrada")
+			utils.RespondWithForbiddenError(c, "instituição não encontrada")
 			return
 		}
 
@@ -1337,13 +1337,13 @@ func GetEstudantePorCodigo(c *gin.Context) {
 			return
 		}
 		if acesso == apoio.SemAcesso {
-			utils.RespondWithForbiddenError(c, "Estudante não pertence nem pertenceu a esta academia")
+			utils.RespondWithForbiddenError(c, "Estudante não pertence nem pertenceu a esta instituição")
 			return
 		}
 
 		// SEC-12: bloquear se academia inativa
 		if academiaDTO.Status != "ativo" {
-			utils.RespondWithError(c, http.StatusUnauthorized, "academia inativa. Entre em contato com o administrador.", nil)
+			utils.RespondWithError(c, http.StatusUnauthorized, "instituição inativa. Entre em contato com o administrador.", nil)
 			return
 		}
 

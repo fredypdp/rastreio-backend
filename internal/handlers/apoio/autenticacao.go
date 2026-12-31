@@ -31,7 +31,7 @@ func RejectDedicatedContactFields(c *gin.Context) bool {
 		return true
 	}
 	if _, ok := raw["telefone_encarregado"]; ok {
-		msg := "O campo 'telefone_encarregado' não é aceito nesta rota. O telefone do encarregado pertence à conta do encarregado (PUT /me/telefone) ou é trocado pela academia (PUT /academia/estudante/:codigo/encarregado)."
+		msg := "O campo 'telefone_encarregado' não é aceito nesta rota. O telefone do encarregado pertence à conta do encarregado (PUT /me/telefone) ou é trocado pela instituição (PUT /academia/estudante/:codigo/encarregado)."
 		c.JSON(http.StatusBadRequest, gin.H{"error": "VALIDATION_ERROR", "message": msg, "details": []gin.H{{"field": "telefone_encarregado", "code": "campo_nao_permitido", "message": msg}}})
 		return true
 	}
@@ -57,11 +57,11 @@ func RejectAcademiaDadosRestrictedFields(c *gin.Context) bool {
 		return true
 	}
 	messages := map[string]string{
-		"telefone":        "O campo 'telefone' não é aceito em PUT /academia/dados. Use PUT /me/telefone para alterar o telefone da academia pelo fluxo dedicado.",
-		"email":           "O campo 'email' não é aceito em PUT /academia/dados. Use PUT /me/email para alterar o e-mail da academia pelo fluxo dedicado.",
+		"telefone":        "O campo 'telefone' não é aceito em PUT /academia/dados. Use PUT /me/telefone para alterar o telefone da instituição pelo fluxo dedicado.",
+		"email":           "O campo 'email' não é aceito em PUT /academia/dados. Use PUT /me/email para alterar o e-mail da instituição pelo fluxo dedicado.",
 		"anos_academicos": "O campo 'anos_academicos' não é aceito em PUT /academia/dados. Use POST/DELETE /academia/anos-academicos para adicionar ou remover anos acadêmicos.",
 		"cursos":          "O campo 'cursos' não é aceito em PUT /academia/dados. Use as rotas /academia/curso para gerir cursos.",
-		"type":            "O campo 'type' não é aceito em PUT /academia/dados. O tipo (público/privado) é definido apenas no cadastro da academia e não pode ser alterado posteriormente por nenhuma rota.",
+		"type":            "O campo 'type' não é aceito em PUT /academia/dados. O tipo (público/privado) é definido apenas no cadastro da instituição e não pode ser alterado posteriormente por nenhuma rota.",
 		"nivel_escolar":   "O campo 'nivel_escolar' não é aceito em PUT /academia/dados. Use PUT /academia/nivel-escolar para alterar o nível escolar pelo fluxo dedicado, que valida dependências ativas antes de aplicar a mudança.",
 		"nif":             "O campo 'nif' não é aceito em PUT /academia/dados. Use POST /academia/solicitacoes-nif para solicitar a alteração — a mudança só é aplicada após aprovação de um Admin (role adm ou fpp).",
 	}
@@ -217,7 +217,7 @@ func EnviarCredenciaisReenviadasEmail(c *gin.Context, email, nomeCurto, identifi
 // (destino do SMS de credenciais) e devolve-o normalizado (9XXXXXXXX).
 func TelefoneDestinoCredenciaisAcademia(telefone *string) (string, error) {
 	if telefone == nil || strings.TrimSpace(*telefone) == "" {
-		return "", fmt.Errorf("telefone é obrigatório: é para ele que as credenciais da academia são enviadas")
+		return "", fmt.Errorf("telefone é obrigatório: é para ele que as credenciais da instituição são enviadas")
 	}
 	destino, err := normalizarDestinatarioComunicacao(*telefone)
 	if err != nil {

@@ -82,7 +82,7 @@ func resolverEscopoRegistros(c *gin.Context) (userType, codigoAcademia string, o
 		}
 		return userType, academiaDTO.CodigoAcademia, true
 	default:
-		utils.RespondWithForbiddenError(c, "acesso permitido apenas para admin e academia")
+		utils.RespondWithForbiddenError(c, "acesso permitido apenas para admin e instituição")
 		return "", "", false
 	}
 }
@@ -107,7 +107,7 @@ func ListarNotas(c *gin.Context) {
 		return
 	}
 	if filtros.forbidden {
-		utils.RespondWithForbiddenError(c, "academia só pode consultar os próprios dados")
+		utils.RespondWithForbiddenError(c, "instituição só pode consultar os próprios dados")
 		return
 	}
 
@@ -208,7 +208,7 @@ func ListarFaltas(c *gin.Context) {
 		return
 	}
 	if filtros.forbidden {
-		utils.RespondWithForbiddenError(c, "academia só pode consultar os próprios dados")
+		utils.RespondWithForbiddenError(c, "instituição só pode consultar os próprios dados")
 		return
 	}
 

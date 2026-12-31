@@ -31,7 +31,7 @@ func CriarSolicitacaoAlteracaoNIFAcademiaHandler(c *gin.Context) {
 	academiaID, _ := middleware.GetUserID(c)
 	academia, err := apoio.GetAcademiaProjection(c).GetByID(academiaID)
 	if err != nil || academia == nil {
-		utils.RespondWithForbiddenError(c, "academia inválida")
+		utils.RespondWithForbiddenError(c, "instituição inválida")
 		return
 	}
 
@@ -64,7 +64,7 @@ func CriarSolicitacaoAlteracaoNIFAcademiaHandler(c *gin.Context) {
 	)
 	if errors.Is(err, db.ErrUniqueOperationInProgress) {
 		log.Printf("⚠️ [UniqueGuard] conflito scope=solicitacao_alteracao_nif_academia:pendente key_hash=%s user=%s", db.MaskGuardKey(guardKey), academiaID.String())
-		utils.RespondWithConflictError(c, "já existe solicitação de alteração de NIF pendente ou em criação para esta academia")
+		utils.RespondWithConflictError(c, "já existe solicitação de alteração de NIF pendente ou em criação para esta instituição")
 		return
 	}
 	if err != nil {
@@ -84,7 +84,7 @@ func CriarSolicitacaoAlteracaoNIFAcademiaHandler(c *gin.Context) {
 		return
 	}
 	if pend {
-		utils.RespondWithConflictError(c, "já existe solicitação de alteração de NIF pendente para esta academia")
+		utils.RespondWithConflictError(c, "já existe solicitação de alteração de NIF pendente para esta instituição")
 		return
 	}
 
@@ -125,7 +125,7 @@ func ListarSolicitacoesNIFAcademia(c *gin.Context) {
 	academiaID, _ := middleware.GetUserID(c)
 	academia, err := apoio.GetAcademiaProjection(c).GetByID(academiaID)
 	if err != nil || academia == nil {
-		utils.RespondWithForbiddenError(c, "academia inválida")
+		utils.RespondWithForbiddenError(c, "instituição inválida")
 		return
 	}
 	listarSolicitacoesAlteracaoNIF(c, c.Query("status"), academia.CodigoAcademia)
@@ -255,7 +255,7 @@ func aplicarAlteracaoNIFAprovada(c *gin.Context, sol *projections.SolicitacaoAlt
 	academia, err := apoio.GetAcademiaProjection(c).GetByCodigo(sol.CodigoAcademia)
 	if err != nil || academia == nil {
 		utils.RespondWithNotFoundError(c, "academia")
-		return fmt.Errorf("academia não encontrada")
+		return fmt.Errorf("instituição não encontrada")
 	}
 	loaded, err := apoio.GetRepository(c).WithContext(c.Request.Context()).Load(academia.ID, "Academia")
 	if err != nil {

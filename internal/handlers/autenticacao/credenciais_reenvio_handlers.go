@@ -116,7 +116,7 @@ func ReenviarCredenciaisEstudante(c *gin.Context) {
 		cod, _ := c.Get("codigo_academia")
 		codAtor, _ := cod.(string)
 		if codAtor == "" || codAtor != codigoAcademia {
-			utils.RespondWithForbiddenError(c, "este estudante não pertence à sua academia")
+			utils.RespondWithForbiddenError(c, "este estudante não pertence à sua instituição")
 			return
 		}
 		ator = apoio.AtorComunicacao{ID: userID, Tipo: "academia", CodigoAcademia: codAtor}
@@ -131,7 +131,7 @@ func ReenviarCredenciaisEstudante(c *gin.Context) {
 			return
 		}
 		if !semAcademia {
-			utils.RespondWithForbiddenError(c, "este estudante pertence a uma academia: apenas a academia (ou o seu secretário) pode reenviar as credenciais")
+			utils.RespondWithForbiddenError(c, "este estudante pertence a uma instituição: apenas a instituição (ou o seu secretário) pode reenviar as credenciais")
 			return
 		}
 		ator = apoio.AtorComunicacao{ID: userID, Tipo: "admin"}
@@ -238,7 +238,7 @@ func ReenviarCredenciaisAcademia(c *gin.Context) {
 		}
 		destino, err = apoio.TelefoneDestinoCredenciaisAcademia(telPtr)
 		if err != nil {
-			utils.RespondWithValidationError(c, fmt.Errorf("%v — a academia não tem e-mail: atualize o e-mail (ou o telefone) antes de reenviar", err))
+			utils.RespondWithValidationError(c, fmt.Errorf("%v — a instituição não tem e-mail: atualize o e-mail (ou o telefone) antes de reenviar", err))
 			return
 		}
 	}

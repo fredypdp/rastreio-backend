@@ -131,7 +131,7 @@ func validarDefinicaoGlobalPermitida(client *db.Client, tipo string) error {
 		return err
 	}
 	if academiasAtivasComAno > 0 {
-		return fmt.Errorf("ano letivo global do tipo informado só pode ser definido quando nenhuma academia ativa desse tipo tem ano letivo definido")
+		return fmt.Errorf("ano letivo global do tipo informado só pode ser definido quando nenhuma instituição ativa desse tipo tem ano letivo definido")
 	}
 	return nil
 }
@@ -885,7 +885,7 @@ func validarLimiteRetrocessoGlobal(client *db.Client, tipo, novoAno string) erro
 		return err
 	}
 	if cmp < 0 {
-		return fmt.Errorf("não é possível definir o ano letivo %s para %s: todas as academias já finalizaram %s; o mínimo permitido é %s", tipo, novoAno, limite, minimo)
+		return fmt.Errorf("não é possível definir o ano letivo %s para %s: todas as instituições já finalizaram %s; o mínimo permitido é %s", tipo, novoAno, limite, minimo)
 	}
 	return nil
 }

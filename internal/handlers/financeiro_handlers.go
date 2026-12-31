@@ -63,8 +63,8 @@ func authorizeFinanceScope(c *gin.Context, context *string, academy *string, wri
 // mecanismo que já garante que uma academia só mexe nas próprias credenciais
 // e que um admin precisa da permissão "fpp" para consultar (e nunca pode
 // escrever no contexto de uma academia). Usado pelas rotas de consulta e
-// rotação do segredo de webhook: write=false para consulta, write=true para
-// rotação (que gera um novo segredo, invalidando o anterior). Já escreve a
+// rotação do segredo de webhook, ambas com write=true: o segredo em claro só é
+// do dono do contexto. Já escreve a
 // resposta de erro (404 ou 403) no contexto quando retorna false.
 func credentialScopeAuthorized(c *gin.Context, id uuid.UUID, write bool) bool {
 	contexto, academia, err := apoio.FinanceiroService.CredentialScope(c.Request.Context(), id)
@@ -297,7 +297,7 @@ func ConsultarCobrancasEstudante(c *gin.Context) {
 		}
 	case "academia":
 		if !academiaPossuiVinculoMensalidade(c, codigo, own) {
-			utils.RespondWithForbiddenError(c, "estudante não pertence a esta academia")
+			utils.RespondWithForbiddenError(c, "estudante não pertence a esta instituição")
 			return
 		}
 		somenteAcademia = &own

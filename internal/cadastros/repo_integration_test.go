@@ -293,8 +293,8 @@ func TestMateriaNaoPodeMudarParaCursoDeOutraAcademia(t *testing.T) {
 		return x.AtualizarDados(nil, nil, &cursoB.ID, nil, nil)
 	})
 	r, ok := EhErroRegra(err)
-	if !ok || !strings.Contains(r.Error(), "não pertence a esta academia") {
-		t.Fatalf("err = %v, want 'curso não pertence a esta academia'", err)
+	if !ok || !strings.Contains(r.Error(), "não pertence a esta instituição") {
+		t.Fatalf("err = %v, want 'curso não pertence a esta instituição'", err)
 	}
 	var curso uuid.UUID
 	_ = client.DB().Get(&curso, `SELECT curso_id FROM projection_materias WHERE id=$1`, m.ID)

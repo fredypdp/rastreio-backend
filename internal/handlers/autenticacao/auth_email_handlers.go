@@ -212,7 +212,7 @@ func SolicitarVerificacaoEmail(c *gin.Context) {
 			`SELECT COALESCE(email,''), nome FROM projection_academias WHERE id = $1`,
 			userID,
 		).Scan(&email, &nome); err != nil || email == "" {
-			utils.RespondWithValidationError(c, fmt.Errorf("academia não possui email cadastrado"))
+			utils.RespondWithValidationError(c, fmt.Errorf("instituição não possui email cadastrado"))
 			return
 		}
 	case "admin":

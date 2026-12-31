@@ -184,7 +184,7 @@ func (e *Estudante) RegistrarNota(
 	maxNota float64,
 ) error {
 	if e.CodigoAcademia == nil || *e.CodigoAcademia != codigoAcademia {
-		return fmt.Errorf("estudante não pertence a esta academia")
+		return fmt.Errorf("estudante não pertence a esta instituição")
 	}
 	if strings.TrimSpace(anoAcademico) == "" {
 		return fmt.Errorf("ano_academico não pode ser vazio")
@@ -231,7 +231,7 @@ func (e *Estudante) RegistrarNota(
 
 func (e *Estudante) CorrigirNota(notaAnteriorID uuid.UUID, codigoAcademia, anoLectivo, periodo string, materiaID uuid.UUID, tipo, categoria string, novaNota float64, novaObservacao *string, motivo string, corrigidoPor uuid.UUID, maxNota float64) error {
 	if e.CodigoAcademia == nil || *e.CodigoAcademia != codigoAcademia {
-		return fmt.Errorf("estudante não pertence a esta academia")
+		return fmt.Errorf("estudante não pertence a esta instituição")
 	}
 	if notaAnteriorID == uuid.Nil {
 		return fmt.Errorf("id da nota original inválido")
@@ -255,7 +255,7 @@ func (e *Estudante) CorrigirNota(notaAnteriorID uuid.UUID, codigoAcademia, anoLe
 // (chave registrada e ainda não removida) no estudante.
 func (e *Estudante) RemoverNota(notaID uuid.UUID, codigoAcademia, anoLectivo, periodo string, materiaID uuid.UUID, tipo, categoria string, notaAnterior float64, motivo string, removidoPor uuid.UUID) error {
 	if e.CodigoAcademia == nil || *e.CodigoAcademia != codigoAcademia {
-		return fmt.Errorf("estudante não pertence a esta academia")
+		return fmt.Errorf("estudante não pertence a esta instituição")
 	}
 	if notaID == uuid.Nil {
 		return fmt.Errorf("id da nota inválido")

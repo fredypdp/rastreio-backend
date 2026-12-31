@@ -69,7 +69,7 @@ func CriarSumario(c *gin.Context) {
 		return
 	}
 	if materiaDTO.CodigoAcademia != academiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "matéria não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "matéria não pertence a esta instituição")
 		return
 	}
 
@@ -184,7 +184,7 @@ func GetSumario(c *gin.Context) {
 	}
 	codigoAcademia, err := resolverCodigoAcademiaSumarios(c, userID)
 	if err != nil || sumarioDTO.CodigoAcademia != codigoAcademia {
-		utils.RespondWithForbiddenError(c, "sumário não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "sumário não pertence a esta instituição")
 		return
 	}
 	c.JSON(http.StatusOK, sumarioDTO)
@@ -235,7 +235,7 @@ func AtualizarDadosSumario(c *gin.Context) {
 	}
 	academiaDTO, err := apoio.GetAcademiaProjection(c).GetByID(userID)
 	if err != nil || academiaDTO == nil || sumarioDTO.CodigoAcademia != academiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "sumário não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "sumário não pertence a esta instituição")
 		return
 	}
 
@@ -272,7 +272,7 @@ func DeletarSumario(c *gin.Context) {
 	}
 	academiaDTO, err := apoio.GetAcademiaProjection(c).GetByID(userID)
 	if err != nil || academiaDTO == nil || sumarioDTO.CodigoAcademia != academiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "sumário não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "sumário não pertence a esta instituição")
 		return
 	}
 
@@ -302,7 +302,7 @@ func resolverCodigoAcademiaSumarios(c *gin.Context, userID uuid.UUID) (string, e
 			return "", err
 		}
 		if a == nil {
-			return "", fmt.Errorf("academia não encontrada")
+			return "", fmt.Errorf("instituição não encontrada")
 		}
 		return codigo, nil
 	}
@@ -311,7 +311,7 @@ func resolverCodigoAcademiaSumarios(c *gin.Context, userID uuid.UUID) (string, e
 		return "", err
 	}
 	if a == nil {
-		return "", fmt.Errorf("academia não encontrada")
+		return "", fmt.Errorf("instituição não encontrada")
 	}
 	return a.CodigoAcademia, nil
 }

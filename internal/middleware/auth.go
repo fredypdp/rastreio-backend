@@ -516,7 +516,7 @@ func RequireAcademia() gin.HandlerFunc {
 		userType, exists := c.Get("user_type")
 		if !exists || userType != "academia" {
 			log.Printf("❌ [RequireAcademia] Acesso negado - UserType: %v", userType)
-			utils.RespondWithError(c, http.StatusForbidden, "acesso negado: apenas academias", nil)
+			utils.RespondWithError(c, http.StatusForbidden, "acesso negado: apenas instituições", nil)
 			c.Abort()
 			return
 		}
@@ -575,7 +575,7 @@ func RequireAcademiaOuAdmin() gin.HandlerFunc {
 		}
 		ut, _ := userType.(string)
 		if ut != "academia" && ut != "admin" {
-			utils.RespondWithError(c, http.StatusForbidden, "acesso negado: apenas academias e administradores", nil)
+			utils.RespondWithError(c, http.StatusForbidden, "acesso negado: apenas instituições e administradores", nil)
 			c.Abort()
 			return
 		}

@@ -115,7 +115,7 @@ type RecalculoAvaliacaoFinal struct {
 // RecalcularAvaliacaoFinal troca a cadeia de avaliações anterior pela nova num único evento.
 func (e *Estudante) RecalcularAvaliacaoFinal(r RecalculoAvaliacaoFinal) error {
 	if e.CodigoAcademia == nil || *e.CodigoAcademia != r.CodigoAcademia {
-		return fmt.Errorf("estudante não pertence a esta academia")
+		return fmt.Errorf("estudante não pertence a esta instituição")
 	}
 	if strings.TrimSpace(r.Motivo) == "" {
 		return fmt.Errorf("motivo do recálculo é obrigatório")

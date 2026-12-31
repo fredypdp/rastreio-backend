@@ -194,7 +194,7 @@ func carregarAcademiaDoSecretario(client *db.Client, secretarioID uuid.UUID) (*a
 	}
 	id, perr := uuid.Parse(acadStr.String)
 	if perr != nil {
-		return nil, fmt.Errorf("secretário sem academia válida")
+		return nil, fmt.Errorf("secretário sem instituição válida")
 	}
 	a.academiaID, a.codigoAcademia, a.permissoes = id, cod.String, []string(perms)
 	return &a, nil
@@ -219,7 +219,7 @@ func aplicarSecretario(c *gin.Context, client *db.Client, claims *Claims, method
 	}
 	if a.statusAcademia != "ativo" {
 		responderPortaNegada(c, http.StatusForbidden, CodigoAcademiaInativa,
-			"a academia deste secretário está inativa. Entre em contato com a academia.", nil)
+			"a instituição deste secretário está inativa. Entre em contato com a instituição.", nil)
 		return false
 	}
 	regra, conhecida := permissoes.RegraDaRota(method, fullPath)
@@ -232,7 +232,7 @@ func aplicarSecretario(c *gin.Context, client *db.Client, claims *Claims, method
 		return false
 	case regra.Tipo == permissoes.Reservada:
 		responderPortaNegada(c, http.StatusForbidden, CodigoAcaoReservadaAcademia,
-			"esta ação é reservada à conta da academia.", nil)
+			"esta ação é reservada à conta da instituição.", nil)
 		return false
 	case regra.Tipo == permissoes.Negada:
 		responderPortaNegada(c, http.StatusForbidden, CodigoAcaoNegadaAoSecretario,
@@ -270,7 +270,7 @@ func aplicarProfessor(c *gin.Context, client *db.Client, claims *Claims, fullPat
 	}
 	if statusAcademia != "ativo" {
 		responderPortaNegada(c, http.StatusForbidden, CodigoAcademiaInativa,
-			"a academia deste professor está inativa. Entre em contato com a academia.", nil)
+			"a instituição deste professor está inativa. Entre em contato com a instituição.", nil)
 		return false
 	}
 	c.Set("user_id", claims.UserID)

@@ -146,7 +146,7 @@ func (s *Service) DefinirProvedor(ctx context.Context, contexto, academia, prove
 func (s *Service) validarMetodosDoProvedor(ctx context.Context, academia, objeto string, metodos []string) error {
 	prov, _, err := s.loadCredentialAtiva(ctx, ContextoAcademia, academia)
 	if err != nil {
-		return fmt.Errorf("não é possível habilitar %s sem um provedor de pagamento configurado (com credenciais) na academia", objeto)
+		return fmt.Errorf("não é possível habilitar %s sem um provedor de pagamento configurado (com credenciais) na instituição", objeto)
 	}
 	for _, m := range metodos {
 		if !suportaMetodo(prov, m) {

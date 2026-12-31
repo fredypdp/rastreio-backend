@@ -54,7 +54,7 @@ func validarCadastroAcademia(req *RegisterAcademiaRequest) (codigoProvincia stri
 // obrigatório: as credenciais temporárias seguem por e-mail (Tarefa 149).
 func emailObrigatorioDaAcademia(email *string) (string, error) {
 	if email == nil || strings.TrimSpace(*email) == "" {
-		return "", fmt.Errorf("email é obrigatório: é para ele que as credenciais temporárias da academia são enviadas")
+		return "", fmt.Errorf("email é obrigatório: é para ele que as credenciais temporárias da instituição são enviadas")
 	}
 	v := strings.TrimSpace(*email)
 	if err := utils.ValidateEmail(v); err != nil {

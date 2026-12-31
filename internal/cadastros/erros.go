@@ -20,7 +20,7 @@ import (
 var ErrNaoEncontrado = errors.New("registro não encontrado")
 
 // ErrOutraAcademia indica que o registro existe mas pertence a outra academia.
-var ErrOutraAcademia = errors.New("registro pertence a outra academia")
+var ErrOutraAcademia = errors.New("registro pertence a outra instituição")
 
 // ErroRegra encapsula uma violação de regra de negócio (a que, em event
 // sourcing, o agregado devolvia ao recusar um comando). O handler responde com

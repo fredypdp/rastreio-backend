@@ -62,7 +62,7 @@ func ProfessorComoLancador(c *gin.Context) (*Lancador, bool) {
 		codigo = cod.String
 	}
 	if strings.TrimSpace(codigo) == "" {
-		utils.RespondWithForbiddenError(c, "professor sem academia")
+		utils.RespondWithForbiddenError(c, "professor sem instituição")
 		return nil, false
 	}
 	academia, err := GetAcademiaProjection(c).GetByCodigo(codigo)
@@ -71,7 +71,7 @@ func ProfessorComoLancador(c *gin.Context) (*Lancador, bool) {
 		return nil, false
 	}
 	if academia.Status != "ativo" {
-		utils.RespondWithForbiddenError(c, "academia inativa. Entre em contato com o administrador.")
+		utils.RespondWithForbiddenError(c, "instituição inativa. Entre em contato com o administrador.")
 		return nil, false
 	}
 	return &Lancador{

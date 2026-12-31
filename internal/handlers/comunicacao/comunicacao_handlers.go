@@ -38,7 +38,7 @@ func comunicacaoActor(c *gin.Context) (userID uuid.UUID, userType string, codigo
 	if t == "academia" {
 		academia, err := apoio.GetAcademiaProjection(c).GetByID(id)
 		if err != nil || academia == nil {
-			utils.RespondWithForbiddenError(c, "academia não encontrada")
+			utils.RespondWithForbiddenError(c, "instituição não encontrada")
 			return uuid.Nil, "", "", false
 		}
 		return id, "academia", academia.CodigoAcademia, true

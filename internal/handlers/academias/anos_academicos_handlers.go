@@ -36,7 +36,7 @@ func bindAnosAcademicosRequest(c *gin.Context, req *anosAcademicosRequest) error
 		switch campo {
 		case "type", "curso_id", "anos_academicos", "periodos":
 		case "codigo_academia":
-			return newAnosValidationError(campo, "campo_nao_permitido", "Não envie 'codigo_academia' em escritas de anos acadêmicos. A academia alterada é sempre a academia autenticada.")
+			return newAnosValidationError(campo, "campo_nao_permitido", "Não envie 'codigo_academia' em escritas de anos acadêmicos. A instituição alterada é sempre a instituição autenticada.")
 		case "substituir", "replace", "patch", "set", "update":
 			return newAnosValidationError(campo, "campo_nao_permitido", "Payloads de substituição em massa não são suportados. Use POST para adicionar ou DELETE para remover anos acadêmicos.")
 		default:
@@ -102,7 +102,7 @@ func alterarAnosAcademicos(c *gin.Context, op string) {
 
 func alterarAnosFundamental(c *gin.Context, academiaDTO *projections.AcademiaDTO, req anosAcademicosRequest, op string) error {
 	if academiaDTO.Nivel != "escola" || academiaDTO.NivelEscolar == nil || (*academiaDTO.NivelEscolar != "fundamental" && *academiaDTO.NivelEscolar != "misto") {
-		return newAnosValidationError("type", "nivel_incompativel", fmt.Sprintf("Esta academia não pode gerenciar anos do %s porque o nível cadastrado é nivel='%s' e nivel_escolar='%s'. Somente academias escolares com nivel_escolar 'fundamental' ou 'misto' podem alterar anos do %s.", utils.RotuloEnsinoFundamentalGenerico, academiaDTO.Nivel, stringPtrValue(academiaDTO.NivelEscolar), utils.RotuloEnsinoFundamentalGenerico))
+		return newAnosValidationError("type", "nivel_incompativel", fmt.Sprintf("Esta instituição não pode gerenciar anos do %s porque o nível cadastrado é nivel='%s' e nivel_escolar='%s'. Somente instituições escolares com nivel_escolar 'fundamental' ou 'misto' podem alterar anos do %s.", utils.RotuloEnsinoFundamentalGenerico, academiaDTO.Nivel, stringPtrValue(academiaDTO.NivelEscolar), utils.RotuloEnsinoFundamentalGenerico))
 	}
 	if len(req.AnosAcademicos) == 0 {
 		return newAnosValidationError("anos_academicos", "campo_obrigatorio", "Informe pelo menos um ano no campo 'anos_academicos'. Exemplo válido para o "+utils.RotuloEnsinoFundamentalGenerico+": ['1_ano_fundamental', '2_ano_fundamental'].")
@@ -112,7 +112,7 @@ func alterarAnosFundamental(c *gin.Context, academiaDTO *projections.AcademiaDTO
 	}
 	novos := combinarAnos(academiaDTO.AnosAcademicos, req.AnosAcademicos, op)
 	if len(novos) == 0 {
-		return newAnosValidationError("anos_academicos", "remocao_invalida", "A operação removeria todos os anos acadêmicos. Academias do "+utils.RotuloEnsinoFundamentalGenerico+" ou mistas precisam manter pelo menos um ano ativo.")
+		return newAnosValidationError("anos_academicos", "remocao_invalida", "A operação removeria todos os anos acadêmicos. Instituições do "+utils.RotuloEnsinoFundamentalGenerico+" ou mistas precisam manter pelo menos um ano ativo.")
 	}
 	removidos := apoio.ValoresRemovidos(academiaDTO.AnosAcademicos, novos)
 	if len(removidos) > 0 {
@@ -198,7 +198,7 @@ func contarDependenciasAtivasAnosFundamental(c *gin.Context, codigoAcademia stri
 
 func alterarEscopoCurso(c *gin.Context, academiaDTO *projections.AcademiaDTO, req anosAcademicosRequest, op string) error {
 	if req.Type == "superior" && academiaDTO.Nivel != "superior" {
-		return newAnosValidationError("type", "nivel_incompativel", fmt.Sprintf("Esta academia não pode gerenciar períodos do ensino superior porque o nível cadastrado é nivel='%s' e nivel_escolar='%s'. Somente academias superiores podem gerenciar escopos superiores.", academiaDTO.Nivel, stringPtrValue(academiaDTO.NivelEscolar)))
+		return newAnosValidationError("type", "nivel_incompativel", fmt.Sprintf("Esta instituição não pode gerenciar períodos do ensino superior porque o nível cadastrado é nivel='%s' e nivel_escolar='%s'. Somente instituições superiores podem gerenciar escopos superiores.", academiaDTO.Nivel, stringPtrValue(academiaDTO.NivelEscolar)))
 	}
 	return newAnosValidationError("type", "operacao_nao_suportada", "Cursos superiores não aceitam adição ou remoção direta de anos acadêmicos/períodos por /academia/anos-academicos. Use o fluxo específico de períodos, quando disponível.")
 }
@@ -213,7 +213,7 @@ func academiaAutenticada(c *gin.Context) (*projections.AcademiaDTO, bool) {
 	if userType == "admin" {
 		codigoAcademia := c.Query("codigo_academia")
 		if codigoAcademia == "" {
-			responderErroAnosValidacao(c, "codigo_academia", "campo_obrigatorio", "Administradores precisam informar o parâmetro de consulta 'codigo_academia' para o sistema saber de qual academia deve listar/alterar os anos acadêmicos. Exemplo: ?codigo_academia=ACA001")
+			responderErroAnosValidacao(c, "codigo_academia", "campo_obrigatorio", "Administradores precisam informar o parâmetro de consulta 'codigo_academia' para o sistema saber de qual instituição deve listar/alterar os anos acadêmicos. Exemplo: ?codigo_academia=ACA001")
 			return nil, false
 		}
 		dto, err = apoio.GetAcademiaProjection(c).GetByCodigo(codigoAcademia)

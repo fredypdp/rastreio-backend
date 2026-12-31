@@ -68,7 +68,7 @@ func verificarVagasDoLote(c *gin.Context, tamanho int) bool {
 	}
 	academia, err := apoio.GetAcademiaProjection(c).GetByID(academiaID)
 	if err != nil || academia == nil {
-		utils.RespondWithError(c, http.StatusNotFound, "academia não encontrada", err)
+		utils.RespondWithError(c, http.StatusNotFound, "instituição não encontrada", err)
 		return false
 	}
 	v, err := modulos.ParaCliente(apoio.GetDbClient(c)).Vagas(c.Request.Context(), academia.CodigoAcademia)

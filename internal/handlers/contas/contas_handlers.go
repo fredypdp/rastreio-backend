@@ -393,7 +393,7 @@ func validarDisciplina(c *gin.Context, ac *academiaCtx, d pedidoDisciplina) erro
 		return err
 	}
 	if materia == nil || materia.CodigoAcademia != ac.Codigo {
-		return fmt.Errorf("matéria não encontrada nesta academia")
+		return fmt.Errorf("matéria não encontrada nesta instituição")
 	}
 	if materia.Status != "ativo" {
 		return fmt.Errorf("a matéria '%s' está %s", materia.Nome, materia.Status)

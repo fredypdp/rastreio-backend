@@ -41,7 +41,7 @@ func CriarSolicitacaoEdicaoDadoEstudanteHandler(campo string) gin.HandlerFunc {
 		// não vinculados usam PUT /estudante/bilhete-identidade (sem aprovação)
 		// em vez desta rota.
 		if est.Status != "ativo" && est.Status != "pendente_documentos" {
-			utils.RespondWithValidationError(c, fmt.Errorf("estudante sem academia vinculada no momento (status atual: %s); use PUT /estudante/bilhete-identidade para autoatualizar sem aprovação", est.Status))
+			utils.RespondWithValidationError(c, fmt.Errorf("estudante sem instituição vinculada no momento (status atual: %s); use PUT /estudante/bilhete-identidade para autoatualizar sem aprovação", est.Status))
 			return
 		}
 		if err := c.Request.ParseMultipartForm(apoio.MaxPDFUploadBytes + 1024); err != nil {
@@ -136,7 +136,7 @@ func DecidirSolicitacaoEdicaoDadoEstudanteHandler(campo string, aprovar bool) gi
 		academiaID, _ := middleware.GetUserID(c)
 		academia, err := apoio.GetAcademiaProjection(c).GetByID(academiaID)
 		if err != nil || academia == nil {
-			utils.RespondWithForbiddenError(c, "academia inválida")
+			utils.RespondWithForbiddenError(c, "instituição inválida")
 			return
 		}
 		sol, err := apoio.GetSolicitacaoEdicaoDadoEstudanteProjection(c).GetByCodigo(strings.TrimSpace(c.Param("codigo")))
@@ -149,7 +149,7 @@ func DecidirSolicitacaoEdicaoDadoEstudanteHandler(campo string, aprovar bool) gi
 			return
 		}
 		if sol.CodigoAcademia != academia.CodigoAcademia {
-			utils.RespondWithForbiddenError(c, "solicitação pertence a outra academia")
+			utils.RespondWithForbiddenError(c, "solicitação pertence a outra instituição")
 			return
 		}
 		if sol.Campo != campo {
@@ -394,7 +394,7 @@ func ListarSolicitacoesEdicaoAcademia(c *gin.Context) {
 	academiaID, _ := middleware.GetUserID(c)
 	ac, err := apoio.GetAcademiaProjection(c).GetByID(academiaID)
 	if err != nil || ac == nil {
-		utils.RespondWithForbiddenError(c, "academia inválida")
+		utils.RespondWithForbiddenError(c, "instituição inválida")
 		return
 	}
 	listarSolicitacoesEdicao(c, ac.CodigoAcademia, c.Query("codigo_estudante"), "")

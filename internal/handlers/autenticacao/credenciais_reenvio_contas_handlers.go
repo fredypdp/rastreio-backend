@@ -97,7 +97,7 @@ func educandosDoEncarregadoPorAcademia(c *gin.Context, encarregadoID uuid.UUID) 
 		agg, err := repo.Load(ed.EstudanteID, "Estudante")
 		if err != nil {
 			// Falha fechada: sem saber de quem é o educando, ninguém redefine.
-			return res, fmt.Errorf("não foi possível confirmar a academia do educando %s: %w", ed.CodigoEstudante, err)
+			return res, fmt.Errorf("não foi possível confirmar a instituição do educando %s: %w", ed.CodigoEstudante, err)
 		}
 		est, ok := agg.(*aggregates.Estudante)
 		if !ok {
@@ -155,7 +155,7 @@ func reenviarCredenciaisConta(c *gin.Context, tipo string) {
 		if tipo == aggregates.TipoContaSecretario {
 			// Defesa em profundidade: a rota já é reservada à academia.
 			if tipoAtor, _ := c.Get("ator_tipo"); tipoAtor == "secretario" {
-				utils.RespondWithForbiddenError(c, "apenas a academia pode redefinir as credenciais de um secretário")
+				utils.RespondWithForbiddenError(c, "apenas a instituição pode redefinir as credenciais de um secretário")
 				return
 			}
 		}
@@ -185,7 +185,7 @@ func reenviarCredenciaisConta(c *gin.Context, tipo string) {
 			return
 		}
 		if tipo != aggregates.TipoContaEncarregado {
-			utils.RespondWithForbiddenError(c, "esta conta pertence a uma academia: apenas a academia (ou o seu secretário) pode reenviar as credenciais")
+			utils.RespondWithForbiddenError(c, "esta conta pertence a uma instituição: apenas a instituição (ou o seu secretário) pode reenviar as credenciais")
 			return
 		}
 		pos, errPos := educandosDoEncarregadoPorAcademia(c, conta.ID)
@@ -195,7 +195,7 @@ func reenviarCredenciaisConta(c *gin.Context, tipo string) {
 		}
 		if !pos.semNenhumaAcademia() {
 			utils.RespondWithErrorData(c, http.StatusForbidden,
-				"este encarregado tem educando em uma academia: apenas a academia pode reenviar as credenciais", nil,
+				"este encarregado tem educando em uma instituição: apenas a instituição pode reenviar as credenciais", nil,
 				gin.H{"code": codigoReenvioIndisponivel})
 			return
 		}

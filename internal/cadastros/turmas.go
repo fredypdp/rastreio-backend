@@ -335,7 +335,7 @@ func (r *TurmasRepo) Criar(ctx context.Context, audit db.AuditContext, t *Turma)
 			return fmt.Errorf("verificar código da turma: %w", err)
 		}
 		if existe {
-			return regra("já existe %s com este código nesta academia", artigoAgrupamento(t.Nivel))
+			return regra("já existe %s com este código nesta instituição", artigoAgrupamento(t.Nivel))
 		}
 		var curso any
 		if t.CursoID != nil {

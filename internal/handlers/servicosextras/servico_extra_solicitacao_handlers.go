@@ -28,18 +28,18 @@ func SolicitarServicoExtra(c *gin.Context) {
 	uid, _ := middleware.GetUserID(c)
 	est, e := apoio.GetEstudanteProjection(c).GetByID(uid)
 	if e != nil || est == nil || est.CodigoAcademia == nil {
-		utils.RespondWithForbiddenError(c, "estudante não está vinculado a uma academia")
+		utils.RespondWithForbiddenError(c, "estudante não está vinculado a uma instituição")
 		return
 	}
 	// SEC-12/13 handler defense in depth: bloquear estudante deletado e academia inativa
 	if est.Status == "deletado" {
-		utils.RespondWithError(c, http.StatusUnauthorized, "conta indisponível. Entre em contato com a sua academia ou com o suporte.", nil)
+		utils.RespondWithError(c, http.StatusUnauthorized, "conta indisponível. Entre em contato com a sua instituição ou com o suporte.", nil)
 		return
 	}
 	academiaProj := apoio.GetAcademiaProjection(c)
 	academiaDTO, err := academiaProj.GetByCodigo(*est.CodigoAcademia)
 	if err != nil || academiaDTO == nil || academiaDTO.Status != "ativo" {
-		utils.RespondWithError(c, http.StatusUnauthorized, "academia inativa ou indisponível", nil)
+		utils.RespondWithError(c, http.StatusUnauthorized, "instituição inativa ou indisponível", nil)
 		return
 	}
 	pedido, ok := lerPedidoSolicitacao(c)
@@ -144,7 +144,7 @@ func AprovarSolicitacaoServicoExtra(c *gin.Context) {
 		return
 	}
 	if s.CodigoAcademia != codigo {
-		utils.RespondWithForbiddenError(c, "solicitação não pertence à academia")
+		utils.RespondWithForbiddenError(c, "solicitação não pertence à instituição")
 		return
 	}
 	serv, e := apoio.GetServicosRepo(c).ResolverServico(c.Request.Context(), s.ServicoExtraID, s.RotaID)
@@ -188,7 +188,7 @@ func ReprovarSolicitacaoServicoExtra(c *gin.Context) {
 		return
 	}
 	if s.CodigoAcademia != codigo {
-		utils.RespondWithForbiddenError(c, "solicitação não pertence à academia")
+		utils.RespondWithForbiddenError(c, "solicitação não pertence à instituição")
 		return
 	}
 	var in struct {
@@ -296,7 +296,7 @@ func CancelarSolicitacaoServicoExtraAcademia(c *gin.Context) {
 		return
 	}
 	if s.CodigoAcademia != code {
-		utils.RespondWithForbiddenError(c, "solicitação não pertence à academia")
+		utils.RespondWithForbiddenError(c, "solicitação não pertence à instituição")
 		return
 	}
 	var x struct {
@@ -362,7 +362,7 @@ func GetSolicitacaoServicoExtraAcademia(c *gin.Context) {
 		return
 	}
 	if s.CodigoAcademia != code {
-		utils.RespondWithForbiddenError(c, "solicitação não pertence à academia")
+		utils.RespondWithForbiddenError(c, "solicitação não pertence à instituição")
 		return
 	}
 	c.JSON(200, gin.H{"data": apoio.SolicitacaoServicoExtraToJSON(s)})
@@ -378,7 +378,7 @@ func DownloadDocumentoSolicitacaoServicoExtraAcademia(c *gin.Context) {
 		return
 	}
 	if s.CodigoAcademia != codigo {
-		utils.RespondWithForbiddenError(c, "solicitação não pertence à academia")
+		utils.RespondWithForbiddenError(c, "solicitação não pertence à instituição")
 		return
 	}
 	downloadDocumentoServicoExtra(c, s)
@@ -486,7 +486,7 @@ func PendenciasServicoExtraAcademia(c *gin.Context) {
 		return
 	}
 	if s.CodigoAcademia != codigo {
-		utils.RespondWithForbiddenError(c, "solicitação não pertence à academia")
+		utils.RespondWithForbiddenError(c, "solicitação não pertence à instituição")
 		return
 	}
 	pendenciasServicoExtra(c, s)
@@ -579,7 +579,7 @@ func alterarObrigacaoServicoExtra(c *gin.Context, reativar bool) {
 		return
 	}
 	if s.CodigoAcademia != codigo {
-		utils.RespondWithForbiddenError(c, "solicitação não pertence à academia")
+		utils.RespondWithForbiddenError(c, "solicitação não pertence à instituição")
 		return
 	}
 	if reativar {
@@ -618,7 +618,7 @@ func RegistrarPagamentoExternoServicoExtra(c *gin.Context) {
 		return
 	}
 	if s.CodigoAcademia != codigo {
-		utils.RespondWithForbiddenError(c, "solicitação não pertence à academia")
+		utils.RespondWithForbiddenError(c, "solicitação não pertence à instituição")
 		return
 	}
 	if s.Status != aggregates.StatusInscricaoVinculada {
@@ -708,7 +708,7 @@ func resolverPedido(c *gin.Context, servicoID uuid.UUID, codigoAcademia string, 
 			return nil, nil, nil, false
 		}
 		if !base.Configurado() {
-			utils.RespondWithConflictError(c, "serviço ainda não configurado pela academia: "+strings.Join(base.Problemas, "; "))
+			utils.RespondWithConflictError(c, "serviço ainda não configurado pela instituição: "+strings.Join(base.Problemas, "; "))
 			return nil, nil, nil, false
 		}
 		return base, nil, nil, true
@@ -724,7 +724,7 @@ func resolverPedido(c *gin.Context, servicoID uuid.UUID, codigoAcademia string, 
 		return nil, nil, nil, false
 	}
 	if !serv.Configurado() {
-		utils.RespondWithConflictError(c, "rota ainda não configurada pela academia: "+strings.Join(serv.Problemas, "; "))
+		utils.RespondWithConflictError(c, "rota ainda não configurada pela instituição: "+strings.Join(serv.Problemas, "; "))
 		return nil, nil, nil, false
 	}
 	t, _, err := repo.ObterTransporte(ctx, codigoAcademia)

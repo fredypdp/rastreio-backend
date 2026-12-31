@@ -36,7 +36,7 @@ func validarProvedorServico(c *gin.Context, codigo string, cobra bool, metodos .
 			return false
 		}
 		if !tem {
-			utils.RespondWithValidationError(c, errors.New("não é possível configurar cobrança sem um provedor de pagamento configurado (com credenciais) para a academia"))
+			utils.RespondWithValidationError(c, errors.New("não é possível configurar cobrança sem um provedor de pagamento configurado (com credenciais) para a instituição"))
 			return false
 		}
 	}

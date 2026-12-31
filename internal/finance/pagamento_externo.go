@@ -239,7 +239,7 @@ func merchantExterno(id uuid.UUID) string {
 func (s *Service) RegistrarPagamentoExternoMensalidades(ctx context.Context, academia string, in PagamentoExternoMensalidadesInput, actorID, actorType, ip string) (PagamentoExternoResultado, error) {
 	academia, in.CodigoEstudante = strings.TrimSpace(academia), strings.TrimSpace(in.CodigoEstudante)
 	if actorType != "academia" || academia == "" || strings.TrimSpace(actorID) == "" {
-		return PagamentoExternoResultado{}, errors.New("somente a academia pode registar um pagamento feito fora da plataforma")
+		return PagamentoExternoResultado{}, errors.New("somente a instituição pode registar um pagamento feito fora da plataforma")
 	}
 	if err := in.DadosPagamentoManual.Normalizar(time.Now()); err != nil {
 		return PagamentoExternoResultado{}, err
@@ -414,7 +414,7 @@ type PagamentoExternoServicoExtraInput struct {
 func (s *Service) RegistrarPagamentoExternoServicoExtra(ctx context.Context, in PagamentoExternoServicoExtraInput, codigoAcademia, codigoEstudante string, preco float64, actorID, actorType, ip string) (PagamentoExternoResultado, error) {
 	codigoAcademia = strings.TrimSpace(codigoAcademia)
 	if actorType != "academia" || codigoAcademia == "" || strings.TrimSpace(actorID) == "" {
-		return PagamentoExternoResultado{}, errors.New("somente a academia pode registar um pagamento feito fora da plataforma")
+		return PagamentoExternoResultado{}, errors.New("somente a instituição pode registar um pagamento feito fora da plataforma")
 	}
 	if err := in.DadosPagamentoManual.Normalizar(time.Now()); err != nil {
 		return PagamentoExternoResultado{}, err

@@ -284,7 +284,7 @@ func (c *ContaPessoa) criarComum(tipo string, d DadosContaPessoa, academiaID *uu
 		return err
 	}
 	if tipo != TipoContaEncarregado && (academiaID == nil || strings.TrimSpace(codigoAcademia) == "") {
-		return fmt.Errorf("%s precisa de uma academia", tipo)
+		return fmt.Errorf("%s precisa de uma instituição", tipo)
 	}
 	// 2B-2: o hash não entra no evento; vai para credenciais_conta na mesma
 	// transação da criação.

@@ -36,7 +36,7 @@ func NovoGrupoAcademia() *Grupo {
 			return fact.Escopo{}, db.AuditContext{}, nil, false
 		}
 		if tipo != "academia" || codigo == "" {
-			utils.RespondWithForbiddenError(c, "apenas a academia acede à facturação")
+			utils.RespondWithForbiddenError(c, "apenas a instituição acede à facturação")
 			return fact.Escopo{}, db.AuditContext{}, nil, false
 		}
 		return fact.Escopo{Tipo: fact.EmissorAcademia, Codigo: codigo}, apoio.AuditoriaDaRequisicao(c, id, "academia"), apoio.AtorDaRequisicao(c), true

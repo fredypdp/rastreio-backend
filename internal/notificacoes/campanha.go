@@ -16,7 +16,7 @@ import (
 )
 
 // ErrTetoDiario: o envio passaria o teto diário de SMS da academia.
-var ErrTetoDiario = errors.New("o envio ultrapassa o limite diário de SMS da academia")
+var ErrTetoDiario = errors.New("o envio ultrapassa o limite diário de SMS da instituição")
 
 // MensagemCampanha é um SMS já resolvido: telefone nacional e texto final.
 type MensagemCampanha struct {

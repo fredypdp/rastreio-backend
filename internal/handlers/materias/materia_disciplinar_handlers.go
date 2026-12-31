@@ -50,7 +50,7 @@ func CriarMateria(c *gin.Context) {
 	}
 
 	if academiaDTO.Status != "ativo" {
-		utils.RespondWithForbiddenError(c, "Academia inativa nao pode criar materias")
+		utils.RespondWithForbiddenError(c, "Instituição inativa nao pode criar materias")
 		return
 	}
 
@@ -77,7 +77,7 @@ func CriarMateria(c *gin.Context) {
 		}
 
 		if cursoDTO.CodigoAcademia != academiaDTO.CodigoAcademia {
-			utils.RespondWithForbiddenError(c, "Curso nao pertence a esta academia")
+			utils.RespondWithForbiddenError(c, "Curso nao pertence a esta instituição")
 			return
 		}
 		periodosCurso = cursoDTO.Periodos
@@ -238,7 +238,7 @@ func AtivarMateria(c *gin.Context) {
 	academiaProj := apoio.GetAcademiaProjection(c)
 	academiaDTO, _ := academiaProj.GetByID(userID)
 	if academiaDTO == nil || academiaDTO.CodigoAcademia != materiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "Materia nao pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "Materia nao pertence a esta instituição")
 		return
 	}
 
@@ -281,7 +281,7 @@ func DesativarMateria(c *gin.Context) {
 	academiaProj := apoio.GetAcademiaProjection(c)
 	academiaDTO, _ := academiaProj.GetByID(userID)
 	if academiaDTO == nil || academiaDTO.CodigoAcademia != materiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "Materia nao pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "Materia nao pertence a esta instituição")
 		return
 	}
 
@@ -345,7 +345,7 @@ func AtualizarDadosMateria(c *gin.Context) {
 	academiaProj := apoio.GetAcademiaProjection(c)
 	academiaDTO, _ := academiaProj.GetByID(userID)
 	if academiaDTO == nil || academiaDTO.CodigoAcademia != materiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "Matéria não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "Matéria não pertence a esta instituição")
 		return
 	}
 
@@ -423,7 +423,7 @@ func resolverTipoMateria(nivelAcademia string, nivelEscolar *string, tipoReq *st
 		return "superior", nil
 	}
 	if nivelAcademia != "escola" || nivelEscolar == nil {
-		return "", fmt.Errorf("não foi possível inferir o tipo da matéria para esta academia")
+		return "", fmt.Errorf("não foi possível inferir o tipo da matéria para esta instituição")
 	}
 	switch *nivelEscolar {
 	case "fundamental":
@@ -432,12 +432,12 @@ func resolverTipoMateria(nivelAcademia string, nivelEscolar *string, tipoReq *st
 		return "medio", nil
 	case "misto":
 		if tipoReq == nil {
-			return "", fmt.Errorf("type é obrigatório para academia escolar de nível misto")
+			return "", fmt.Errorf("type é obrigatório para instituição escolar de nível misto")
 		}
 
 		tipoNormalizado := strings.ToLower(strings.TrimSpace(*tipoReq))
 		if tipoNormalizado != "fundamental" && tipoNormalizado != "medio" {
-			return "", fmt.Errorf("type deve ser 'fundamental' ou 'medio' para academias mistas")
+			return "", fmt.Errorf("type deve ser 'fundamental' ou 'medio' para instituições mistas")
 		}
 		return tipoNormalizado, nil
 	default:
@@ -507,7 +507,7 @@ func DeletarMateria(c *gin.Context) {
 	academiaProj := apoio.GetAcademiaProjection(c)
 	academiaDTO, _ := academiaProj.GetByID(userID)
 	if academiaDTO == nil || academiaDTO.CodigoAcademia != materiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "Materia nao pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "Materia nao pertence a esta instituição")
 		return
 	}
 
@@ -557,7 +557,7 @@ func GetMateria(c *gin.Context) {
 	if userType == "academia" {
 		academiaDTO, _ := academiaProj.GetByID(userID)
 		if academiaDTO == nil || academiaDTO.CodigoAcademia != materiaDTO.CodigoAcademia {
-			utils.RespondWithForbiddenError(c, "matéria não pertence a esta academia")
+			utils.RespondWithForbiddenError(c, "matéria não pertence a esta instituição")
 			return
 		}
 	}

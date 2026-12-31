@@ -193,15 +193,17 @@ func removerCredencial(c *gin.Context, contexto, academia, provedor string) {
 }
 
 // ConsultarSegredoWebhook devolve o segredo de webhook atual em texto plano.
-// Só o dono do contexto (a própria academia, ou admin com permissão "fpp")
-// pode consultar.
+// Só o dono do contexto o lê: a própria instituição ou, no contexto "spuri", o
+// admin "fpp". O admin consulta as credenciais (mascaradas) de uma instituição,
+// mas nunca os segredos dela.
 func ConsultarSegredoWebhook(c *gin.Context) {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		utils.RespondWithValidationError(c, errors.New("id inválido"))
 		return
 	}
-	if !credentialScopeAuthorized(c, id, false) {
+	// write=true: a mesma regra de quem pode alterar, porque o segredo em claro vale tanto como isso.
+	if !credentialScopeAuthorized(c, id, true) {
 		return
 	}
 	secret, err := apoio.FinanceiroService.WebhookSecret(c.Request.Context(), id)

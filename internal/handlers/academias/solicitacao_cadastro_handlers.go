@@ -415,7 +415,7 @@ func AprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 		}
 		if !jaCriada {
 			if err := repository.SaveWithAudit(academia, audit); err != nil {
-				return fmt.Errorf("criar academia: %w", err)
+				return fmt.Errorf("criar instituição: %w", err)
 			}
 		}
 		return aud.Registrar(ctx, db.EntradaAuditoria{
@@ -449,7 +449,7 @@ func AprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 		"solicitacao_id": s.ID.String(), "academia_id": academia.ID.String(), "codigo_academia": codigoAcademia,
 	})
 	resp := gin.H{
-		"message": "solicitação aprovada; academia criada e ativa", "codigo_academia": codigoAcademia, "credenciais": credenciais, "senha_definida_pela_academia": senhaPropria,
+		"message": "solicitação aprovada; instituição criada e ativa", "codigo_academia": codigoAcademia, "credenciais": credenciais, "senha_definida_pela_academia": senhaPropria,
 		"data": gin.H{"id": academia.ID, "nome": req.Nome, "codigo_academia": codigoAcademia},
 	}
 	c.JSON(http.StatusOK, resp)

@@ -1,6 +1,7 @@
 # Plano de Atualizações — Regras de Negócio e Partes (v2)
 
 > Base: `Lista de tarefas.md` (2026-11-08) + `notificacoes_eventos_spuri.md` · Atualizado em 2026-12-19
+> **Planos irmãos (2026-12-31):** este, o `Plano de Atualizações 2.md` e o `Plano de Atualizações 3.md` (finanças em produção). Nenhum é o principal e cada um tem a sua numeração.
 > **Back-end verificado:** `rastreio-backend`, `main` @ `d9c47fd`, por leitura do código, das rotas e dos documentos de tarefa. A suíte de testes **não foi executada**.
 > **Verificação de 2026-11-21 (Partes 8 e 13):** `rastreio-backend`, `main` @ `ffc13e2`. `gofmt`, `go vet` e `go test ./...` limpos, com os testes de integração executados em PostgreSQL 16.15 (Go 1.27.4; o CI usa 1.24.12). O front-end não foi reanalisado nessa verificação.
 > **Front-end:** `rastreio-frontend`, `main` @ `740ce90` (2026-11-18), lido e validado com `tsc` e `eslint` na Tarefa 39. Os trechos do plano sobre telas que ainda não foram implementadas continuam vindo das regras do plano; cada tarefa de front começa pela análise do código.

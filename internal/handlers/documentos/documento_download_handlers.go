@@ -54,7 +54,7 @@ func ListarMeusDocumentosEstudante(c *gin.Context) {
 func ListarDocumentosAcademia(c *gin.Context) {
 	userType, _ := middleware.GetUserType(c)
 	if userType != "academia" && userType != "admin" {
-		utils.RespondWithForbiddenError(c, "apenas academias e administradores podem consultar documentos da academia")
+		utils.RespondWithForbiddenError(c, "apenas instituições e administradores podem consultar documentos da instituição")
 		return
 	}
 

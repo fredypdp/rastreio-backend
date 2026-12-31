@@ -101,7 +101,7 @@ func RegistrarFaltas(c *gin.Context) {
 		return
 	}
 	if estudanteDTO.CodigoAcademia == nil || *estudanteDTO.CodigoAcademia != academiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "estudante não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "estudante não pertence a esta instituição")
 		return
 	}
 	if err := apoio.ValidarMatriculaEmAndamento(estudanteDTO); err != nil {
@@ -125,7 +125,7 @@ func RegistrarFaltas(c *gin.Context) {
 	materiasProj := apoio.GetMateriasProjection(c)
 	materiaDTO, _ := materiasProj.GetByID(materiaID)
 	if materiaDTO == nil || materiaDTO.CodigoAcademia != academiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "materia não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "materia não pertence a esta instituição")
 		return
 	}
 	// Plano 2, Parte 2: o professor só lança onde tem vínculo (turma + matéria) com o estudante.
@@ -175,7 +175,7 @@ func RegistrarFaltas(c *gin.Context) {
 			return
 		}
 		if sumario.CodigoAcademia != academiaDTO.CodigoAcademia {
-			utils.RespondWithForbiddenError(c, "sumário não pertence a esta academia")
+			utils.RespondWithForbiddenError(c, "sumário não pertence a esta instituição")
 			return
 		}
 		if sumario.MateriaID != materiaID.String() || sumario.Periodo != req.Periodo || sumario.AnoAcademico != anoAcademico {
@@ -286,7 +286,7 @@ func CorrigirFalta(c *gin.Context) {
 		return
 	}
 	if falta.CodigoAcademia != academia.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "falta não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "falta não pertence a esta instituição")
 		return
 	}
 	estudanteDTO, err := apoio.GetEstudanteProjection(c).GetByCodigo(falta.CodigoEstudante)
@@ -357,7 +357,7 @@ func GetFaltasEstudante(c *gin.Context) {
 
 	// SEC-12/13 handler defense in depth: bloquear estudante deletado
 	if estudante.Status == "deletado" {
-		utils.RespondWithError(c, http.StatusUnauthorized, "conta indisponível. Entre em contato com a sua academia ou com o suporte.", nil)
+		utils.RespondWithError(c, http.StatusUnauthorized, "conta indisponível. Entre em contato com a sua instituição ou com o suporte.", nil)
 		return
 	}
 
@@ -380,7 +380,7 @@ func GetFaltasEstudante(c *gin.Context) {
 		}
 		// SEC-12 handler defense in depth: bloquear se academia inativa
 		if academiaDTO.Status != "ativo" {
-			utils.RespondWithError(c, http.StatusUnauthorized, "academia inativa. Entre em contato com o administrador.", nil)
+			utils.RespondWithError(c, http.StatusUnauthorized, "instituição inativa. Entre em contato com o administrador.", nil)
 			return
 		}
 		// SEC-15: forced filtering via vinculos projection (isola mesmo se codigo_academia mudou ou estudante inativo)
@@ -390,7 +390,7 @@ func GetFaltasEstudante(c *gin.Context) {
 			return
 		}
 		if temAcesso == apoio.SemAcesso {
-			utils.RespondWithForbiddenError(c, "Estudante não possui vínculo com esta academia")
+			utils.RespondWithForbiddenError(c, "Estudante não possui vínculo com esta instituição")
 			return
 		}
 	}
@@ -470,7 +470,7 @@ func DesvincularSumarioFalta(c *gin.Context) {
 	}
 	a := lanc.Academia
 	if f.CodigoAcademia != a.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "falta não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "falta não pertence a esta instituição")
 		return
 	}
 	if f.SumarioID == nil {
@@ -547,7 +547,7 @@ func RemoverFalta(c *gin.Context) {
 		return
 	}
 	if falta.CodigoAcademia != academia.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "falta não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "falta não pertence a esta instituição")
 		return
 	}
 	estudanteDTO, err := apoio.GetEstudanteProjection(c).GetByCodigo(falta.CodigoEstudante)

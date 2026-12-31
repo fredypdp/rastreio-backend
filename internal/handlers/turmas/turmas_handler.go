@@ -67,7 +67,7 @@ func CriarTurma(c *gin.Context) {
 	turmasProj := apoio.GetTurmasProjection(c)
 	existing, _ := turmasProj.GetByCodigoTurma(req.CodigoTurma, academiaDTO.CodigoAcademia)
 	if existing != nil {
-		utils.RespondWithValidationError(c, fmt.Errorf("já existe %s com este código nesta academia", artigoAgrupamento(req.Nivel)))
+		utils.RespondWithValidationError(c, fmt.Errorf("já existe %s com este código nesta instituição", artigoAgrupamento(req.Nivel)))
 		return
 	}
 
@@ -183,7 +183,7 @@ func GetTurmasEstudante(c *gin.Context) {
 			return
 		}
 		if estudante.CodigoAcademia == nil || *estudante.CodigoAcademia != academiaDTO.CodigoAcademia {
-			utils.RespondWithForbiddenError(c, "estudante não pertence a esta academia")
+			utils.RespondWithForbiddenError(c, "estudante não pertence a esta instituição")
 			return
 		}
 		turmas, err = turmasProj.ListByEstudante(codigoEstudante, &academiaDTO.CodigoAcademia)
@@ -396,7 +396,7 @@ func AdicionarEstudanteATurma(c *gin.Context) {
 		return
 	}
 	if estudanteDTO.CodigoAcademia == nil || *estudanteDTO.CodigoAcademia != academiaDTO.CodigoAcademia {
-		utils.RespondWithForbiddenError(c, "estudante não pertence a esta academia")
+		utils.RespondWithForbiddenError(c, "estudante não pertence a esta instituição")
 		return
 	}
 

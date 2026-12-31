@@ -30,7 +30,7 @@ func bindNivelEscolarRequest(c *gin.Context, req *nivelEscolarRequest) error {
 		switch campo {
 		case "nivel_escolar", "anos_academicos":
 		case "codigo_academia":
-			return newAnosValidationError(campo, "campo_nao_permitido", "Não envie 'codigo_academia' em PUT /academia/nivel-escolar. A academia alterada é sempre a academia autenticada.")
+			return newAnosValidationError(campo, "campo_nao_permitido", "Não envie 'codigo_academia' em PUT /academia/nivel-escolar. A instituição alterada é sempre a instituição autenticada.")
 		default:
 			return newAnosValidationError(campo, "campo_nao_permitido", fmt.Sprintf("Campo não suportado em PUT /academia/nivel-escolar: %s", campo))
 		}
@@ -64,7 +64,7 @@ func AtualizarNivelEscolarAcademia(c *gin.Context) {
 	}
 
 	if academiaDTO.Nivel != "escola" {
-		responderErroAnosValidacao(c, "nivel_escolar", "nivel_incompativel", fmt.Sprintf("Esta academia não pode ter nivel_escolar porque o nível cadastrado é nivel='%s'. Somente academias escolares (nivel='escola') têm nivel_escolar.", academiaDTO.Nivel))
+		responderErroAnosValidacao(c, "nivel_escolar", "nivel_incompativel", fmt.Sprintf("Esta instituição não pode ter nivel_escolar porque o nível cadastrado é nivel='%s'. Somente instituições escolares (nivel='escola') têm nivel_escolar.", academiaDTO.Nivel))
 		return
 	}
 
@@ -76,7 +76,7 @@ func AtualizarNivelEscolarAcademia(c *gin.Context) {
 
 	atual := stringPtrValue(academiaDTO.NivelEscolar)
 	if atual == novo {
-		responderErroAnosValidacao(c, "nivel_escolar", "sem_alteracao", fmt.Sprintf("Esta academia já está com nivel_escolar='%s'. Nenhuma alteração foi feita.", novo))
+		responderErroAnosValidacao(c, "nivel_escolar", "sem_alteracao", fmt.Sprintf("Esta instituição já está com nivel_escolar='%s'. Nenhuma alteração foi feita.", novo))
 		return
 	}
 
@@ -132,7 +132,7 @@ func AtualizarNivelEscolarAcademia(c *gin.Context) {
 		anosFinal = validados
 	} else {
 		if len(req.AnosAcademicos) > 0 {
-			responderErroAnosValidacao(c, "anos_academicos", "campo_nao_permitido", "anos_academicos não é aceito nesta rota quando a academia já tinha anos cadastrados. Use POST/DELETE /academia/anos-academicos para ajustá-los.")
+			responderErroAnosValidacao(c, "anos_academicos", "campo_nao_permitido", "anos_academicos não é aceito nesta rota quando a instituição já tinha anos cadastrados. Use POST/DELETE /academia/anos-academicos para ajustá-los.")
 			return
 		}
 		anosFinal = nil // não altera os anos_academicos existentes

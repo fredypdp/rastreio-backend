@@ -256,7 +256,7 @@ func avaliarStatusLogin(userType, userStatus string) (string, bool) {
 	switch userType {
 	case "estudante":
 		if userStatus == "deletado" {
-			return "conta indisponível. Entre em contato com a sua academia ou com o suporte.", true
+			return "conta indisponível. Entre em contato com a sua instituição ou com o suporte.", true
 		}
 		return "", false // qualquer outro estado entra; a escrita é restringida no middleware
 	case "academia":
@@ -266,17 +266,17 @@ func avaliarStatusLogin(userType, userStatus string) (string, bool) {
 		if userStatus == "ativo" {
 			return "", false
 		}
-		return "academia inativa. Entre em contato com o administrador.", true
+		return "instituição inativa. Entre em contato com o administrador.", true
 	case "secretario", "professor":
 		if userStatus == "ativo" {
 			return "", false
 		}
-		return "conta inativa. Entre em contato com a academia.", true
+		return "conta inativa. Entre em contato com a instituição.", true
 	case "encarregado":
 		if userStatus == "ativo" {
 			return "", false
 		}
-		return "conta inativa. Entre em contato com a academia do seu educando ou com o suporte.", true
+		return "conta inativa. Entre em contato com a instituição do seu educando ou com o suporte.", true
 	default: // admin
 		if userStatus == "ativo" {
 			return "", false

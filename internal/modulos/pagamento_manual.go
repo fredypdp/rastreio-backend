@@ -47,10 +47,10 @@ var (
 	ErrSolicitacaoManualNaoEncontrada = errors.New("solicitação de pagamento manual não encontrada")
 	ErrSolicitacaoManualExpirada      = errors.New("a solicitação expirou: peça um código novo")
 	ErrPedidoNaoMarcavel              = errors.New("este pedido não pode ser marcado como pago: já foi pago, cancelado ou não tem cobrança")
-	ErrPedidoAbertoDoModulo           = errors.New("a academia já tem um pedido em aberto para este módulo: marque essa cobrança como paga ou aguarde o seu fim")
-	ErrPeriodoPagoEmCurso             = errors.New("a academia já tem um período pago em curso deste módulo: a renovação soma ao fim atual e não aceita data de início")
+	ErrPedidoAbertoDoModulo           = errors.New("a instituição já tem um pedido em aberto para este módulo: marque essa cobrança como paga ou aguarde o seu fim")
+	ErrPeriodoPagoEmCurso             = errors.New("a instituição já tem um período pago em curso deste módulo: a renovação soma ao fim atual e não aceita data de início")
 	ErrInicioManualInvalido           = errors.New("data_inicio inválida: use AAAA-MM-DD, não futura, no máximo 30 dias atrás e ainda dentro do prazo do plano")
-	ErrAcademiaNaoEncontrada          = errors.New("academia não encontrada")
+	ErrAcademiaNaoEncontrada          = errors.New("instituição não encontrada")
 )
 
 var luandaTZ = time.FixedZone("WAT", 3600)

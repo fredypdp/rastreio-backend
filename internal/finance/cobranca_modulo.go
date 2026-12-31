@@ -132,7 +132,7 @@ func (s *Service) MetodosDoSpuri(ctx context.Context) (MetodosSpuri, error) {
 // ativo do Spuri. Nunca cria cobrança no contexto da academia.
 func (s *Service) EmitirCobrancaDeModulo(ctx context.Context, in CobrancaModuloInput, actorID, actorType, ip string) (QRCodeResult, error) {
 	if in.PedidoID == uuid.Nil || strings.TrimSpace(in.CodigoAcademia) == "" {
-		return QRCodeResult{}, errors.New("pedido e academia são obrigatórios")
+		return QRCodeResult{}, errors.New("pedido e instituição são obrigatórios")
 	}
 	metodo := strings.ToUpper(strings.TrimSpace(in.Metodo))
 	if metodo != MetodoGPOQR && metodo != "REF" && metodo != "GPO" {
@@ -339,7 +339,7 @@ type CobrancaManualModuloInput struct {
 // pagamento manual. Não aplica os efeitos (o módulo é ativado pelo gancho).
 func (s *Service) RegistrarCobrancaManualDeModulo(ctx context.Context, in CobrancaManualModuloInput, d DadosPagamentoManual, actorID, actorType, ip string) (CobrancaModuloEstado, error) {
 	if in.PedidoID == uuid.Nil || strings.TrimSpace(in.CodigoAcademia) == "" || in.Valor <= 0 {
-		return CobrancaModuloEstado{}, errors.New("pedido, academia e valor são obrigatórios")
+		return CobrancaModuloEstado{}, errors.New("pedido, instituição e valor são obrigatórios")
 	}
 	if strings.TrimSpace(actorID) == "" {
 		return CobrancaModuloEstado{}, errors.New("quem marca o pagamento é obrigatório")

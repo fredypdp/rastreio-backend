@@ -240,7 +240,7 @@ func TestParte23SaldoDoSpuriVemDoProvedor(t *testing.T) {
 	for _, m := range mail.para(emailFpp) {
 		assuntos[m.Assunto]++
 	}
-	for _, a := range []string{"Saldo de SMS do Spuri baixo", "Saldo de SMS do Spuri esgotado", "Academias com mais SMS do que o saldo no provedor - Spuri"} {
+	for _, a := range []string{"Saldo de SMS do Spuri baixo", "Saldo de SMS do Spuri esgotado", "Instituições com mais SMS do que o saldo no provedor - Spuri"} {
 		if assuntos[a] != 1 {
 			t.Errorf("aviso %q: %d (%v)", a, assuntos[a], assuntos)
 		}

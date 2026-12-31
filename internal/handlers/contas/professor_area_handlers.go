@@ -31,7 +31,7 @@ func professorDaRequisicao(c *gin.Context) (uuid.UUID, string, bool) {
 	cod, _ := c.Get("codigo_academia")
 	codigo, _ := cod.(string)
 	if codigo == "" {
-		utils.RespondWithForbiddenError(c, "professor sem academia")
+		utils.RespondWithForbiddenError(c, "professor sem instituição")
 		return uuid.Nil, "", false
 	}
 	return id, codigo, true

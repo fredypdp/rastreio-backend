@@ -843,7 +843,7 @@ func (e *Estudante) InterromperPercursoAcademico(motivo string, aprovadoPor uuid
 
 func (e *Estudante) DesvincularDaAcademia(codigoAcademia, motivo string, desvinculadoPor uuid.UUID) error {
 	if e.CodigoAcademia == nil || *e.CodigoAcademia != codigoAcademia {
-		return fmt.Errorf("estudante não pertence a esta academia")
+		return fmt.Errorf("estudante não pertence a esta instituição")
 	}
 	if e.Status != "ativo" {
 		return fmt.Errorf("apenas estudante ativo pode ser desvinculado")
@@ -953,7 +953,7 @@ func (e *Estudante) AlterarCurso(cursoID uuid.UUID, tipoEnsino string) error {
 		return fmt.Errorf("curso_id inválido")
 	}
 	if e.CodigoAcademia == nil {
-		return fmt.Errorf("estudante não está vinculado a nenhuma academia")
+		return fmt.Errorf("estudante não está vinculado a nenhuma instituição")
 	}
 	if tipoEnsino == "medio" {
 		if e.StatusEscolarFundamental != "finalizado" {
@@ -1007,7 +1007,7 @@ func (e *Estudante) Deletar(motivo string, deletadoPor uuid.UUID) error {
 		return fmt.Errorf("estudante já está deletado")
 	}
 	if e.Status != "inativo" {
-		return fmt.Errorf("estudante está vinculado a uma academia — desvincule-se antes de deletar a conta")
+		return fmt.Errorf("estudante está vinculado a uma instituição — desvincule-se antes de deletar a conta")
 	}
 	if motivo == "" {
 		return fmt.Errorf("motivo da deleção é obrigatório")
@@ -1048,10 +1048,10 @@ func (e *Estudante) DeletarPorAcademia(motivo, codigoAcademiaSolicitante string,
 		return fmt.Errorf("estudante já está deletado")
 	}
 	if e.Status != "ativo" && e.Status != "pendente_documentos" {
-		return fmt.Errorf("estudante não está vinculado a esta academia no momento")
+		return fmt.Errorf("estudante não está vinculado a esta instituição no momento")
 	}
 	if e.CodigoAcademia == nil || *e.CodigoAcademia != codigoAcademiaSolicitante {
-		return fmt.Errorf("estudante não pertence a esta academia")
+		return fmt.Errorf("estudante não pertence a esta instituição")
 	}
 	motivo = strings.TrimSpace(motivo)
 	if motivo == "" {

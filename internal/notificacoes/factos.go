@@ -388,7 +388,7 @@ func (f *facto) nif() error {
 	}
 	if f.tipo == "SolicitacaoAlteracaoNIFAcademiaCriada" {
 		return f.paraAdmins(EvSolicitacaoCriada, "Solicitação de alteração de NIF - Spuri",
-			"A academia "+codigo+" pediu a alteração do NIF. Decida no sistema.")
+			"A instituição "+codigo+" pediu a alteração do NIF. Decida no sistema.")
 	}
 	decisao := "aprovada"
 	if strings.HasSuffix(f.tipo, "Reprovada") {
@@ -592,9 +592,9 @@ func (f *facto) credenciais() error {
 	if codigo == "" {
 		return nil
 	}
-	que := "As credenciais do provedor de pagamento da sua academia foram configuradas ou alteradas."
+	que := "As credenciais do provedor de pagamento da sua instituição foram configuradas ou alteradas."
 	if f.tipo == "SegredoWebhookProvedorRotacionado" {
-		que = "O segredo do webhook de pagamentos da sua academia foi trocado."
+		que = "O segredo do webhook de pagamentos da sua instituição foi trocado."
 	}
 	return f.paraAcademia(codigo, EvCredenciaisMudaram, "Credenciais de pagamento alteradas - Spuri",
 		que+" Se não foi a sua equipa, altere a senha e contacte o suporte.")
