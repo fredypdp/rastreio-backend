@@ -48,6 +48,17 @@ func TestParte50ContasPessoaVerificamEmailETelefone(t *testing.T) {
 				return chamar(http.MethodGet, "/meu-perfil", nil, http.StatusOK)
 			}
 
+			// Parte 48: quem ativou pelo link já tem o e-mail verificado (o
+			// secretário). Repõe o "por verificar" para percorrer o mesmo fluxo.
+			if tipo == "secretario" {
+				if perfil()["email_verificado"] != true {
+					t.Fatalf("o link de ativação marca o e-mail como verificado: %v", perfil())
+				}
+				if _, err := fx.client.DB().Exec(`UPDATE credenciais_conta SET email_verificado = FALSE WHERE conta_tipo = 'secretario' AND conta_id::text = $1`, perfil()["id"]); err != nil {
+					t.Fatal(err)
+				}
+			}
+
 			// E-mail: guardar, pedir o link, abrir.
 			email := tipo + "." + uuid.NewString()[:12] + "@spuri.test"
 			chamar(http.MethodPut, "/me/email", map[string]any{"email": email}, http.StatusOK)

@@ -6,8 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
-	"strings"
 	"sync"
 	"testing"
 
@@ -139,7 +137,7 @@ func TestMigracaoCredenciaisCorrigeContasComSenhaPrevisivel(t *testing.T) {
 	if r, _ := chamarJSON(fx, http.MethodPost, "/login", "", map[string]any{"usuario": admEmail, "senha": "SenhaPublicaTeste1"}); r.Code != http.StatusUnauthorized {
 		t.Fatalf("a senha pública deveria ter deixado de funcionar, recebi %d", r.Code)
 	}
-	var novaSenha string
+	var chave string
 	mu.Lock()
 	for _, c := range corpos {
 		var e struct {
@@ -149,16 +147,17 @@ func TestMigracaoCredenciaisCorrigeContasComSenhaPrevisivel(t *testing.T) {
 			Texto string `json:"textContent"`
 		}
 		if json.Unmarshal([]byte(c), &e) == nil && len(e.To) == 1 && e.To[0].Email == admEmail {
-			if m := regexp.MustCompile(`SENHA TEMPORÁRIA: (\S+)`).FindStringSubmatch(e.Texto); m != nil {
-				novaSenha = m[1]
+			if m := reChaveNoEmail.FindStringSubmatch(e.Texto); m != nil {
+				chave = m[1]
 			}
 		}
 	}
 	mu.Unlock()
-	if novaSenha == "" || strings.EqualFold(novaSenha, "SenhaPublicaTeste1") {
-		t.Fatalf("o admin devia ter recebido uma senha temporária nova por e-mail (%q)", novaSenha)
+	if chave == "" {
+		t.Fatal("o admin devia ter recebido um link de ativação por e-mail")
 	}
-	if _, l := chamarJSON(fx, http.MethodPost, "/login", "", map[string]any{"usuario": admEmail, "senha": novaSenha}); l["deve_alterar_senha"] != true {
-		t.Fatalf("login do admin com a senha nova: %v", l)
+	ativarConta(t, fx, chave, senhaDeAtivacao)
+	if _, l := chamarJSON(fx, http.MethodPost, "/login", "", map[string]any{"usuario": admEmail, "senha": senhaDeAtivacao}); l["token"] == nil {
+		t.Fatalf("login do admin depois de ativar: %v", l)
 	}
 }

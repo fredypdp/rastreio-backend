@@ -1,4 +1,4 @@
-package modulos
+package modulos_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	. "spuri/internal/modulos"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,7 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"spuri/internal/db"
-	"spuri/internal/finance"
+	"spuri/internal/handlers/finance"
 )
 
 // Contratação paga (Parte 10): testes de integração com o PostgreSQL e o

@@ -10,6 +10,7 @@ package credmigracao
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"runtime"
@@ -127,7 +128,7 @@ func Executar(ctx context.Context, client *db.Client, repo *db.AggregateReposito
 			if err := ctx.Err(); err != nil {
 				return rel, err
 			}
-			senha, err := services.GenerateTempPassword()
+			senha, err := services.GerarSenhaInacessivel()
 			if err != nil {
 				return rel, err
 			}
@@ -154,7 +155,14 @@ func Executar(ctx context.Context, client *db.Client, repo *db.AggregateReposito
 				continue
 			}
 			rel.AdminsRedefinidos++
-			if err := emailSvc.SendAdminWelcomeEmail(adm.Email, adm.Nome, senha, adm.Role); err != nil {
+			chave, err := client.PrepararAtivacao(ctx, audit, aggregates.CredContaAdmin, c.id, adm.Email, string(hash))
+			if err == nil {
+				err = emailSvc.EnviarLinkDeAtivacao(adm.Email, adm.Nome, adm.Email, chave, true)
+				if errors.Is(err, services.ErrEmailNaoConfigurado) && services.LogAtivacaoDev(adm.Email, emailSvc.LinkDeAtivacao(chave)) {
+					err = nil
+				}
+			}
+			if err != nil {
 				// A senha antiga já não vale; a nova não chegou. Outro admin fpp usa o
 				// "Reenviar credenciais" (ou, se não houver, a recuperação por link).
 				rel.AdminsEmailNaoEnviado = append(rel.AdminsEmailNaoEnviado, c.chave)

@@ -391,6 +391,7 @@ var rotasIsentas = []string{
 	"POST /dominis/projections/rebuild/:name/async",
 	"POST /dominis/register",
 	"POST /dominis/storage/migrar-local-para-mega",
+	"POST /ativar-conta",
 	"POST /email/recuperar-senha/:token",
 	"POST /email/recuperar-senha/solicitar",
 	"POST /email/verificar-email/:token",

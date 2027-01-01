@@ -85,7 +85,7 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 15 | Página "Encarregados" | 9 (correção), 13 | **Implementado ✅** | 158 · 159 · 162 (back) · 63 · 64 · 67 (front) |
 | | 31 | Credenciais do secretário por e-mail também no cadastro *(canal padrão dos usuários administrativos)* | Tarefa 152 (feita); relacionada com a 24 | **Implementado ✅** | 158 · 159 · 162 (back) · 63 · 64 · 67 (front) |
 | | 27 | Remoção total do suporte a upload e armazenamento de documento do NIF (o NIF fica só como código no campo) | Tarefas 149, 150 e 53 (feitas) | **Implementado ✅** | 158 · 159 (back) · 63 (front) |
-| | 48 | Link de ativação no lugar da senha temporária por e-mail | 31 (feita) | Pendente | |
+| | 48 ✅ | Link de ativação no lugar da senha temporária por e-mail | 31 (feita) | Implementado ✅ | 169 (back) · 74 (front) |
 | | 49 | Academia sem conta própria: secretário administrador *(antes da primeira instituição)* | 13 (feita), 48 | Pendente | |
 | | 50 | Secretário e professor verificam e-mail e telefone | — | **Implementado ✅** (2026-12-29) | 166 (back) · 71 (front) |
 | | 53 | Um só login por pessoa, com vários perfis | 49, 50 | Pendente | |
@@ -1039,9 +1039,9 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 
 ---
 
-### Parte 48 — Link de ativação no lugar da senha temporária por e-mail   *(criada em 2026-12-26)*
+### Parte 48 — Link de ativação no lugar da senha temporária por e-mail   ✅ *(criada em 2026-12-26)*
 
-**Estado:** Pendente · **Depende de:** nada que bloqueie; usa a mesma regra de canal da Parte 31 (implementada).
+**Estado:** Implementado ✅ (Tarefas 169 back e 74 front) · **Depende de:** nada que bloqueie; usa a mesma regra de canal da Parte 31 (implementada).
 
 **Já existe (conferido em 2026-12-26):** o e-mail de credenciais leva o código e a **senha temporária em texto** (`enviarCredenciaisPorEmail`, `SendAdminWelcomeEmail`): cadastro de academia pelo administrador, secretário, professor na demonstração, administrador e reenvios. A recuperação de senha já usa link de uso único (1 hora). Desde a Tarefa 162, a falha de envio chega ao cliente só como `falha_envio`, sem a causa interna: o envio do link segue a mesma regra.
 
@@ -1049,22 +1049,28 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 
 **Regras**
 1. O e-mail leva o nome, o código da conta (quando houver) e o link `…/ativar-conta#<chave>`. **Nenhuma senha**, nem codificada.
-2. Chave aleatória forte, guardada só como hash, de **uso único** (mesmo com pedidos simultâneos), válida por 72 horas (a confirmar). Reenviar invalida a anterior; desativar a conta ou trocar a senha também.
+2. Chave aleatória forte, guardada só como hash, de **uso único** (mesmo com pedidos simultâneos), válida por 72 horas (confirmado). Reenviar invalida a anterior; desativar a conta ou trocar a senha também.
 3. Abrir o link **não gasta** a chave (leitores de e-mail abrem links sozinhos); só definir a senha a gasta.
 4. A chave vai depois do `#`, para não entrar nos registos do servidor. Chave inválida, usada ou expirada dá a mesma resposta genérica.
 5. A página só define a senha; **não emite token**. A pessoa entra depois pelo login, e o 2FA continua a valer.
-6. Definir a senha por este link marca o e-mail como **verificado**, porque prova acesso à caixa (sugestão; ajuda a Parte 51).
+6. Definir a senha por este link marca o e-mail como **verificado**, porque prova acesso à caixa (confirmado; ajuda a Parte 51).
 7. Até ativar, a conta tem uma senha aleatória que ninguém recebe.
 8. Conferir se o Brevo reescreve os links para contar cliques e desligar isso neste e-mail.
 9. O envio por **SMS não muda** nesta Parte.
 
 **Entregas**
-- [ ] Chave de ativação (migration), rota de ativação com limite de tentativas e invalidações
-- [ ] E-mails de cadastro e de reenvio sem senha, com teste que reprova senha no corpo
-- [ ] Página `/ativar-conta` no front-end
-- [ ] Testes (expirada, repetida, concorrente, reenvio), `Documentação da API.md`, `CLAUDE.md` e ordem de deploy
+- [x] ✅ Chave de ativação (migration), rota de ativação com limite de tentativas e invalidações
+- [x] ✅ E-mails de cadastro e de reenvio sem senha, com teste que reprova senha no corpo
+- [x] ✅ Página `/ativar-conta` no front-end
+- [x] ✅ Testes (expirada, repetida, concorrente, reenvio), `Documentação da API.md`, `CLAUDE.md` e ordem de deploy
 
 ---
+
+**Como ficou (Tarefa 169)**
+- Tabela `chaves_ativacao` (migration 172): só o hash, uma chave em aberto por conta. A invalidação por troca de senha, desativação, exclusão e troca de e-mail está em **gatilhos** do banco, para valer em qualquer caminho.
+- Regra 8: o Brevo reescreve os links `<a href>` e **não há opção por mensagem** para desligar; o endereço vai como texto. **Falta conferir num envio real** que o Brevo não o reescreve; se reescrever, pedir ao suporte do Brevo que desligue o rastreio na conta.
+- Quem ativa pelo link já fica com o e-mail verificado, por isso a troca de e-mail dessas contas pede confirmação (Parte 50).
+
 
 ### Parte 49 — Academia sem conta própria: secretário administrador   *(criada em 2026-12-26)*
 
@@ -1943,3 +1949,4 @@ Preencher a cada entrega.
 | 2026-12-29 | 50, 36 e 25 (implementadas ✅) | 166 | 71 | API 15.1.0, sem migration. Secretário, professor e encarregado verificam e-mail e telefone no perfil; página de provedores com a ordem Intelize, AppyPay, PayPay e passo a passo em cartões; aviso de compra aos administradores (evento 44). Deploy: back-end e front-end em qualquer ordem. |
 | 2026-12-29 | 54 (nova); 41 (correções) | 167 | 72 | API 16.0.0, migrations 170 e 171. Parte 54 só no plano. Parte 41: excedente nas renovações já pagas e cobertura com data de início. Na mesma entrega, do Plano 1: correções da Parte 23 e Partes 26 e 28. Deploy: back-end antes do front-end. |
 | 2026-12-31 | 42 e 43 (implementadas ✅); 36 (revista) | 168 | 73 | API 17.0.0, sem migration. Corrigido o ciclo de pedidos do secretário; as páginas abrem antes de carregar; "instituição" nos textos; criado o Plano 3. Deploy: back-end e front-end em qualquer ordem. |
+| 2027-01-01 | 48 (implementada ✅); Plano 1, Parte 2 (implementada ✅) | 169 | 74 | API 18.0.0, migration 172. Link de ativação no lugar da senha por e-mail; financeiro num só pacote. Deploy: back-end e front-end juntos. |

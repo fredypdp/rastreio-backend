@@ -49,7 +49,7 @@ func TestRegisterAcademiaDoesNotAcceptCustomPassword(t *testing.T) {
 	if strings.Contains(fn, `c.PostForm("senha")`) {
 		t.Fatal("RegisterAcademia (fluxo admin) não deve aceitar senha: a senha temporária é gerada pelo sistema")
 	}
-	if strings.Contains(fn, "EnviarCredenciaisSMS(") || !strings.Contains(fn, "EnviarCredenciaisEmail(") {
+	if strings.Contains(fn, "EnviarCredenciaisSMS(") || !strings.Contains(fn, "EnviarAtivacaoEmail(") {
 		t.Fatal("RegisterAcademia deve enviar as credenciais temporárias por e-mail (Tarefa 149), não por SMS")
 	}
 }

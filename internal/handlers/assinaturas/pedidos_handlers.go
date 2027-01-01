@@ -8,8 +8,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"spuri/internal/finance"
 	"spuri/internal/handlers/apoio"
+	"spuri/internal/handlers/finance"
 	"spuri/internal/middleware"
 	"spuri/internal/modulos"
 	"spuri/internal/utils"
@@ -86,7 +86,7 @@ func MetodosPagamentoModulos(c *gin.Context) {
 	if _, _, ok := academiaDoPedido(c, svc); !ok {
 		return
 	}
-	m, err := svc.MetodosDePagamento(c.Request.Context(), apoio.FinanceiroService)
+	m, err := svc.MetodosDePagamento(c.Request.Context(), finance.FinanceiroService)
 	if err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
@@ -130,7 +130,7 @@ func ContratarModulo(c *gin.Context) {
 		}
 		limite = *body.Limite
 	}
-	v, reaproveitado, err := svc.CriarContratacao(c.Request.Context(), apoio.FinanceiroService, modulos.EntradaContratacao{
+	v, reaproveitado, err := svc.CriarContratacao(c.Request.Context(), finance.FinanceiroService, modulos.EntradaContratacao{
 		AcademiaID: academiaID, CodigoAcademia: codigo, Modulo: modulo, Plano: strings.TrimSpace(body.Plano),
 		Limite: limite, Metodo: body.Metodo, Telefone: body.Telefone, IP: c.ClientIP()})
 	if responderErroPedido(c, err) {
@@ -169,14 +169,14 @@ func ComprarExcedente(c *gin.Context) {
 		return
 	}
 	if !previa.RequerPagamento {
-		cot, err := svc.ExpandirSemCobranca(c.Request.Context(), apoio.FinanceiroService, entrada)
+		cot, err := svc.ExpandirSemCobranca(c.Request.Context(), finance.FinanceiroService, entrada)
 		if responderErroPedido(c, err) {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"message": "limite de estudantes aumentado, sem valor a pagar", "sem_pagamento": true, "data": cot})
 		return
 	}
-	v, reaproveitado, err := svc.CriarExcedente(c.Request.Context(), apoio.FinanceiroService, entrada)
+	v, reaproveitado, err := svc.CriarExcedente(c.Request.Context(), finance.FinanceiroService, entrada)
 	if responderErroPedido(c, err) {
 		return
 	}
@@ -199,7 +199,7 @@ func ListarPedidosModulos(c *gin.Context) {
 		return
 	}
 	limit, offset := apoio.GetPaginationParams(c)
-	itens, total, err := svc.ListarPedidos(c.Request.Context(), apoio.FinanceiroService, codigo, limit, offset)
+	itens, total, err := svc.ListarPedidos(c.Request.Context(), finance.FinanceiroService, codigo, limit, offset)
 	if responderErroPedido(c, err) {
 		return
 	}
@@ -221,7 +221,7 @@ func ObterPedidoModulo(c *gin.Context) {
 		return
 	}
 	atualizar := strings.EqualFold(c.Query("atualizar"), "true") || c.Query("atualizar") == "1"
-	v, err := svc.ObterPedido(c.Request.Context(), apoio.FinanceiroService, codigo, id, atualizar, c.ClientIP())
+	v, err := svc.ObterPedido(c.Request.Context(), finance.FinanceiroService, codigo, id, atualizar, c.ClientIP())
 	if responderErroPedido(c, err) {
 		return
 	}
@@ -246,7 +246,7 @@ func CancelarPedidoModulo(c *gin.Context) {
 		Motivo string `json:"motivo"`
 	}
 	_ = c.ShouldBindJSON(&body)
-	v, err := svc.CancelarPedido(c.Request.Context(), apoio.FinanceiroService, academiaID, codigo, id, body.Motivo, c.ClientIP())
+	v, err := svc.CancelarPedido(c.Request.Context(), finance.FinanceiroService, academiaID, codigo, id, body.Motivo, c.ClientIP())
 	if responderErroPedido(c, err) {
 		return
 	}

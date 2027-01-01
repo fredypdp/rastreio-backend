@@ -284,7 +284,9 @@ func reenviarCredenciaisConta(c *gin.Context, tipo string) {
 	log.Printf("[credenciais] reenvio solicitado por %s para %s %s", userType, tipo, conta.Codigo)
 	var credenciais apoio.ResultadoCredenciais
 	if usaEmail {
-		credenciais = apoio.EnviarCredenciaisReenviadasEmail(c, email, conta.Nome, conta.Codigo, senha)
+		credenciais = apoio.EnviarAtivacaoEmail(c, audit, apoio.ContaAAtivar{
+			Tipo: tipo, ID: conta.ID, Email: email, Nome: conta.Nome, Identificador: conta.Codigo,
+		}, true)
 	} else {
 		credenciais = apoio.EnviarCredenciaisSMS(c.Request.Context(), c, ator, audit, telefone, conta.Nome, conta.Codigo, senha, true)
 		if tipo == aggregates.TipoContaEncarregado && ator.Tipo == "academia" {

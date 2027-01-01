@@ -309,6 +309,8 @@ var TabelasCRUD = []string{
 	"modulos_pagamentos_manuais",
 	// 2B-2: hash de senha, 2FA, senha temporária e e-mail verificado das contas.
 	TabelaCredenciaisConta,
+	// Plano 2, Parte 48: links de ativação.
+	TabelaChavesAtivacao,
 	// Tarefa 148: credenciais pendentes (demonstração) e guias de avaliação final.
 	"credenciais_envio_pendente", "guias_avaliacao_final",
 	// Tarefa 149: solicitações de cadastro de academia e documento NIF anexado.

@@ -4,7 +4,7 @@ package services
 // - Documentação.md, seção 5 — POST /messages), usado pelo módulo real de
 // comunicação (internal/handlers/comunicacao/comunicacao_handlers.go). Isolado dos
 // outros domínios (não importa internal/db, internal/domain/aggregates nem
-// internal/finance) — recebe sempre o token de API já decifrado pelo
+// internal/handlers/finance) — recebe sempre o token de API já decifrado pelo
 // chamador, nunca lê variáveis de ambiente diretamente.
 //
 // Não reutiliza nem depende de ziett_sms_test_client.go — aquele arquivo é

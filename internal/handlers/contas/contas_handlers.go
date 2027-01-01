@@ -76,7 +76,7 @@ func contaDaAcademia(c *gin.Context, ac *academiaCtx, tipo string) (*projections
 // enviarCredenciais envia as credenciais DEPOIS do commit (falha nunca desfaz a
 // criação). O canal é o de apoio.CredenciaisPorEmail: secretário por e-mail;
 // professor por SMS (por e-mail só na demonstração, que não emite SMS).
-func enviarCredenciais(c *gin.Context, ac *academiaCtx, tipo string, audit db.AuditContext, p *apoio.ContaPreparada) apoio.ResultadoCredenciais {
+func enviarCredenciais(c *gin.Context, ac *academiaCtx, tipo string, contaID uuid.UUID, audit db.AuditContext, p *apoio.ContaPreparada) apoio.ResultadoCredenciais {
 	email := ""
 	if p.Dados.Email != nil {
 		email = strings.TrimSpace(*p.Dados.Email)
@@ -86,7 +86,9 @@ func enviarCredenciais(c *gin.Context, ac *academiaCtx, tipo string, audit db.Au
 		if email == "" {
 			return apoio.ResultadoCredenciais{Canal: "email", Motivo: apoio.MotivoCanalEmailIndisponivel}
 		}
-		return apoio.EnviarCredenciaisEmail(c, email, p.Dados.Nome, p.Dados.Codigo, p.Senha)
+		return apoio.EnviarAtivacaoEmail(c, audit, apoio.ContaAAtivar{
+			Tipo: tipo, ID: contaID, Email: email, Nome: p.Dados.Nome, Identificador: p.Dados.Codigo,
+		}, false)
 	}
 	ator := apoio.AtorComunicacao{ID: ac.ID, Tipo: "academia", CodigoAcademia: ac.Codigo}
 	return apoio.EnviarCredenciaisSMS(c.Request.Context(), c, ator, audit, p.SMS, p.Dados.Nome, p.Dados.Codigo, p.Senha, false)
@@ -184,7 +186,7 @@ func CriarSecretario(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	cred := enviarCredenciais(c, ac, aggregates.TipoContaSecretario, audit, prep)
+	cred := enviarCredenciais(c, ac, aggregates.TipoContaSecretario, sec.ID, audit, prep)
 	h := dtoDaConta(&sec.ContaPessoa)
 	h["permissoes"] = sec.Permissoes
 	h["credenciais"] = cred
@@ -475,7 +477,7 @@ func CriarProfessor(c *gin.Context) {
 		utils.RespondWithInternalError(c, err)
 		return
 	}
-	cred := enviarCredenciais(c, ac, aggregates.TipoContaProfessor, audit, prep)
+	cred := enviarCredenciais(c, ac, aggregates.TipoContaProfessor, prof.ID, audit, prep)
 	h := dtoDaConta(&prof.ContaPessoa)
 	h["disciplinas"] = disciplinasCriadas
 	h["vinculos"] = []gin.H{}

@@ -30,18 +30,20 @@ func reconstruirContas(t *testing.T, fx *turmaVinculoFixture) {
 func novoTelefone() string { return "9" + geraDigitosTurmaVinculo(8) }
 
 // criarContaViaAPI cria secretário/professor pela academia e devolve id, código e
-// senha temporária (do e-mail no secretário; do SMS no professor).
+// senha: no secretário, a definida pelo link de ativação (Parte 48); no
+// professor, a temporária do SMS.
 func criarContaViaAPI(t *testing.T, fx *turmaVinculoFixture, sms *capturaSMS, caminho string, corpo map[string]any) (id, codigo, senha string) {
 	t.Helper()
 	// Parte 31: o secretário tem e-mail obrigatório e é por ele que recebe a senha.
-	porEmail, senhaDoEmail := caminho == "/academia/secretarios", ""
+	porEmail := caminho == "/academia/secretarios"
+	var enviados *[]envioAtivacao
 	if porEmail {
 		if corpo["email"] == nil {
 			corpo["email"] = "sec." + uuid.NewString()[:12] + "@teste.local"
 		}
-		anterior := apoio.EnviarEmailCredenciais
-		apoio.EnviarEmailCredenciais = func(_ *gin.Context, _, _, _, s string) error { senhaDoEmail = s; return nil }
-		defer func() { apoio.EnviarEmailCredenciais = anterior }()
+		anterior := apoio.EnviarEmailAtivacao
+		defer func() { apoio.EnviarEmailAtivacao = anterior }()
+		enviados = capturarAtivacao(t)
 	}
 	antes := sms.total()
 	rec, resp := chamarJSON(fx, http.MethodPost, caminho, fx.token, corpo)
@@ -53,10 +55,11 @@ func criarContaViaAPI(t *testing.T, fx *turmaVinculoFixture, sms *capturaSMS, ca
 	codigo, _ = d["codigo"].(string)
 	cred, _ := d["credenciais"].(map[string]any)
 	if porEmail {
-		if cred["canal"] != "email" || cred["enviada"] != true || senhaDoEmail == "" || sms.total() != antes {
-			t.Fatalf("as credenciais do secretário vão por e-mail, sem SMS: %v (SMS +%d)", cred, sms.total()-antes)
+		if cred["canal"] != "email" || cred["enviada"] != true || len(*enviados) != 1 || sms.total() != antes {
+			t.Fatalf("o link do secretário vai por e-mail, sem SMS: %v (SMS +%d)", cred, sms.total()-antes)
 		}
-		return id, codigo, senhaDoEmail
+		ativarConta(t, fx, (*enviados)[0].chave, senhaDeAtivacao)
+		return id, codigo, senhaDeAtivacao
 	}
 	if cred["enviada"] != true {
 		t.Fatalf("as credenciais deveriam ter sido enviadas por SMS: %v", cred)
@@ -86,10 +89,14 @@ func entrarTrocandoSenha(t *testing.T, fx *turmaVinculoFixture, codigo, senhaTem
 	if rec.Code != http.StatusOK {
 		t.Fatalf("login de %s: %d %s", codigo, rec.Code, rec.Body.String())
 	}
+	token, _ := login["token"].(string)
 	if login["deve_alterar_senha"] != true {
+		// Quem ativou pelo link (Parte 48) já escolheu a senha: não há troca.
+		if senhaTemp == senhaDeAtivacao && token != "" {
+			return token
+		}
 		t.Fatalf("a conta nova deveria exigir a troca da senha: %v", login)
 	}
-	token, _ := login["token"].(string)
 	rec, trocada := chamarJSON(fx, http.MethodPut, "/alterar-senha", token, map[string]any{"senha_atual": senhaTemp, "nova_senha": "MinhaSenhaNova#9"})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("troca da senha de %s: %d %s", codigo, rec.Code, rec.Body.String())
@@ -536,9 +543,9 @@ func TestParte31EmailDoSecretarioObrigatorio(t *testing.T) {
 	if code != http.StatusBadRequest || !strings.Contains(fmt.Sprint(resp["message"]), "e-mail do secretário é obrigatório") {
 		t.Fatalf("sem e-mail: %d %v", code, resp)
 	}
-	anterior := apoio.EnviarEmailCredenciais
-	apoio.EnviarEmailCredenciais = func(*gin.Context, string, string, string, string) error { return fmt.Errorf("falha simulada") }
-	defer func() { apoio.EnviarEmailCredenciais = anterior }()
+	anterior := apoio.EnviarEmailAtivacao
+	apoio.EnviarEmailAtivacao = func(*gin.Context, string, string, string, string, bool) error { return fmt.Errorf("falha simulada") }
+	defer func() { apoio.EnviarEmailAtivacao = anterior }()
 	code, resp = statusDe(t, fx, http.MethodPost, "/academia/secretarios", fx.token, corpo("sec."+uuid.NewString()[:8]+"@teste.local"))
 	cred, _ := dataMap(resp)["credenciais"].(map[string]any)
 	if code != http.StatusCreated || cred["canal"] != "email" || cred["enviada"] != false || cred["motivo"] != apoio.MotivoFalhaEnvio || sms.total() != 0 {

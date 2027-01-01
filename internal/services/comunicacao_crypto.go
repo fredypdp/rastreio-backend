@@ -1,8 +1,8 @@
 package services
 
 // Criptografia dos tokens de API dos provedores de comunicação (GoSMS,
-// Ziett). Implementação isolada e independente de internal/finance —
-// mesmo algoritmo (AES-256-GCM) que internal/finance/appypay.go usa para
+// Ziett). Implementação isolada e independente de internal/handlers/finance —
+// mesmo algoritmo (AES-256-GCM) que internal/handlers/finance/appypay.go usa para
 // segredos financeiros, mas com uma chave efetiva DIFERENTE: ambas são
 // derivadas da mesma raiz (JWT_SECRET) por spuri/internal/security, com um
 // "label" próprio deste pacote, para que comprometer uma não exponha a
@@ -20,7 +20,7 @@ import (
 
 // comunicacaoKeyLabel separa esta chave, na derivação a partir de
 // JWT_SECRET, de qualquer outro uso (ex.: financeKeyLabel em
-// internal/finance).
+// internal/handlers/finance).
 const comunicacaoKeyLabel = "spuri:comunicacao-encryption:v1"
 
 // comunicacaoEncryptionKey deriva a chave AES-256 atual (a partir de

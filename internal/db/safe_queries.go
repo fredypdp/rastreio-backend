@@ -150,7 +150,7 @@ var validEventTypes = map[string]bool{
 	// projection can consume a real payment event without any compatibility
 	// path or inferred payment state.
 	"MensalidadePaga": true,
-	// MensalidadesCobrancaConfirmada é emitido por internal/finance/mensalidade.go.
+	// MensalidadesCobrancaConfirmada é emitido por internal/handlers/finance/mensalidade.go.
 	"MensalidadesCobrancaConfirmada": true,
 	// NotaCorrigida e FaltaCorrigida são emitidos por
 	// Estudante.CorrigirNota/CorrigirFalta (estudante_notas.go /

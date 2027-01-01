@@ -14,7 +14,6 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"spuri/internal/db"
-	"spuri/internal/finance"
 	"spuri/internal/utils"
 )
 
@@ -73,16 +72,17 @@ type ErroEmissao struct{ Err error }
 func (e *ErroEmissao) Error() string { return e.Err.Error() }
 func (e *ErroEmissao) Unwrap() error { return e.Err }
 
-// Financeiro é o que o pacote precisa do financeiro (*finance.Service).
+// Financeiro é o que o pacote precisa do financeiro (*finance.Service). Os tipos
+// que ele usa estão em contrato_financeiro.go.
 type Financeiro interface {
-	MetodosDoSpuri(ctx context.Context) (finance.MetodosSpuri, error)
-	EmitirCobrancaDeModulo(ctx context.Context, in finance.CobrancaModuloInput, actorID, actorType, ip string) (finance.QRCodeResult, error)
-	EstadoDaCobrancaDeModulo(ctx context.Context, id uuid.UUID) (finance.CobrancaModuloEstado, error)
-	ConsultarCobrancaDeModulo(ctx context.Context, id uuid.UUID, academia, actorID, actorType, ip string) (finance.CobrancaModuloEstado, error)
-	CancelarCobrancaDeModulo(ctx context.Context, id uuid.UUID, academia, motivo, actorID, actorType, ip string) (finance.CobrancaModuloEstado, error)
+	MetodosDoSpuri(ctx context.Context) (MetodosSpuri, error)
+	EmitirCobrancaDeModulo(ctx context.Context, in CobrancaModuloInput, actorID, actorType, ip string) (uuid.UUID, error)
+	EstadoDaCobrancaDeModulo(ctx context.Context, id uuid.UUID) (CobrancaModuloEstado, error)
+	ConsultarCobrancaDeModulo(ctx context.Context, id uuid.UUID, academia, actorID, actorType, ip string) (CobrancaModuloEstado, error)
+	CancelarCobrancaDeModulo(ctx context.Context, id uuid.UUID, academia, motivo, actorID, actorType, ip string) (CobrancaModuloEstado, error)
 	// Parte 11: pagamento manual (só o administrador FPP, com código por e-mail).
-	MarcarCobrancaDeModuloPagaManualmente(ctx context.Context, id uuid.UUID, d finance.DadosPagamentoManual, actorID, actorType, ip string) (finance.CobrancaModuloEstado, bool, error)
-	RegistrarCobrancaManualDeModulo(ctx context.Context, in finance.CobrancaManualModuloInput, d finance.DadosPagamentoManual, actorID, actorType, ip string) (finance.CobrancaModuloEstado, error)
+	MarcarCobrancaDeModuloPagaManualmente(ctx context.Context, id uuid.UUID, d DadosPagamentoManual, actorID, actorType, ip string) (CobrancaModuloEstado, bool, error)
+	RegistrarCobrancaManualDeModulo(ctx context.Context, in CobrancaManualModuloInput, d DadosPagamentoManual, actorID, actorType, ip string) (CobrancaModuloEstado, error)
 }
 
 // Pedido é uma linha de modulos_pedidos.
@@ -153,7 +153,7 @@ func (p Pedido) aberto() bool {
 	return !p.AplicadoEm.Valid && !p.CanceladoEm.Valid && !p.EncerradoEm.Valid
 }
 
-func pagamentoView(e finance.CobrancaModuloEstado) *PagamentoView {
+func pagamentoView(e CobrancaModuloEstado) *PagamentoView {
 	v := &PagamentoView{CobrancaID: e.ID, Provedor: e.Provedor, Status: e.Status, Metodo: e.Metodo,
 		MerchantTransactionID: e.MerchantTransactionID, Response: e.Response, Mensagem: e.MensagemProvedor,
 		Referencia: e.Referencia, ReferenciaSituacao: e.ReferenciaSituacao}
@@ -164,7 +164,7 @@ func pagamentoView(e finance.CobrancaModuloEstado) *PagamentoView {
 }
 
 // estadoDoPedido deriva o estado do pedido e da cobrança.
-func estadoDoPedido(p Pedido, c *finance.CobrancaModuloEstado) string {
+func estadoDoPedido(p Pedido, c *CobrancaModuloEstado) string {
 	switch {
 	case p.AplicadoEm.Valid:
 		return EstadoPedidoPago
@@ -201,7 +201,7 @@ func timePtr(t sql.NullTime) *time.Time {
 	return &t.Time
 }
 
-func (s *Servico) visao(p Pedido, c *finance.CobrancaModuloEstado) *PedidoView {
+func (s *Servico) visao(p Pedido, c *CobrancaModuloEstado) *PedidoView {
 	v := &PedidoView{ID: p.ID, Tipo: p.Tipo, Modulo: p.Modulo.String, Plano: p.Plano.String, Limite: intPtr(p.Limite),
 		Quantidade: intPtr(p.Quantidade), Valor: p.Valor, Metodo: p.Metodo, Estado: estadoDoPedido(p, c), CriadoEm: p.CriadoEm,
 		AplicadoEm: timePtr(p.AplicadoEm), CanceladoEm: timePtr(p.CanceladoEm), EncerradoMotivo: p.EncerradoMotivo.String,
@@ -212,7 +212,7 @@ func (s *Servico) visao(p Pedido, c *finance.CobrancaModuloEstado) *PedidoView {
 	return v
 }
 
-func (s *Servico) estadoDaCobranca(ctx context.Context, fin Financeiro, p Pedido) *finance.CobrancaModuloEstado {
+func (s *Servico) estadoDaCobranca(ctx context.Context, fin Financeiro, p Pedido) *CobrancaModuloEstado {
 	if !p.CobrancaID.Valid {
 		return nil
 	}
@@ -263,11 +263,11 @@ func validarMetodoDisponivel(ctx context.Context, fin Financeiro, metodo string)
 			return nil
 		}
 	}
-	return fmt.Errorf("%w: %s não é aceite pelo provedor de pagamento", finance.ErrMetodoIndisponivel, metodo)
+	return fmt.Errorf("%w: %s não é aceite pelo provedor de pagamento", ErrMetodoIndisponivel, metodo)
 }
 
 // MetodosDePagamento devolve o que a academia pode usar para pagar o Spuri.
-func (s *Servico) MetodosDePagamento(ctx context.Context, fin Financeiro) (finance.MetodosSpuri, error) {
+func (s *Servico) MetodosDePagamento(ctx context.Context, fin Financeiro) (MetodosSpuri, error) {
 	return fin.MetodosDoSpuri(ctx)
 }
 
@@ -462,13 +462,12 @@ func (s *Servico) criarPedido(ctx context.Context, fin Financeiro, academiaID uu
 			return e
 		}
 		// 3) Emite a cobrança no provedor do Spuri.
-		qr, e := fin.EmitirCobrancaDeModulo(ctx, finance.CobrancaModuloInput{CodigoAcademia: codigo, PedidoID: novo.ID, Metodo: novo.Metodo,
+		cobrancaID, e := fin.EmitirCobrancaDeModulo(ctx, CobrancaModuloInput{CodigoAcademia: codigo, PedidoID: novo.ID, Metodo: novo.Metodo,
 			Telefone: telefone, Valor: novo.Valor, Descricao: descricao, ChaveReserva: chaveReserva}, academiaID.String(), "academia", ip)
 		if e != nil {
 			falhaEmite = &ErroEmissao{Err: e}
 			return s.encerrarPedido(ctx, novo.ID, codigo, "falha ao emitir a cobrança", audit)
 		}
-		cobrancaID := qr.ID
 		if e = s.client.ComAuditoria(ctx, audit, func(tx *sqlx.Tx, aud *db.Auditor) error {
 			if _, e := tx.ExecContext(ctx, `UPDATE modulos_pedidos SET cobranca_id = $2 WHERE id = $1`, novo.ID, cobrancaID); e != nil {
 				return e
@@ -562,7 +561,7 @@ func (s *Servico) ObterPedido(ctx context.Context, fin Financeiro, codigo string
 	if err != nil {
 		return nil, err
 	}
-	var est *finance.CobrancaModuloEstado
+	var est *CobrancaModuloEstado
 	if p.CobrancaID.Valid {
 		if atualizar && p.aberto() {
 			if e, err := fin.ConsultarCobrancaDeModulo(ctx, p.CobrancaID.UUID, codigo, p.AcademiaID.String(), "academia", ip); err == nil {
@@ -626,7 +625,7 @@ func (s *Servico) CancelarPedido(ctx context.Context, fin Financeiro, academiaID
 	if p.AplicadoEm.Valid {
 		return nil, ErrPedidoJaPago
 	}
-	var est *finance.CobrancaModuloEstado
+	var est *CobrancaModuloEstado
 	if p.CobrancaID.Valid {
 		e, err := fin.EstadoDaCobrancaDeModulo(ctx, p.CobrancaID.UUID)
 		if err != nil {
@@ -641,7 +640,7 @@ func (s *Servico) CancelarPedido(ctx context.Context, fin Financeiro, academiaID
 			return nil, ErrPedidoJaPago
 		case !est.Terminal():
 			e, err := fin.CancelarCobrancaDeModulo(ctx, p.CobrancaID.UUID, codigo, motivo, academiaID.String(), "academia", ip)
-			if errors.Is(err, finance.ErrPagamentoExistente) {
+			if errors.Is(err, ErrPagamentoExistente) {
 				if _, _, e2 := s.AplicarPagamento(ctx, fin, p.CobrancaID.UUID, ip); e2 != nil {
 					return nil, e2
 				}
@@ -702,7 +701,7 @@ type ResultadoAplicacao struct {
 func (s *Servico) AplicarPagamento(ctx context.Context, fin Financeiro, cobrancaID uuid.UUID, ip string) (*Pedido, bool, error) {
 	est, err := fin.EstadoDaCobrancaDeModulo(ctx, cobrancaID)
 	if err != nil {
-		if errors.Is(err, finance.ErrNotFound) {
+		if errors.Is(err, ErrCobrancaNaoEncontrada) {
 			return nil, false, nil
 		}
 		return nil, false, err
@@ -773,7 +772,7 @@ func (s *Servico) AplicarPagamento(ctx context.Context, fin Financeiro, cobranca
 }
 
 // efeitoDoPedido executa o efeito no ledger (idempotente por cobrança).
-func (s *Servico) efeitoDoPedido(ctx context.Context, p Pedido, cobrancaID uuid.UUID, est finance.CobrancaModuloEstado, ip string) (ResultadoAplicacao, error) {
+func (s *Servico) efeitoDoPedido(ctx context.Context, p Pedido, cobrancaID uuid.UUID, est CobrancaModuloEstado, ip string) (ResultadoAplicacao, error) {
 	chave := cobrancaID.String()
 	switch p.Tipo {
 	case PedidoContratacao:
@@ -866,14 +865,14 @@ func (s *Servico) efeitoDoPedido(ctx context.Context, p Pedido, cobrancaID uuid.
 
 // autorDoPagamento e tipoAutorDoPagamento dizem quem consta como autor do
 // efeito: o administrador FPP, se a cobrança foi marcada à mão; senão o sistema.
-func autorDoPagamento(est finance.CobrancaModuloEstado) string {
+func autorDoPagamento(est CobrancaModuloEstado) string {
 	if est.PagamentoManual && strings.TrimSpace(est.MarcadoPor) != "" {
 		return est.MarcadoPor
 	}
 	return AutorPagamentoModulo
 }
 
-func tipoAutorDoPagamento(est finance.CobrancaModuloEstado) string {
+func tipoAutorDoPagamento(est CobrancaModuloEstado) string {
 	if est.PagamentoManual && strings.TrimSpace(est.MarcadoPor) != "" {
 		return "admin"
 	}

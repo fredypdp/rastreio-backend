@@ -29,7 +29,7 @@ import (
 // DeriveKey deriva uma chave AES-256 (32 bytes) a partir de JWT_SECRET e
 // de um rótulo fixo de contexto. O rótulo NUNCA deve ser construído a
 // partir de input do usuário — apenas constantes de código (ver
-// financeKeyLabel em internal/finance e comunicacaoKeyLabel em
+// financeKeyLabel em internal/handlers/finance e comunicacaoKeyLabel em
 // internal/services).
 func DeriveKey(label string) ([]byte, error) {
 	secret := strings.TrimSpace(os.Getenv("JWT_SECRET"))

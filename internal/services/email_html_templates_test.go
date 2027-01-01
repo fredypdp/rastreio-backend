@@ -119,36 +119,6 @@ func TestRenderPasswordResetLinkEmailText(t *testing.T) {
 	}
 }
 
-func TestRenderAdminWelcomeEmailHTML(t *testing.T) {
-	html := renderAdminWelcomeEmailHTML("Ana Costa", "ana@spuri.co.ao", "adm", "Ab3dEf7h", "https://app.spuri.co.ao/login", "https://app.spuri.co.ao")
-	mustContain(t, html, "Ana Costa")
-	mustContain(t, html, "ana@spuri.co.ao")
-	mustContain(t, html, "Ab3dEf7h")
-	mustContain(t, html, "Ir para o Login")
-	mustContain(t, html, "https://app.spuri.co.ao/login")
-	mustContain(t, html, "trocar esta senha no primeiro acesso")
-	// o link antigo /admin/login nunca existiu no frontend
-	if strings.Contains(html, "/admin/login") {
-		t.Errorf("o e-mail do admin não pode apontar para /admin/login: %s", html)
-	}
-}
-
-func TestRenderAdminWelcomeEmailHTML_EscapesFields(t *testing.T) {
-	html := renderAdminWelcomeEmailHTML(`<b>n</b>`, `<i>e</i>`, `<u>r</u>`, `<s>p</s>`, "https://x/login", "https://x")
-	for _, bruto := range []string{`<b>n</b>`, `<i>e</i>`, `<u>r</u>`, `<s>p</s>`} {
-		if strings.Contains(html, bruto) {
-			t.Errorf("campo não escapado (%s) permitiria injeção de HTML", bruto)
-		}
-	}
-}
-
-func TestRenderAdminWelcomeEmailText(t *testing.T) {
-	text := renderAdminWelcomeEmailText("Ana", "ana@spuri.co.ao", "adm", "Ab3dEf7h", "https://app.spuri.co.ao/login")
-	mustContain(t, text, "ana@spuri.co.ao")
-	mustContain(t, text, "Ab3dEf7h")
-	mustContain(t, text, "https://app.spuri.co.ao/login")
-}
-
 func TestRenderVerificationEmailText(t *testing.T) {
 	text := renderVerificationEmailText("Ana Costa", "https://app.spuri.co.ao/verificar-email/abc123")
 	mustContain(t, text, "Ana Costa")
@@ -177,7 +147,6 @@ func TestRenderEmailButtonAndPillAndAlert_NoUnescapedPercent(t *testing.T) {
 	}
 	for nome, full := range map[string]string{
 		"renderPasswordResetLinkEmailHTML": renderPasswordResetLinkEmailHTML("Ana", "https://x/recuperar-senha/t", "https://x"),
-		"renderAdminWelcomeEmailHTML":      renderAdminWelcomeEmailHTML("Ana", "a@x.co", "adm", "Ab3dEf7h", "https://x/login", "https://x"),
 	} {
 		if strings.Contains(full, "%!") {
 			t.Errorf("%s produziu saída de Sprintf malformada (verificar '%%' não duplicado em algum template): %s", nome, full)

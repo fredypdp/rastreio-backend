@@ -139,14 +139,7 @@ func TestReenvioContas01SecretarioPelaAcademiaTrocaASenhaInvalidaSessoesELimitaO
 func TestReenvioContas02SecretarioComEmailRecebePorEmailMesmoSemVerificar(t *testing.T) {
 	fx := setupTurmaVinculoIntegration(t)
 	sms := prepararSMS(t, fx, true)
-	type envio struct{ email, nome, codigo, senha string }
-	var enviados []envio
-	anterior := apoio.EnviarEmailCredenciaisReenviadas
-	apoio.EnviarEmailCredenciaisReenviadas = func(_ *gin.Context, email, nome, ident, senha string) error {
-		enviados = append(enviados, envio{email, nome, ident, senha})
-		return nil
-	}
-	t.Cleanup(func() { apoio.EnviarEmailCredenciaisReenviadas = anterior })
+	enviados := capturarAtivacao(t)
 
 	email := "sec." + uuid.NewString()[:8] + "@teste.local"
 	id, codigo, _ := criarContaViaAPI(t, fx, sms, "/academia/secretarios", map[string]any{
@@ -154,22 +147,28 @@ func TestReenvioContas02SecretarioComEmailRecebePorEmailMesmoSemVerificar(t *tes
 		"telefone": novoTelefone(), "email": email, "permissoes": []string{"turmas.ver"},
 	})
 	antesSMS := sms.total()
+	*enviados = nil
 	code, resp := statusDe(t, fx, http.MethodPost, caminhoReenvio("secretarios", id), fx.token, nil)
 	if code != http.StatusOK {
 		t.Fatalf("reenvio: %d %v", code, resp)
 	}
 	cred, _ := resp["credenciais"].(map[string]any)
-	if cred["canal"] != "email" || cred["enviada"] != true || sms.total() != antesSMS || len(enviados) != 1 {
-		t.Fatalf("com e-mail cadastrado as credenciais vão por e-mail, sem SMS: %v SMS=%d e-mails=%d", cred, sms.total()-antesSMS, len(enviados))
+	if cred["canal"] != "email" || cred["enviada"] != true || sms.total() != antesSMS || len(*enviados) != 1 {
+		t.Fatalf("com e-mail cadastrado as credenciais vão por e-mail, sem SMS: %v SMS=%d e-mails=%d", cred, sms.total()-antesSMS, len(*enviados))
 	}
-	if enviados[0].email != email || enviados[0].codigo != codigo || enviados[0].senha == "" {
-		t.Fatalf("e-mail enviado: %+v", enviados[0])
+	e := (*enviados)[0]
+	if e.email != email || e.codigo != codigo || e.chave == "" || !e.reenvio {
+		t.Fatalf("e-mail enviado: %+v", e)
 	}
-	if c, _ := loginStatus(t, fx, codigo, enviados[0].senha); c != http.StatusOK {
-		t.Fatalf("a senha enviada por e-mail entra: %d", c)
+	if c, _ := loginStatus(t, fx, codigo, senhaDeAtivacao); c == http.StatusOK {
+		t.Fatal("o reenvio derruba a senha anterior até o novo link ser usado")
+	}
+	ativarConta(t, fx, e.chave, "OutraSenhaDeAtivacao#2")
+	if c, _ := loginStatus(t, fx, codigo, "OutraSenhaDeAtivacao#2"); c != http.StatusOK {
+		t.Fatalf("a senha definida pelo link entra: %d", c)
 	}
 	// falha do e-mail: a conta fica, o estado é "credenciais pendentes" e o reenvio segue possível
-	apoio.EnviarEmailCredenciaisReenviadas = func(*gin.Context, string, string, string, string) error { return errors.New("falha simulada") }
+	apoio.EnviarEmailAtivacao = func(*gin.Context, string, string, string, string, bool) error { return errors.New("falha simulada") }
 	liberarIntervaloDeReenvio(t, fx, "secretario", id)
 	code, resp = statusDe(t, fx, http.MethodPost, caminhoReenvio("secretarios", id), fx.token, nil)
 	cred, _ = resp["credenciais"].(map[string]any)
@@ -532,12 +531,14 @@ func TestReenvioContas13NaDemonstracaoProfessorVaiPorEmailEEncarregadoEBarrado(t
 	fx := setupTurmaVinculoIntegration(t)
 	sms := prepararSMS(t, fx, true)
 	var emails []string
-	anterior, anteriorReenvio := apoio.EnviarEmailCredenciais, apoio.EnviarEmailCredenciaisReenviadas
-	apoio.EnviarEmailCredenciais = func(_ *gin.Context, email, _, _, _ string) error { return nil }
-	apoio.EnviarEmailCredenciaisReenviadas = func(_ *gin.Context, email, _, _, _ string) error { emails = append(emails, email); return nil }
-	t.Cleanup(func() {
-		apoio.EnviarEmailCredenciais, apoio.EnviarEmailCredenciaisReenviadas = anterior, anteriorReenvio
-	})
+	anterior := apoio.EnviarEmailAtivacao
+	apoio.EnviarEmailAtivacao = func(_ *gin.Context, email, _, _, _ string, reenvio bool) error {
+		if reenvio {
+			emails = append(emails, email)
+		}
+		return nil
+	}
+	t.Cleanup(func() { apoio.EnviarEmailAtivacao = anterior })
 	if c, r := statusDe(t, fx, http.MethodPost, "/academia/modulos/demonstracao", fx.token, nil); c != http.StatusCreated {
 		t.Fatalf("demonstração: %d %v", c, r)
 	}

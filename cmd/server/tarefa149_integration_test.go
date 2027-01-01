@@ -10,10 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-
-	"spuri/internal/handlers/apoio"
 )
 
 // Tarefa 149 — encarregado mais velho, cadastro de academia por solicitação e documento NIF.
@@ -63,18 +60,6 @@ func TestEncarregadoDeveSerMaisVelhoQueOEstudante(t *testing.T) {
 
 // ── Cadastro de academia por solicitação ────────────────────────────────────
 
-func capturarEmailCredenciais(t *testing.T) *[]map[string]string {
-	t.Helper()
-	var enviados []map[string]string
-	anterior := apoio.EnviarEmailCredenciais
-	apoio.EnviarEmailCredenciais = func(_ *gin.Context, email, nome, ident, senha string) error {
-		enviados = append(enviados, map[string]string{"email": email, "nome": nome, "codigo": ident, "senha": senha})
-		return nil
-	}
-	t.Cleanup(func() { apoio.EnviarEmailCredenciais = anterior })
-	return &enviados
-}
-
 func pedidoAcademia(email string) map[string]any {
 	return map[string]any{
 		"nivel": "superior", "type": "private", "nome": "Instituto Superior de Teste", "nif": "5417000001",
@@ -107,7 +92,7 @@ func contarHashNaSolicitacao(t *testing.T, fx *turmaVinculoFixture, id string) (
 func TestSolicitacaoCadastroAcademiaAprovaEReprova(t *testing.T) {
 	fx := setupTurmaVinculoIntegration(t)
 	t.Setenv("ENV", "production") // sem isto o envio de credenciais não chama o provedor
-	enviados := capturarEmailCredenciais(t)
+	enviados := capturarAtivacao(t)
 	raiz := criarAdminCriador(t, fx)
 	fppID, _ := criarAdminParaTeste(t, fx, raiz, "fpp", "SenhaFpp#12345")
 	tokenFPP := tokenDe(t, fppID, "admin")
@@ -252,7 +237,7 @@ func TestSolicitacaoCadastroAcademiaAprovaEReprova(t *testing.T) {
 func TestSolicitacaoAntigaSemSenhaAprovaComSenhaTemporaria(t *testing.T) {
 	fx := setupTurmaVinculoIntegration(t)
 	t.Setenv("ENV", "production")
-	enviados := capturarEmailCredenciais(t)
+	enviados := capturarAtivacao(t)
 	raiz := criarAdminCriador(t, fx)
 	fppID, _ := criarAdminParaTeste(t, fx, raiz, "fpp", "SenhaFpp#12345")
 	tokenFPP := tokenDe(t, fppID, "admin")
@@ -268,12 +253,13 @@ func TestSolicitacaoAntigaSemSenhaAprovaComSenhaTemporaria(t *testing.T) {
 		t.Fatalf("aprovar solicitação antiga: %d %v", code, aprov)
 	}
 	codigo := aprov["codigo_academia"].(string)
-	if len(*enviados) != 1 || (*enviados)[0]["email"] != email || (*enviados)[0]["codigo"] != codigo || (*enviados)[0]["senha"] == "" {
-		t.Fatalf("credenciais temporárias por e-mail: %v", *enviados)
+	if len(*enviados) != 1 || (*enviados)[0].email != email || (*enviados)[0].codigo != codigo || (*enviados)[0].chave == "" {
+		t.Fatalf("link de ativação por e-mail: %v", *enviados)
 	}
-	rr, login := chamarJSON(fx, http.MethodPost, "/login", "", map[string]any{"usuario": codigo, "senha": (*enviados)[0]["senha"]})
-	if rr.Code != http.StatusOK || login["deve_alterar_senha"] != true {
-		t.Fatalf("a temporária exige troca no primeiro acesso: %d %v", rr.Code, login)
+	ativarConta(t, fx, (*enviados)[0].chave, senhaDeAtivacao)
+	rr, login := chamarJSON(fx, http.MethodPost, "/login", "", map[string]any{"usuario": codigo, "senha": senhaDeAtivacao})
+	if rr.Code != http.StatusOK || login["deve_alterar_senha"] == true {
+		t.Fatalf("depois do link, entra sem troca obrigatória: %d %v", rr.Code, login)
 	}
 }
 
@@ -324,7 +310,7 @@ func TestParte27CadastroDeAcademiaSemDocumento(t *testing.T) {
 func TestSolicitacaoCadastroAprovacoesSimultaneasCriamUmaAcademia(t *testing.T) {
 	fx := setupTurmaVinculoIntegration(t)
 	t.Setenv("ENV", "production")
-	enviados := capturarEmailCredenciais(t)
+	enviados := capturarAtivacao(t)
 	raiz := criarAdminCriador(t, fx)
 	fppID, _ := criarAdminParaTeste(t, fx, raiz, "fpp", "SenhaFpp#12345")
 	tokenFPP := tokenDe(t, fppID, "admin")
@@ -374,7 +360,7 @@ func TestSolicitacaoCadastroAprovacoesSimultaneasCriamUmaAcademia(t *testing.T) 
 func TestCadastroDeAcademiaPeloFPPNaoTemSenhaEEnviaPorEmail(t *testing.T) {
 	fx := setupTurmaVinculoIntegration(t)
 	t.Setenv("ENV", "production") // sem isto o envio de credenciais não chama o provedor
-	enviados := capturarEmailCredenciais(t)
+	enviados := capturarAtivacao(t)
 	raiz := criarAdminCriador(t, fx)
 	fppID, _ := criarAdminParaTeste(t, fx, raiz, "fpp", "SenhaFpp#12345")
 	tokenFPP := tokenDe(t, fppID, "admin")
@@ -393,7 +379,7 @@ func TestCadastroDeAcademiaPeloFPPNaoTemSenhaEEnviaPorEmail(t *testing.T) {
 		t.Fatalf("cadastro pelo FPP: %d %v", code, resp)
 	}
 	codigo := resp["codigo_academia"].(string)
-	if len(*enviados) != 1 || (*enviados)[0]["email"] != email || (*enviados)[0]["codigo"] != codigo {
+	if len(*enviados) != 1 || (*enviados)[0].email != email || (*enviados)[0].codigo != codigo {
 		t.Fatalf("credenciais por e-mail: %v", *enviados)
 	}
 	if _, tem := resp["documento_nif_status"]; tem {
@@ -403,12 +389,12 @@ func TestCadastroDeAcademiaPeloFPPNaoTemSenhaEEnviaPorEmail(t *testing.T) {
 		t.Fatalf("a senha do pedido não pode valer")
 	}
 
-	// O reenvio também segue por e-mail (a academia tem e-mail; telefone é opcional), com senha nova.
+	// O reenvio também segue por e-mail (a academia tem e-mail; telefone é opcional), com link novo.
 	if _, err := fx.client.DB().Exec(`UPDATE credenciais_conta SET sessoes_validas_desde = now() - interval '1 hour' WHERE conta_tipo = 'academia' AND conta_id::text = $1`, dataMap(resp)["id"]); err != nil {
 		t.Fatal(err)
 	}
 	code, r := statusDe(t, fx, http.MethodPost, "/dominis/academias/"+codigo+"/credenciais/reenviar", tokenFPP, map[string]any{})
-	if code != http.StatusOK || len(*enviados) != 2 || (*enviados)[1]["email"] != email || (*enviados)[1]["senha"] == (*enviados)[0]["senha"] {
+	if code != http.StatusOK || len(*enviados) != 2 || (*enviados)[1].email != email || (*enviados)[1].chave == (*enviados)[0].chave {
 		t.Fatalf("reenvio por e-mail: %d %v (%d e-mails)", code, r, len(*enviados))
 	}
 }

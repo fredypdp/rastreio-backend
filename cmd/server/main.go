@@ -18,8 +18,6 @@ import (
 
 	"spuri/internal/db"
 	"spuri/internal/facturacao"
-	"spuri/internal/finance"
-	"spuri/internal/handlers"
 	"spuri/internal/handlers/academias"
 	"spuri/internal/handlers/administradores"
 	"spuri/internal/handlers/apoio"
@@ -33,6 +31,7 @@ import (
 	"spuri/internal/handlers/estudantes"
 	facturacaohttp "spuri/internal/handlers/facturacao"
 	"spuri/internal/handlers/faltas"
+	"spuri/internal/handlers/finance"
 	"spuri/internal/handlers/lotes"
 	"spuri/internal/handlers/materias"
 	"spuri/internal/handlers/notas"
@@ -137,7 +136,7 @@ func initDB() error {
 	}
 	repository = db.NewAggregateRepository(dbClient)
 	registrarResolvedorDeTermos(dbClient)
-	apoio.FinanceiroService = finance.NewService(dbClient)
+	finance.FinanceiroService = finance.NewService(dbClient)
 	if err := dbClient.Health(); err != nil {
 		return err
 	}
@@ -298,13 +297,13 @@ func initJobs(ctx context.Context) {
 // provedor (rede de segurança dos webhooks). Uma falha aqui não impede a API de
 // subir: o webhook e a consulta manual continuam funcionando.
 func initReconciliacao(ctx context.Context) {
-	apoio.FinanceiroService.SetEfeitosPagamento(handlers.NovosEfeitosPagamento(dbClient, repository))
+	finance.FinanceiroService.SetEfeitosPagamento(finance.NovosEfeitosPagamento(dbClient, repository))
 	cfg := finance.ConfigReconciliacaoDoAmbiente()
 	if !cfg.Ativa {
 		log.Println("[INFO] Reconciliação de cobranças desativada (RECONCILIACAO_ATIVA=false)")
 		return
 	}
-	if err := apoio.FinanceiroService.IniciarReconciliacao(ctx, cfg); err != nil {
+	if err := finance.FinanceiroService.IniciarReconciliacao(ctx, cfg); err != nil {
 		log.Printf("[ERROR] Reconciliação de cobranças não iniciou: %v", err)
 		return
 	}
@@ -379,6 +378,8 @@ func setupRouter() *gin.Engine {
 		return middleware.RateLimitMiddleware(middleware.NewRateLimiter(rate.Every(intervalo), rajada, time.Hour))
 	}
 	router.POST("/login", limite(time.Second, 60), autenticacao.Login)
+	// Plano 2, Parte 48: define a senha a partir do link enviado por e-mail.
+	router.POST("/ativar-conta", limite(5*time.Second, 20), autenticacao.AtivarConta)
 	// Segunda etapa do login com verificação em duas etapas (tarefa 122). Públicas:
 	// o desafio_id devolvido por POST /login é a prova de que a senha estava correta.
 	router.POST("/login/dois-fatores/verificar", limite(3*time.Second, 30), autenticacao.VerificarLoginDoisFatores)
@@ -396,9 +397,9 @@ func setupRouter() *gin.Engine {
 	// As rotas de cada provedor vêm do próprio provedor (RotasWebhook), no
 	// formato /webhooks/<slug>/<caminho>. Para a AppyPay continuam exatamente
 	// as URLs já configuradas no painel deles (/webhooks/appypay/gpo e /ref).
-	for _, p := range apoio.FinanceiroService.Provedores() {
-		for _, rota := range apoio.FinanceiroService.RotasWebhookDoProvedor(p.ID) {
-			router.POST("/webhooks/"+p.Slug+"/"+rota.Caminho, handlers.ReceberWebhook(p.ID, rota.Metodo))
+	for _, p := range finance.FinanceiroService.Provedores() {
+		for _, rota := range finance.FinanceiroService.RotasWebhookDoProvedor(p.ID) {
+			router.POST("/webhooks/"+p.Slug+"/"+rota.Caminho, finance.ReceberWebhook(p.ID, rota.Metodo))
 		}
 	}
 
@@ -423,7 +424,7 @@ func setupRouter() *gin.Engine {
 	// ── Rotas públicas com autenticação opcional ─────────────────────────
 	router.GET("/academias", middleware.OptionalAuthMiddleware(), academias.ListarTodasAcademias)
 	router.GET("/academia/cursos", middleware.OptionalAuthMiddleware(), cursos.ListarCursos)
-	router.GET("/academia/servico/:codigo_academia/servicos-extras", middleware.OptionalAuthMiddleware(), apoio.ListarServicosExtrasPublico)
+	router.GET("/academia/servico/:codigo_academia/servicos-extras", middleware.OptionalAuthMiddleware(), servicosextras.ListarServicosExtrasPublico)
 	router.GET("/academia/curso/:id", middleware.OptionalAuthMiddleware(), cursos.GetCurso)
 	router.GET("/consultar-academia/:codigo", middleware.OptionalAuthMiddleware(), academias.GetAcademiaPorCodigo)
 
@@ -539,13 +540,13 @@ func setupRouter() *gin.Engine {
 		protected.GET("/turmas-estudante/:codigo", turmas.GetTurmasEstudante)
 		// Consulta de mensalidades também é acessível ao próprio estudante; as
 		// demais ações financeiras ficam no grupo academia/admin abaixo.
-		protected.GET("/financeiro/mensalidades/estudante/:codigo", handlers.ConsultarMensalidadesEstudante)
-		protected.POST("/financeiro/mensalidades/pagamento", handlers.IniciarPagamentoMensalidades)
+		protected.GET("/financeiro/mensalidades/estudante/:codigo", finance.ConsultarMensalidadesEstudante)
+		protected.POST("/financeiro/mensalidades/pagamento", finance.IniciarPagamentoMensalidades)
 		protected.POST("/financeiro/servicos-extras/taxa-inscricao/pagamento", servicosextras.IniciarPagamentoTaxaInscricaoServicoExtra)
 		protected.POST("/financeiro/servicos-extras/obrigacao/pagamento", servicosextras.IniciarPagamentoServicoExtraObrigacao)
 		// Idem para o histórico de cobranças do estudante (mensalidade, matrícula
 		// e avulsas, em qualquer estado) — ver tarefa 48.
-		protected.GET("/financeiro/cobrancas/estudante/:codigo", handlers.ConsultarCobrancasEstudante)
+		protected.GET("/financeiro/cobrancas/estudante/:codigo", finance.ConsultarCobrancasEstudante)
 
 		// Parte 12 — Facturação (Ulemo). O recibo de cada pagamento é de quem
 		// pagou (estudante, encarregado, academia, FPP); o resto é só da academia.
@@ -572,36 +573,36 @@ func setupRouter() *gin.Engine {
 		{
 			// Provedores de pagamento (PSP): catálogo, provedor ativo do
 			// contexto e credenciais por provedor.
-			financeiro.GET("/provedores", handlers.ListarProvedores)
-			financeiro.GET("/provedor", handlers.ConsultarProvedorContexto)
-			financeiro.PUT("/provedor", handlers.DefinirProvedorContexto)
-			financeiro.POST("/credenciais", handlers.ConfigurarCredencial)
-			financeiro.PUT("/credenciais/:id", handlers.AtualizarCredencial)
-			financeiro.GET("/credenciais", handlers.ListarCredenciais)
-			financeiro.DELETE("/credenciais", handlers.RemoverCredencial)
-			financeiro.GET("/credenciais/:id/webhook-secret", handlers.ConsultarSegredoWebhook)
-			financeiro.POST("/credenciais/:id/webhook-secret/rotacionar", handlers.RotacionarSegredoWebhook)
+			financeiro.GET("/provedores", finance.ListarProvedores)
+			financeiro.GET("/provedor", finance.ConsultarProvedorContexto)
+			financeiro.PUT("/provedor", finance.DefinirProvedorContexto)
+			financeiro.POST("/credenciais", finance.ConfigurarCredencial)
+			financeiro.PUT("/credenciais/:id", finance.AtualizarCredencial)
+			financeiro.GET("/credenciais", finance.ListarCredenciais)
+			financeiro.DELETE("/credenciais", finance.RemoverCredencial)
+			financeiro.GET("/credenciais/:id/webhook-secret", finance.ConsultarSegredoWebhook)
+			financeiro.POST("/credenciais/:id/webhook-secret/rotacionar", finance.RotacionarSegredoWebhook)
 			// Cobranças (independentes de provedor: o provedor de cada cobrança
 			// é o que a emitiu).
-			financeiro.POST("/cobrancas", handlers.CriarCobranca)
-			financeiro.POST("/qr-codes", handlers.GerarQRCode)
-			financeiro.GET("/cobrancas/:id", handlers.ConsultarCobranca)
-			financeiro.POST("/cobrancas/:id/cancelar", handlers.CancelarCobranca)
-			financeiro.POST("/cobrancas/:id/pago-externamente", handlers.RegistrarPagamentoExternoCobranca)
-			financeiro.GET("/cobrancas", handlers.ListarCobrancas)
+			financeiro.POST("/cobrancas", finance.CriarCobranca)
+			financeiro.POST("/qr-codes", finance.GerarQRCode)
+			financeiro.GET("/cobrancas/:id", finance.ConsultarCobranca)
+			financeiro.POST("/cobrancas/:id/cancelar", finance.CancelarCobranca)
+			financeiro.POST("/cobrancas/:id/pago-externamente", finance.RegistrarPagamentoExternoCobranca)
+			financeiro.GET("/cobrancas", finance.ListarCobrancas)
 			financeiro.POST("/servicos-extras/obrigacao/pago-externamente", servicosextras.RegistrarPagamentoExternoServicoExtra)
 			financeiro.POST("/servicos-extras/obrigacao/anular", servicosextras.AnularObrigacaoServicoExtra)
 			financeiro.POST("/servicos-extras/obrigacao/reativar", servicosextras.ReativarObrigacaoServicoExtra)
-			financeiro.POST("/mensalidades/configuracoes", handlers.ConfigurarMensalidade)
-			financeiro.PUT("/mensalidades/configuracoes", handlers.ConfigurarMensalidade)
-			financeiro.GET("/mensalidades/configuracoes", handlers.ListarConfiguracoesMensalidade)
-			financeiro.DELETE("/mensalidades/configuracoes", handlers.RemoverConfiguracaoMensalidade)
-			financeiro.POST("/mensalidades/inicio-cobranca", handlers.DefinirMesInicioCobranca)
-			financeiro.GET("/mensalidades/inicio-cobranca", handlers.ConsultarMesInicioCobranca)
-			financeiro.DELETE("/mensalidades/inicio-cobranca", handlers.RemoverMesInicioCobranca)
-			financeiro.POST("/mensalidades/obrigacoes/anular", handlers.AnularObrigacoesMensalidade)
-			financeiro.POST("/mensalidades/obrigacoes/reativar", handlers.ReativarObrigacoesMensalidade)
-			financeiro.POST("/mensalidades/obrigacoes/pago-externamente", handlers.RegistrarPagamentoExternoMensalidades)
+			financeiro.POST("/mensalidades/configuracoes", finance.ConfigurarMensalidade)
+			financeiro.PUT("/mensalidades/configuracoes", finance.ConfigurarMensalidade)
+			financeiro.GET("/mensalidades/configuracoes", finance.ListarConfiguracoesMensalidade)
+			financeiro.DELETE("/mensalidades/configuracoes", finance.RemoverConfiguracaoMensalidade)
+			financeiro.POST("/mensalidades/inicio-cobranca", finance.DefinirMesInicioCobranca)
+			financeiro.GET("/mensalidades/inicio-cobranca", finance.ConsultarMesInicioCobranca)
+			financeiro.DELETE("/mensalidades/inicio-cobranca", finance.RemoverMesInicioCobranca)
+			financeiro.POST("/mensalidades/obrigacoes/anular", finance.AnularObrigacoesMensalidade)
+			financeiro.POST("/mensalidades/obrigacoes/reativar", finance.ReativarObrigacoesMensalidade)
+			financeiro.POST("/mensalidades/obrigacoes/pago-externamente", finance.RegistrarPagamentoExternoMensalidades)
 		}
 	}
 
@@ -610,7 +611,7 @@ func setupRouter() *gin.Engine {
 	estudante.Use(middleware.AuthMiddleware())
 	estudante.Use(middleware.RequireEstudante())
 	{
-		estudante.GET("/servicos-extras/catalogo", apoio.ListarServicosExtrasCatalogoEstudante)
+		estudante.GET("/servicos-extras/catalogo", servicosextras.ListarServicosExtrasCatalogoEstudante)
 		estudante.POST("/servicos-extras/:id/solicitacao", servicosextras.SolicitarServicoExtra)
 		estudante.GET("/servicos-extras/minhas-inscricoes", servicosextras.ListarMinhasInscricoesServicoExtra)
 		estudante.GET("/servicos-extras/minhas-inscricoes/:id/documento/download", servicosextras.DownloadDocumentoSolicitacaoServicoExtraEstudante)

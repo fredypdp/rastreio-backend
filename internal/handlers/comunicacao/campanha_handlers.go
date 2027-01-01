@@ -23,8 +23,8 @@ import (
 
 	"spuri/internal/cotasms"
 	"spuri/internal/db"
-	"spuri/internal/finance"
 	"spuri/internal/handlers/apoio"
+	"spuri/internal/handlers/finance"
 	"spuri/internal/notificacoes"
 	"spuri/internal/services"
 	"spuri/internal/utils"

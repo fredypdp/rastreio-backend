@@ -14,8 +14,8 @@ import (
 	"github.com/google/uuid"
 
 	"spuri/internal/db"
-	"spuri/internal/finance"
 	"spuri/internal/handlers/apoio"
+	"spuri/internal/handlers/finance"
 	"spuri/internal/handlers/testsupport"
 	"spuri/internal/projections"
 )
@@ -71,12 +71,12 @@ func provedoresSetup(t *testing.T) (*db.Client, func(academia string)) {
 	t.Setenv("ENV", "test")
 	t.Setenv("APPYPAY_RESOURCE", "integration-resource")
 	client := testsupport.IntegrationFinanceClient(t)
-	anterior := apoio.FinanceiroService
-	apoio.FinanceiroService = finance.NewService(client)
-	apoio.FinanceiroService.SetHTTPClient(&http.Client{Transport: appyPayMock{}})
-	t.Cleanup(func() { apoio.FinanceiroService = anterior })
+	anterior := finance.FinanceiroService
+	finance.FinanceiroService = finance.NewService(client)
+	finance.FinanceiroService.SetHTTPClient(&http.Client{Transport: appyPayMock{}})
+	t.Cleanup(func() { finance.FinanceiroService = anterior })
 	return client, func(academia string) {
-		if _, _, err := apoio.FinanceiroService.ConfigureCredential(t.Context(), nil, credenciaisAppyPayNeutras(academia), uuid.NewString(), "academia", "127.0.0.1"); err != nil {
+		if _, _, err := finance.FinanceiroService.ConfigureCredential(t.Context(), nil, credenciaisAppyPayNeutras(academia), uuid.NewString(), "academia", "127.0.0.1"); err != nil {
 			t.Fatalf("configurar provedor: %v", err)
 		}
 	}
@@ -210,7 +210,7 @@ func TestIntegrationServicosTransporteDoCadastroAAprovacaoEPendencias(t *testing
 	rotaID := o["rota_id"].(string)
 	// Rota sem veículo ainda não aparece para o estudante.
 	catalogo := func() map[string]any {
-		out, code := c.estudanteChama(apoio.ListarServicosExtrasCatalogoEstudante, http.MethodGet, "/estudante/servicos-extras/catalogo", nil)
+		out, code := c.estudanteChama(ListarServicosExtrasCatalogoEstudante, http.MethodGet, "/estudante/servicos-extras/catalogo", nil)
 		if code != http.StatusOK {
 			t.Fatalf("catálogo: %d %v", code, out)
 		}
@@ -345,7 +345,7 @@ func TestIntegrationServicosAtividadeColetivaExigeTurmaEGuardaMembro(t *testing.
 	atividadeID := dado(t, o)["id"].(string)
 
 	// Coletiva sem turma não é oferecida ao estudante.
-	cat, _ := c.estudanteChama(apoio.ListarServicosExtrasCatalogoEstudante, http.MethodGet, "/x", nil)
+	cat, _ := c.estudanteChama(ListarServicosExtrasCatalogoEstudante, http.MethodGet, "/x", nil)
 	if l, _ := cat["atividades"].([]any); len(l) != 0 {
 		t.Fatalf("coletiva sem turma não pode aparecer: %v", cat)
 	}
@@ -354,7 +354,7 @@ func TestIntegrationServicosAtividadeColetivaExigeTurmaEGuardaMembro(t *testing.
 		t.Fatalf("criar turma: %d %v", code, o)
 	}
 	turmaID := dado(t, o)["turmas"].([]any)[0].(map[string]any)["id"].(string)
-	cat, _ = c.estudanteChama(apoio.ListarServicosExtrasCatalogoEstudante, http.MethodGet, "/x", nil)
+	cat, _ = c.estudanteChama(ListarServicosExtrasCatalogoEstudante, http.MethodGet, "/x", nil)
 	if l, _ := cat["atividades"].([]any); len(l) != 1 {
 		t.Fatalf("com turma deveria aparecer: %v", cat)
 	}
@@ -470,7 +470,7 @@ func TestIntegrationServicosFiltramMetodosParaOPagadorEMantemAVisaoDaAcademia(t 
 		ctx.Set("dbClient", client)
 		ctx.Set("user_id", idEstudante)
 		ctx.Set("user_type", "estudante")
-		apoio.ListarServicosExtrasCatalogoEstudante(ctx)
+		ListarServicosExtrasCatalogoEstudante(ctx)
 		var corpo map[string]any
 		decodeJSON(t, rec, &corpo)
 		if rec.Code != http.StatusOK {
@@ -482,7 +482,7 @@ func TestIntegrationServicosFiltramMetodosParaOPagadorEMantemAVisaoDaAcademia(t 
 		ctx, rec := newJSONContext(http.MethodGet, "/academia/servico/"+academia+"/servicos-extras", nil)
 		ctx.Set("dbClient", client)
 		ctx.Params = gin.Params{{Key: "codigo_academia", Value: academia}}
-		apoio.ListarServicosExtrasPublico(ctx)
+		ListarServicosExtrasPublico(ctx)
 		var corpo map[string]any
 		decodeJSON(t, rec, &corpo)
 		return corpo
@@ -638,7 +638,7 @@ func TestIntegrationServicosMesRemovidoNaoToCaCobrancaComPagamento(t *testing.T)
 	rotaID := o["rota_id"].(string)
 	o, _ = c.academiaChama(CriarVeiculo, http.MethodPost, "/x", map[string]any{"nome": "V"}, gin.Param{Key: "id", Value: rotaID})
 	veiculoID := o["veiculo_id"].(string)
-	cat, _ := c.estudanteChama(apoio.ListarServicosExtrasCatalogoEstudante, http.MethodGet, "/x", nil)
+	cat, _ := c.estudanteChama(ListarServicosExtrasCatalogoEstudante, http.MethodGet, "/x", nil)
 	transporteID := cat["transporte"].(map[string]any)["id"].(string)
 
 	o, code = c.estudanteChama(SolicitarServicoExtra, http.MethodPost, "/x", map[string]any{"rota_id": rotaID, "veiculo_ids": []string{veiculoID}}, gin.Param{Key: "id", Value: transporteID})
@@ -655,7 +655,7 @@ func TestIntegrationServicosMesRemovidoNaoToCaCobrancaComPagamento(t *testing.T)
 		t.Fatalf("pagar: %d %v", code, o)
 	}
 	// O provedor passa a dizer que o pagamento foi feito (ainda sem a reconciliação aplicar).
-	apoio.FinanceiroService.SetHTTPClient(&http.Client{Transport: appyPayMock{pago: true}})
+	finance.FinanceiroService.SetHTTPClient(&http.Client{Transport: appyPayMock{pago: true}})
 
 	var sem []int
 	for _, m := range todosOsMeses() {

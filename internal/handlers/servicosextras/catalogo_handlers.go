@@ -15,8 +15,8 @@ import (
 
 	"spuri/internal/cadastros"
 	"spuri/internal/db"
-	"spuri/internal/finance"
 	"spuri/internal/handlers/apoio"
+	"spuri/internal/handlers/finance"
 	"spuri/internal/utils"
 )
 
@@ -30,7 +30,7 @@ func auditoriaAcademia(c *gin.Context, userID uuid.UUID) db.AuditContext {
 // campo não é bloqueado por um método legado).
 func validarProvedorServico(c *gin.Context, codigo string, cobra bool, metodos ...[]string) bool {
 	if cobra {
-		tem, err := apoio.FinanceiroService.PossuiProvedorConfigurado(c.Request.Context(), finance.ContextoAcademia, codigo)
+		tem, err := finance.FinanceiroService.PossuiProvedorConfigurado(c.Request.Context(), finance.ContextoAcademia, codigo)
 		if err != nil {
 			utils.RespondWithInternalError(c, err)
 			return false
@@ -44,8 +44,8 @@ func validarProvedorServico(c *gin.Context, codigo string, cobra bool, metodos .
 	for _, m := range metodos {
 		todos = append(todos, m...)
 	}
-	if err := apoio.FinanceiroService.ValidarMetodosSeHouverProvedor(c.Request.Context(), codigo, todos); err != nil {
-		apoio.FinanceError(c, err)
+	if err := finance.FinanceiroService.ValidarMetodosSeHouverProvedor(c.Request.Context(), codigo, todos); err != nil {
+		finance.FinanceError(c, err)
 		return false
 	}
 	return true
@@ -81,7 +81,7 @@ func cancelarMesesRemovidos(c *gin.Context, servicoID uuid.UUID, rotaID *uuid.UU
 		}
 	}
 	rows.Close()
-	n, err := apoio.FinanceiroService.CancelarCobrancasServicoMesesRemovidos(c.Request.Context(), ids, removidos, actor.String(), "academia", c.ClientIP())
+	n, err := finance.FinanceiroService.CancelarCobrancasServicoMesesRemovidos(c.Request.Context(), ids, removidos, actor.String(), "academia", c.ClientIP())
 	if err != nil {
 		log.Printf("[WARN] cancelar cobranças dos meses removidos (serviço %s): %v", servicoID, err)
 		return

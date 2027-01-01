@@ -279,7 +279,7 @@ func RegisterAdmin(c *gin.Context) {
 	// SEC-04: senha temporária aleatória (crypto/rand), de troca obrigatória no
 	// primeiro acesso. É enviada ao admin APENAS por e-mail (Brevo); a resposta
 	// HTTP nunca a expõe.
-	plainPassword, err := services.GenerateTempPassword()
+	plainPassword, err := services.GerarSenhaInacessivel()
 	if err != nil {
 		log.Printf("[ERROR] RegisterAdmin: falha ao gerar senha segura para %s: %v", req.Email, err)
 		utils.RespondWithInternalError(c, fmt.Errorf("erro ao gerar senha temporária"))
@@ -325,13 +325,19 @@ func RegisterAdmin(c *gin.Context) {
 		log.Printf("[WARN] RegisterAdmin: falha ao registrar ação do criador no ledger: %v", err)
 	}
 
-	// envia email de boas-vindas (Brevo) com a senha temporária.
+	// Parte 48: link de ativação (Brevo), sem senha no e-mail.
 	// Falha de email não bloqueia a criação: a conta fica elegível ao reenvio de credenciais.
-	emailSvc := apoio.GetEmailService(c)
-	if emailErr := emailSvc.SendAdminWelcomeEmail(req.Email, req.Nome, plainPassword, req.Role); emailErr != nil {
-		log.Printf("[WARN] RegisterAdmin: credenciais NÃO enviadas ao admin %s: %v", req.Email, emailErr)
+	conta := apoio.ContaAAtivar{Tipo: aggregates.CredContaAdmin, ID: newAdmin.ID, Email: req.Email, Nome: req.Nome, Identificador: req.Email}
+	envio := apoio.ResultadoCredenciais{Canal: "email", Motivo: apoio.MotivoFalhaEnvio}
+	if chave, errChave := apoio.PrepararAtivacao(c, audit, conta); errChave != nil {
+		log.Printf("[WARN] RegisterAdmin: link de ativação NÃO criado para %s: %v", req.Email, errChave)
+	} else {
+		envio = apoio.EntregarAtivacao(c, conta, chave, false)
+	}
+	if !envio.Enviada {
+		log.Printf("[WARN] RegisterAdmin: link de ativação NÃO enviado ao admin %s", req.Email)
 		c.JSON(http.StatusCreated, gin.H{
-			"message": "administrador criado com sucesso. ATENÇÃO: falha ao enviar o e-mail com as credenciais — use o reenvio de credenciais.",
+			"message": "administrador criado com sucesso. ATENÇÃO: falha ao enviar o e-mail de ativação — use o reenvio de credenciais.",
 			"data": gin.H{
 				"id":       newAdmin.ID,
 				"nome":     newAdmin.Nome,
@@ -340,14 +346,14 @@ func RegisterAdmin(c *gin.Context) {
 				"role":     newAdmin.Role,
 			},
 			"aviso":       "email_nao_enviado",
-			"credenciais": apoio.ResultadoCredenciais{Canal: "email", Motivo: apoio.MotivoCanalEmailIndisponivel},
+			"credenciais": envio,
 		})
 		return
 	}
 
 	log.Printf("Admin criado: %s (%s) por %s", req.Email, req.Role, creatorAdmin.Nome)
 	c.JSON(http.StatusCreated, gin.H{
-		"message": "administrador criado com sucesso. A senha temporária foi enviada por email.",
+		"message": "administrador criado com sucesso. O link de ativação foi enviado por email.",
 		"data": gin.H{
 			"id":       newAdmin.ID,
 			"nome":     newAdmin.Nome,

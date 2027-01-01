@@ -1,4 +1,4 @@
-package modulos
+package modulos_test
 
 import (
 	"context"

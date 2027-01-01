@@ -20,7 +20,7 @@ import (
 // TestValidateAggregateTypeAcceptsAggregatesDiscoveredInCode) eram, eles
 // próprios, listas mantidas manualmente — exatamente a mesma classe de fonte
 // de verdade duplicada que causou o bug: um event type novo em
-// internal/domain/aggregates (ou internal/finance) só chegava à whitelist em
+// internal/domain/aggregates (ou internal/handlers/finance) só chegava à whitelist em
 // validEventTypes/validAggregateTypes (safe_queries.go) se alguém se
 // lembrasse de atualizar os DOIS lugares. Isso já falhou, no mínimo, para
 // NotaCorrigida/FaltaCorrigida, MatriculaConfigurada/MensalidadesCobrancaConfirmada,
@@ -30,7 +30,7 @@ import (
 // nesta mesma tarefa.
 //
 // Em vez de outra lista manual, os testes abaixo fazem a própria varredura:
-// parseiam o código-fonte de internal/domain/aggregates e internal/finance em
+// parseiam o código-fonte de internal/domain/aggregates e internal/handlers/finance em
 // tempo de teste e extraem todo event type / aggregate type que o código
 // realmente usa, cobrindo os padrões observados no repositório:
 //
@@ -42,7 +42,7 @@ import (
 //     types.
 //  4. s.record(ctx, id, "Literal", ...) / s.recordMensalidade(ctx, key,
 //     "Literal", ...) e `eventType := "Literal"` — o padrão usado em
-//     internal/finance/appypay.go e mensalidade.go para eventos financeiros
+//     internal/handlers/finance/appypay.go e mensalidade.go para eventos financeiros
 //     que não passam por uma const auto-referente.
 //
 // Qualquer event type ou aggregate type descoberto que NÃO estiver em
@@ -59,13 +59,13 @@ import (
 // `go test`.
 const (
 	aggregatesSourceDir = "../domain/aggregates"
-	financeSourceDir    = "../finance"
+	financeSourceDir    = "../handlers/finance"
 )
 
 // discoverEventAndAggregateTypes varre os pacotes-fonte em dirs e retorna
 // todo event type e aggregate type que o código realmente usa, pelos quatro
 // padrões descritos acima. O padrão 4 (record/recordMensalidade, eventType
-// local) é específico de internal/finance, mas é seguro aplicar aos dois
+// local) é específico de internal/handlers/finance, mas é seguro aplicar aos dois
 // diretórios: internal/domain/aggregates não contém nenhuma chamada
 // .record(/.recordMensalidade( nem variável local "eventType".
 func discoverEventAndAggregateTypes(t *testing.T, dirs ...string) (eventTypes, aggregateTypes map[string]bool) {
@@ -180,7 +180,7 @@ func discoverEventAndAggregateTypes(t *testing.T, dirs ...string) (eventTypes, a
 }
 
 // TestValidateEventTypeAcceptsEventsDiscoveredInCode varre
-// internal/domain/aggregates e internal/finance e falha se algum event type
+// internal/domain/aggregates e internal/handlers/finance e falha se algum event type
 // realmente emitido pelo código não estiver em validEventTypes — o cenário
 // exato do bug corrigido nesta tarefa (AcademiaNIFAlteradoPorSolicitacao e
 // outros; ver comentário no topo do arquivo).

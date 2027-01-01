@@ -5,9 +5,8 @@ import (
 	"net/http"
 	"testing"
 
-	"spuri/internal/finance"
-	"spuri/internal/handlers/apoio"
 	"spuri/internal/handlers/assinaturas"
+	"spuri/internal/handlers/finance"
 	"spuri/internal/modulos"
 	"spuri/internal/services"
 )
@@ -19,9 +18,9 @@ func TestModulosPagamentoManualAtribuicaoComCodigoPorEmail(t *testing.T) {
 	fx := setupTurmaVinculoIntegration(t)
 	cap := &capturaPrecos{}
 	t.Cleanup(assinaturas.SubstituirEnviosParaTestes(cap, cap))
-	anterior := apoio.FinanceiroService
-	apoio.FinanceiroService = finance.NewService(fx.client)
-	t.Cleanup(func() { apoio.FinanceiroService = anterior })
+	anterior := finance.FinanceiroService
+	finance.FinanceiroService = finance.NewService(fx.client)
+	t.Cleanup(func() { finance.FinanceiroService = anterior })
 	ctx := context.Background()
 	s := svcModulos(fx)
 	if err := s.GarantirPrecosIniciais(ctx); err != nil {

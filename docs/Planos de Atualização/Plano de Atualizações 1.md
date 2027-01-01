@@ -77,7 +77,7 @@ Este documento é a fonte do que falta fazer. **Sempre que uma atualização ou 
 |---|---|---|---|---|
 | **Fase 1 — Fundações** | | | | |
 | 1 ✅ | Remover a matrícula pública | — | Implementado ✅ | 128 (back) · 38 (front) |
-| 2 | Back-end em pacotes (refatoração) | 1 | Parcial (falta o pacote `finance`) | 129 (back) |
+| 2 ✅ | Back-end em pacotes (refatoração) | 1 | Implementado ✅ | 129 e 169 (back) |
 | 2B | Modelo híbrido: event sourcing só no que é sensível (2B-0 a 2B-2, 2B-4 e 2B-5; 2B-3 condicional) | 2 (2B-3: 8) | Implementado ✅, exceto a 2B-3 (condicional) | 132 (back: regra 17 e auditoria), 133 (back: cursos e matérias), 134 (back: turmas e sumários), 135 (back: configuração de faltas), 145 (back: 2B-4), 146 (back: 2B-5) |
 | 3 ✅ | Configurações do sistema (variáveis de ambiente → banco) | 2 | Implementado ✅ | 129 (back) · 39 (front) |
 | 4 ✅ | Usuários e permissões (encarregado, secretário, professor) | 2, 3 | Implementado ✅ | 130 (back) · 40 (front) |
@@ -206,9 +206,9 @@ Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 →
 
 ---
 
-### Parte 2 — Back-end em pacotes
+### Parte 2 — Back-end em pacotes ✅
 
-**Estado:** Parcial (Tarefa 129: tudo, menos o pacote `finance`) · **Depende de:** 1 (liberada)
+**Estado:** Implementado ✅ (Tarefa 129: os módulos; Tarefa 169: o pacote `finance`) · **Depende de:** 1
 
 **Já existe:** `internal/handlers` é **um único pacote com 61 arquivos** (fora testes). `finance`, `projections`, `domain/aggregates`, `services`, `middleware`, `storage` já são pacotes. `finance` é a camada de serviço do financeiro e fica **fora** da pasta dos módulos (`internal/finance`); o HTTP do financeiro (`financeiro_*.go`, `mensalidade_handlers.go`, `efeitos_pagamento.go`) ainda está solto em `internal/handlers`. `internal/finance` é importado por `cmd/server`, por `internal/handlers`, por `apoio` e por `servicosextras` (conferido em `main` @ `7f9b70e`).
 
@@ -225,13 +225,20 @@ Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 →
 - [x] Pacote de apoio (helpers comuns de `handlers/helpers.go`) (Tarefa 129: `internal/handlers/apoio` e, para helpers de teste, `internal/handlers/testsupport`)
 - [x] Notas · [x] Faltas · [x] Estudantes · [x] Turmas · [x] Avaliações · [x] Comunicação (Tarefa 129)
 - [x] Demais módulos (cursos, matérias, sumários, serviços extras, documentos) (Tarefa 129; também academias, administradores, autenticação, lotes e registros)
-- [ ] Financeiro: `internal/finance` e o HTTP do financeiro viram `internal/handlers/finance/` (antes das Partes 6 e 7; mesmas rotas, respostas, regras e tabelas; suíte idêntica antes e depois)
+- [x] ✅ Financeiro (Tarefa 169): `internal/finance` e o HTTP do financeiro viram `internal/handlers/finance/` (antes das Partes 6 e 7; mesmas rotas, respostas, regras e tabelas; suíte idêntica antes e depois)
 
 **Como ficou (Tarefa 129)**
 - `internal/handlers/<módulo>/` para academias, administradores, autenticacao, avaliacoes, comunicacao, cursos, documentos, estudantes, faltas, lotes, materias, notas, registros, servicosextras, sumarios e turmas. `internal/handlers` guarda só o HTTP do financeiro.
 - `apoio` guarda o que mais de um módulo usa (helpers HTTP, o motor da avaliação final, a infraestrutura de lotes, o cadastro de estudante reaproveitado pelo cadastro em lote). Cada módulo ficou com os seus próprios wrappers de lote e itens de job (`CriarCursoBatch`, `AtivarAcademiaJobItem`...); só a infraestrutura genérica é compartilhada.
 - A regra "módulos não se importam" tem teste: `TestPacotesDeModuloNaoSeImportam` (pacote `apoio`).
-- Para efeito da regra 4 de "Como acompanhar", as Partes 3 e 4 estão liberadas. O que falta da Parte 2 (pacote `finance`) não bloqueia as Partes 3 a 5, mas **bloqueia as Partes 6 e 7**.
+- Para efeito da regra 4 de "Como acompanhar", as Partes 3 e 4 estão liberadas.
+
+**Como ficou o pacote `finance` (Tarefa 169)**
+- `internal/handlers/finance/` é o financeiro inteiro (serviço e HTTP). `internal/finance` e o pacote `internal/handlers` (raiz) deixaram de existir.
+- **Ciclo `apoio` ↔ financeiro:** o que em `apoio` usava o financeiro saiu: `FinanceiroService`, `FinanceError` e `SolicitacaoServicoExtraParaPagador` vieram para `finance`; o catálogo de serviços extras do pagador foi para `servicosextras` (`apoio.CatalogoParaPagador` recebe o filtro de métodos como parâmetro).
+- **Ciclo `modulos` ↔ financeiro:** `modulos` deixou de importar o financeiro; os tipos, erros e a validação que os dois trocam estão em `internal/modulos/contrato_financeiro.go` e `finance` expõe-nos como aliases. Era obrigatório: `apoio`, `middleware` e `notificacoes` importam `modulos`, e o HTTP do financeiro precisa deles.
+- `finance` é **pacote de base**: `assinaturas`, `comunicacao` e `servicosextras` importam-no (`TestPacotesDeModuloNaoSeImportam` permite só ele além de `apoio`).
+- Refatoração pura: os mesmos 1.666 testes pelo nome, cada um com o mesmo resultado (1.663 passam, 3 saltados), e as mesmas 388 rotas com as mesmas cadeias de middlewares.
 
 ---
 

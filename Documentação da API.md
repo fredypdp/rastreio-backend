@@ -1,8 +1,8 @@
 ---
-modificado: 29-12-2026 12:00
+modificado: 01-01-2027 12:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 17.0.0
+Versão atual: 18.0.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **18.0.0** | 169 | **Link de ativação no lugar da senha por e-mail** (Parte 48 do Plano 2), **breaking**. (1) Nenhum e-mail leva senha: criação e reenvio por e-mail (administrador, instituição, secretário e professor na demonstração) enviam um link `{FRONTEND_URL}/ativar-conta#<chave>` (§3.3). (2) Rota nova e pública `POST /ativar-conta`. (3) Quem ativa pelo link fica com o e-mail verificado e sem troca obrigatória de senha. SMS não muda. Migration 172; o front-end com a página `/ativar-conta` tem de estar publicado antes ou ao mesmo tempo |
 | **17.0.0** | 168 | **Segredo de webhook só para o dono do contexto** (Parte 36 do Plano 2), **breaking**. (1) `GET /financeiro/credenciais/:id/webhook-secret` passa a responder `403` ao administrador `fpp` quando a credencial é de uma instituição (§19.12); continua a responder ao `fpp` para o contexto `spuri` e à própria instituição. (2) Os textos devolvidos pela API (erros, avisos, descrições do catálogo de permissões e das configurações), e os e-mails e SMS, passam a dizer **"instituição"** em vez de "academia"; campos, valores, rotas e códigos não mudam. Sem migration |
 | **16.0.0** | 167 | **Saldo de SMS e cobertura do excedente** (Parte 23 do Plano 1 e Parte 41 do Plano 2), **breaking**. (1) Todo SMS pago pelo Spuri exige saldo no provedor; não há envio sem saldo (§29.12). (2) Rotas retiradas: `POST /admin/comunicacao/cota-spuri/solicitacoes` e `…/:id/confirmar`. `GET /admin/comunicacao/cota-spuri` passa a devolver o saldo no provedor. (3) Uma mensagem consome 1 SMS; o campo `segmentos` sai do histórico. (4) Só a GoSMS: `ZIETT` como provedor padrão dá `400` e o teste da Ziett responde `503 ziett_sem_saldo`. (5) O excedente vale também para as renovações já pagas e os acréscimos podem ter data (`acrescimos`, `vale_desde`, `vale_ate`, `periodo_inicio`, `periodo_fim`). (6) Novo, sem quebrar: SMS manual da academia com filtros e citação (`/academia/comunicacao/sms/…`, §29.13). |
 | **15.1.0** | 166 | **Aviso de compra aos administradores** (Parte 25 do Plano 2, evento 44): quando uma cobrança do Spuri é paga (módulo, excedente ou pacote de SMS, pelo provedor ou marcada à mão), todos os administradores ativos com e-mail verificado recebem um e-mail (§36). Sem rotas nem campos novos, sem migration. |
@@ -654,12 +655,31 @@ Quando a requisição envia `Authorization: Bearer <jwt_token>` válido, a API p
 
 - Algoritmo: bcrypt com custo padrão
 - Toda conta criada por terceiros (estudante, academia, administrador, secretário, professor, encarregado) nasce com uma **senha temporária** de 8 caracteres alfanuméricos sorteados com `crypto/rand` (sem os ambíguos `I l O o 0 1`), de **troca obrigatória** no primeiro acesso. Não existe senha padrão derivada do código nem senha fixa por perfil.
-- A senha temporária chega ao titular por **SMS** (estudante, academia, secretário, professor e encarregado, pelo envio padronizado de comunicação) ou por **e-mail** via Brevo (administrador). Só o hash é gravado, em `credenciais_conta` (nunca no ledger); a senha em claro **nunca** aparece em resposta HTTP nem em log. O SMS só é enviado com `ENV=production`; fora disso nada é enviado nem registado (ver `CREDENCIAIS_LOG_DEV` em `.env.example`).
+- A senha temporária chega ao titular **só por SMS** (estudante, academia, secretário, professor e encarregado, pelo envio padronizado de comunicação). **Por e-mail nunca vai senha**: vai um link de ativação (§3.3). Só o hash é gravado, em `credenciais_conta` (nunca no ledger); a senha em claro **nunca** aparece em resposta HTTP nem em log. SMS e e-mail só são enviados com `ENV=production` (o e-mail de administrador sai em qualquer ambiente, se o Brevo estiver configurado); fora disso ver `CREDENCIAIS_LOG_DEV` em `.env.example`.
 - Enquanto a conta usa a senha temporária (`deve_alterar_senha = true`), o servidor responde `403` com `"code": "SENHA_TEMPORARIA"` em **todas** as rotas autenticadas, exceto `GET /meu-perfil`, `PUT /alterar-senha` e `POST /logout`. A flag vive em `credenciais_conta` (a senha temporária a liga; a troca de senha a desliga conforme o motivo) e não depende de reconstrução do ledger.
 - Motivos da troca de senha: `alteracao_usuario` (o titular trocou; também é o valor assumido em eventos antigos sem motivo), `reset_senha` (recuperação por link; desliga a flag e invalida as sessões anteriores) `troca_senha_temporaria` (o titular trocou a senha ainda temporária; desliga a flag e invalida as sessões anteriores) e `credenciais_reenviadas` (reenvio; liga a flag e invalida as sessões anteriores).
 - `sessoes_validas_desde`: tokens emitidos antes deste instante (comparação em segundos) passam a receber `401 "sessão encerrada: faça login novamente"`. É atualizada por `reset_senha`, `credenciais_reenviadas` e `troca_senha_temporaria`; a troca normal (`alteracao_usuario`) não a altera.
 - Códigos de erro de autenticação: todo `401` do `AuthMiddleware` traz `"code": "SESSAO_INVALIDA"` (token ausente/inválido/expirado, conta bloqueada, sessão encerrada); o `401` de negócio (ex.: senha atual errada) não o traz. Se o estado da conta não puder ser consultado (erro de banco) o middleware **falha fechado** com `503`. Estudante **desvinculado** (`inativo`) lê tudo, paga e gere a conta, mas toda outra escrita responde `403` com `"code": "CONTA_DESVINCULADA"`. A academia só entra com a conta `ativa`.
 - Todas as alterações de senha passam pelo ledger (evento)
+
+### 3.3 Link de ativação (Parte 48)
+
+Substitui todo envio de senha por e-mail.
+
+- O e-mail leva o nome, o código (no administrador, o e-mail de entrada) e o endereço `{FRONTEND_URL}/ativar-conta#<chave>`. Vai como **texto**, sem `<a href>`, porque o Brevo reescreve os links `<a>` para medir cliques e não há opção por mensagem para o desligar.
+- A chave tem 32 bytes aleatórios; o servidor guarda só o SHA-256 (`chaves_ativacao`). Vale **72 horas** e **uma vez**.
+- Deixa de valer quando: é usada; um link novo é enviado; a senha muda; a conta é desativada ou excluída; o e-mail da conta muda.
+- Até ativar, a conta tem uma senha aleatória que ninguém recebe, com `deve_alterar_senha = true`.
+- Abrir o endereço não gasta a chave: só o `POST` abaixo.
+
+#### POST /ativar-conta
+
+**Proteção**: pública (limite por IP). **Request:** `{ "chave": "…", "nova_senha": "…" }` (regras de senha das outras contas).
+
+**Response 200:** `{ "message": "Senha definida. Já pode entrar." }`. Não devolve token. Define a senha, marca o e-mail como verificado, invalida os links de recuperação pendentes e avisa da troca de senha.
+
+**Erros:** `400` com a mesma resposta para chave desconhecida, usada, invalidada ou expirada; `400` para senha fraca (o link **não** é gasto); `429`.
+
 
 ### 3.3 Hash Chain do Ledger
 
@@ -1239,7 +1259,7 @@ Outra academia, um admin `gerente`, o próprio estudante ou o encarregado recebe
 
 ### POST /secretarios/:id/credenciais/reenviar · POST /professores/:id/credenciais/reenviar · POST /encarregados/:id/credenciais/reenviar
 
-Tarefa 152. Mesmo desenho do reenvio do estudante: gera uma **nova senha temporária**, grava a troca com motivo `credenciais_reenviadas` (liga `deve_alterar_senha` e invalida as sessões anteriores) e envia as credenciais. A senha em claro nunca volta na resposta. `:id` é o `id` da conta (UUID).
+Tarefa 152. Gera uma **nova senha**, grava a troca com motivo `credenciais_reenviadas` (liga `deve_alterar_senha` e invalida as sessões anteriores) e envia as credenciais: por **SMS**, a senha temporária; por **e-mail**, um link de ativação novo, que invalida o anterior (§3.3). A senha em claro nunca volta na resposta. `:id` é o `id` da conta (UUID).
 
 **Proteção**: autenticado + `RequireAcademiaOuAdmin`.
 
@@ -1274,7 +1294,7 @@ Conta de outra academia, ou inexistente: `404` (mesma resposta, não revela). Ad
 
 ### POST /dominis/academias/:codigo/credenciais/reenviar
 
-Igual ao anterior para uma academia: nova senha temporária por SMS ao `telefone` da academia (em nome do admin).
+Igual ao anterior para uma academia: **link de ativação por e-mail** se a instituição tem e-mail; senão, nova senha temporária por SMS ao `telefone` dela (em nome do admin).
 
 **Proteção**: autenticado + admin `fpp`. **Response 200:** igual ao anterior. **Erros:** `403` (admin sem role `fpp`), `404`, `422` (academia sem telefone móvel válido — atualize-o antes), `429` (intervalo de 10 minutos).
 
@@ -1282,7 +1302,7 @@ Igual ao anterior para uma academia: nova senha temporária por SMS ao `telefone
 
 ### POST /dominis/administradores/:id/credenciais/reenviar
 
-Igual para um administrador: nova senha temporária enviada por **e-mail** (Brevo).
+Igual para um administrador: **link de ativação** por **e-mail** (Brevo); a senha atual e as sessões deixam de valer.
 
 **Proteção**: autenticado + admin `fpp`. Um admin não pode reenviar para si próprio (`422`: use a alteração de senha). **Response 200:** `{ "message": "credenciais redefinidas", "credenciais": { "canal": "email", "enviada": true } }`. **Erros:** `403`, `404`, `422`, `429`, `503` (Brevo não configurado — nada é redefinido).
 
@@ -1548,7 +1568,7 @@ Registra uma nova academia via `multipart/form-data`. Criada com status `inativo
 
 **Proteção**: autenticado + admin com role `fpp`
 
-**Credenciais temporárias (Tarefa 149):** ninguém define senha. O sistema gera a senha temporária (troca obrigatória no primeiro acesso) e a envia por **e-mail**, por isso `email` é **obrigatório**. `telefone` é opcional (se vier, móvel angolano de 9 dígitos iniciado por 9, aceita `+244` e espaços; é normalizado para `9XXXXXXXX`). O e-mail sai depois do commit; falha de envio nunca desfaz o cadastro. Um campo `senha` no pedido é ignorado.
+**Acesso da instituição (Tarefa 149 e Parte 48):** ninguém define senha. A instituição recebe por **e-mail** um link de ativação (§3.3) e escolhe a senha, por isso `email` é **obrigatório**. `telefone` é opcional (se vier, móvel angolano de 9 dígitos iniciado por 9, aceita `+244` e espaços; é normalizado para `9XXXXXXXX`). O e-mail sai depois do commit; falha de envio nunca desfaz o cadastro. Um campo `senha` no pedido é ignorado.
 
 **Documento:** o cadastro não recebe documento nenhum (10.0.0). Enviar o campo `alvara` devolve `400`. O NIF é apenas o campo `nif`.
 
@@ -6470,7 +6490,7 @@ Enfileira o rebuild de uma projeção para execução em background. Use quando 
 
 #### POST /dominis/register
 
-Cria um novo admin. A senha temporária é gerada automaticamente, persistida apenas como hash bcrypt e enviada por email.
+Cria um novo admin. Ninguém define a senha: o administrador recebe por e-mail um link de ativação (§3.3).
 
 **Proteção real**: autenticado + admin role `fpp`.
 
@@ -6501,7 +6521,7 @@ Cria um novo admin. A senha temporária é gerada automaticamente, persistida ap
 
 ```json
 {
-  "message": "administrador criado com sucesso. A senha temporária foi enviada por email.",
+  "message": "administrador criado com sucesso. O link de ativação foi enviado por email.",
   "data": {
     "id": "uuid",
     "nome": "string",
@@ -7471,7 +7491,7 @@ A documentação cobre todas as rotas registradas em `cmd/server/main.go`: públ
 
 ### Processos e Regras de Negócio — Financeiro / Provedores de pagamento e mensalidades
 
-O módulo financeiro é dividido por **provedores de serviços de pagamento (PSP)**. O Spuri e cada academia definem **um único provedor** (sem padrão nem secundário) e as credenciais dele; criar cobranças GPO/REF, gerar QR Codes, consultar cobranças e receber webhooks seguem sempre o provedor da cobrança. Cada provedor vive no seu próprio arquivo do backend (`internal/finance/provedor_<nome>.go`) e implementa a interface `Provedor`; estão implementados a **AppyPay** (`APPYPAY`) e o **PayPay** (`PAYPAY`), e a **Intelize** está prevista (Parte 37 do Plano de Atualizações 2). As operações financeiras são auditadas no ledger com aggregate `Financeiro`; as tabelas `financeiro_*` funcionam como projeções/read models e índices operacionais de consulta e idempotência.
+O módulo financeiro é dividido por **provedores de serviços de pagamento (PSP)**. O Spuri e cada academia definem **um único provedor** (sem padrão nem secundário) e as credenciais dele; criar cobranças GPO/REF, gerar QR Codes, consultar cobranças e receber webhooks seguem sempre o provedor da cobrança. Cada provedor vive no seu próprio arquivo do backend (`internal/handlers/finance/provedor_<nome>.go`) e implementa a interface `Provedor`; estão implementados a **AppyPay** (`APPYPAY`) e o **PayPay** (`PAYPAY`), e a **Intelize** está prevista (Parte 37 do Plano de Atualizações 2). As operações financeiras são auditadas no ledger com aggregate `Financeiro`; as tabelas `financeiro_*` funcionam como projeções/read models e índices operacionais de consulta e idempotência.
 
 **Regras gerais do escopo financeiro:**
 
@@ -9599,7 +9619,7 @@ Qualquer usuário autenticado (academia, secretário, professor, estudante, enca
 
 ### 29.7 Credenciais na demonstração
 
-Enquanto a academia está em demonstração, a conta de **secretário** e a de **professor** podem ser criadas, mas a demonstração não emite SMS por conta do Spuri: `POST /academia/secretarios` e `POST /academia/professores` passam a **exigir `email`** (`400` sem ele, antes de gravar) e enviam o código e a senha temporária **por e-mail** (`credenciais.canal = "email"`). Fora da demonstração nada muda (SMS). É a única exceção à regra de nunca enviar senha por e-mail, e só vale na demonstração.
+Enquanto a academia está em demonstração, a conta de **secretário** e a de **professor** podem ser criadas, mas a demonstração não emite SMS por conta do Spuri: `POST /academia/secretarios` e `POST /academia/professores` passam a **exigir `email`** (`400` sem ele, antes de gravar) e enviam o código e um link de ativação **por e-mail** (`credenciais.canal = "email"`, §3.3). Fora da demonstração o professor recebe por SMS.
 
 ### 29.8 Preços (só FPP)
 

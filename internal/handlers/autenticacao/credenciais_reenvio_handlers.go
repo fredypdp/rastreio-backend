@@ -276,7 +276,9 @@ func ReenviarCredenciaisAcademia(c *gin.Context) {
 
 	log.Printf("[credenciais] reenvio solicitado por admin para academia %s", codigo)
 	if emailDestino != "" {
-		credenciais := apoio.EnviarCredenciaisEmail(c, emailDestino, nome, codigo, senha)
+		credenciais := apoio.EnviarAtivacaoEmail(c, audit, apoio.ContaAAtivar{
+			Tipo: aggregates.CredContaAcademia, ID: uid, Email: emailDestino, Nome: nome, Identificador: codigo,
+		}, true)
 		c.JSON(http.StatusOK, gin.H{"message": "credenciais redefinidas", "credenciais": credenciais})
 		return
 	}
@@ -304,14 +306,14 @@ func ReenviarCredenciaisAdmin(c *gin.Context) {
 	}
 
 	var (
-		nome, email, role string
-		desde             sql.NullTime
-		pendente          bool
+		nome, email string
+		desde       sql.NullTime
+		pendente    bool
 	)
 	err = apoio.GetDbClient(c).DB().QueryRow(`
-		SELECT nome, email, role, sessoes_validas_desde, COALESCE(deve_alterar_senha, FALSE)
+		SELECT nome, email, sessoes_validas_desde, COALESCE(deve_alterar_senha, FALSE)
 		  FROM projection_admins`+db.JoinCredenciaisAdmin("projection_admins.id")+` WHERE id::text = $1`, alvoID.String(),
-	).Scan(&nome, &email, &role, &desde, &pendente)
+	).Scan(&nome, &email, &desde, &pendente)
 	if err == sql.ErrNoRows {
 		utils.RespondWithNotFoundError(c, "administrador")
 		return
@@ -331,7 +333,7 @@ func ReenviarCredenciaisAdmin(c *gin.Context) {
 		return
 	}
 
-	senha, hash, err := novaSenhaTemporariaComHash()
+	_, hash, err := novaSenhaTemporariaComHash()
 	if err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
@@ -358,10 +360,12 @@ func ReenviarCredenciaisAdmin(c *gin.Context) {
 	}
 
 	log.Printf("[credenciais] reenvio solicitado por admin para administrador %s", alvoID)
-	credenciais := apoio.ResultadoCredenciais{Canal: "email", Enviada: true}
-	if err := apoio.GetEmailService(c).SendAdminWelcomeEmail(email, nome, senha, role); err != nil {
-		log.Printf("[credenciais] e-mail de credenciais NÃO enviado ao administrador %s: %v", alvoID, err)
-		credenciais = apoio.ResultadoCredenciais{Canal: "email", Motivo: apoio.MotivoFalhaEnvio}
+	conta := apoio.ContaAAtivar{Tipo: aggregates.CredContaAdmin, ID: alvoID, Email: email, Nome: nome, Identificador: email}
+	credenciais := apoio.ResultadoCredenciais{Canal: "email", Motivo: apoio.MotivoFalhaEnvio}
+	if chave, err := apoio.PrepararAtivacao(c, audit, conta); err != nil {
+		log.Printf("[credenciais] link de ativação NÃO criado para o administrador %s: %v", alvoID, err)
+	} else {
+		credenciais = apoio.EntregarAtivacao(c, conta, chave, true)
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "credenciais redefinidas", "credenciais": credenciais})
 }

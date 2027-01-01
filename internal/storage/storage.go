@@ -152,7 +152,7 @@ func NewLocalProvider() StorageProvider {
 // STORAGE_PROVIDER=local, explícito. Nenhuma outra variável — em especial
 // ENV — jamais ativa o fallback local, mesmo que ENV=test (usado, para um
 // propósito completamente diferente, para selecionar o ambiente de sandbox
-// da AppyPay em internal/finance/appypay.go). Antes desta correção,
+// da AppyPay em internal/handlers/finance/appypay.go). Antes desta correção,
 // ENV=test sozinho já bastava para ativar o fallback local quando
 // STORAGE_PROVIDER não estava definido — e, num bug ainda pior, mesmo
 // quando STORAGE_PROVIDER=mega estava definido explicitamente com

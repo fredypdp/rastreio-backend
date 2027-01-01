@@ -55,43 +55,29 @@ func TestSendPasswordResetLinkEmailSemBrevoFalhaFechado(t *testing.T) {
 	}
 }
 
-func TestSendAdminWelcomeEmailSemBrevoNaoLogaSenha(t *testing.T) {
+func TestLinkDeAtivacaoSemBrevoFalhaFechadoSemLogarALink(t *testing.T) {
 	semBrevo(t)
 	buf := capturarLog(t)
-	err := NewEmailService(nil).SendAdminWelcomeEmail("ana@example.com", "Ana", "Ab3dEf7h", "adm")
+	err := NewEmailService(nil).EnviarLinkDeAtivacao("ana@example.com", "Ana", "AB123456", "chave-secreta-de-teste", false)
 	if !errors.Is(err, ErrEmailNaoConfigurado) {
 		t.Fatalf("quer ErrEmailNaoConfigurado (o chamador não pode afirmar que enviou), obteve %v", err)
 	}
-	if strings.Contains(buf.String(), "Ab3dEf7h") {
-		t.Fatalf("a senha temporária foi escrita no log: %s", buf.String())
-	}
-	if !strings.Contains(buf.String(), "NÃO enviadas") {
-		t.Fatalf("o log deveria registar apenas que as credenciais não foram enviadas: %s", buf.String())
+	if strings.Contains(buf.String(), "chave-secreta-de-teste") {
+		t.Fatalf("a chave foi escrita no log: %s", buf.String())
 	}
 }
 
-func TestSendAdminWelcomeEmailLogDevSoForaDeProducao(t *testing.T) {
+func TestLogAtivacaoDevSoForaDeProducao(t *testing.T) {
 	semBrevo(t)
 	t.Setenv("CREDENCIAIS_LOG_DEV", "true")
-
-	// Desenvolvimento + flag explícita: a única exceção, credenciais no log.
 	buf := capturarLog(t)
-	if err := NewEmailService(nil).SendAdminWelcomeEmail("ana@example.com", "Ana", "Ab3dEf7h", "adm"); err != nil {
-		t.Fatalf("em desenvolvimento com a flag, esperava nil: %v", err)
+	if !LogAtivacaoDev("AB123456", "http://localhost/ativar-conta#abc") || !strings.Contains(buf.String(), "#abc") {
+		t.Fatalf("em desenvolvimento com a flag o link vai ao log: %s", buf.String())
 	}
-	if !strings.Contains(buf.String(), "Ab3dEf7h") {
-		t.Fatalf("com a flag em desenvolvimento a senha deveria ir ao log: %s", buf.String())
-	}
-
-	// Produção: a flag é ignorada — erro e nenhum segredo no log.
 	t.Setenv("ENV", "production")
 	buf2 := capturarLog(t)
-	err := NewEmailService(nil).SendAdminWelcomeEmail("ana@example.com", "Ana", "Zz9yXw8v", "adm")
-	if !errors.Is(err, ErrEmailNaoConfigurado) {
-		t.Fatalf("em produção quer ErrEmailNaoConfigurado, obteve %v", err)
-	}
-	if strings.Contains(buf2.String(), "Zz9yXw8v") {
-		t.Fatalf("em produção a senha NUNCA pode ir ao log: %s", buf2.String())
+	if LogAtivacaoDev("AB123456", "http://localhost/ativar-conta#xyz") || buf2.Len() != 0 {
+		t.Fatalf("em produção o link NUNCA vai ao log: %s", buf2.String())
 	}
 }
 
@@ -104,7 +90,7 @@ func TestEnviosRejeitamEmailVazio(t *testing.T) {
 	if err := svc.SendPasswordResetLinkEmail(uuid.New(), "admin", "", "A"); err == nil {
 		t.Error("recuperação com e-mail vazio deveria falhar")
 	}
-	if err := svc.SendAdminWelcomeEmail("", "A", "x", "adm"); err == nil {
-		t.Error("boas-vindas com e-mail vazio deveria falhar")
+	if err := svc.EnviarLinkDeAtivacao("", "A", "AB123456", "x", false); err == nil {
+		t.Error("ativação com e-mail vazio deveria falhar")
 	}
 }

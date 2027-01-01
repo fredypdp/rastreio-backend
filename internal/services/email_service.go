@@ -204,38 +204,6 @@ func (s *EmailService) SendPasswordResetLinkEmail(userID uuid.UUID, userType, em
 	return nil
 }
 
-// SendAdminWelcomeEmail envia ao admin criado por outro admin as credenciais
-// temporárias, via Brevo. É o único canal pelo qual a senha chega ao admin: a
-// resposta HTTP da criação nunca a inclui.
-//
-// Falha de forma explícita se o Brevo não estiver configurado
-// (ErrEmailNaoConfigurado): RegisterAdmin trata o erro com o aviso
-// "email_nao_enviado". Única exceção, só para testes locais:
-// CREDENCIAIS_LOG_DEV=true com ENV != production escreve as credenciais no log.
-func (s *EmailService) SendAdminWelcomeEmail(email, nome, senhaTemporaria, role string) error {
-	if email == "" {
-		return fmt.Errorf("email vazio")
-	}
-	cfg, ok := loadBrevoConfig()
-	if !ok {
-		if LogCredenciaisDev(email, senhaTemporaria) {
-			return nil
-		}
-		log.Printf("[EMAIL-BREVO] ⚠️  Brevo não configurado — credenciais NÃO enviadas ao admin %s (%s): canal indisponível", email, role)
-		return ErrEmailNaoConfigurado
-	}
-
-	loginURL := fmt.Sprintf("%s/login", s.frontendURL)
-	subject := "Bem-vindo ao Spuri - Acesso de Administrador"
-	htmlBody := renderAdminWelcomeEmailHTML(nome, email, role, senhaTemporaria, loginURL, s.frontendURL)
-	textBody := renderAdminWelcomeEmailText(nome, email, role, senhaTemporaria, loginURL)
-
-	if err := sendBrevoEmail(cfg, email, nome, subject, textBody, htmlBody); err != nil {
-		return fmt.Errorf("brevo: %w", err)
-	}
-	return nil
-}
-
 // AcademiaCadastradaInfo agrupa os dados (não sensíveis) da academia recém
 // autocadastrada usados no email de aviso enviado aos administradores com
 // permissão de ativação. Nenhum campo aqui inclui dados de acesso (senha,

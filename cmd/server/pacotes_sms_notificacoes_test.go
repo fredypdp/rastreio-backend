@@ -20,7 +20,7 @@ import (
 
 	"spuri/internal/db"
 	"spuri/internal/domain/aggregates"
-	"spuri/internal/finance"
+	"spuri/internal/handlers/finance"
 	"spuri/internal/modulos"
 	"spuri/internal/notificacoes"
 )

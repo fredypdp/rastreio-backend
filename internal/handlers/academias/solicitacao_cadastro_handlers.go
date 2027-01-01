@@ -361,7 +361,7 @@ func AprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 	if senhaPropria {
 		hash = []byte(hashEscolhido.String)
 	} else {
-		if senhaTemporaria, err = services.GenerateTempPassword(); err != nil {
+		if senhaTemporaria, err = services.GerarSenhaInacessivel(); err != nil {
 			utils.RespondWithInternalError(c, err)
 			return
 		}
@@ -440,7 +440,9 @@ func AprovarSolicitacaoCadastroAcademia(c *gin.Context) {
 	// por e-mail (a falha não desfaz a aprovação: reenvio pelo FPP).
 	var credenciais any
 	if !senhaPropria {
-		credenciais = apoio.EnviarCredenciaisEmail(c, s.Email, s.Nome, codigoAcademia, senhaTemporaria)
+		credenciais = apoio.EnviarAtivacaoEmail(c, audit, apoio.ContaAAtivar{
+			Tipo: aggregates.CredContaAcademia, ID: academia.ID, Email: s.Email, Nome: s.Nome, Identificador: codigoAcademia,
+		}, false)
 	}
 	enviarEmailSolicitacao(c, s.Email, s.Nome, func(svc *services.EmailService) error {
 		return svc.EnviarSolicitacaoCadastroAprovada(s.Email, s.Nome, codigoAcademia, senhaPropria)

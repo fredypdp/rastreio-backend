@@ -13,8 +13,8 @@ import (
 	"spuri/internal/cadastros"
 	"spuri/internal/db"
 	"spuri/internal/domain/aggregates"
-	"spuri/internal/finance"
 	"spuri/internal/handlers/apoio"
+	"spuri/internal/handlers/finance"
 	"spuri/internal/middleware"
 	"spuri/internal/utils"
 )
@@ -236,19 +236,19 @@ func IniciarPagamentoTaxaInscricaoServicoExtra(c *gin.Context) {
 		return
 	}
 	in.SolicitacaoID = sid
-	out, e := apoio.FinanceiroService.IniciarPagamentoTaxaInscricaoServicoExtra(c.Request.Context(), in, c.ClientIP())
+	out, e := finance.FinanceiroService.IniciarPagamentoTaxaInscricaoServicoExtra(c.Request.Context(), in, c.ClientIP())
 	if e != nil {
-		apoio.FinanceError(c, e)
+		finance.FinanceError(c, e)
 		return
 	}
 	if strings.EqualFold(out.Charge.Status, "success") {
-		codigo, tipo, mes, ano, err := apoio.FinanceiroService.DadosServicoExtraDaCobranca(c.Request.Context(), out.Charge.ID.String())
+		codigo, tipo, mes, ano, err := finance.FinanceiroService.DadosServicoExtraDaCobranca(c.Request.Context(), out.Charge.ID.String())
 		if err == nil && codigo != "" {
 			switch tipo {
 			case "taxa_inscricao":
 				_ = apoio.EfetivarVinculoServicoExtraPago(c, codigo)
 			case "mensalidade", "preco_unico":
-				_ = apoio.FinanceiroService.ConfirmarLancamentoServicoExtraPago(c.Request.Context(), codigo, tipo, ano, mes, id.String(), typ, c.ClientIP())
+				_ = finance.FinanceiroService.ConfirmarLancamentoServicoExtraPago(c.Request.Context(), codigo, tipo, ano, mes, id.String(), typ, c.ClientIP())
 			}
 		}
 	}
@@ -263,7 +263,7 @@ func cancelarSolicitacaoServicoExtra(c *gin.Context, s *aggregates.SolicitacaoSe
 		// estornar no financeiro antes de cancelar.
 		e = s.CancelarAntesDaVinculacao(motivo, por)
 	} else if s.Status == aggregates.StatusInscricaoAprovadaPendentePagamentoTaxa {
-		e = apoio.FinanceiroService.CancelarCobrancaTaxaInscricaoServicoAberta(c.Request.Context(), s.GetID().String(), motivo, actor, por, c.ClientIP())
+		e = finance.FinanceiroService.CancelarCobrancaTaxaInscricaoServicoAberta(c.Request.Context(), s.GetID().String(), motivo, actor, por, c.ClientIP())
 		if e == nil {
 			e = s.CancelarAntesDaVinculacao(motivo, por)
 		}
@@ -429,7 +429,7 @@ func ListarMinhasInscricoesServicoExtra(c *gin.Context) {
 		if s, ok := apoio.LoadSolicitacaoServicoExtra(c, sid); ok {
 			// Os métodos da taxa de inscrição que o estudante pode usar
 			// dependem do provedor ativo da academia (Tarefa 121).
-			out = append(out, apoio.SolicitacaoServicoExtraParaPagador(c.Request.Context(), disps, s, apoio.SolicitacaoServicoExtraToJSON(s)))
+			out = append(out, finance.SolicitacaoServicoExtraParaPagador(c.Request.Context(), disps, s, apoio.SolicitacaoServicoExtraToJSON(s)))
 		}
 	}
 	c.JSON(200, gin.H{"inscricoes": out, "total": len(out)})
@@ -454,7 +454,7 @@ func pendenciasServicoExtra(c *gin.Context, s *aggregates.SolicitacaoServicoExtr
 	if s.Status == aggregates.StatusInscricaoCancelada {
 		fim = s.UpdatedAt
 	}
-	out, err := apoio.FinanceiroService.PendenciasServicoExtra(c.Request.Context(), s.GetID().String(), serv.Meses, serv.Preco, s.VinculadaEm, fim)
+	out, err := finance.FinanceiroService.PendenciasServicoExtra(c.Request.Context(), s.GetID().String(), serv.Meses, serv.Preco, s.VinculadaEm, fim)
 	if err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
@@ -545,9 +545,9 @@ func IniciarPagamentoServicoExtraObrigacao(c *gin.Context) {
 		utils.RespondWithConflictError(c, "este mês não é cobrado neste serviço para esta inscrição")
 		return
 	}
-	out, err := apoio.FinanceiroService.IniciarPagamentoServicoExtraObrigacao(c.Request.Context(), in, serv.CodigoAcademia, serv.Preco, serv.Metodos, c.ClientIP())
+	out, err := finance.FinanceiroService.IniciarPagamentoServicoExtraObrigacao(c.Request.Context(), in, serv.CodigoAcademia, serv.Preco, serv.Metodos, c.ClientIP())
 	if err != nil {
-		apoio.FinanceError(c, err)
+		finance.FinanceError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, out)
@@ -583,12 +583,12 @@ func alterarObrigacaoServicoExtra(c *gin.Context, reativar bool) {
 		return
 	}
 	if reativar {
-		err = apoio.FinanceiroService.ReativarObrigacaoServicoExtra(c.Request.Context(), in.SolicitacaoID, in.TipoLancamento, in.Ano, in.Mes, in.Motivo, actor.String(), "academia", c.ClientIP())
+		err = finance.FinanceiroService.ReativarObrigacaoServicoExtra(c.Request.Context(), in.SolicitacaoID, in.TipoLancamento, in.Ano, in.Mes, in.Motivo, actor.String(), "academia", c.ClientIP())
 	} else {
-		err = apoio.FinanceiroService.AnularObrigacaoServicoExtra(c.Request.Context(), in.SolicitacaoID, in.TipoLancamento, in.Ano, in.Mes, in.Motivo, actor.String(), "academia", c.ClientIP())
+		err = finance.FinanceiroService.AnularObrigacaoServicoExtra(c.Request.Context(), in.SolicitacaoID, in.TipoLancamento, in.Ano, in.Mes, in.Motivo, actor.String(), "academia", c.ClientIP())
 	}
 	if err != nil {
-		apoio.FinanceError(c, err)
+		finance.FinanceError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
@@ -643,9 +643,9 @@ func RegistrarPagamentoExternoServicoExtra(c *gin.Context) {
 	if id, tipo, okAtor := middleware.GetAtor(c); okAtor {
 		in.AtorReal = finance.AtorManual{ID: id.String(), Tipo: tipo}
 	}
-	out, err := apoio.FinanceiroService.RegistrarPagamentoExternoServicoExtra(c.Request.Context(), in, codigo, s.CodigoEstudante, serv.Preco, actor.String(), "academia", c.ClientIP())
+	out, err := finance.FinanceiroService.RegistrarPagamentoExternoServicoExtra(c.Request.Context(), in, codigo, s.CodigoEstudante, serv.Preco, actor.String(), "academia", c.ClientIP())
 	if err != nil {
-		apoio.FinanceError(c, err)
+		finance.FinanceError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, out)

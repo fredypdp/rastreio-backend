@@ -9,8 +9,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"spuri/internal/finance"
 	"spuri/internal/handlers/apoio"
+	"spuri/internal/handlers/finance"
 	"spuri/internal/middleware"
 	"spuri/internal/modulos"
 	"spuri/internal/services"
@@ -68,7 +68,7 @@ func ListarPedidosPagamentoManual(c *gin.Context) {
 		return
 	}
 	limite, _ := strconv.Atoi(c.Query("limite"))
-	vs, err := svc.ListarPedidosParaFPP(c.Request.Context(), apoio.FinanceiroService, c.Query("codigo_academia"), limite)
+	vs, err := svc.ListarPedidosParaFPP(c.Request.Context(), finance.FinanceiroService, c.Query("codigo_academia"), limite)
 	if err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
@@ -114,7 +114,7 @@ func SolicitarPagamentoManual(c *gin.Context) {
 			utils.RespondWithValidationError(c, fmt.Errorf("pedido_id inválido"))
 			return
 		}
-		pv, err = svc.PrepararMarcacaoDeCobranca(ctx, apoio.FinanceiroService, pid, req.DadosPagamentoManual)
+		pv, err = svc.PrepararMarcacaoDeCobranca(ctx, finance.FinanceiroService, pid, req.DadosPagamentoManual)
 	case modulos.TipoManualAtribuicao:
 		limite := 0
 		if req.Limite != nil {
@@ -188,7 +188,7 @@ func ConfirmarPagamentoManual(c *gin.Context) {
 		return
 	}
 	// Uma solicitação já concluída devolve o resultado sem pedir o código outra vez.
-	if res, e := svc.ConfirmarPagamentoManualConcluido(ctx, apoio.FinanceiroService, adminID, id); e == nil && res != nil {
+	if res, e := svc.ConfirmarPagamentoManualConcluido(ctx, finance.FinanceiroService, adminID, id); e == nil && res != nil {
 		c.JSON(http.StatusOK, gin.H{"message": "pagamento já registado", "data": res})
 		return
 	}
@@ -196,7 +196,7 @@ func ConfirmarPagamentoManual(c *gin.Context) {
 		apoio.ResponderErroDoisFatores(c, err, http.StatusBadRequest)
 		return
 	}
-	res, err := svc.ConfirmarPagamentoManual(ctx, apoio.FinanceiroService, apoio.AuditoriaDaRequisicao(c, adminID, "admin"), adminID, id, c.ClientIP())
+	res, err := svc.ConfirmarPagamentoManual(ctx, finance.FinanceiroService, apoio.AuditoriaDaRequisicao(c, adminID, "admin"), adminID, id, c.ClientIP())
 	if responderErroPagamentoManual(c, err) {
 		return
 	}

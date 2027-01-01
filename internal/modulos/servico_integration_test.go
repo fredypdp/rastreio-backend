@@ -1,9 +1,10 @@
-package modulos
+package modulos_test
 
 import (
 	"context"
 	"encoding/json"
 	"os"
+	. "spuri/internal/modulos"
 	"strings"
 	"sync"
 	"sync/atomic"

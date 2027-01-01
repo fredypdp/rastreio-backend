@@ -13,7 +13,6 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"spuri/internal/db"
-	"spuri/internal/finance"
 )
 
 // Pagamento manual de cobranças do Spuri (Parte 11). O administrador FPP marca
@@ -99,7 +98,7 @@ type PreviaManual struct {
 	academiaID uuid.UUID
 	cotacao    []byte
 	inicio     *time.Time
-	dados      finance.DadosPagamentoManual
+	dados      DadosPagamentoManual
 }
 
 // EntradaAtribuicao é o pedido de atribuição manual de um módulo.
@@ -122,7 +121,7 @@ func (s *Servico) pedidoGlobal(ctx context.Context, id uuid.UUID) (*Pedido, erro
 
 // PrepararMarcacaoDeCobranca valida a marcação manual da cobrança de um pedido
 // existente e devolve a prévia. Não grava nada.
-func (s *Servico) PrepararMarcacaoDeCobranca(ctx context.Context, fin Financeiro, pedidoID uuid.UUID, d finance.DadosPagamentoManual) (*PreviaManual, error) {
+func (s *Servico) PrepararMarcacaoDeCobranca(ctx context.Context, fin Financeiro, pedidoID uuid.UUID, d DadosPagamentoManual) (*PreviaManual, error) {
 	if err := d.Normalizar(s.agora()); err != nil {
 		return nil, err
 	}
@@ -151,7 +150,7 @@ func (s *Servico) PrepararMarcacaoDeCobranca(ctx context.Context, fin Financeiro
 
 // PrepararAtribuicao valida a atribuição manual de um módulo e congela a
 // cotação. Não grava nada.
-func (s *Servico) PrepararAtribuicao(ctx context.Context, in EntradaAtribuicao, d finance.DadosPagamentoManual) (*PreviaManual, error) {
+func (s *Servico) PrepararAtribuicao(ctx context.Context, in EntradaAtribuicao, d DadosPagamentoManual) (*PreviaManual, error) {
 	in.CodigoAcademia = strings.TrimSpace(in.CodigoAcademia)
 	if err := d.Normalizar(s.agora()); err != nil {
 		return nil, err
@@ -353,11 +352,11 @@ func (s *Servico) ConfirmarPagamentoManual(ctx context.Context, fin Financeiro, 
 		if s.agora().After(sol.ExpiraEm) {
 			return ErrSolicitacaoManualExpirada
 		}
-		var d finance.DadosPagamentoManual
+		var d DadosPagamentoManual
 		if e = json.Unmarshal(sol.Dados, &d); e != nil {
 			return e
 		}
-		d.AtorReal = finance.AtorManual{ID: adminID.String(), Tipo: "admin"}
+		d.AtorReal = AtorManual{ID: adminID.String(), Tipo: "admin"}
 		var cobrancaID uuid.UUID
 		switch sol.Tipo {
 		case TipoManualCobranca:
@@ -414,7 +413,7 @@ func (s *Servico) visaoDoPedidoManual(ctx context.Context, fin Financeiro, id uu
 // executarMarcacao marca a cobrança do pedido e aplica os efeitos. O segundo
 // retorno é uma falha de negócio (a solicitação não conclui); o terceiro, um
 // erro técnico.
-func (s *Servico) executarMarcacao(ctx context.Context, fin Financeiro, sol SolicitacaoManual, d finance.DadosPagamentoManual, adminID uuid.UUID, ip string) (uuid.UUID, error, error) {
+func (s *Servico) executarMarcacao(ctx context.Context, fin Financeiro, sol SolicitacaoManual, d DadosPagamentoManual, adminID uuid.UUID, ip string) (uuid.UUID, error, error) {
 	if !sol.CobrancaID.Valid {
 		return uuid.Nil, nil, ErrPedidoNaoMarcavel
 	}
@@ -428,7 +427,7 @@ func (s *Servico) executarMarcacao(ctx context.Context, fin Financeiro, sol Soli
 	}
 	_, _, merr := fin.MarcarCobrancaDeModuloPagaManualmente(ctx, cobrancaID, d, adminID.String(), "admin", ip)
 	if merr != nil {
-		if errors.Is(merr, finance.ErrPagamentoExistente) {
+		if errors.Is(merr, ErrPagamentoExistente) {
 			// Já paga dentro do sistema: garante os efeitos e informa o FPP.
 			_, _, _ = s.AplicarPagamento(ctx, fin, cobrancaID, ip)
 		}
@@ -442,7 +441,7 @@ func (s *Servico) executarMarcacao(ctx context.Context, fin Financeiro, sol Soli
 
 // executarAtribuicao cria o pedido (uma única vez) e a cobrança já paga, e
 // ativa o módulo pelo gancho de pagamento.
-func (s *Servico) executarAtribuicao(ctx context.Context, fin Financeiro, audit db.AuditContext, sol SolicitacaoManual, d finance.DadosPagamentoManual, adminID uuid.UUID, ip string) (uuid.UUID, error, error) {
+func (s *Servico) executarAtribuicao(ctx context.Context, fin Financeiro, audit db.AuditContext, sol SolicitacaoManual, d DadosPagamentoManual, adminID uuid.UUID, ip string) (uuid.UUID, error, error) {
 	cobrancaID := uuid.NewSHA1(nsAtivacao, []byte("pagamento-manual|"+sol.ID.String()))
 	var negocio error
 	err := s.comTravas(ctx, []string{chaveAssinatura(sol.CodigoAcademia), "pedido|" + sol.CodigoAcademia + "|" + PedidoContratacao + "|" + sol.Modulo.String}, func() error {
@@ -500,7 +499,7 @@ func (s *Servico) executarAtribuicao(ctx context.Context, fin Financeiro, audit 
 	if m, ok := BuscarModulo(sol.Modulo.String); ok {
 		desc = "Spuri - " + m.Nome + " (atribuição manual)"
 	}
-	if _, err = fin.RegistrarCobrancaManualDeModulo(ctx, finance.CobrancaManualModuloInput{ID: cobrancaID, CodigoAcademia: sol.CodigoAcademia,
+	if _, err = fin.RegistrarCobrancaManualDeModulo(ctx, CobrancaManualModuloInput{ID: cobrancaID, CodigoAcademia: sol.CodigoAcademia,
 		PedidoID: sol.PedidoID, Valor: sol.Valor, Descricao: desc}, d, adminID.String(), "admin", ip); err != nil {
 		return uuid.Nil, nil, err
 	}

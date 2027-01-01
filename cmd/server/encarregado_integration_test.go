@@ -11,8 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"spuri/internal/finance"
-	"spuri/internal/handlers/apoio"
+	"spuri/internal/handlers/finance"
 	"spuri/internal/services"
 )
 
@@ -470,14 +469,14 @@ func mustUUID(t *testing.T, s string) uuid.UUID {
 // como "fora do perfil"); o que a rota responder daí em diante é o que o
 // serviço financeiro responderia ao próprio estudante, porque o handler recebe
 // user_type=estudante e user_id=<educando>. A lógica de pagamento (provedor,
-// valor, reserva de dívida, substituição) está provada em internal/finance.
+// valor, reserva de dívida, substituição) está provada em internal/handlers/finance.
 func TestEncarregado06PagaMensalidadeEmNomeDoEducandoNaFaseDeAcao(t *testing.T) {
 	fx := setupTurmaVinculoIntegration(t)
 	// main() liga o serviço financeiro; setupRouter() não. Liga-se aqui, para a
 	// rota correr de verdade, e restaura-se no fim.
-	anterior := apoio.FinanceiroService
-	apoio.FinanceiroService = finance.NewService(fx.client)
-	t.Cleanup(func() { apoio.FinanceiroService = anterior })
+	anterior := finance.FinanceiroService
+	finance.FinanceiroService = finance.NewService(fx.client)
+	t.Cleanup(func() { finance.FinanceiroService = anterior })
 	sms := prepararSMS(t, fx, true)
 	resp := cadastrarEscolar(t, fx, "Aluno Que O Encarregado Paga", novoTelefone())
 	estCodigo := codigoEstudante(resp)

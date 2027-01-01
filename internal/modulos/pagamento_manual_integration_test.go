@@ -1,15 +1,16 @@
-package modulos
+package modulos_test
 
 import (
 	"context"
 	"errors"
+	. "spuri/internal/modulos"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	"spuri/internal/db"
-	"spuri/internal/finance"
+	"spuri/internal/handlers/finance"
 )
 
 // Pagamento manual (Parte 11): PostgreSQL e finance.Service reais, provedor
@@ -255,7 +256,7 @@ func TestAtribuicaoManualCriaPedidoCobrancaPagaEAtivaUmaSoVez(t *testing.T) {
 	}
 	// Com período pago em curso: data de início é recusada; renovar soma ao fim.
 	comData := in
-	comData.DataInicio = time.Now().In(luandaTZ).Format("2006-01-02")
+	comData.DataInicio = time.Now().In(LuandaTZ).Format("2006-01-02")
 	if _, err = s.PrepararAtribuicao(ctx, comData, dadosManuais("x")); !errors.Is(err, ErrPeriodoPagoEmCurso) {
 		t.Fatalf("início com período em curso: %v", err)
 	}
@@ -285,7 +286,7 @@ func TestAtribuicaoManualComDataDeInicioEBloqueios(t *testing.T) {
 	ctx := context.Background()
 	id, cod := novaAcademia(t, c, "ativo")
 	admin := uuid.New()
-	hoje := time.Now().In(luandaTZ)
+	hoje := time.Now().In(LuandaTZ)
 	base := EntradaAtribuicao{CodigoAcademia: cod, Modulo: GestaoAcademica, Plano: PlanoAnual, Limite: 500}
 
 	for nome, data := range map[string]string{
@@ -313,7 +314,7 @@ func TestAtribuicaoManualComDataDeInicioEBloqueios(t *testing.T) {
 		t.Fatal(err)
 	}
 	ps := periodosManuais(t, s, cod, GestaoAcademica)
-	esperado, _ := time.ParseInLocation("2006-01-02", in.DataInicio, luandaTZ)
+	esperado, _ := time.ParseInLocation("2006-01-02", in.DataInicio, LuandaTZ)
 	if len(ps) != 1 || !ps[0].Inicio.Equal(esperado) || !ps[0].Fim.Equal(esperado.Add(time.Duration(diasAnual)*24*time.Hour)) {
 		t.Fatalf("início combinado não respeitado: %+v (queria %v)", ps, esperado)
 	}
@@ -375,7 +376,7 @@ func TestAtribuicaoManualRetomadaAposInterrupcaoNaoDuplica(t *testing.T) {
 		t.Fatal(err)
 	}
 	var lida SolicitacaoManual
-	if err = s.dbx().GetContext(ctx, &lida, `SELECT `+colunasSolicitacaoManual+` FROM modulos_pagamentos_manuais WHERE id = $1`, sol.ID); err != nil {
+	if err = s.DBX().GetContext(ctx, &lida, `SELECT `+ColunasSolicitacaoManual+` FROM modulos_pagamentos_manuais WHERE id = $1`, sol.ID); err != nil {
 		t.Fatal(err)
 	}
 	d := dadosManuais("Pago por fora")
@@ -383,7 +384,7 @@ func TestAtribuicaoManualRetomadaAposInterrupcaoNaoDuplica(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ { // a segunda volta simula a retomada depois de uma interrupção
-		if _, negocio, e := s.executarAtribuicao(ctx, fin, auditoriaFPP(admin), lida, d, admin, "127.0.0.1"); e != nil || negocio != nil {
+		if _, negocio, e := s.ExecutarAtribuicao(ctx, fin, auditoriaFPP(admin), lida, d, admin, "127.0.0.1"); e != nil || negocio != nil {
 			t.Fatalf("volta %d: %v %v", i, negocio, e)
 		}
 	}

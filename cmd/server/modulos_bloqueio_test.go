@@ -8,10 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"spuri/internal/handlers/apoio"
 	"spuri/internal/modulos"
 )
 
@@ -260,14 +258,7 @@ func TestModulosCredenciaisDeSecretarioVaoPorEmailSoNaDemonstracao(t *testing.T)
 	comAssinaturasReais(t)
 	fx := setupTurmaVinculoIntegration(t)
 	sms := prepararSMS(t, fx, true)
-	type envio struct{ email, nome, codigo, senha string }
-	var enviados []envio
-	anterior := apoio.EnviarEmailCredenciais
-	apoio.EnviarEmailCredenciais = func(_ *gin.Context, email, nome, ident, senha string) error {
-		enviados = append(enviados, envio{email, nome, ident, senha})
-		return nil
-	}
-	t.Cleanup(func() { apoio.EnviarEmailCredenciais = anterior })
+	enviados := capturarAtivacao(t)
 	if code, resp := statusDe(t, fx, http.MethodPost, "/academia/modulos/demonstracao", fx.token, nil); code != http.StatusCreated {
 		t.Fatalf("demonstração: %d %v", code, resp)
 	}
@@ -289,10 +280,10 @@ func TestModulosCredenciaisDeSecretarioVaoPorEmailSoNaDemonstracao(t *testing.T)
 		t.Fatalf("criação com e-mail: %d %v", code, resp)
 	}
 	cred, _ := dataMap(resp)["credenciais"].(map[string]any)
-	if cred["canal"] != "email" || cred["enviada"] != true || sms.total() != antesSMS || len(enviados) != 1 {
-		t.Fatalf("na demonstração as credenciais vão por e-mail e nenhum SMS sai: %v, SMS=%d, e-mails=%d", cred, sms.total()-antesSMS, len(enviados))
+	if cred["canal"] != "email" || cred["enviada"] != true || sms.total() != antesSMS || len(*enviados) != 1 {
+		t.Fatalf("na demonstração as credenciais vão por e-mail e nenhum SMS sai: %v, SMS=%d, e-mails=%d", cred, sms.total()-antesSMS, len(*enviados))
 	}
-	if enviados[0].email != emailDemo || enviados[0].senha == "" || len(enviados[0].codigo) != 8 {
-		t.Fatalf("e-mail enviado: %+v", enviados[0])
+	if (*enviados)[0].email != emailDemo || (*enviados)[0].chave == "" || len((*enviados)[0].codigo) != 8 {
+		t.Fatalf("e-mail enviado: %+v", (*enviados)[0])
 	}
 }

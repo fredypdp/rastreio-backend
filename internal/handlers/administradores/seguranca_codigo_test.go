@@ -105,12 +105,13 @@ func TestSegurancaPontosDeCriacaoUsamSenhaTemporaria(t *testing.T) {
 		// Parte 5: o destino das credenciais do estudante vem da regra única de contato.
 		"internal/handlers/estudantes/estudante_handlers.go": {"GenerateTempPassword()", "DefinirSenhaTemporaria()", "ResolverContato("},
 		// Parte 4: secretário, professor e encarregado também nascem com senha temporária.
-		"internal/handlers/apoio/conta_pessoa_plano.go":    {"GenerateTempPassword()", "DefinirSenhaTemporaria()"},
-		"internal/handlers/contas/contas_handlers.go":      {"DefinirSenhaTemporaria()"},
-		"internal/handlers/academias/academia_handlers.go": {"GenerateTempPassword()", "DefinirSenhaTemporaria()", "EnviarCredenciaisEmail("},
+		"internal/handlers/apoio/conta_pessoa_plano.go": {"GenerateTempPassword()", "DefinirSenhaTemporaria()"},
+		"internal/handlers/contas/contas_handlers.go":   {"DefinirSenhaTemporaria()"},
+		// Parte 48: quem recebe por e-mail nasce com senha inacessível e define a sua pelo link.
+		"internal/handlers/academias/academia_handlers.go": {"GerarSenhaInacessivel()", "DefinirSenhaTemporaria()", "EnviarAtivacaoEmail("},
 		// Tarefa 149/150: a aprovação de solicitação SEM senha própria (antiga) gera a temporária.
-		"internal/handlers/academias/solicitacao_cadastro_handlers.go": {"GenerateTempPassword()", "DefinirSenhaTemporaria()", "EnviarCredenciaisEmail("},
-		"internal/handlers/administradores/admin_handlers.go":          {"GenerateTempPassword()", "DefinirSenhaTemporaria()"},
+		"internal/handlers/academias/solicitacao_cadastro_handlers.go": {"GerarSenhaInacessivel()", "DefinirSenhaTemporaria()", "EnviarAtivacaoEmail("},
+		"internal/handlers/administradores/admin_handlers.go":          {"GerarSenhaInacessivel()", "DefinirSenhaTemporaria()", "PrepararAtivacao("},
 	}
 	for sufixo, termos := range exigem {
 		src := fonte(t, arquivos, sufixo)
@@ -129,7 +130,7 @@ func TestSegurancaPontosDeCriacaoUsamSenhaTemporaria(t *testing.T) {
 			t.Errorf("SolicitarCadastroAcademia deve conter %q: a senha é escolhida por quem pede e guardada só como hash", obrigatorio)
 		}
 	}
-	for _, proibido := range []string{"GenerateTempPassword", "DefinirSenhaTemporaria", "SaveWithAudit"} {
+	for _, proibido := range []string{"GenerateTempPassword", "GerarSenhaInacessivel", "DefinirSenhaTemporaria", "SaveWithAudit"} {
 		if strings.Contains(fn, proibido) {
 			t.Errorf("SolicitarCadastroAcademia não deve conter %q: o pedido não cria conta nem gera senha temporária", proibido)
 		}

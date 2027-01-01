@@ -1,8 +1,9 @@
-package modulos
+package modulos_test
 
 import (
 	"context"
 	"errors"
+	. "spuri/internal/modulos"
 	"sync"
 	"testing"
 	"time"
@@ -144,7 +145,7 @@ func TestDemonstracaoParte30AtivarEsperaATravaDaDemonstracao(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, chaveTravaDemonstracao(cod)); err != nil {
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, ChaveTravaDemonstracao(cod)); err != nil {
 		t.Fatal(err)
 	}
 	feito := make(chan error, 1)

@@ -13,12 +13,13 @@ const (
 	prefixoHandlers = "spuri/internal/handlers"
 	pacoteApoio     = prefixoHandlers + "/apoio"
 	pacoteTeste     = prefixoHandlers + "/testsupport"
+	pacoteFinance   = prefixoHandlers + "/finance"
 )
 
 // TestPacotesDeModuloNaoSeImportam protege a regra da Parte 2: pacotes de módulo
 // de internal/handlers só importam apoio (e testsupport, nos _test.go); apoio e
-// testsupport não importam módulo nenhum; ninguém importa o pacote handlers
-// (que guarda o HTTP do financeiro enquanto ele não migra).
+// testsupport não importam módulo nenhum. A única exceção é finance, pacote de
+// base (ver handlers/finance/doc.go).
 func TestPacotesDeModuloNaoSeImportam(t *testing.T) {
 	raiz := filepath.Join("..") // internal/handlers
 	ents, err := os.ReadDir(raiz)
@@ -26,7 +27,7 @@ func TestPacotesDeModuloNaoSeImportam(t *testing.T) {
 		t.Fatal(err)
 	}
 	var verificados int
-	pastas := []string{"."} // "." é o pacote handlers (financeiro)
+	var pastas []string
 	for _, e := range ents {
 		if e.IsDir() {
 			pastas = append(pastas, e.Name())
@@ -53,7 +54,11 @@ func TestPacotesDeModuloNaoSeImportam(t *testing.T) {
 				case "testsupport":
 					permitido = caminho == pacoteApoio
 				default:
-					permitido = caminho == pacoteApoio || (ehTeste && caminho == pacoteTeste)
+					// finance é pacote de base (Plano 1, Parte 2): o serviço
+					// financeiro e o seu HTTP são um só pacote, por isso quem usa
+					// o serviço importa o pacote. apoio continua sem o poder
+					// importar (seria um ciclo).
+					permitido = caminho == pacoteApoio || caminho == pacoteFinance || (ehTeste && caminho == pacoteTeste)
 				}
 				if !permitido {
 					t.Errorf("%s importa %s: pacote de módulo só pode importar %s (e %s nos testes)", arq, caminho, pacoteApoio, pacoteTeste)

@@ -18,9 +18,8 @@ import (
 
 	"spuri/internal/db"
 	"spuri/internal/domain/aggregates"
-	"spuri/internal/finance"
-	"spuri/internal/handlers/apoio"
 	"spuri/internal/handlers/assinaturas"
+	"spuri/internal/handlers/finance"
 	"spuri/internal/modulos"
 )
 
@@ -51,7 +50,7 @@ func webhookDePagamento(t *testing.T, fx *turmaVinculoFixture, merchantID string
 		finance.ProvedorAppyPay).Scan(&credencial); err != nil {
 		t.Fatal(err)
 	}
-	segredo, err := apoio.FinanceiroService.WebhookSecret(context.Background(), credencial)
+	segredo, err := finance.FinanceiroService.WebhookSecret(context.Background(), credencial)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,9 +189,9 @@ func TestParte25PagamentoManualDizQuemRegistou(t *testing.T) {
 	fx := setupTurmaVinculoIntegration(t)
 	codigos := &capturaPrecos{}
 	t.Cleanup(assinaturas.SubstituirEnviosParaTestes(codigos, codigos))
-	anterior := apoio.FinanceiroService
-	apoio.FinanceiroService = finance.NewService(fx.client)
-	t.Cleanup(func() { apoio.FinanceiroService = anterior })
+	anterior := finance.FinanceiroService
+	finance.FinanceiroService = finance.NewService(fx.client)
+	t.Cleanup(func() { finance.FinanceiroService = anterior })
 	mail := prepararEmail(t)
 	if err := svcModulos(fx).GarantirPrecosIniciais(context.Background()); err != nil {
 		t.Fatal(err)

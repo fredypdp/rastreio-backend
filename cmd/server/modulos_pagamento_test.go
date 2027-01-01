@@ -11,8 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"spuri/internal/finance"
-	"spuri/internal/handlers/apoio"
+	"spuri/internal/handlers/finance"
 	"spuri/internal/modulos"
 )
 
@@ -60,9 +59,9 @@ func comProvedorDoSpuri(t *testing.T, fx *turmaVinculoFixture) *provedorSimulado
 		"integration-test", "sistema", "127.0.0.1"); err != nil {
 		t.Fatal(err)
 	}
-	anterior := apoio.FinanceiroService
-	apoio.FinanceiroService = svc
-	t.Cleanup(func() { apoio.FinanceiroService = anterior })
+	anterior := finance.FinanceiroService
+	finance.FinanceiroService = svc
+	t.Cleanup(func() { finance.FinanceiroService = anterior })
 	return prov
 }
 

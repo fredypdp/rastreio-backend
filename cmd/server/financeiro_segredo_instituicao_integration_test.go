@@ -6,8 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"spuri/internal/finance"
-	"spuri/internal/handlers/apoio"
+	"spuri/internal/handlers/finance"
 )
 
 // O administrador fpp consulta as credenciais de uma instituição (mascaradas),
@@ -15,9 +14,9 @@ import (
 func TestSegredoDeWebhookDaInstituicaoNaoEMostradoAoFPP(t *testing.T) {
 	t.Setenv("APPYPAY_RESOURCE", "integration-resource")
 	fx := setupTurmaVinculoIntegration(t)
-	anterior := apoio.FinanceiroService
-	apoio.FinanceiroService = finance.NewService(fx.client)
-	t.Cleanup(func() { apoio.FinanceiroService = anterior })
+	anterior := finance.FinanceiroService
+	finance.FinanceiroService = finance.NewService(fx.client)
+	t.Cleanup(func() { finance.FinanceiroService = anterior })
 	raiz := criarAdminCriador(t, fx)
 	fppID, _ := criarAdminParaTeste(t, fx, raiz, "fpp", "SenhaFpp#12345")
 	fpp := tokenDe(t, fppID, "admin")

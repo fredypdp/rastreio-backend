@@ -1,8 +1,9 @@
-package modulos
+package modulos_test
 
 import (
 	"context"
 	"errors"
+	. "spuri/internal/modulos"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -11,7 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"spuri/internal/finance"
+	"spuri/internal/handlers/finance"
 )
 
 // ativarGestao dá à academia um período pago de Gestão Acadêmica.
@@ -25,7 +26,7 @@ func ativarGestao(t *testing.T, s *Servico, codigo, plano string, limite int) *R
 func ativarPago(t *testing.T, s *Servico, codigo, modulo, plano string, limite int) *ResultadoAtivacao {
 	t.Helper()
 	ctx := context.Background()
-	pr, err := s.precosParaCotar(ctx)
+	pr, err := s.PrecosParaCotar(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +64,7 @@ func limitesDe(t *testing.T, s *Servico, codigo, modulo string) []int {
 	}
 	out := []int{}
 	// A cobertura no fim do período: conta os acréscimos com data de início.
-	for _, p := range doModulo(ps, modulo) {
+	for _, p := range DoModulo(ps, modulo) {
 		out = append(out, p.LimiteEm(p.Fim.Add(-time.Second)))
 	}
 	return out

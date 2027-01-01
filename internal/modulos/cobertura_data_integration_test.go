@@ -1,8 +1,9 @@
-package modulos
+package modulos_test
 
 import (
 	"context"
 	"errors"
+	. "spuri/internal/modulos"
 	"testing"
 	"time"
 
@@ -22,8 +23,8 @@ func coberturaHoje(t *testing.T, s *Servico, codigo, modulo string) []int {
 		t.Fatal(err)
 	}
 	out := []int{}
-	for _, p := range doModulo(ps, modulo) {
-		out = append(out, p.LimiteEm(maisTarde(s.Agora(), p.Inicio)))
+	for _, p := range DoModulo(ps, modulo) {
+		out = append(out, p.LimiteEm(MaisTarde(s.Agora(), p.Inicio)))
 	}
 	return out
 }
@@ -168,7 +169,7 @@ func TestParte41CoberturaComDataDeInicio(t *testing.T) {
 	}
 	confere("depois do pagamento")
 	// A reconstrução a partir do ledger repõe os intervalos.
-	if err := s.proj.Rebuild(); err != nil {
+	if err := s.Proj().Rebuild(); err != nil {
 		t.Fatal(err)
 	}
 	confere("depois do replay")

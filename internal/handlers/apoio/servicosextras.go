@@ -13,7 +13,6 @@ import (
 	"spuri/internal/cadastros"
 	"spuri/internal/db"
 	"spuri/internal/domain/aggregates"
-	"spuri/internal/finance"
 	"spuri/internal/middleware"
 	"spuri/internal/projections"
 	"spuri/internal/utils"
@@ -187,35 +186,16 @@ func AtividadeJSON(a *cadastros.Atividade) gin.H {
 	}
 }
 
-// metodosParaPagador filtra os métodos pelo provedor ativo da academia e
-// devolve os avisos quando nenhum sobra (Tarefa 121).
-func metodosParaPagador(disp finance.PagamentoDisponivel, res cadastros.ServicoResolvido, h gin.H) {
-	if !res.Gratuito {
-		m := disp.Filtrar(res.Metodos)
-		h["metodos_pagamento"] = m
-		if av := disp.Aviso(res.Metodos, m); av != nil {
-			h["metodos_pagamento_aviso"] = av
-		}
-	} else {
-		h["metodos_pagamento"] = []string{}
-	}
-	if res.Taxa.Valor > 0 {
-		mt := disp.Filtrar(res.Taxa.Metodos)
-		h["metodos_pagamento_taxa_inscricao"] = mt
-		if av := disp.Aviso(res.Taxa.Metodos, mt); av != nil {
-			h["metodos_pagamento_taxa_inscricao_aviso"] = av
-		}
-	} else {
-		h["metodos_pagamento_taxa_inscricao"] = []string{}
-	}
-}
+// AjusteDeMetodos aplica ao item do catálogo (h) os métodos que o pagador pode
+// usar. A regra é do financeiro, que este pacote não importa (ver
+// handlers/finance/doc.go): quem chama passa-a.
+type AjusteDeMetodos func(res cadastros.ServicoResolvido, h gin.H)
 
 // CatalogoParaPagador monta o que o pagador (estudante) vê: só o que está
 // ativo e configurado, e (se est != nil) só o que o estudante pode pedir.
-func CatalogoParaPagador(c *gin.Context, codigo string, est *projections.EstudanteDTO) (gin.H, int, error) {
+func CatalogoParaPagador(c *gin.Context, codigo string, est *projections.EstudanteDTO, ajustar AjusteDeMetodos) (gin.H, int, error) {
 	repo := GetServicosRepo(c)
 	ctx := c.Request.Context()
-	disp := FinanceiroService.PagamentoDisponivel(ctx, codigo)
 	var transporte any
 	total := 0
 
@@ -249,7 +229,7 @@ func CatalogoParaPagador(c *gin.Context, codigo string, est *projections.Estudan
 				"id": t.ID, "tipo": cadastros.TipoServicoTransporte, "nome": "Transporte", "rotas": rotas,
 				"tem_taxa_inscricao": t.Taxa.Valor > 0, "valor_taxa_inscricao": t.Taxa.Valor,
 			}
-			metodosParaPagador(disp, base, h)
+			ajustar(base, h)
 			transporte = h
 			total++
 		}
@@ -270,7 +250,7 @@ func CatalogoParaPagador(c *gin.Context, codigo string, est *projections.Estudan
 			"gratuito": a.Gratuito, "preco": a.Preco, "meses": mesesJSON(a.PrazoMeses), "horarios": horariosJSON(a.Horarios),
 			"tem_taxa_inscricao": a.Taxa.Valor > 0, "valor_taxa_inscricao": a.Taxa.Valor,
 		}
-		metodosParaPagador(disp, res, h)
+		ajustar(res, h)
 		lista = append(lista, h)
 		total++
 	}
@@ -299,43 +279,6 @@ func ListarServicosExtrasAcademia(c *gin.Context) {
 		lista = append(lista, AtividadeJSON(a))
 	}
 	c.JSON(http.StatusOK, gin.H{"transporte": TransporteJSON(t, persistido), "atividades": lista, "total_atividades": len(lista)})
-}
-
-// ListarServicosExtrasPublico: catálogo público da academia (sem estudante, sem
-// filtro de elegibilidade), só o que está ativo e configurado.
-func ListarServicosExtrasPublico(c *gin.Context) {
-	out, _, err := CatalogoParaPagador(c, c.Param("codigo_academia"), nil)
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, out)
-}
-
-// ListarServicosExtrasCatalogoEstudante: o catálogo do estudante autenticado,
-// já filtrado pela elegibilidade (ano/curso atual).
-func ListarServicosExtrasCatalogoEstudante(c *gin.Context) {
-	uid, _ := middleware.GetUserID(c)
-	est, e := GetEstudanteProjection(c).GetByID(uid)
-	if e != nil || est == nil {
-		utils.RespondWithForbiddenError(c, "estudante não encontrado")
-		return
-	}
-	// SEC-15 / D10: estudante desvinculado (inativo) ou deletado não vê catálogo
-	if !estudanteVinculado(est.Status) {
-		c.JSON(http.StatusOK, gin.H{"transporte": nil, "atividades": []any{}, "total": 0})
-		return
-	}
-	if est.CodigoAcademia == nil {
-		utils.RespondWithForbiddenError(c, "estudante não está vinculado a uma instituição")
-		return
-	}
-	out, _, err := CatalogoParaPagador(c, *est.CodigoAcademia, est)
-	if err != nil {
-		utils.RespondWithInternalError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, out)
 }
 
 // ============================================================================

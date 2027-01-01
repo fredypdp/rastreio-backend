@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -309,14 +308,15 @@ func TestCredenciaisReenvio03AcademiaEAdministradorSoParaFPP(t *testing.T) {
 	if emailBrevo.To[0].Email != admEmail {
 		t.Fatalf("o e-mail devia ir para %s, foi para %s", admEmail, emailBrevo.To[0].Email)
 	}
-	m := regexp.MustCompile(`SENHA TEMPORÁRIA: (\S+)`).FindStringSubmatch(emailBrevo.Texto)
+	m := reChaveNoEmail.FindStringSubmatch(emailBrevo.Texto)
 	if m == nil {
-		t.Fatalf("não achei a senha temporária no texto do e-mail: %s", emailBrevo.Texto)
+		t.Fatalf("não achei o link de ativação no texto do e-mail: %s", emailBrevo.Texto)
 	}
 	aplicarEventosAdmin(t, fx, admID, 0)
-	_, ladm := chamarJSON(fx, http.MethodPost, "/login", "", map[string]any{"usuario": admEmail, "senha": m[1]})
-	if ladm["token"] == nil || ladm["deve_alterar_senha"] != true {
-		t.Fatalf("login do admin com a senha do e-mail: %v", ladm)
+	ativarConta(t, fx, m[1], senhaDeAtivacao)
+	_, ladm := chamarJSON(fx, http.MethodPost, "/login", "", map[string]any{"usuario": admEmail, "senha": senhaDeAtivacao})
+	if ladm["token"] == nil || ladm["deve_alterar_senha"] == true {
+		t.Fatalf("login do admin depois de ativar: %v", ladm)
 	}
 	if r, _ := chamarJSON(fx, http.MethodPost, "/login", "", map[string]any{"usuario": admEmail, "senha": "SenhaAdm#12345"}); r.Code != http.StatusUnauthorized {
 		t.Fatalf("a senha anterior do admin deveria ter deixado de funcionar, recebi %d", r.Code)

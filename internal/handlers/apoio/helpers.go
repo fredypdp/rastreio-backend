@@ -329,21 +329,21 @@ func AcessoAcademiaAoEstudante(c *gin.Context, codigoAcademia string, estudante 
 		// ledger (logo após o deploy) a academia registada no estudante mantém o
 		// acesso ATUAL, que é exatamente a regra anterior ao SEC-15. Sem períodos,
 		// os eventos ficam vedados (filtrarEventosPorPeriodos falha fechado).
-		if estudante.CodigoAcademia != nil && *estudante.CodigoAcademia == codigoAcademia && estudanteVinculado(estudante.Status) {
+		if estudante.CodigoAcademia != nil && *estudante.CodigoAcademia == codigoAcademia && EstudanteVinculado(estudante.Status) {
 			return AcessoAtual, nil, nil
 		}
 		return SemAcesso, nil, nil
 	}
 
 	// Verificar se é vínculo atual (estudante vinculado e codigo_academia corresponde)
-	if estudante.CodigoAcademia != nil && *estudante.CodigoAcademia == codigoAcademia && estudanteVinculado(estudante.Status) {
+	if estudante.CodigoAcademia != nil && *estudante.CodigoAcademia == codigoAcademia && EstudanteVinculado(estudante.Status) {
 		return AcessoAtual, periodos, nil
 	}
 	return AcessoAnterior, periodos, nil
 }
 
-// estudanteVinculado verifica se o estudante tem vínculo ativo (ativo ou pendente_documentos)
-func estudanteVinculado(status string) bool {
+// EstudanteVinculado verifica se o estudante tem vínculo ativo (ativo ou pendente_documentos)
+func EstudanteVinculado(status string) bool {
 	return status == "ativo" || status == "pendente_documentos"
 }
 

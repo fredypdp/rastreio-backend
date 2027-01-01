@@ -123,9 +123,9 @@ func TestParte31SecretarioNaDemonstracao(t *testing.T) {
 		t.Fatalf("iniciar demonstração: %d %v", code, r)
 	}
 	var destino string
-	anterior := apoio.EnviarEmailCredenciais
-	apoio.EnviarEmailCredenciais = func(_ *gin.Context, email, _, _, _ string) error { destino = email; return nil }
-	defer func() { apoio.EnviarEmailCredenciais = anterior }()
+	anterior := apoio.EnviarEmailAtivacao
+	apoio.EnviarEmailAtivacao = func(_ *gin.Context, email, _, _, _ string, _ bool) error { destino = email; return nil }
+	defer func() { apoio.EnviarEmailAtivacao = anterior }()
 	corpo := map[string]any{"nome": "Secretaria Demo", "genero": "feminino", "data_nascimento": "1990-05-10", "telefone": novoTelefone(), "permissoes": []string{"turmas.ver"}}
 	if code, r := statusDe(t, fx, http.MethodPost, "/academia/secretarios", fx.token, corpo); code != http.StatusBadRequest {
 		t.Fatalf("demonstração sem e-mail: %d %v", code, r)

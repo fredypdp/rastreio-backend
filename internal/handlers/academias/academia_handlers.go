@@ -108,8 +108,8 @@ func RegisterAcademia(c *gin.Context) {
 		return
 	}
 
-	// SEC-04: senha aleatória de 8 caracteres, de troca obrigatória no primeiro acesso.
-	senhaTemporaria, err := services.GenerateTempPassword()
+	// Parte 48: ninguém recebe esta senha; a instituição define a sua pelo link.
+	senhaTemporaria, err := services.GerarSenhaInacessivel()
 	if err != nil {
 		utils.RespondWithInternalError(c, err)
 		return
@@ -159,9 +159,11 @@ func RegisterAcademia(c *gin.Context) {
 
 	log.Printf("Academia registada: %s (%s) por admin %s", req.Nome, codigoAcademia, userID)
 
-	// Tarefa 149: credenciais temporárias por E-MAIL depois do commit. Falha de envio nunca
+	// Parte 48: link de ativação por E-MAIL depois do commit. Falha de envio nunca
 	// desfaz o cadastro; a conta fica elegível a reenvio.
-	credenciais := apoio.EnviarCredenciaisEmail(c, emailDestino, req.Nome, codigoAcademia, senhaTemporaria)
+	credenciais := apoio.EnviarAtivacaoEmail(c, audit, apoio.ContaAAtivar{
+		Tipo: aggregates.CredContaAcademia, ID: academia.ID, Email: emailDestino, Nome: req.Nome, Identificador: codigoAcademia,
+	}, false)
 	response := gin.H{
 		"message":         "instituição registada com sucesso",
 		"codigo_academia": codigoAcademia,

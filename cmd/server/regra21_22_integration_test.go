@@ -12,8 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"spuri/internal/finance"
 	"spuri/internal/handlers/apoio"
+	"spuri/internal/handlers/finance"
 	"spuri/internal/middleware"
 	"spuri/internal/projections"
 )
@@ -329,9 +329,9 @@ func TestRegra21EncarregadoSoPeloPeriodoDoEducandoNaAcademia(t *testing.T) {
 func TestRegra21CobrancasDaAcademiaSeguemVisiveisDepoisDaSaidaDoEstudante(t *testing.T) {
 	fx := setupTurmaVinculoIntegration(t)
 	sms := prepararSMS(t, fx, true)
-	anterior := apoio.FinanceiroService
-	apoio.FinanceiroService = finance.NewService(fx.client)
-	t.Cleanup(func() { apoio.FinanceiroService = anterior })
+	anterior := finance.FinanceiroService
+	finance.FinanceiroService = finance.NewService(fx.client)
+	t.Cleanup(func() { finance.FinanceiroService = anterior })
 	c := cenarioTransferido(t, fx, "Estudante Cobrancas Periodo")
 	perms := []string{"financeiro.ver"}
 	_, _, secA := criarSecretario(t, fx, sms, perms)
