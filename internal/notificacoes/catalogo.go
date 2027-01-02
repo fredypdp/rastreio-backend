@@ -42,6 +42,8 @@ const (
 	EvDecisaoServico      Evento = 39
 	EvServicoVinculado    Evento = 40
 	EvComunicado          Evento = 41 // SMS escrito pela academia (Parte 26)
+	EvMensagemSpuri       Evento = 45 // SMS automático escrito pelo FPP (Parte 27)
+	EvAgendamentoExpirado Evento = 46 // e-mail ao autor de um SMS agendado que expirou (Parte 27)
 )
 
 // smsSpuri é a LISTA FECHADA dos eventos cujo SMS é pago pelo Spuri (Parte 22).
@@ -51,6 +53,7 @@ var smsSpuri = map[Evento]bool{
 	EvRecuperacaoSenha: true, EvDoisFatoresDesativo: true, EvVerificacaoTelefone: true,
 	EvSenhaAlterada: true, EvEmailAlterado: true, EvTelefoneAlterado: true,
 	EvAcademiaAtivada: true, EvAcademiaDesativada: true,
+	EvMensagemSpuri: true, // só escrito e agendado pelo FPP, com teto diário próprio
 }
 
 // PermiteSMSSpuri diz se o Spuri paga SMS para o evento.

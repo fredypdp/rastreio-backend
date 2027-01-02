@@ -2,7 +2,7 @@
 modificado: 01-01-2027 12:00
 criado: 05-04-2026 13:01
 ---
-Versão atual: 18.0.0
+Versão atual: 18.1.0
 ## Índice
 
 1. [Convenções Globais](#1-convenções-globais)
@@ -118,6 +118,7 @@ A linha `Versão atual` no topo deste documento segue o **Versionamento Semânti
 
 | Versão | Tarefa | Resumo |
 | --- | --- | --- |
+| **18.1.0** | 170 | **SMS agendado e mensagens automáticas** (Parte 27 do Plano 1, §29.14): rotas novas em `/academia/comunicacao/sms/agendamentos`, `…/regras` e `/admin/comunicacao/sms/regras` (só `fpp`); configuração nova `SMS_SPURI_AUTOMATICO_TETO_DIARIO`. Nada do que existia muda. Migration 173 |
 | **18.0.0** | 169 | **Link de ativação no lugar da senha por e-mail** (Parte 48 do Plano 2), **breaking**. (1) Nenhum e-mail leva senha: criação e reenvio por e-mail (administrador, instituição, secretário e professor na demonstração) enviam um link `{FRONTEND_URL}/ativar-conta#<chave>` (§3.3). (2) Rota nova e pública `POST /ativar-conta`. (3) Quem ativa pelo link fica com o e-mail verificado e sem troca obrigatória de senha. SMS não muda. Migration 172; o front-end com a página `/ativar-conta` tem de estar publicado antes ou ao mesmo tempo |
 | **17.0.0** | 168 | **Segredo de webhook só para o dono do contexto** (Parte 36 do Plano 2), **breaking**. (1) `GET /financeiro/credenciais/:id/webhook-secret` passa a responder `403` ao administrador `fpp` quando a credencial é de uma instituição (§19.12); continua a responder ao `fpp` para o contexto `spuri` e à própria instituição. (2) Os textos devolvidos pela API (erros, avisos, descrições do catálogo de permissões e das configurações), e os e-mails e SMS, passam a dizer **"instituição"** em vez de "academia"; campos, valores, rotas e códigos não mudam. Sem migration |
 | **16.0.0** | 167 | **Saldo de SMS e cobertura do excedente** (Parte 23 do Plano 1 e Parte 41 do Plano 2), **breaking**. (1) Todo SMS pago pelo Spuri exige saldo no provedor; não há envio sem saldo (§29.12). (2) Rotas retiradas: `POST /admin/comunicacao/cota-spuri/solicitacoes` e `…/:id/confirmar`. `GET /admin/comunicacao/cota-spuri` passa a devolver o saldo no provedor. (3) Uma mensagem consome 1 SMS; o campo `segmentos` sai do histórico. (4) Só a GoSMS: `ZIETT` como provedor padrão dá `400` e o teste da Ziett responde `503 ziett_sem_saldo`. (5) O excedente vale também para as renovações já pagas e os acréscimos podem ter data (`acrescimos`, `vale_desde`, `vale_ate`, `periodo_inicio`, `periodo_fim`). (6) Novo, sem quebrar: SMS manual da academia com filtros e citação (`/academia/comunicacao/sms/…`, §29.13). |
@@ -7032,6 +7033,7 @@ Configurações operacionais que antes só existiam como variável de ambiente e
 | `ZIETT_API_KEY` | SMS (Ziett) | **segredo** | na hora | texto |
 | `APPYPAY_RESOURCE` | Pagamentos (AppyPay) | texto | na hora | UUID |
 | `PAYPAY_API_URL` | Pagamentos (PayPay) | texto | na hora | endereço `https` entregue pelo PayPay (um por ambiente), usado em todos os pedidos ao PayPay |
+| `SMS_SPURI_AUTOMATICO_TETO_DIARIO` | SMS automático do Spuri | número | imediato | inteiro de 0 a 100000 (padrão 500; 0 desliga) |
 | `RECONCILIACAO_ATIVA` | Reconciliação de pagamentos | booleano | **próximo reinício** | `true`/`false` (aceita também sim/não, 1/0) |
 | `RECONCILIACAO_CONCORRENCIA` | Reconciliação de pagamentos | número | **próximo reinício** | inteiro de 1 a 20 |
 | `RECONCILIACAO_CHAMADAS_POR_SEGUNDO` | Reconciliação de pagamentos | número | **próximo reinício** | de 0,1 a 50 |
@@ -9516,6 +9518,63 @@ A unidade é o **SMS**: 1 por mensagem e por destinatário. A **cota** é o que 
 **Prévia** (não envia nada): `total_usuarios`, `total_sms`, `total_ignorados`, `usuarios`, `destinatarios` (`nome`, `telefone`, `texto`), `ignorados` (`motivo`), `cota_disponivel`, `limite_diario` (`teto`, `usados`, `restante`), `confirmacao`, `pode_enviar`, `motivo`. As listas trazem até 200 linhas; os totais contam todos.
 
 **Envio:** exige `envio_id` (repetir não envia nem desconta outra vez) e a `confirmacao` da prévia. Responde `{ "data": { "envio_id", "enfileirados", "ignorados", "repetido" } }`. Tudo ou nada: `409 previa_desatualizada`, `409 cota_sms_insuficiente`, `409 limite_diario_sms`; `400` para texto, filtro ou usuário inválido. As mensagens aparecem em `GET /comunicacao/mensagens`; a que falhar (por exemplo, sem saldo no provedor) devolve a cota.
+
+### 29.14 SMS agendado e mensagens automáticas (Plano 1, Parte 27)
+
+Datas e horas são de **Luanda**. Módulo `comunicacao`. Quem recebe é resolvido **no envio** (filtros e citação), pela regra única de contacto.
+
+#### Agendado (instituição)
+
+| Rota | Quem |
+| --- | --- |
+| `GET /academia/comunicacao/sms/agendamentos` | instituição; secretário com ver comunicação |
+| `POST /academia/comunicacao/sms/agendamentos` | instituição; secretário com enviar comunicação |
+| `PUT` e `DELETE /academia/comunicacao/sms/agendamentos/:id` | idem |
+
+Corpo de criar e alterar: `texto`, `executar_em` (`AAAA-MM-DDTHH:MM`, no futuro), `filtros` ou `usuarios`, e `citado` opcional, como em §29.13. Resposta: `{ "data": { "id", "executar_em", "destinatarios_agora" } }` (`201` ao criar). `destinatarios_agora` é indicativo.
+
+Lista (até 200): `id`, `executar_em`, `texto`, `publico`, `estado`, `motivo`, `total_sms`, `ignorados`, `criado_em`.
+
+- Estados: `agendado`, `enviando`, `enviado`, `cancelado`, `falhou`, `expirado`.
+- `motivo` de `falhou`: `nao_enviado` (sem cota, teto diário ou instituição inativa), `sem_destinatarios`, `publico_invalido`; sem motivo, o provedor não enviou nenhum SMS.
+- Alterar ou cancelar só até à hora: depois dá `409 agendamento_nao_alteravel`.
+- Mais de **1 hora** sem o sistema conseguir enviar: não envia, fica `expirado` e o autor recebe um e-mail (se o tiver verificado).
+
+#### Regras automáticas
+
+| Rota | Quem |
+| --- | --- |
+| `GET /academia/comunicacao/sms/regras` e `…/:id/execucoes` | instituição; secretário com ver comunicação |
+| `POST /academia/comunicacao/sms/regras`, `PUT …/:id`, `PUT …/:id/estado`, `DELETE …/:id` | **só a conta da instituição** |
+| As mesmas sob `/admin/comunicacao/sms/regras` | **só o `fpp`** |
+
+```json
+{
+  "nome": "Reunião semanal",
+  "gatilho": "semanal",
+  "quando": { "hora": "09:00", "dia_semana": 1 },
+  "texto": "Bom dia [usuario.nome], …",
+  "publico": { "filtros": { "tipos": ["estudante"], "nivel": "medio" } },
+  "ativa": true
+}
+```
+
+| `gatilho` | `quando` além de `hora` |
+| --- | --- |
+| `diaria` | — |
+| `semanal` | `dia_semana` (0 = domingo) |
+| `mensal` | `dia_mes` (1 a 31; em meses curtos, o último dia) |
+| `data_fixa` | `dia_mes` e `mes`, todos os anos (29/2 sai a 28/2) |
+| `aniversario` | — (corre todos os dias para quem faz anos) |
+| `uma_vez` | `data` (`AAAA-MM-DD`); **só nas regras do Spuri** |
+
+- **Instituição:** `publico.filtros` como em §29.13, com `tipos` só `estudante` e `encarregado` (no aniversário, só `estudante`). Estudante do nível escolar → telefone do encarregado. Usa a cota da instituição e o teto diário. Até 50 regras ativas.
+- **Spuri:** `publico` = `{ "academias": { "status": "ativo|inativo", "nivel": "escola|superior" }, "estudantes": ["código"] }` (um dos dois, pelo menos; filtros vazios = todas). Telefone da instituição ou regra única do estudante. `[usuario.nome]` só quando o público é só de estudantes. Texto até 160. Não gasta cota nem depende de módulo; exige saldo no provedor e respeita `SMS_SPURI_AUTOMATICO_TETO_DIARIO` (padrão 500; `0` desliga).
+- Criar ou alterar devolve `{ "data": { "id", "ativa", "proxima_execucao", "destinatarios_agora" } }`.
+- `PUT …/:id/estado` com `{ "ativa": false }` pausa; `true` retoma na próxima ocorrência futura. `DELETE` é definitivo (as execuções ficam).
+- Lista: `id`, `nome`, `gatilho`, `quando`, `texto`, `publico`, `ativa`, `proxima_execucao`, `ultima_execucao`. Execuções (até 100): `ocorrencia`, `estado`, `motivo`, `total_sms`, `ignorados`, `executado_em`.
+- Estado de uma execução: `enviando`, `enviado`, `falhou`, `sem_destinatarios`, `nao_enviado` (`cota`, `limite_diario`, `instituicao_inativa`), `expirado`.
+- Cada ocorrência corre **uma vez**. Ocorrências perdidas (pausa, falta de cota, sistema fora mais de 1 hora) **não são reenviadas**.
 
 ---
 

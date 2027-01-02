@@ -112,6 +112,11 @@ var definicoes = []Definicao{
 		Observacao: "Os remetentes de comunicação de cada instituição guardam as próprias chaves e não passam por aqui.",
 	},
 	{
+		Chave: "SMS_SPURI_AUTOMATICO_TETO_DIARIO", Grupo: "SMS automático do Spuri", Tipo: TipoNumero, Aplicacao: AplicaImediato,
+		Descricao: "Máximo de SMS automáticos do Spuri por dia (mensagens escritas pelo FPP). Padrão: 500. Zero desliga o envio.",
+		Inteiro:   true, Min: num(0), Max: num(100000), Exemplo: "500",
+	},
+	{
 		Chave: "APPYPAY_RESOURCE", Grupo: "Pagamentos (AppyPay)", Tipo: TipoTexto, Aplicacao: AplicaImediato,
 		Descricao: "Identificador (UUID) da API da AppyPay exigido no pedido de token OAuth2.",
 		Exemplo:   "00000000-0000-0000-0000-000000000000",

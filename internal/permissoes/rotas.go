@@ -249,9 +249,17 @@ func init() {
 	)
 
 	// ── Comunicação ─────────────────────────────────────────────────────────
-	exige(ComunicacaoVer, "GET /comunicacao/mensagens")
+	exige(ComunicacaoVer, "GET /comunicacao/mensagens",
+		"GET /academia/comunicacao/sms/agendamentos", "GET /academia/comunicacao/sms/regras",
+		"GET /academia/comunicacao/sms/regras/:id/execucoes")
 	exige(ComunicacaoEnviar, "POST /comunicacao/mensagens",
-		"POST /academia/comunicacao/sms/previa", "POST /academia/comunicacao/sms/envios")
+		"POST /academia/comunicacao/sms/previa", "POST /academia/comunicacao/sms/envios",
+		"POST /academia/comunicacao/sms/agendamentos", "PUT /academia/comunicacao/sms/agendamentos/:id",
+		"DELETE /academia/comunicacao/sms/agendamentos/:id")
+	// Parte 27: uma regra automática gasta a cota sem ninguém a enviar: só a conta da academia.
+	reservada(
+		"POST /academia/comunicacao/sms/regras", "PUT /academia/comunicacao/sms/regras/:id",
+		"PUT /academia/comunicacao/sms/regras/:id/estado", "DELETE /academia/comunicacao/sms/regras/:id")
 
 	// ── Ano letivo ──────────────────────────────────────────────────────────
 	exige(AnoLetivoGerir,

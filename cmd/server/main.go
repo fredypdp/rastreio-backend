@@ -103,6 +103,7 @@ func main() {
 	initReconciliacao(ctx)
 	initFacturacao(ctx)
 	// Parte 21: fila de notificações e tarefas agendadas (sem polling).
+	comunicacao.RegistrarExecutores(dbClient) // Parte 27: SMS agendado e automático
 	notificacoes.Para(dbClient).Iniciar(ctx)
 
 	if env == "production" {
@@ -759,6 +760,17 @@ func setupRouter() *gin.Engine {
 		// Parte 26: SMS manual (individual e coletivo).
 		academia.POST("/comunicacao/sms/previa", comunicacao.PreviaCampanhaSMS)
 		academia.POST("/comunicacao/sms/envios", comunicacao.EnviarCampanhaSMS)
+		// Parte 27: SMS agendado e regras automáticas.
+		academia.GET("/comunicacao/sms/agendamentos", comunicacao.ListarSMSAgendados)
+		academia.POST("/comunicacao/sms/agendamentos", comunicacao.CriarSMSAgendado)
+		academia.PUT("/comunicacao/sms/agendamentos/:id", comunicacao.AtualizarSMSAgendado)
+		academia.DELETE("/comunicacao/sms/agendamentos/:id", comunicacao.CancelarSMSAgendado)
+		academia.GET("/comunicacao/sms/regras", comunicacao.ListarRegrasAcademia)
+		academia.POST("/comunicacao/sms/regras", comunicacao.CriarRegraAcademia)
+		academia.PUT("/comunicacao/sms/regras/:id", comunicacao.AtualizarRegraAcademia)
+		academia.PUT("/comunicacao/sms/regras/:id/estado", comunicacao.EstadoRegraAcademia)
+		academia.DELETE("/comunicacao/sms/regras/:id", comunicacao.ApagarRegraAcademia)
+		academia.GET("/comunicacao/sms/regras/:id/execucoes", comunicacao.ListarExecucoesAcademia)
 		academia.GET("/notificacoes/configuracao", comunicacao.ObterConfiguracaoNotificacoes)
 		academia.PUT("/notificacoes/configuracao", comunicacao.AtualizarConfiguracaoNotificacoes)
 
@@ -970,6 +982,13 @@ func setupRouter() *gin.Engine {
 		adminSistema.POST("/modulos/pagamentos-manuais/solicitacoes/:id/confirmar", middleware.RequireFPP(), assinaturas.ConfirmarPagamentoManual)
 		// Parte 23: a cota de SMS do próprio Spuri.
 		adminSistema.GET("/comunicacao/cota-spuri", middleware.RequireFPP(), assinaturas.SaldoSMSDoSpuri)
+		// Parte 27: mensagens automáticas do Spuri (só o FPP).
+		adminSistema.GET("/comunicacao/sms/regras", middleware.RequireFPP(), comunicacao.ListarRegrasSpuri)
+		adminSistema.POST("/comunicacao/sms/regras", middleware.RequireFPP(), comunicacao.CriarRegraSpuri)
+		adminSistema.PUT("/comunicacao/sms/regras/:id", middleware.RequireFPP(), comunicacao.AtualizarRegraSpuri)
+		adminSistema.PUT("/comunicacao/sms/regras/:id/estado", middleware.RequireFPP(), comunicacao.EstadoRegraSpuri)
+		adminSistema.DELETE("/comunicacao/sms/regras/:id", middleware.RequireFPP(), comunicacao.ApagarRegraSpuri)
+		adminSistema.GET("/comunicacao/sms/regras/:id/execucoes", middleware.RequireFPP(), comunicacao.ListarExecucoesRegraSpuri)
 		adminSistema.GET("/academias/:codigo/modulos", middleware.RequireFPP(), assinaturas.AssinaturaDaAcademiaAdmin)
 		adminSistema.GET("/sistema/anos-letivos/configuracoes", middleware.RequireFPP(), administradores.ListarConfiguracoesAnosLetivos)
 		adminSistema.PUT("/sistema/anos-letivos/configuracoes/:type", middleware.RequireFPP(), administradores.AtualizarConfiguracaoAnoLetivo)

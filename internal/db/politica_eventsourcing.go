@@ -331,6 +331,8 @@ var TabelasCRUD = []string{
 	// Parte 21: comunicação, configuração de notificações, tarefas e resumos.
 	"projection_remetentes_comunicacao", "projection_mensagens_comunicacao",
 	"notificacoes_config_academia", "contato_alteracoes_pendentes", "notificacoes_limites_academia", "notificacoes_tarefas", "notificacoes_resumo_itens",
+	// Parte 27: SMS agendado, regras automáticas e registo de execuções.
+	"sms_agendamentos", "sms_regras", "sms_regra_execucoes",
 	// Parte 13 (regra 21): períodos de vínculo do professor e do secretário com a academia.
 	TabelaVinculosConta,
 	// Plano 2, Parte 9: configuração de documentos da academia.

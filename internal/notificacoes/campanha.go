@@ -43,6 +43,24 @@ func UsoDiario(ctx context.Context, q sqlx.QueryerContext, codigoAcademia string
 	return teto, usados, err
 }
 
+func mensagemDaCampanha(codigoAcademia, envioID string, c MensagemCampanha) Mensagem {
+	h := sha256.Sum256([]byte(c.Texto))
+	return Mensagem{Evento: EvComunicado, Canal: CanalSMS, Destinatario: c.Destinatario, Texto: c.Texto,
+		UsuarioID: c.UsuarioID, UsuarioTipo: c.UsuarioTipo, CodigoAcademia: codigoAcademia, Pagador: PagadorAcademia,
+		Ocorrencia: "campanha|" + envioID + "|" + hex.EncodeToString(h[:])}
+}
+
+// ChavesDaCampanha devolve as chaves das mensagens de um envio, para seguir o
+// estado delas depois.
+func ChavesDaCampanha(codigoAcademia, envioID string, mensagens []MensagemCampanha) []string {
+	chaves := make([]string, len(mensagens))
+	for i, c := range mensagens {
+		m := mensagemDaCampanha(codigoAcademia, envioID, c)
+		chaves[i] = Chave(m.Evento, m.Canal, m.Destinatario, m.Ocorrencia)
+	}
+	return chaves
+}
+
 // EnfileirarCampanha grava na fila os SMS de um envio, descontando a cota. Tudo
 // ou nada: sem cota ou acima do teto, nada entra. Repetir o mesmo envioID não
 // envia nem desconta outra vez. Depois do commit, chame Acordar.
@@ -52,10 +70,7 @@ func EnfileirarCampanha(ctx context.Context, tx *sqlx.Tx, codigoAcademia, envioI
 	}
 	novas, chaves := []Mensagem{}, []string{}
 	for _, c := range mensagens {
-		h := sha256.Sum256([]byte(c.Texto))
-		m := Mensagem{Evento: EvComunicado, Canal: CanalSMS, Destinatario: c.Destinatario, Texto: c.Texto,
-			UsuarioID: c.UsuarioID, UsuarioTipo: c.UsuarioTipo, CodigoAcademia: codigoAcademia, Pagador: PagadorAcademia,
-			Ocorrencia: "campanha|" + envioID + "|" + hex.EncodeToString(h[:])}
+		m := mensagemDaCampanha(codigoAcademia, envioID, c)
 		chave := Chave(m.Evento, m.Canal, m.Destinatario, m.Ocorrencia)
 		var repetida bool
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM projection_mensagens_comunicacao WHERE chave_idempotencia = $1)`, chave).Scan(&repetida); err != nil {
