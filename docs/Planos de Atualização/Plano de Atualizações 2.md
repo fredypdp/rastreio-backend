@@ -1,8 +1,10 @@
 # Plano de Atualizações 2
 
-Atualizado em 2026-12-31. Este plano, o `Plano de Atualizações 1.md` e o `Plano de Atualizações 3.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
+Atualizado em 2027-01-02. Este plano, o `Plano de Atualizações 1.md` e o `Plano de Atualizações 3.md` são **planos irmãos**: nenhum deles é o principal, e cada um tem a sua numeração. O **Plano 1** reúne as fundações, a Facturação, a Comunicação, as notificações e a documentação de trabalho. **Este plano** reúne a **preparação da primeira instituição real** (notas e avaliação final do superior), as **urgências e fundações do painel** (cache, termos, acesso por vínculo, navegação), as **contas e cadastros**, as **finanças e a facturação**, os **serviços e as notificações**, a **Gestão acadêmica** (que era a Fase 6 do Plano 1, antigas Partes 13 a 20) e o módulo **Comunidade** com o guia de **Ajuda**. As Partes do Plano 1 são sempre citadas como "Parte N do Plano 1"; as deste plano, como "Parte N" ou "Parte N deste plano".
 
 Só análise e planejamento, com uma exceção: a **Parte 5** (grupos do 4º ano de cursos técnicos, antiga 16) já tem itens implementados (Tarefas 116, 117 e 134).
+
+**Atualização de 2027-01-02 (só plano):** com base nas decisões tomadas sobre a documentação do Ulemo de 30/12/2026: a **Parte 19** cancela a sequência FT → RC (fica **só a FR**), a **Parte 20** passa a pedir **NIF confirmado para contratar** (pagadores saem como consumidor final), a **Parte 21** define **IVA e catálogo de cobranças** sem descontos e a **Parte 22** é reescrita (**multas configuradas por cada instituição**, depois da Parte 3 do Plano 3). Base: back-end `main` @ `612ad29` e front-end `main` @ `91532d0`.
 
 **Atualização de 2026-12-31 (Tarefa 168 no back-end, API 17.0.0, sem migration; Tarefa 73 no front-end):** as Partes **42** e **43** estão **implementadas ✅**; a **Parte 36** foi revista (passos da Intelize iguais aos do texto, "0,4%", requisitos em lista, página do administrador em duas secções). Corrigido o ciclo de pedidos ao perfil que deixava o secretário sem abrir nenhuma página, e as páginas do painel passam a abrir antes de carregar. Nasce o **Plano 3**, cuja Parte 1 (homologação de pagamentos em produção) depende das Partes 37 e 49 deste plano. Base: `main` depois das Tarefas 167 (back-end) e 72 (front-end).
 
@@ -98,10 +100,10 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 | | 16 | Uma referência de pagamento por cobrança e provedor | Parte 8 do Plano 1 (feita); Parte 34 | Pendente | |
 | | 17 | Pagamentos a resolver manualmente; revisão das regras de anular, cancelar e reativar | 16 | Parcial | 53 (front) |
 | | 18 | Prazo do plano contratado: conferência e testes | Partes 9 a 11 do Plano 1 (feitas) | Pendente | |
-| | 19 | Factura e recibo no lugar da FR | Parte 12 do Plano 1 (feita) | Pendente | |
-| | 20 | NIF como requisito (academia e pagador) | 9 (correção), 19 | Pendente | |
-| | 21 | Isenção configurável e catálogo de cobranças | 19 | Pendente | |
-| | 22 | Multas dos estudantes: regra fixa no código por academia | 16, 21; executor de tarefas agendadas | Pendente | |
+| | 19 | Só FR: saem a FT e o RC (a sequência FT→RC foi cancelada) | Parte 12 do Plano 1 (feita); ver Plano 3, Parte 2 | Pendente | |
+| | 20 | NIF confirmado para contratar; pagadores saem como consumidor final | 9 (correção, feita) | Pendente | |
+| | 21 | IVA e catálogo de cobranças | Parte 12 do Plano 1 (feita); ver Plano 3, Parte 2 | Pendente | |
+| | 22 | Multas dos estudantes, configuradas por cada instituição | **Plano 3, Parte 3**; 16, 21; executor de tarefas agendadas | Pendente | |
 | | 28 | Revisão das regras de anulação, cancelamento e afins de cobrança pela academia e pelo secretário *(decisão que a Parte 17 aguarda)* | Tarefa 53 (feita); decisão do dono do produto | Pendente | |
 | | 40 | Contratação conjunta de módulos | 39, 41, 43 | Pendente | |
 | | 54 | Contratação manual por solicitação | 40 | Pendente | |
@@ -123,7 +125,7 @@ Cada fase reúne Partes que se apoiam umas nas outras; as fases estão na ordem 
 1. **Fase 1 — antes da primeira instituição começar.** A primeira instituição real (ensino superior) entra em janeiro de 2027. As **Partes 2 e 3** mexem em notas, faltas e avaliação final; feitas **antes** do uso real só há dados de demonstração e teste, e depois toda mudança precisa migrar dados reais (regra 23). A **Parte 2** primeiro e a **Parte 3** junto dela (a limpeza da configuração de avaliação final por academia é a mesma tarefa, e a 3 espera a 2). No Plano 1, a Parte 24 depende da **Parte 2 deste plano**. A **Parte 35** é pequena e entra depois da 3: a instituição define o limite de faltas quando prepara o ano letivo.
 2. **Fase 2.** O cache (11) vem **primeiro** por ser urgente para o início de uso e porque toda tela nova que nasce depois já deve usar a camada de cache. A terminologia (12) vem cedo para as telas novas já saírem com os termos certos; ambas mexem muito no front-end, então **uma tarefa por vez** nele. A regra de vínculo (13, back-end) e o manifesto de páginas (14, front-end) podem andar em paralelo; a Parte 15 precisa da 13. **A Parte 30 (urgente) abre a fase, antes até do cache:** é uma regra de negócio do back-end, pequena, que impede a demonstração gratuita em academia que já paga. As **Partes 39 e 41** (dinheiro) são urgentes e entram logo, antes da primeira instituição; a **43** e a **42** vêm antes das telas novas, uma de cada vez no front-end. A Parte 11 anda por etapas: a **11-1** (canal único no front-end) pode começar já e não muda comportamento. A **Parte 47** (preço da Facturação) vem logo depois da 39 e da 41, para a primeira instituição já contratar pelo preço novo. A **Parte 52** fica no fim da fase: é organização do código, sem efeito para quem usa; a sua primeira etapa (52-1) convém entrar cedo, para as Partes seguintes já nascerem com o padrão.
 3. **Fase 3.** A **correção urgente da Parte 9** e o passaporte estão feitos. Seguem, por importância: **48** (tirar a senha do e-mail; é pequena e a 49 usa-a), **49** (secretário administrador: muda a estrutura das contas, por isso deve entrar **antes de a primeira instituição ser cadastrada**, regra 23), **50** (verificar contatos), **53** (um login com vários perfis, também estrutura de contas) e **51** (entrar por e-mail ou telefone, que assim já nasce sobre o login único). As Partes **15**, **27** e **31** também estão feitas; por fim vêm a **44** e a **45**, nesta ordem, já no formato da 49.
-4. **Fase 4.** A **Parte 40** (contratação conjunta) convém entrar antes da 19, porque a factura ganha uma linha por módulo; a **54** (contratação manual por solicitação) vem logo depois da 40, de que depende. A **Parte 36** abre a fase: a adesão à Intelize demora em média de 1 a 3 meses, por isso o passo a passo deve chegar cedo às instituições; a **37** (integração) corre enquanto elas esperam as credenciais. Depois, primeiro o que reduz conflito e erro (10, 16, 17, 18); depois a facturação em ordem de dependência: **19 (sequência FT→RC) → 20 (NIF) → 21 (isenção e catálogo)**; as **multas (22)** por último, porque precisam da reserva de dívida (16), do catálogo de cobranças (21) e de um executor de tarefas agendadas.
+4. **Fase 4.** A **Parte 40** (contratação conjunta) convém entrar antes da 19, porque a FR ganha uma linha por módulo; a **54** (contratação manual por solicitação) vem logo depois da 40, de que depende. A **Parte 36** abre a fase: a adesão à Intelize demora em média de 1 a 3 meses, por isso o passo a passo deve chegar cedo às instituições; a **37** (integração) corre enquanto elas esperam as credenciais. Depois, primeiro o que reduz conflito e erro (10, 16, 17, 18); depois a facturação em ordem de dependência: **Plano 3, Parte 2 (urgente, antes de qualquer emissão real) com 19 (só FR) → 20 (NIF) → 21 (IVA e catálogo)**; as **multas (22)** por último, porque precisam do vencimento (**Plano 3, Parte 3**), da reserva de dívida (16), do catálogo de cobranças (21) e de um executor de tarefas agendadas.
 5. **Fase 5.** A Parte 23 (eliminar serviço) pode andar em qualquer momento depois da Fase 2. As Partes 24 e 25 pertencem às notificações do Plano 1: a **24 espera a Parte 21 do Plano 1** (ou se junta a ela); a **25 não espera** e usa o envio de e-mail existente.
 6. **Fase 6.** **5 e 8** (já liberadas), **4**, **6** e, por último, a **7**, que espera a Parte 2 (Fase 1).
 7. **Fase 7.** A Comunidade (1) está **bloqueada** pela definição do preço e do plano do módulo; sem plano contratável ela não pode ser entregue. O guia de Ajuda (26) pode sair numa primeira versão antes, e é atualizado por todas as outras.
@@ -151,12 +153,12 @@ Cada Parte, quando for implementada, atualiza na **mesma entrega** o que está a
 | 30 (demonstração) | `Documentação da API.md` (nova recusa e o código estável); `CLAUDE.md` do back-end (regra de módulos); Plano 1, Parte 9 (a demonstração só vale para quem não paga) |
 | 15 (Encarregados) | Plano 1, Parte 4 (nova página e permissão); `CLAUDE.md` (isolamento por período) |
 | 31 (credenciais do secretário por e-mail) | `Documentação da API.md` (canal no cadastro do secretário); `CLAUDE.md` do back-end (regra de reenvio de credenciais) e do front-end (regra 24); Plano 1, Parte 5 (canal das credenciais); a Parte 24 reaproveita a escolha de canal |
-| 16, 17, 18, 22 (finanças) | Plano 1, Parte 8 (referência única, resolução manual, multas: o evento 34 continua retirado, a multa usa a data limite do mecanismo); Parte 11 (anular, cancelar, reativar); Parte 9 (prazo) |
-| 19, 20, 21 (facturação) | **Plano 1, Parte 12**: a FR deixa de ser emitida (FT e RC), o consumidor final sai, as regras fiscais passam a ser por item; **as perguntas 1, 2 e 3 do Plano 1 ficam respondidas**; Parte 9 (bloqueio por NIF) |
+| 16, 17, 18, 22 (finanças) | Plano 1, Parte 8 (referência única, resolução manual, multas: o evento 34 continua retirado); Parte 11 (anular, cancelar, reativar); Parte 9 (prazo); a 22 depende da **Parte 3 do Plano 3** |
+| 19, 20, 21 (facturação) | **Plano 1, Parte 12**: saem a FT e o RC (só FR e NC), pagadores continuam consumidor final, IVA por item; Parte 9 (contratação pede NIF confirmado); Parte 25 (e-mail da FR); **Plano 3, Parte 2** (pedidos e comerciantes do Ulemo) |
 | 23 (serviços) | Plano 1, Parte 7 (eliminar serviço e item) |
 | 24, 25 (notificações) | Plano 1, Partes 21, 23, 26 e 27 (canal por evento; módulo Comunicação sem exigir cota de SMS) e **Anexo A** (evento 44) |
 | 27 (documento do NIF) | `Documentação da API.md` (rotas e campos de documento da academia), `CLAUDE.md` dos dois repositórios e a linha "Cadastro de academia" da tabela de regras |
-| 28 (regras de cobrança) | Plano 1, Parte 11 (anular, cancelar, reativar) e Parte 12 (recibo e factura já emitidos) |
+| 28 (regras de cobrança) | Plano 1, Parte 11 (anular, cancelar, reativar) e Parte 12 (FR já emitida) |
 | 26 (ajuda) | Modelo de tarefa dos dois repositórios (atualizar o guia) |
 | 46 (permissões) | `Documentação da API.md` (`GET /meu-perfil`); `CLAUDE.md` do front-end (nunca mostrar chave interna) |
 | 47 (preço da Facturação) | **Plano 1, Parte 9** (preço da Facturação e regra 15) e Parte 10 (excedente); `CLAUDE.md` e `Documentação da API.md` |
@@ -179,11 +181,11 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 |---|---|---|
 | "campo NF preenchido" | É o **NIF** do pagador | 20 |
 | "Navegação progressiva" | Processos longos viram passo a passo (etapas), como a configuração do provedor de pagamento; não é carregamento progressivo | 14 |
-| Pagamento sem NIF do pagador | O pagamento vale; nenhum documento é emitido até haver NIF (e há risco fiscal a confirmar com o contabilista) | 20 |
+| Pagamento sem NIF do pagador | *Substituída em 2027-01-02:* a FR sai como consumidor final | 20 |
 | Módulo pago sem NIF da academia | Bloqueia as **ações** (a consulta continua); a demonstração gratuita fica fora | 20 |
 | Prazo do plano "não de janeiro a dezembro" | Já começa no pagamento; falta provar com testes; 12 meses = 360 dias hoje | 18 |
 | "Serviço padrão" × "criado pela academia" | Padrão = Transporte e Atividade extracurricular; criado = rota, veículo, atividade. Apagar de verdade só sem referências | 23 |
-| Multas | Regra **fixa no código por academia**, a partir de uma guia em PDF (como a avaliação final); sem configuração pela academia | 22 |
+| Multas | *Substituída em 2027-01-02:* cada instituição configura a sua | 22 |
 | "Administradores FPP" | Todos os administradores ativos com e-mail verificado | 25 |
 | E-mail no lugar do SMS | Canal escolhido por evento; módulo Comunicação sem exigir cota de SMS | 24 |
 | "Dividir a barra lateral e a navegação em módulos" | Agrupar as páginas por contexto de módulo e recurso (Finanças, Cursos, Turmas, Faltas, Notas, Comunicação, Facturação, Estudantes…); módulo ativo aparece completo, módulo inativo com dados fica só para consulta e módulo nunca usado fica oculto e bloqueado | 14 |
@@ -243,6 +245,18 @@ O documento de pedidos tinha pontos abertos; escolhi a leitura mais segura e a d
 | Excedente e renovação da Gestão já paga para depois | **Decidido em 2026-12-28:** o excedente vale também para as renovações já pagas; cada uma fica com o maior entre o limite dela e o novo, e paga na mesma cobrança | 41 |
 | Cobertura subida por uma renovação futura | **Decidido em 2026-12-28:** a diferença só cobre a partir da data da renovação; uma expansão antes dessa data cobra o intervalo ainda não pago, sem cobrar duas vezes | 41 |
 | Chave `facturacao.por_estudante` | Semeada no arranque, como os outros preços, sem migration | 47 |
+
+---
+
+## Interpretações adotadas em 2027-01-02
+
+| Item do pedido | Leitura adotada | Parte |
+|---|---|---|
+| «Parte 19: cancelar, sem apagar» | Cancela-se a **sequência FT → RC**; a Parte mantém o número, regista o cancelamento e passa a descrever a remoção da FT e do RC | 19 |
+| «Contratar um módulo pago» sem NIF confirmado | Inclui renovação, excedente e atribuição manual; a demonstração fica fora | 20 |
+| NIF alterado depois de confirmado | A confirmação cai e o `fpp` confirma de novo *(a confirmar)* | 20 |
+| Nome do cliente da FR de estudante e encarregado | «Consumidor final», já não o nome do pagador; o estudante continua na descrição do artigo, dentro do limite de 50 *(a confirmar)* | 20 |
+| Guia de multas e mecanismo no código | Não existem no código: a retirada é só de plano | 22 |
 
 ---
 
@@ -827,6 +841,8 @@ Substitui, para os complementares, a frase da regra 15 do Plano 1 "o número que
 - [x] ✅ Telas de assinatura, atribuição manual e preços do `fpp`
 - [x] ✅ `Documentação da API.md`, `CLAUDE.md`, Plano 1 (Partes 9 e 10) e ordem de deploy
 
+**Ver também (2027-01-02):** o pagamento e a atribuição manual da Facturação passam a **criar o comerciante ou renovar a licença no Ulemo**, com o mesmo pacote (**Plano 3, Parte 2**, regras 3 a 7).
+
 **Como ficou (2026-12-27):** período antigo de preço fixo não entra no excedente nem na cobertura; pedido antigo por pagar ativa como foi feito. Sem migration.
 
 ---
@@ -1219,7 +1235,7 @@ As Partes 4 e 5 do Plano 1 e a 2B-5 já estão implementadas.
 
 # Fase 4 — Finanças e facturação
 
-*Primeiro o que reduz conflitos de pagamento; depois a facturação (FT e RC, NIF, isenção); as multas por último.*
+*Primeiro o que reduz conflitos de pagamento; depois a facturação (só FR, NIF confirmado, IVA e catálogo); as multas por último.*
 
 ### Parte 36 — Página de provedores: ordem, passo a passo e adesão à Intelize   *(criada em 2026-12-22)* ✅
 
@@ -1396,118 +1412,135 @@ O campo usa o componente de datas da **Parte 42**.
 ---
 
 
-### Parte 19 — Factura e recibo no lugar da FR
+### Parte 19 — Só Factura/Recibo (FR): saem a FT e o RC
 
-**Estado:** Pendente · **Depende de:** Parte 12 do Plano 1 (feita). **Revisa** a decisão de 2026-12-12 dessa Parte.
+**Estado:** Pendente · **Depende de:** Parte 12 do Plano 1 (feita) · **Ver também:** Plano 3, **Parte 2** (os pedidos ao Ulemo).
 
-**Já existe (conferido em 2026-12-15, `internal/facturacao/documentos.go`):** quando o pagamento é confirmado, o sistema emite **uma FR** (factura/recibo, um só documento). Só se a cobrança já tinha uma **FT** emitida por ação do emissor (botão "Emitir factura") sai um **RC** ligado a ela. A FR foi montada **por dedução**: a documentação do Ulemo só detalha FT e RC (perguntas 1 e 2 da seção de perguntas ao Ulemo e ao contabilista do Plano 1).
+**Decisão anterior cancelada (2027-01-02).** A sequência **FT → RC** decidida em 2026-12-15 ("deixa-se de usar a FR") **foi cancelada antes de ser implementada**. Fica aqui registada para não voltar a ser seguida; as regras e entregas dela já não valem.
 
-**Decisão (2026-12-15): deixa-se de usar a FR.** Sempre que uma cobrança é paga, o sistema gera **primeiro a factura (FT) e depois o recibo (RC) dessa factura**. É o que está documentado pelo Ulemo, e assim as regras dele são respeitadas. As perguntas 1 e 2 do Plano 1 ficam respondidas por esta decisão.
+**Já existe (conferido em 2027-01-02, back-end `612ad29`):** o pagamento confirmado emite a **FR**; com uma FT já emitida (botão **"Emitir factura"**, `ReciboDoPagamento.tsx`; rotas `POST /facturacao/facturas` e `/admin/facturacao/facturas`; `Servico.EmitirFactura`) emite um **RC**.
 
 **Regras**
-- **Sequência obrigatória e idempotente:** pagamento confirmado → FT emitida → RC ligado à FT. **Nunca** sai RC sem FT emitida. Se a FT ficar `incerto` ou `falhou`, o RC **espera** (estado "aguardando factura") e segue o mesmo tratamento de dúvida que já existe (consultar o Ulemo, nunca reenviar às cegas). Uma FT e um RC por cobrança (índices únicos por cobrança e tipo).
-- **Factura já emitida antes do pagamento** (botão "Emitir factura" numa cobrança em aberto): o pagamento gera **só o RC**, como hoje; a FT não se repete.
-- **Vencimento:** a FT do Ulemo exige `dataVencimento` e a cobrança do Spuri não tem data de vencimento. Na FT emitida no ato do pagamento, o vencimento é o **dia da emissão** (sugestão); se a Parte 22 criar um dia limite da mensalidade, ele passa a valer para a FT emitida antes do pagamento (**a confirmar**).
-- **Documentos antigos não mudam** (regra 7): as FR já emitidas continuam válidas, visíveis, baixáveis e com nota de crédito possível. O tipo FR deixa de ser **emitido**, não de ser **lido**.
-- **Visualizar e baixar:** o detalhe do pagamento mostra **os dois documentos** (FT e RC). O e-mail ao pagador leva **os dois PDFs** num só e-mail (sugestão), com idempotência por documento. A cópia no Mega e o caminho continuam como na Parte 12 do Plano 1.
-- Vale para os dois emissores: a **academia** (para estudantes e encarregados) e o **Spuri** (para academias).
-- **Data dos documentos:** FT e RC saem com a data da emissão; o caso de emissão tardia (credenciais configuradas depois) continua sujeito à pergunta 11 do Plano 1.
-- A emissão passa a depender da Parte 20 (NIF do pagador) e usa a regra fiscal da Parte 21.
+- A **factura (FT)** e o **recibo (RC)** **deixam de existir** no sistema, incluindo o botão "Emitir factura".
+- **Nada foi emitido:** remove-se **sem regras de transição nem código legado** (rotas, permissões, tipos, simulador, telas e testes).
+- Cada pagamento confirmado emite **só uma FR**, **sem `dataVencimento`**.
+- A **Nota de Crédito** mantém-se, para **anular ou corrigir uma FR**.
+- Vale para os dois emissores (instituição e Spuri).
+- O e-mail ao pagador leva a FR (já é assim, Plano 1, Parte 12) e fecha o evento 30 do Plano 1, Parte 25.
 
 **Entregas**
-- [ ] Sequência FT → RC no gancho de efeitos de pagamento (webhook, consulta, reconciliação e pagamento manual), com estado "aguardando factura"
-- [ ] Índices únicos por cobrança e tipo; migration que preserva os documentos já emitidos
-- [ ] Cliente simulado (`ulemosim`) cobrindo FT e RC em sequência, com falha e dúvida na FT
-- [ ] Detalhe do pagamento, e-mail e cópia no Mega com os dois documentos
-- [ ] O e-mail com o recibo e a factura fecha também a Parte 25 do Plano 1 (evento 30)
-- [ ] Plano 1 (Parte 12 e as perguntas 1 e 2) e `CLAUDE.md` atualizados; a primeira emissão real é acompanhada
-- [ ] `Documentação da API.md` atualizada
+- [ ] Back-end: remover FT e RC (rotas, serviço, pedido, simulador, testes; migration que estreita o tipo a `FR` e `NC`)
+- [ ] Front-end: remover o botão "Emitir factura" e os textos de factura e recibo separados (incluindo a landing e o `llms.txt`)
+- [ ] `Documentação da API.md` (**MAJOR**), `CLAUDE.md` (5.11) e Plano 1 (Partes 12 e 25)
 
 ---
 
 
-### Parte 20 — NIF como requisito (academia e pagador)
+### Parte 20 — NIF confirmado para contratar
 
-**Estado:** Pendente · **Depende de:** Parte 19 e da correção urgente da Parte 9 (o documento do encarregado vive na conta dele)
+**Estado:** Pendente · **Depende de:** correção urgente da Parte 9 (feita) · **Ver também:** Plano 3, **Parte 2** (o comerciante do Ulemo exige o NIF) e pontos 3 e 6 de lá.
 
-**Atenção (2026-12-17):** a **Parte 27** remove o documento do NIF e o estado "anexação do documento NIF pendente" (`apoio/documento_nif.go`); o NIF fica só como código no campo `nif`. Quem fizer a Parte 20 ou a 27 primeiro deve conferir a outra: depois da 27, "academia sem NIF" só pode significar o campo `nif` vazio.
+**Atenção (2026-12-17):** a **Parte 27** removeu o documento do NIF; o NIF é só o campo `nif` da instituição.
 
-**Já existe (conferido em 2026-12-15):** a academia **pode existir sem NIF** (a Tarefa 149 tornou opcional o PDF do NIF e o estado "academia sem NIF" já existe, `documento_nif.go`; a alteração do NIF passa por solicitação). Para o Spuri facturar a uma academia sem NIF, o código usa o NIF de consumidor final (`999999999`). **Estudantes e encarregados não têm NIF no cadastro**; por isso toda factura da academia sai para "Consumidor final" (`cobranca.go`).
+**Já existe (conferido em 2027-01-02, back-end `612ad29`):** a instituição pode existir **sem NIF**; a alteração passa por solicitação; o validador exige **10 dígitos** (`validators_nif.go`); não há estado "NIF confirmado". Sem NIF, o Spuri factura a instituição como consumidor final (`cobranca.go`); estudantes e encarregados não têm NIF no cadastro.
 
 **Regras**
-- **Módulo pago só funciona com o NIF da academia.** Mesmo que a academia já tenha pago, **as ações do módulo ficam bloqueadas enquanto o NIF não estiver preenchido** (a consulta continua, como em todo bloqueio de módulo, Plano 1 Parte 9), com o aviso genérico "informe o NIF da instituição para usar este módulo" e o botão para a página do NIF (regra 10: sem detalhe interno). **Melhor ainda: não deixar pagar sem NIF** (sugestão): a contratação paga e a atribuição manual pedem o NIF antes; o bloqueio de uso fica como segurança para os casos em que o NIF falta mesmo assim. Vale para períodos pagos ou atribuídos manualmente, **não para a demonstração gratuita** (**a confirmar**).
-- **Que o prazo do plano continua correndo** enquanto o NIF falta é uma consequência a decidir (**a confirmar**): ou corre (a academia perde dias), ou o prazo só começa quando houver NIF.
-- **O pagador precisa de NIF para receber documento.** Novo campo **NIF** do pagador: no **estudante** do ensino superior (é ele quem paga) e na **conta do encarregado** no nível escolar (é ele quem paga; um NIF só, para todos os educandos, igual ao princípio da Parte 9). Opcional no cadastro; validado pelo validador de NIF existente (**a confirmar** o formato de pessoa singular com o Ulemo, pergunta 9 do Plano 1).
-- **A factura e o recibo só são gerados se o usuário que pagou tem o NIF preenchido.** Sem NIF do pagador, **o pagamento vale e nenhum documento fiscal é emitido**; a cobrança fica marcada "documento fiscal aguardando NIF". Quando o NIF for preenchido, o emissor pode **emitir depois** com a data de então (botão "Emitir agora") ou, por configuração do emissor, de forma automática (o mesmo padrão manual/automático de "quando faltam credenciais"). A regra do consumidor final (NIF `999999999`, pergunta 3 do Plano 1) **sai**.
-- **Aviso ao pagador:** na tela de pagamento e no detalhe da cobrança, um texto genérico diz que, sem NIF, **não** haverá factura e recibo, com o botão para preenchê-lo. A academia e o secretário veem "sem NIF do pagador" no detalhe da cobrança.
-- **Risco fiscal a confirmar com o contabilista antes de aplicar:** receber um pagamento e **não emitir nenhum documento** pode não ser aceitável perante a AGT, que costuma admitir o consumidor final para clientes sem NIF. Esta decisão é sua e eu a implemento como pediu; a pergunta ao contabilista entra na lista abaixo.
-- Quem paga o Spuri é a academia: o cliente do documento é ela, com o NIF dela (snapshot no documento, imutável).
+- **Nenhuma instituição contrata um módulo pago sem NIF confirmado.** Vale para a contratação, a renovação, o excedente e a atribuição manual. A **demonstração gratuita não o exige**.
+- Enquanto não houver consulta automática (Plano 3, ponto 3), o **`fpp` confirma o NIF** no portal do contribuinte. A confirmação fica auditada (quem, quando) e cai quando o NIF muda.
+- O aviso aparece no **ecrã de contratação** e nas regras da página **"Ajuda"** (Parte 26), sem detalhe interno.
+- **Estudantes e encarregados:** a FR sai como **"Consumidor final"** (nome "Consumidor final", NIF **999999999**). **Sai a regra "sem NIF não se emite documento"** e não se acrescenta campo de NIF do pagador.
+- Quem paga o Spuri é a instituição: o cliente da FR é ela, com o NIF confirmado (snapshot imutável).
 
 **Entregas**
-- [ ] NIF no cadastro do estudante (superior) e na conta do encarregado, com validação e auditoria
-- [ ] Bloqueio de uso do módulo sem NIF da academia (middleware) e verificação na contratação e na atribuição manual
-- [ ] Emissão condicionada ao NIF do pagador; estado "aguardando NIF"; emissão posterior manual ou automática
-- [ ] Avisos genéricos ao pagador e à academia; front-end dos campos de NIF
-- [ ] Testes e `Documentação da API.md` (MAJOR se o cadastro mudar de forma incompatível)
-- [ ] Plano 1 (Parte 12, regra do consumidor final; Parte 9, bloqueio) e `CLAUDE.md` atualizados
+- [ ] Estado "NIF confirmado" (migration), ação do `fpp` com auditoria, perda da confirmação ao mudar o NIF
+- [ ] Recusa no servidor na contratação, renovação, excedente e atribuição manual
+- [ ] Front-end: aviso na contratação e confirmação pelo `fpp`; texto na "Ajuda"
+- [ ] FR de estudante e encarregado com o nome "Consumidor final" (hoje sai o nome do pagador)
+- [ ] Testes, `Documentação da API.md`, Plano 1 (Partes 9 e 12) e `CLAUDE.md`
 
 ---
 
 
-### Parte 21 — Isenção configurável e catálogo de cobranças
+### Parte 21 — IVA e catálogo de cobranças
 
-**Estado:** Pendente · **Depende de:** Parte 19 · **Base de:** Parte 22
+**Estado:** Pendente · **Depende de:** Parte 12 do Plano 1 (feita) · **Base de:** Parte 22 · **Ver também:** Plano 3, **Parte 2** (cêntimo, `codigoArtigo`, motivos de isenção).
 
-**Já existe (conferido em 2026-12-15):** **uma só regra fiscal por emissor**: `FiscalPadrao` (a academia isenta, `ISE`, motivo `M11`, grupo `SE`; o Spuri com imposto normal, `NOR` 14 %, grupo `SG`), editável em `/facturacao` > Configuração. O código já valida os **21 códigos de motivo de isenção** do Ulemo (`M00` a `M38`, seção 3.5 da documentação) e os grupos de artigo (3.6), mas **a descrição de cada código não aparece em lugar nenhum da interface**.
+**Já existe (conferido em 2027-01-02, back-end `612ad29`):** **uma só regra fiscal por emissor** (`FiscalPadrao`: instituição `ISE`/`M11`/`SE`; Spuri `NOR` 14 %/`SG`), editável em `/facturacao` > Configuração. O valor pago já é tratado como total com imposto (`artigoJSON`), com arredondamento em `float64`.
 
 **Regras**
-- **Isenção por cobrança, não por emissor.** A **academia** define se cada tipo de cobrança dela (mensalidade, cada um dos serviços habilitados, taxa de inscrição, multa…) **é ou não isento**; o **Spuri** define se cada **módulo** (e o excedente e os pacotes de SMS) **é ou não isento**.
-- **Isento exige um código.** Ao marcar isento, é **obrigatório escolher o código de motivo** adequado, e a tela mostra **sempre a descrição de cada código** explicando do que se trata. Usa-se a **descrição do Ulemo** (ex.: "M11 — Isento ao abrigo do Artigo 12.º, alínea b) do CIVA"). O mesmo para o grupo do artigo (ex.: `SE` — Prestação de Serviços de Educação; `STP` — Serviços de Transporte de Passageiros). Os códigos e as descrições vivem numa tabela no código, devolvidos pela API (`GET /facturacao/codigos-isencao`).
-- **Não isento** exige o código de imposto e a taxa (`NOR`, `RED`, `INT`); o servidor valida a combinação (isento com motivo; não isento sem motivo).
-- **Catálogo de cobranças (o mecanismo que pediu).** Cada emissor tem uma lista das **cobranças que de fato faz**, montada do código e da configuração: do **Spuri**, os módulos do catálogo, o excedente e os pacotes de SMS; da **academia**, a mensalidade, a taxa de inscrição, os serviços que ela **habilitou** (e cada atividade, se for tratada à parte) e a multa. Cada item tem uma **chave estável** (`mensalidade`, `servico:transporte`, `modulo:gestao_academica`, `multa`…) e uma **regra fiscal** (isento ou não, código, grupo). A tela de configuração lista **só o que a academia realmente cobra**: ao habilitar um serviço novo, o item aparece e pede a regra.
-- **Item sem regra não emite:** só os itens de educação têm valor inicial (a regra atual: `ISE`/`M11`/`SE`, ainda **a confirmar** com o contabilista, pergunta 4 do Plano 1); os outros (como o Transporte) ficam em "regra fiscal pendente" e o documento espera (o mesmo padrão de "sem credenciais"), em vez de sair com uma isenção que ninguém escolheu.
-- **A regra usada fica gravada no documento** (imutável). Mudar a regra vale só para documentos **futuros**.
-- A regra de isenção do **Spuri por módulo** é do `fpp`, em `/admin/facturacao`; a da **academia por item**, da conta da academia em `/facturacao` (o secretário consulta, como já ocorre com a regra fiscal).
+- A **instituição** configura em **`/facturacao`** **cada cobrança que faz** (mensalidade, cada serviço, taxa de inscrição, multa). A **Spuri** configura em **`/admin/facturacao`** os **módulos**, o **excedente** e os **pacotes de SMS**.
+- Por cobrança: **"isento"**, com motivo, ou **"com IVA"**, com a taxa (**14, 7 ou 5**). Comerciante em **regime de exclusão** só usa **isento**.
+- A tela mostra a descrição de cada código de motivo; os códigos e grupos vivem no código e são devolvidos pela API.
+- O **preço introduzido é sempre o final, com IVA incluído**; o sistema calcula a base.
+- Quando o total exato for **impossível** com o arredondamento do Ulemo, **a própria cobrança fica 1 cêntimo abaixo** (30 000,00 com IVA 14 % passa a **29 999,99**), para o pagamento e a FR coincidirem.
+- **Sem configuração**, o pagamento **é aceite** e a FR fica **pendente**.
+- Cada item do catálogo tem um **`codigoArtigo` próprio**, com **até 9 caracteres**, único por comerciante.
+- **Não há descontos**, nem de instituições nem da Spuri. **O desconto é sempre 0.**
+- A regra usada fica **gravada no documento** (imutável); mudá-la só vale para documentos futuros.
+- Os itens de ensino não saem em produção enquanto o motivo de isenção não for confirmado (Plano 3, ponto 1).
 
 **Entregas**
-- [ ] Tabela de códigos de isenção e de grupos com as descrições do Ulemo, e rota de leitura
-- [ ] Catálogo de cobranças por emissor e regra fiscal por item (migration; os dados atuais viram a regra inicial dos itens)
-- [ ] Validação no servidor e "regra fiscal pendente" nos itens sem regra
-- [ ] Front-end: configuração por item, com a descrição de cada código ao lado
-- [ ] Testes e `Documentação da API.md`; Plano 1 (Parte 12, regras fiscais) e `CLAUDE.md` atualizados
+- [ ] Catálogo de cobranças por emissor, com `codigoArtigo`, isenção ou taxa e regime (migration)
+- [ ] Ajuste do preço em 1 cêntimo no servidor, antes de criar a cobrança, e mostrado a quem configura
+- [ ] FR pendente sem configuração; emissão depois de configurar
+- [ ] Front-end: configuração por item em `/facturacao` e `/admin/facturacao`
+- [ ] Testes (cêntimo nas três taxas, regime de exclusão, sem configuração), `Documentação da API.md`, Plano 1 (Parte 12) e `CLAUDE.md`
 
 ---
 
 
-### Parte 22 — Multas dos estudantes: regra fixa no código por academia e cobrança automática
+### Parte 22 — Multas dos estudantes: regra configurada por cada instituição
 
-**Estado:** Pendente · **Depende de:** Partes 16 e 21, do suporte a guias em PDF feito na Tarefa 148 (back) e na Tarefa 52 (front) para a avaliação final, e de um executor de tarefas agendadas (o da Parte 21 do Plano 1, ou o padrão que a Facturação já usa, que dorme até a próxima data) · **Módulo:** Finanças
+**Estado:** Pendente · **Depende de:** **Parte 3 do Plano 3** (vencimento), Partes 16 e 21 deste plano e o executor de tarefas agendadas (Parte 21 do Plano 1, feita) · **Módulo:** Finanças
 
-**Decisão (2026-12-15): a multa funciona como a avaliação final do superior (Parte 3).** A academia **não configura** a multa. A instituição nos entrega uma **guia com a regra de multas** dela, e **nós colocamos a regra direto no código**, por enquanto, porque é mais seguro. Substitui a ideia inicial de uma tela de configuração e de cobrança automática ajustável pela academia.
+**Decisão (2027-01-02):** **substitui a regra fixa no código** (2026-12-15). **Cada instituição configura a sua.** Saem a guia de multas em PDF e o mecanismo por instituição no código. **A guia da avaliação final não muda.**
 
-**Importante (conferido em 2026-12-15):** o modelo **não tem data de vencimento** da mensalidade (por isso o evento 34, lembrete de mensalidade em aberto, saiu do Plano 1). Multa por atraso precisa de uma data limite; **ela passa a fazer parte do mecanismo da academia**, escrita no código junto do resto da regra.
+**Já existe (conferido em 2027-01-02, back-end `612ad29`):** **nada de multas no código** (nem cobrança, nem guia de multas; a guia é só a da avaliação final), por isso não há o que retirar. A landing do front-end (`data/landing.ts`, `public/llms.txt`) **já anuncia** multas com cobrança automática.
 
 **Regras**
-- **A guia de multas:** a academia envia um **PDF** pela página de multas, com uma breve explicação. É **só leitura, versionado e não afeta o código**: serve para nós lermos e implementarmos. O suporte já existe para a avaliação final (tabela `guias_avaliacao_final`, rotas `/academia/avaliacao-final/guia` e `/dominis/avaliacao-final/guias`); a tarefa o **generaliza para "guias de regras"** com o tipo `avaliacao_final` ou `multas` (**interpretação**, a confirmar) e a página de guias dos administradores identifica a academia e o tipo.
-- **O mecanismo no código:** existe um **contrato** (o que o mecanismo recebe da mensalidade: valor, ano letivo, mês, datas, o que já foi pago; e o que devolve: as multas devidas, com valor e data) e **um mecanismo por academia**, ligado a ela por identificador estável. **Tudo o que a academia chamaria de configuração** (data limite, carência, valor fixo ou percentual, frequência, teto, a que cobranças se aplica) **vive no mecanismo**, nunca numa tela.
-- **Academia sem mecanismo: não há multa** e nada é cobrado (nunca uma regra padrão silenciosa). Diferente da avaliação final, a **maioria das academias pode não ter multa**, e isso é normal: os **administradores só recebem aviso** quando há **guia enviada e mecanismo ainda não publicado** (o alerta persiste até publicar). A própria academia vê um texto genérico, sem detalhe da tecnologia do Spuri (regra 10): "Nenhuma regra de multa ativa" ou "Guia recebida, em análise".
-- **A multa é uma cobrança própria**, do tipo `multa`, ligada à mensalidade de origem (valor calculado no servidor, validado, `NUMERIC(14,2)`). Entra no catálogo de cobranças da Parte 21, com a sua regra fiscal, e usa a reserva de dívida da Parte 16, de modo que **nunca nasce duas vezes** para o mesmo atraso (regra 8).
-- **Geração automática sem consulta periódica ao banco** (NeonDB): uma tarefa dorme até a próxima data em que alguma multa vence (a mais próxima de todas as academias com mecanismo) e, ao acordar, gera as devidas. No arranque, ela se reconstrói com **uma** consulta.
-- **Pagar a mensalidade antes do limite** não gera multa. **Anular a mensalidade** cancela a multa pendente (as pagas nunca se tocam, regra 7).
-- **Sem efeito retroativo:** o mecanismo registra a **data em que entrou em vigor** e só atinge mensalidades cujo limite passa **depois** dela (a primeira instituição real entra em janeiro de 2027, regra 23).
-- **Dispensar uma multa** (perdão) continua sendo uma ação da academia, com motivo e auditoria. Como mexe em dinheiro, **fica a confirmar** se a academia pode fazê-lo sozinha ou só os administradores, já que a ideia é manter tudo sob o nosso controle por enquanto.
-- O pagador **vê a multa quando ela nasce**, como linha própria com a explicação; o aviso (e-mail e, se a academia ligou o SMS, SMS) usa o catálogo de notificações (Partes 24 e 25 do Plano 1 e a Parte 24 deste plano).
-- **O vencimento da FT** (Parte 19) pode usar a data limite do mecanismo, nas academias que o têm (**a confirmar**).
 
-**Como entra cada academia:** sempre que uma instituição quiser multa, **você entrega a guia dela** e o mecanismo é uma tarefa pequena (como na avaliação final). Não há entrada pendente agora, a não ser saber se a **primeira instituição** já tem regra de multa.
+*Âmbito*
+1. Opcional. **Sem regra publicada, não há multa.** Módulo inativo: só consulta, sem multas novas.
+2. **Só a instituição cobra multas, aos estudantes. A Spuri nunca.**
+3. Aplica-se à **mensalidade** e aos **serviços mensais pagos** configurados. Ficam de fora o **preço único** e a **taxa de inscrição**.
+
+*Configuração*
+
+4. **Alcance:** cobrança, nível, curso, ano; **vale a mais específica**.
+5. **Carência**, e se o atraso conta desde o **vencimento** ou desde o **fim da carência**.
+6. **Etapas:** dia de início; valor **fixo ou percentual**; **uma vez, diária, a cada N dias ou mensal**; **substitui ou soma**.
+7. **Teto por cobrança**, opcional. **Prazo para matrícula tardia.** **Simulador.** **Histórico de versões.**
+8. **Não há teto global:** a Spuri não limita os valores. Cada instituição define a sua política e **é responsável por ela**.
+
+*Cálculo*
+
+9. **Nunca começa antes do fim do período:** Dezembro não pago só tem multa a partir de Janeiro, ou depois, se o vencimento for maior.
+10. **Sem retroatividade**, salvo mudança **a favor do estudante** pedida pela instituição.
+11. A **base** é o **preço em vigor quando a multa começou**, em todas as etapas. Mudanças de preço não a recalculam. Os serviços precisam de **histórico de preços** (hoje não têm).
+12. A multa é uma **dívida própria**. A cobrança original **pode ser paga sem ela**; paga a original, a multa **para de crescer**. **Não há multa sobre multa.**
+13. Conta a **data do pagamento**, no fuso de Luanda. Webhook atrasado não agrava.
+14. **Calcula-se na consulta; grava-se** quando houver **referência, pagamento ou dispensa**. A **tarefa agendada é só para avisos**.
+15. A **referência não altera o prazo** nem tem regra própria de expiração. Paga depois do prazo **sem incluir a multa**, a cobrança fica **paga** e a multa **em dívida**. O ecrã da referência **avisa a data limite**.
+16. Paga **junto** com a cobrança: **uma FR com duas linhas**. Paga **depois**: **FR própria**.
+
+*Dispensa e mudanças*
+
+17. **Dispensa total ou parcial**, com **motivo e auditoria** (instituição ou secretário com permissão); **isenção de estudante por período**; **suspensão geral por intervalo** (os vencimentos passam para o fim dele).
+18. **Anular a cobrança** anula a multa pendente. **Multa paga nunca muda.**
+19. **Desativar a regra:** não nascem multas novas; as existentes mantêm-se até serem pagas ou dispensadas. **Perdoar é uma ação separada.**
+20. Uma **referência antiga** com multa já dispensada, se for paga, **resolve-se com a instituição** (aparece nas resoluções manuais, Parte 17).
+
+*Fora da primeira versão:* bloqueios académicos por dívida.
 
 **Entregas**
-- [ ] Guias de regras generalizadas (tipo `multas`), com a página da academia (envio, estado) e a dos administradores
-- [ ] Contrato do mecanismo e registro por academia, com a data de entrada em vigor
-- [ ] Cobrança do tipo `multa` e geração por tarefa agendada, idempotente, sem retroatividade
-- [ ] Alerta aos administradores (guia enviada sem mecanismo) e texto genérico para a academia
-- [ ] Front-end: página de multas (guia, estado e multas geradas) e linha da multa nos pagamentos
-- [ ] Testes (limite, anulação, reinício da tarefa, concorrência, sem retroatividade) e `Documentação da API.md`
+- [ ] Histórico de preços dos serviços
+- [ ] Regra por instituição com alcance, etapas, carência, teto, matrícula tardia e versões; permissões e auditoria
+- [ ] Cálculo na consulta, gravação em referência, pagamento ou dispensa; dívida própria com reserva (Parte 16) e item de catálogo (Parte 21)
+- [ ] Dispensa, isenção por período e suspensão geral
+- [ ] Referência com a data limite; FR com duas linhas ou própria
+- [ ] Avisos por tarefa agendada
+- [ ] Front-end: configuração, simulador, histórico, multas do estudante e linha no pagamento
+- [ ] Testes (fim de período, carência, etapas, teto, sem retroatividade, webhook atrasado, dispensa, anulação, concorrência), `Documentação da API.md` e `CLAUDE.md`
 
 ---
 
@@ -1544,7 +1577,7 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 8. A atribuição manual do `fpp` também aceita vários módulos, com um só código de confirmação e um só registo de pagamento.
 9. Front-end em etapas (Parte 14): módulos → planos e limite → resumo → pagamento.
 
-**A confirmar:** (a) os **tetos de valor** dos métodos de pagamento (um total conjunto pode ultrapassá-los); (b) na Parte 19, uma factura com uma linha por módulo (sugestão); (c) os pacotes de SMS entram no conjunto só depois da Parte 23 do Plano 1.
+**A confirmar:** (a) os **tetos de valor** dos métodos de pagamento (um total conjunto pode ultrapassá-los); (b) **uma FR com uma linha por módulo** (sugestão), cada uma com o seu `codigoArtigo` e o cêntimo conforme o **Plano 3, Parte 2**; (c) os pacotes de SMS entram no conjunto só depois da Parte 23 do Plano 1.
 
 **Entregas**
 - [ ] Migration das linhas do pedido (pedidos antigos viram pedidos de uma linha) · [ ] Cotação, cobrança e ativação conjuntas, com testes de repetição, falha a meio e concorrência · [ ] Atribuição manual conjunta · [ ] Telas · [ ] `Documentação da API.md` e ordem de deploy (back antes do front)
@@ -1832,6 +1865,7 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 **Regras**
 - Nova página **`/ajuda`**, na barra lateral **antes de "Configurações"**, com o **guia/manual de regras e processos de cada módulo e recurso**, em forma **limitada**, porque é para as **instituições**: o que cada coisa faz, quando acontece, o que a academia precisa fazer. **Nada de tecnologia interna** (regra 10), de preços internos nem de detalhe de segurança.
 - **Quem abre:** a conta da academia e o secretário (e o professor, só o que lhe diz respeito) (**a confirmar**). Os termos seguem o nível da academia (Disciplina ou Cadeira, a Parte 12).
+- **NIF (Parte 20, 2027-01-02):** as regras dizem que **nenhum módulo pago se contrata sem o NIF confirmado** e que a demonstração gratuita não o exige.
 - **Uma única fonte de texto**, no código e revisada como código, dividida por módulo e por nível (escolar ou superior). O Guia de Configuração e a subtela de regras de cobrança dos módulos **leem dela**, em vez de repetir o texto.
 - Cada módulo tem a sua seção. Aparecem **os módulos ativos e os em consulta**, como na barra lateral (**a confirmar**).
 - Sem modal e com busca.
@@ -1850,21 +1884,21 @@ Estamos **revendo as melhores regras** para a academia ou o secretário **anular
 **Entradas de sempre**
 - **Preço e planos do módulo Comunidade** (Parte 1).
 - **Parte 3:** as regras de avaliação de cada instituição de ensino superior, **sempre que uma for integrada** (você as entrega no momento); a da **primeira instituição**, que entra em janeiro de 2027, é a próxima: sem ela a avaliação final dessa instituição não é calculada.
-- **Parte 22:** a guia de multas de cada instituição que quiser multa, **sempre que uma for integrada**. Preciso saber agora só se a **primeira instituição** já tem regra de multa.
+- **Parte 22:** já não é preciso guia de multas (2027-01-02: cada instituição configura a sua).
 - **Duas confirmações sobre o provedor PayPay** (Parte 6 do Plano 1, já implementada), detalhadas na seção seguinte: (1) se os pagamentos Express e Reference chegam sempre ao estado `TRADE_FINISHED`; (2) se o `seller_actual_amount` é o valor bruto pago ou já descontado das taxas.
 
 **Decisões pedidas pelas Partes novas** (cada uma tem uma recomendação dentro da Parte; sem resposta, vale a recomendação)
 1. **Ordem das fases** (cache e fundações antes das Partes 2 e 3; Comunidade no fim), ver "Ordem de execução".
 2. **Cache (11):** o servidor tem **uma só instância** no Render?
-3. **Facturação (19 a 21), a confirmar com o contabilista:** (a) receber um pagamento e **não emitir documento** quando o pagador não tem NIF é aceitável perante a AGT, ou é preciso manter o consumidor final? (b) o vencimento da FT emitida no ato do pagamento; (c) o formato do NIF de pessoa singular (pergunta 9 do Plano 1); (d) os valores iniciais de isenção dos itens de educação (pergunta 4 do Plano 1).
-4. **NIF (20):** com o NIF da academia em falta, o **prazo do plano continua correndo** ou só começa quando houver NIF? A demonstração gratuita fica fora do bloqueio?
+3. **Facturação (19 a 21):** respondido em 2027-01-02: só FR, sem `dataVencimento`, e o pagador sem NIF sai como consumidor final. O motivo de isenção do ensino e a classificação de IVA de cada cobrança continuam em aberto (**Plano 3, "Pontos a confirmar"**).
+4. **NIF (20):** respondido em 2027-01-02: sem NIF confirmado não se contrata (a pergunta do prazo deixa de se colocar) e a demonstração fica fora.
 5. **Prazo do plano (18):** manter 1 mês = 30 dias (anual = 360 dias) ou usar meses de calendário?
 6. **Anular, cancelar e reativar cobranças (17):** quais são as regras novas que você quer? Até lá os botões de anular e cancelar ficam desabilitados com o aviso.
 7. **Resoluções manuais (17):** todos os administradores veem os casos das academias, ou só o `fpp`?
 8. **Encarregados (15):** a academia pode abrir o PDF do documento do encarregado, ou só ver o número e se está completo?
 9. **Serviços (23):** confirmo que apagar de verdade só vale quando nada se refere ao item (senão, exclusão lógica)? A eliminação é permitida com o módulo Serviços inativo?
 10. **Notificações (24 e 25):** o módulo Comunicação passa a estar ativo pela assinatura, com SMS exigindo cota e e-mail não? "Administradores FPP" são todos os administradores ou só o papel `fpp`?
-11. **Multas (22):** a academia pode **dispensar** uma multa sozinha, ou só os administradores? A FT usa a data limite do mecanismo como vencimento?
+11. **Multas (22):** respondido em 2027-01-02: dispensa a instituição, ou o secretário com permissão; já não há FT.
 12. **Ajuda (26):** quem abre (academia, secretário, professor)? Aparecem só os módulos ativos e em consulta, como na barra lateral, ou todos?
 13. **Termos (12):** a palavra "plataforma" sozinha também sai, ou só "plataforma de gestão"?
 14. **Barra lateral (14):** uma academia que só usou a **demonstração** e gravou dados continua podendo consultar esses dados depois de ela acabar? Assumi que sim.
@@ -1908,9 +1942,9 @@ Estas dúvidas não têm relação com o módulo Comunidade; ficam aqui por pedi
 
 - Confirmação de presença em eventos.
 - Outras funcionalidades da Comunidade (ainda não definidas).
-- **Multa configurável pela academia** (decidido em 2026-12-15: a regra fica fixa no código, por academia, a partir de uma guia).
-- **Emitir documento fiscal para pagador sem NIF como consumidor final** (a Parte 20 revoga essa regra).
-- Estornos e nota de crédito sobre o recibo (RC).
+- Nas multas, primeira versão: **bloqueios académicos por dívida** e **teto global** imposto pela Spuri.
+- **Factura (FT) e recibo (RC)** (2027-01-02: só FR e NC) e **descontos** em qualquer cobrança.
+- Estornos.
 - Cache de respostas no servidor (a Parte 11 guarda só contadores de versão).
 
 ---
@@ -1950,3 +1984,4 @@ Preencher a cada entrega.
 | 2026-12-29 | 54 (nova); 41 (correções) | 167 | 72 | API 16.0.0, migrations 170 e 171. Parte 54 só no plano. Parte 41: excedente nas renovações já pagas e cobertura com data de início. Na mesma entrega, do Plano 1: correções da Parte 23 e Partes 26 e 28. Deploy: back-end antes do front-end. |
 | 2026-12-31 | 42 e 43 (implementadas ✅); 36 (revista) | 168 | 73 | API 17.0.0, sem migration. Corrigido o ciclo de pedidos do secretário; as páginas abrem antes de carregar; "instituição" nos textos; criado o Plano 3. Deploy: back-end e front-end em qualquer ordem. |
 | 2027-01-01 | 48 (implementada ✅); Plano 1, Parte 2 (implementada ✅) | 169 | 74 | API 18.0.0, migration 172. Link de ativação no lugar da senha por e-mail; financeiro num só pacote. Deploy: back-end e front-end juntos. |
+| 2027-01-02 | 19 (FT→RC cancelada; remoção da FT e do RC), 20, 21 e 22 (reescritas); 40 e 47 (apontam para o Plano 3) | — | — | Só plano. Plano 3 ganha as Partes 2 (Ulemo, urgente) e 3 (vencimento). Base: `612ad29` e `91532d0` |

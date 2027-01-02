@@ -19,6 +19,8 @@
 
 > **Atualização de 2026-12-26 (Partes 21 e 22, Tarefas 160 e 161 no back-end; 65 e 66 no front-end):** `rastreio-backend`, base `a281076`, e `rastreio-frontend`, base `a0d4560`, clonados do GitHub. Back-end: `gofmt`, `go build`, `go vet` e `go test -p 1 ./...` limpos num clone novo (33 pacotes, Go 1.24.11, PostgreSQL 16, integração ligada). Front-end: `tsc`, `eslint` e 171 testes. Brevo e SMS simulados.
 
+> **Atualização de 2027-01-02 (só plano):** decisões sobre a documentação do Ulemo de 30/12/2026. A Facturação passa a ter **só FR e NC**, o Spuri passa a ser **Distribuidor IBA** e entram, no `Plano de Atualizações 3.md`, a **Parte 2** (conformidade Ulemo, **urgente**) e a **Parte 3** (vencimento das cobranças). `rastreio-backend`, `main` @ `612ad29`; `rastreio-frontend`, `main` @ `91532d0`; leitura do código, nada executado.
+
 ## O que mudou nesta versão
 
 1. Plano conferido com o back-end: cada Parte tem **Estado** e o que **já existe** no código. Várias partes ficaram menores.
@@ -40,6 +42,10 @@
 17. **Atualização de 2026-12-12:** (a) a **Parte 12 (Facturação com Ulemo) foi implementada** (Tarefa 147 no back-end; 51 no front-end), com a API em **7.1.0** (MINOR: só rotas novas) e a migration 156. O comprovativo do pagamento é a **FR** (factura/recibo), que não depende de nenhum outro documento; só com uma factura já emitida por ação do emissor sai um **RC** ligado a ela; (b) por pedido, a escolha do que fazer **quando faltam credenciais** passou a ser uma **configuração de cada emissor** (manual por omissão, ou emitir sozinho ao configurar); (c) as dúvidas fiscais e de contrato com o Ulemo estão na seção "Parte 12 — perguntas para o suporte do Ulemo e para o contabilista", com um exemplo simples para cada uma.
 18. **Sincronização de 2026-12-17:** as Tarefas **148, 149 e 150** (API 7.2.0, 7.3.0 e 7.4.0) e a **52 e a 53** (front-end) foram aplicadas e estão descritas no `Plano de Atualizações 2.md` (Registro de andamento e Partes 27 a 29). Nenhuma Parte deste plano mudou de Estado. A Tarefa 149 mudou o cadastro público de academia (agora por solicitação e aprovação) e retirou as rotas de vínculo de professor; os trechos deste plano que descrevem o cadastro de academia como "ativação por admin" (Parte 9, "Já existe") descrevem o que havia antes, e a fonte atual é a `Documentação da API.md`.
 19. **Atualização de 2026-12-19:** a **Parte 28 foi implementada em parte** (Tarefa 152 no back-end e 55 no front-end; API **7.6.0**, MINOR): o reenvio de credenciais de **secretário, professor e encarregado** (`POST /secretarios|professores|encarregados/:id/credenciais/reenviar`), no mesmo desenho do estudante. Falta só a **tela do encarregado**, que não existe e vem na Parte 15 do `Plano de Atualizações 2.md` (o botão já está registrado lá). Decisões tomadas na implementação, em "Resultado" da Parte 28: o secretário recebe por **e-mail** sempre que tem e-mail (decisão sua, para reduzir custo); a academia de cada educando do encarregado é lida do **ledger**; o estado "credenciais não entregues" é o `deve_alterar_senha` (sem migration). Na mesma tarefa, a **Parte 30 do Plano 2** (demonstração só para quem não paga).
+
+20. **Atualização de 2027-01-02 (só plano):** a revisão da Parte 12 de 2026-12-15 (FT e depois RC; só com NIF do pagador) **foi cancelada**. Vale: **uma FR por pagamento**, pagador sem NIF como **consumidor final**, **NC** para corrigir. As perguntas ao Ulemo que a documentação nova responde estão marcadas na secção própria; as que ficam abertas passaram para o **Plano 3**.
+
+21. **Atualização de 2027-01-02 (Parte 27):** SMS agendado e mensagens automáticas por data e recorrência implementados; eventos 45 e 46. Faltam os gatilhos por evento do sistema.
 
 ---
 
@@ -92,7 +98,7 @@ Este documento é a fonte do que falta fazer. **Sempre que uma atualização ou 
 | 10 ✅ | Contratação paga de módulos e de excedente de estudantes | 8, 9 | Implementada ✅ | 142 (back) · 46 (front) |
 | 11 ✅ | Pagamento manual (fora do sistema) | 4, 8, 10 | Implementada ✅ para estudantes e para módulos e excedente; falta só ligar os pacotes de SMS (Parte 23) e o recibo (Parte 12) ao mesmo gancho | 143 (back) · 47 (front) |
 | **Fase 5 — Facturação** | | | | |
-| 12 | Facturação com Ulemo | 8, 9, 10, 11 | Implementada ✅ (FR/RC automático, factura, nota de crédito, e-mail e cópia no Mega); falta ligar os pacotes de SMS (Parte 23) e **validar a primeira emissão real com o Ulemo** (ver as perguntas) | 147 (back) · 51 (front) |
+| 12 | Facturação com Ulemo | 8, 9, 10, 11 | Implementada ✅ (FR/RC automático, factura, nota de crédito, e-mail e cópia no Mega); falta ligar os pacotes de SMS (Parte 23). **Antes de qualquer emissão real: Parte 2 do Plano 3** (urgente) e Parte 19 do Plano 2 (saem a FT e o RC) | 147 (back) · 51 (front) |
 | **Fase 6 — Gestão acadêmica** (movida para o `Plano de Atualizações 2.md`: Partes 2 a 9 de lá; as Partes 13 a 20 não existem mais aqui) | | | | |
 | **Fase 7 — Comunicação e notificações** | | | | |
 | 21 | Núcleo de notificações (e-mail e SMS) ✅ | 3, 5 | Implementado ✅ | 160 (back) · 65 (front) |
@@ -101,7 +107,7 @@ Este documento é a fonte do que falta fazer. **Sempre que uma atualização ou 
 | 24 | Notificações acadêmicas | 4, Parte 2 do Plano 2 (antiga 13), 21, 23 | Implementada ✅ (regras novas de 2026-12-28) | 164 (back) · 69 (front) |
 | 25 | Notificações financeiras e de serviços | 7, 8, 21, 23 | Parcial (falta o e-mail de recibo e factura: Parte 19 do Plano 2) | 164 (back) |
 | 26 ✅ | SMS manual da academia (individual, coletivo, citação) | 9, 21, 23 | Implementada ✅ (2026-12-29) | 167 (back) · 72 (front) |
-| 27 | SMS agendado e automático (academia e Spuri) | 26 | Pendente | |
+| 27 | SMS agendado e automático (academia e Spuri) | 26 | Parcial (faltam os gatilhos por evento do sistema) | |
 | **Fase 8 — Credenciais complementares** | | | | |
 | 28 ✅ | Reset de credenciais de encarregado, professor e secretário | 4, 5 (a 2B-2 e a 2B-4 já estão feitas) | Implementada ✅ (tela do encarregado conferida em 2026-12-29) | 152 (back) · 55 (front) |
 | **Fase 9 — Ferramentas de trabalho** | | | | |
@@ -121,6 +127,7 @@ Trilha da 2B (anda em paralelo à sequência, **uma tarefa por vez**): `2B-0 →
 - A **23** precisa da **11** e da **21**. A **26** precisa da **23**, e a **27**, da **26**.
 - Dependem das partes da sequência, mas ficam fora dela: **12** (depois da 11), **22** (depois da 21, da 2B-2 e da 2B-4), **24** (depois da Parte 2 do Plano 2, da 21 e da 23) e **25** (depois da 7, 8, 21 e 23).
 - As Partes **1, 3, 4 e 5** já foram feitas.
+- **Entre planos (2027-01-02):** a Parte 12 só faz emissão real depois da **Parte 2 do Plano 3**; a Parte 25 fecha o e-mail do evento 30 com a **Parte 19 do Plano 2**.
 
 **2. Etapas em ordem, com o que pode andar em paralelo.** Em cada etapa, a coluna "Em paralelo" pode ser feita em qualquer combinação, desde que a parte de que ela depende já tenha fechado.
 
@@ -838,7 +845,13 @@ Nos exemplos, os meses que faltam (6 e 11) são os dados de cada cenário; no si
 
 ### Parte 12 — Facturação com Ulemo ✅
 
-> **Revisão decidida em 2026-12-15 (Plano de Atualizações 2, Partes 19 a 21):** a FR deixa de ser emitida (cada pagamento gera a FT e depois o RC), a factura só sai se o pagador tem NIF (sai o consumidor final) e a regra fiscal passa a ser por item cobrado. As perguntas 1, 2 e 3 abaixo ficam respondidas por essa decisão. **O texto desta Parte descreve o que está implementado até essa revisão.**
+> **Revisão de 2027-01-02 (substitui a de 2026-12-15).** O que está descrito abaixo é **o implementado**; onde diferir, vale o seguinte, ainda **por fazer**:
+> - só **FR** e **NC**; saem a **FT**, o **RC** e o botão "Emitir factura" (**Plano 2, Parte 19**);
+> - o Spuri é **Distribuidor IBA**: a instituição **deixa de informar** a chave de distribuidor, e o sistema cria o comerciante e renova a licença (**Plano 3, Parte 2**);
+> - pedidos, limites, cêntimo, NC, isenções, erros e estado fiscal conforme a documentação de 30/12/2026 (**Plano 3, Parte 2**);
+> - estudante e encarregado saem como **"Consumidor final"** (`999999999`); a instituição só contrata com **NIF confirmado** (**Plano 2, Parte 20**);
+> - IVA por cobrança, preço final com IVA, sem descontos (**Plano 2, Parte 21**);
+> - **não emitir documentos reais de ensino** até confirmar o motivo de isenção (**Plano 3, ponto 1**).
 
 **Estado:** Implementada ✅ (Tarefa 147 no back-end; 51 no front-end). Os pacotes de SMS (Parte 23) geram recibo do Spuri quando a cobrança deles levar `academia_pagadora`, como a dos módulos. A **primeira emissão real deve ser acompanhada** e as perguntas da seção "Parte 12 — perguntas para o suporte do Ulemo e para o contabilista" respondidas · **Depende de:** 8, 9, 10, 11
 
@@ -1041,13 +1054,13 @@ Eventos **21 a 29** do Anexo A. Destinatário de estudante do nível escolar é 
 
 ### Parte 25 — Notificações financeiras e de serviços
 
-**Estado:** Parcial (Tarefa 164; falta o e-mail de recibo e factura, que sai com a Parte 19 do Plano 2) · **Depende de:** 7, 8, 21, 23
+**Estado:** Parcial (Tarefa 164; falta fechar o e-mail do evento 30 com a Parte 19 do Plano 2) · **Depende de:** 7, 8, 21, 23
 
 Eventos **30 a 40** do Anexo A.
 
 **Regras**
 - O aviso é gravado na mesma transação do facto financeiro e não se repete.
-- **Recibo e factura por e-mail: só quando a Parte 19 do Plano 2 (FT + RC) for implementada** (2026-12-28). Até lá o e-mail do evento 30 continua a ser o recibo que a Facturação já envia (Parte 12); aqui fica só o SMS Academia opcional.
+- **E-mail do evento 30** (revisto em 2027-01-02): é o da **FR** que a Facturação já envia (Parte 12). Deixa de haver factura e recibo separados; fecha-se com a Parte 19 do Plano 2. Aqui fica só o SMS Academia opcional.
 - Referência REF (33): só e-mail e só REF.
 - Cobrança substituída por troca de provedor ou que falhou na própria emissão não avisa.
 - Evento 36 (pagamento depois do cancelamento): academia e administradores.
@@ -1058,7 +1071,7 @@ Eventos **30 a 40** do Anexo A.
 - [x] ✅ Notificações 31 a 33 e 35 a 37; SMS Academia do 30 (Tarefa 164)
 - [x] ✅ Notificações de serviços (38 a 40) (Tarefa 164)
 - [x] ✅ SMS Academia configurável para 30 a 32 e 39 (Tarefa 164)
-- [ ] E-mail com recibo e factura (depende da Parte 19 do Plano 2)
+- [ ] E-mail do evento 30 com a FR, sem factura nem recibo separados (Parte 19 do Plano 2)
 - [x] ✅ Testes e Documentação da API (15.0.0)
 
 ---
@@ -1098,7 +1111,7 @@ Eventos **30 a 40** do Anexo A.
 
 ### Parte 27 — SMS agendado e automático (academia e Spuri)
 
-**Estado:** Pendente · **Depende de:** 22
+**Estado:** Parcial (Tarefa 170 no back-end e 75 no front-end; faltam só os gatilhos por evento do sistema, que ficaram para depois e ainda não foram definidos) · **Depende de:** 22 e 26 (feitas)
 
 Usa o executor de tarefas agendadas da Parte 21. **Nunca envia duas vezes.**
 
@@ -1121,13 +1134,20 @@ Usa o executor de tarefas agendadas da Parte 21. **Nunca envia duas vezes.**
 - Público por filtros (estado ativa/desativada, nível; módulo ativo/inativo, sugestão) ou por estudantes escolhidos pelo administrador. Mesmas regras de agendamento e de idempotência.
 - É **pago pelo Spuri**: não consome créditos de academia nem depende de módulo. Tem teto diário próprio (Parte 3). Só `fpp` cria e edita; fica na auditoria.
 
+**Como ficou (2027-01-02)**
+- Agendado: `/academia/comunicacao/sms/agendamentos`; regras: `…/regras` (instituição) e `/admin/comunicacao/sms/regras` (`fpp`). Contrato na `Documentação da API.md` §29.14; migration 173.
+- «Data fixa» repete todos os anos; «aniversário» é o do estudante; um envio único é o agendamento (no Spuri, o gatilho `uma_vez`).
+- «Não enviado» é o estado `falhou` com motivo `nao_enviado` no agendamento, e `nao_enviado` na execução de uma regra.
+- Regras automáticas da instituição só pela **conta** dela; o secretário com permissão agenda.
+- Não feito: o filtro de público do Spuri por módulo ativo ou inativo (era sugestão).
+
 **Entregas**
-- [ ] Agendamento: criar, editar, cancelar, estados e tolerância
-- [ ] Regras automáticas da academia (recorrência) e registro de execuções
-- [ ] Regras automáticas do Spuri para academias (FPP)
+- [x] Agendamento: criar, editar, cancelar, estados e tolerância
+- [x] Regras automáticas da academia (recorrência) e registro de execuções
+- [x] Regras automáticas do Spuri para academias (FPP)
 - [ ] Gatilhos por evento do sistema
-- [ ] Front-end: agendamento e gestão de regras (academia e FPP)
-- [ ] Documentação da API atualizada
+- [x] Front-end: agendamento e gestão de regras (academia e FPP)
+- [x] Documentação da API atualizada
 
 ---
 
@@ -1236,6 +1256,8 @@ Fonte: `notificacoes_eventos_spuri.md` (base `4759474`, ancestral do `main` atua
 | 42 | Preço de módulo alterado, com o nome de quem alterou † (novo) | Demais administradores FPP | Sim | — | — | 9 |
 | 43 | Preço de módulo atualizado, sem dizer quem alterou † (novo) | Academias com o módulo contratado | Sim | — | — | 9 |
 | 44 | Academia pagou ou comprou algo do Spuri (novo) | Administradores | Sim | — | — | Plano 2, Parte 25 |
+| 45 | SMS automático escrito pelo FPP (novo) | Instituições e estudantes escolhidos | — | Sim | — | 27 |
+| 46 | SMS agendado expirou sem ser enviado (novo) | Autor do agendamento | Sim | — | — | 27 |
 
 Itens 15–20: removidos por você do arquivo de origem; fora do plano.
 
@@ -1345,6 +1367,13 @@ Onde a lista original ou o arquivo de notificações deixava dúvida, usei o pad
 | 96 | **Data do documento** | É a da emissão no Ulemo, não a do pagamento (na emissão automática depois das credenciais, é a data em que forem guardadas). Ver a pergunta 11 | 12 |
 | 97 | **Falha depois de enviar ao Ulemo** | `incerto`: consulta a listagem e adota um documento igual único; se não há, reenvia só passados 3 minutos; se há vários, uma pessoa decide. Ver a pergunta 7 | 12 |
 | 98 | **Pagamentos feitos antes desta entrega** | Sem recibo retroativo (como nos módulos inativos); só valem os pagamentos confirmados depois | 12 |
+| 99 | **Documento do pagamento** (2027-01-02) | Só FR; saem a FT, o RC e a decisão FT → RC. Substitui o que 12 e 94 chamam «recibo» | 12 |
+| 100 | **Credenciais Ulemo** (2027-01-02) | A chave de distribuidor é do Spuri (variável de ambiente); a instituição é um comerciante criado pelo sistema. Substitui o par de chaves por emissor | 12 |
+| 101 | **Consumidor final** (2027-01-02) | Nome «Consumidor final», NIF `999999999`, mesmo quando o nome do pagador é conhecido | 12 |
+| 102 | **Data fixa e aniversário** (Parte 27) | «Data fixa» é dia e mês, todos os anos; «aniversário» é a data de nascimento do estudante | 27 |
+| 103 | **Quem gere as regras** (Parte 27) | Uma regra gasta cota sem ninguém a enviar: só a conta da instituição; o secretário consulta e agenda | 27 |
+| 104 | **SMS automático do Spuri** (Parte 27) | Entra na lista fechada de SMS do Spuri (evento 45), com teto diário próprio nas configurações do sistema (padrão 500) | 27 |
+| 105 | **Dependência da Parte 27** | A Parte dizia «22» e a visão geral «26»: as duas estavam feitas | 27 |
 
 
 ## O que ainda preciso receber
@@ -1352,7 +1381,7 @@ Onde a lista original ou o arquivo de notificações deixava dúvida, usei o pad
 - **Parte 2B:** a medição no Neon (tamanho do `spuri_ledger` e das projeções, horas ativas do mês) decide a 2B-3; sem ela, a 2B-3 fica de fora. Confirmar também a numeração "2B" (ponto 65).
 - **Parte 2B (revisão de 2026-11-26):** confirmar com o jurídico a retenção legal dos dados do estudante (ponto 73) e, antes de aplicar a **2B-2 (Tarefa 144)** em produção, rodar `SELECT aggregate_type, event_type, count(*) FROM spuri_ledger WHERE aggregate_type IN ('Academia','Admin','ContaPessoa','Estudante') GROUP BY 1, 2` para saber que contas reais já têm hash e outros eventos de credencial no ledger (a 2B-4 repete a conferência).
 - **Partes 4 e 5:** confirmar ou corrigir os pontos 56 a 64 da tabela acima. O que mais pesa: o ponto 56 (que ações são reservadas à academia) e o ponto 64 (reenvio de credenciais dos novos tipos, tratado agora na Parte 28).
-- **Parte 12:** as regras fiscais (NIF, séries, IVA ou isenção por tipo de serviço) que o Ulemo não resolver sozinho. A tarefa lê a documentação dele e lista só o que faltar.
+- **Parte 12:** decidido em 2027-01-02 (só FR, NIF, IVA por cobrança). Continuam em aberto os **"Pontos a confirmar" do Plano 3** e a documentação do Ulemo de 30/12/2026 no repositório.
 - **`Plano de Atualizações 2.md`:** preço e planos do módulo Comunidade e, na Gestão acadêmica de lá, as regras de avaliação de cada instituição de ensino superior (Parte 3, antiga 14), **sempre que uma for integrada** (você as entrega no momento; nada pendente agora).
 
 ## Fora do escopo deste plano
@@ -1368,6 +1397,27 @@ Onde a lista original ou o arquivo de notificações deixava dúvida, usei o pad
 - Converter para CRUD o financeiro principal (cobranças e pagamentos), notas, faltas, avaliações, ano letivo e a identidade e trajetória do estudante: ficam em event sourcing (Parte 2B). Contas e permissões passam a CRUD na 2B-4, por decisão de 2026-11-26.
 
 ## Parte 12 — perguntas para o suporte do Ulemo e para o contabilista
+
+### Estado das perguntas em 2027-01-02
+
+A documentação de 30/12/2026 e as decisões tomadas sobre ela respondem a parte das perguntas. O texto de cada uma fica como estava.
+
+| # | Estado | Resposta ou destino |
+|---|---|---|
+| 1 | Respondida | A FR emite-se sozinha, sem factura, e sem `dataVencimento` |
+| 2 | Decidida | Só FR em cada pagamento |
+| 3 | Parcial | «Consumidor final» e `999999999`; testar a reutilização do cliente pelo NIF (Plano 3, ponto 2) |
+| 4 | **Aberta** | Plano 3, ponto 1 (M21) |
+| 5 | Decidida | O preço é o final, com IVA; regra do cêntimo (Plano 3, Parte 2 e ponto 9) |
+| 6 | Parcial | A gestão é sempre real; os testes usam o simulador. NC no Development: Plano 3, ponto 5i |
+| 7 | **Aberta** | Plano 3, ponto 8 |
+| 8 | **Aberta** | — |
+| 9 | Parcial | Limites no Plano 3, Parte 2; formato do NIF no ponto 6; número de pedidos por minuto em aberto |
+| 10 | **Aberta** | — |
+| 11 | **Aberta** | — |
+| 12 | Respondida | O Spuri é o Distribuidor IBA |
+| 13 | Parcial | Mesmo `codigoArtigo`, cada artigo uma vez; linha única no Plano 3, ponto 7 |
+| 14 | Parcial | Estados `SUBMETIDO`, `PENDENTE`, `NA`; anulação pela AGT no Plano 3, ponto 4 |
 
 Cada pergunta traz **um exemplo simples**, **como o sistema está agora** e **o que muda conforme a resposta**. As que dizem "contabilista" são fiscais; as outras são do contrato técnico do Ulemo. Enquanto não houver resposta, o Ulemo **não tem ambiente de testes**: a primeira emissão real em produção é fiscal e deve ser acompanhada.
 
@@ -1473,3 +1523,5 @@ Preencher a cada entrega (ver "Como acompanhar o andamento").
 | 2026-12-19 | Parte 28 (reenvio de credenciais de secretário, professor e encarregado; tela do encarregado fica na Parte 15 do Plano 2) | 152 (back) · 55 (front) | ver o texto do commit da Tarefa 152 | API 7.6.0 (MINOR, só rotas novas). Secretário por e-mail quando tem e-mail; academia do educando lida do ledger. Na mesma tarefa, Parte 30 do Plano 2. Sem migration |
 | 2026-12-25 | Parte 21 (núcleo de notificações: fila idempotente, histórico, SMS por academia, tarefas agendadas, limites; remetentes e mensagens em CRUD; correção da senha temporária gravada no histórico) e Parte 22 sem o login suspeito (avisos de segurança, verificação de telefone, recuperação por SMS, troca de contacto confirmada no antigo) | 160 e 161 (back) · 65 e 66 (front) | ver o texto do commit | API 12.0.0; migrations 167 e 168. **Decisões a confirmar:** o código no contacto antigo só é exigido quando ele está verificado; estudante do nível escolar não verifica o próprio telefone; administrador não recupera por SMS; SMS do 2FA não foi criado |
 | 2026-12-28 | Partes 23, 24 e 25 (pacotes de SMS para academias e Spuri; resumo semanal único de notas e faltas, sem SMS; avisos financeiros e de serviços) e Parte 22 marcada como implementada (login suspeito descartado) | 164 (back) · 69 (front) | ver o texto do commit da Tarefa 164 | API 15.0.0; migration 169. Recibo e factura por e-mail ficam para a Parte 19 do Plano 2. **Decisões a confirmar:** SMS de segurança do Spuri sai mesmo sem cota; o limite de faltas também deixou de ter SMS; consumo por segmento |
+| 2027-01-02 | Plano: Parte 12 (revisão: só FR e NC, Distribuidor IBA) e Parte 25 (evento 30), perguntas ao Ulemo atualizadas; Partes 2 e 3 novas no Plano 3 (só plano) | — | — | Sem código, API nem migration. Base: `612ad29` e `91532d0`. A documentação do Ulemo no repositório é a de 12/06/2026 |
+| 2027-01-02 | Parte 27 (agendado, regras da instituição e do Spuri; faltam os gatilhos por evento) | 170 (back) · 75 (front) | 18.1.0 | 173 |
